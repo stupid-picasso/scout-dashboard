@@ -330,7 +330,7 @@ def _frame_peak_luma(path):
 
 
 def extract_frames(video_path, output_dir, fps=6, scene_detect=False, scene_threshold=0.3,
-                   native=False):
+                   native=False, dedupe_threshold=4.0, dedupe_size=24):
     """Extract frames from video using ffmpeg.
 
     Scene-cut detection (select=gt(scene,N)) is tuned for hard cuts in
@@ -388,7 +388,7 @@ def extract_frames(video_path, output_dir, fps=6, scene_detect=False, scene_thre
         print(f"[Extract] Scene-detect extracted {len(frames)} frames")
         if frames:
             _warn_if_crushed(frames)
-            deduped = dedupe_similar_frames(frames)
+            deduped = dedupe_similar_frames(frames, dedupe_threshold, dedupe_size)
             print(f"[Extract] {len(deduped)} frames remain after near-duplicate dedup")
             return deduped
         print(f"[Extract] Scene-detect found 0 frames (threshold={scene_threshold}) "
@@ -398,7 +398,7 @@ def extract_frames(video_path, output_dir, fps=6, scene_detect=False, scene_thre
     print(f"[Extract] Extracted {len(frames)} frames"
           + (" at native resolution" if native else ""))
     _warn_if_crushed(frames)
-    deduped = dedupe_similar_frames(frames)
+    deduped = dedupe_similar_frames(frames, dedupe_threshold, dedupe_size)
     print(f"[Extract] {len(deduped)} frames remain after near-duplicate dedup")
     return deduped
 
@@ -2529,6 +2529,35 @@ def run_gemini_video_ocr(frame_paths, prompt=VIDEO_IMPORT_PROMPT, merge_key=None
 # so is the shape of a frame's reading, so the app feeds the file's frames straight into its own merge and reconcile.
 GRID_OUT = "data/grid_import.json"
 GRID_PER_CALL = 4  # frames per request, as in the app
+# A scroll through the grid is a repeating pattern of tiles, so a coarse thumbnail of two screens many rows apart looks almost the same:
+# the appraisal-video settings (24 px, 4.0) collapsed a 6 minute recording (730 frames) to 9 and 1169 of 1253 tiles were never read.
+# The grid keeps frames unless they are near-identical (a finer thumbnail and a small threshold: only a paused screen matches), and
+# thins to at most GRID_MAX_FRAMES evenly so the number of requests stays bounded.
+GRID_DEDUPE_THRESHOLD = 0.6
+GRID_DEDUPE_SIZE = 48
+GRID_MAX_FRAMES = 400
+
+
+def select_grid_frames(frames):
+    """The frames of a grid recording to read: near-identical (paused) ones collapse, but if that leaves under a quarter of a long
+    recording the thumbnails cannot tell the scroll positions apart, so every frame is kept; then at most GRID_MAX_FRAMES, evenly spaced."""
+    kept = dedupe_similar_frames(frames, GRID_DEDUPE_THRESHOLD, GRID_DEDUPE_SIZE)
+    print(f"[Grid] {len(kept)} of {len(frames)} frames remain after dropping paused duplicates")
+    if len(frames) >= 40 and len(kept) < len(frames) // 4:
+        print("[Grid] that is too few for a scroll: keeping every frame")
+        kept = list(frames)
+    if len(kept) > GRID_MAX_FRAMES:
+        print(f"[Grid] {len(kept)} frames, keeping {GRID_MAX_FRAMES} evenly spaced")
+        kept = thin_frames(kept, GRID_MAX_FRAMES)
+    return kept
+
+
+def thin_frames(frames, limit):
+    """At most `limit` frames, evenly spaced over the list, first and last kept."""
+    if limit < 2 or len(frames) <= limit:
+        return list(frames)
+    step = (len(frames) - 1) / (limit - 1)
+    return [frames[round(i * step)] for i in range(limit)]
 GRID_PROMPT = (
     'Each image is a frame from the Pokemon GO Pokemon list in grid view: tiles with the CP number above a picture and the name below, and a header reading "POKEMON n / max". '
     'For EACH image, in the order given, report the two numbers of the header (null if the header is not visible) and every tile whose CP and name are both fully visible, in reading order (left to right, top to bottom). '
@@ -2636,10 +2665,11 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
     if keys:
         preflight_gemini(keys)
     with tempfile.TemporaryDirectory() as tmpdir:
-        frames = extract_frames(video, tmpdir, fps, scene_detect, scene_threshold)
+        frames = extract_frames(video, tmpdir, fps, scene_detect, scene_threshold, dedupe_threshold=0)   # 0: no dedup here, select_grid_frames does it
         if not frames:
             print("[Main] No frames extracted — nothing to do.")
             sys.exit(1)
+        frames = select_grid_frames(frames)
         readings = run_grid_ocr(frames)
     read = sum(1 for r in readings if r is not None)
     if not read:
