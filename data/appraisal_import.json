@@ -1,1657 +1,6 @@
 [
   {
     "i": 0,
-    "name": "Drampa",
-    "cp": 1226,
-    "hp": 102,
-    "atkIV": 13,
-    "defIV": 14,
-    "staIV": 12,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.882,
-      13.871,
-      11.894
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13
-      ],
-      [
-        14
-      ],
-      [
-        12
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Passimian",
-    "cp": 562,
-    "hp": 81,
-    "atkIV": 7,
-    "defIV": 15,
-    "staIV": 7,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      6.92,
-      14.789,
-      6.92
-    ],
-    "barDrift": 0.211,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        15,
-        14
-      ],
-      [
-        7
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Stunfisk",
-    "cp": 1852,
-    "hp": 183,
-    "atkIV": 15,
-    "defIV": 13,
-    "staIV": 9,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.964,
-      12.974,
-      8.993
-    ],
-    "barDrift": 0.036,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        15
-      ],
-      [
-        13
-      ],
-      [
-        9
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Whismur",
-    "cp": 81,
-    "hp": 47,
-    "atkIV": 13,
-    "defIV": 10,
-    "staIV": 3,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.882,
-      9.847,
-      3.035
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13
-      ],
-      [
-        10
-      ],
-      [
-        3
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Feebas",
-    "cp": 115,
-    "hp": 51,
-    "atkIV": 15,
-    "defIV": 12,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.964,
-      11.979,
-      13.969
-    ],
-    "barDrift": 0.036,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        15
-      ],
-      [
-        12
-      ],
-      [
-        14
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Illumise",
-    "cp": 973,
-    "hp": 108,
-    "atkIV": 3,
-    "defIV": 12,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.993,
-      11.936,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        3,
-        7
-      ],
-      [
-        12
-      ],
-      [
-        15
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 2,
-    "name": "Bidoof",
-    "cp": 519,
-    "hp": 118,
-    "atkIV": 8,
-    "defIV": 10,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      7.981,
-      9.869,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        8
-      ],
-      [
-        10
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Panpour",
-    "cp": 645,
-    "hp": 101,
-    "atkIV": 11,
-    "defIV": 10,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      10.938,
-      9.869,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        11
-      ],
-      [
-        10
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Hitmontop",
-    "cp": 875,
-    "hp": 78,
-    "atkIV": 5,
-    "defIV": 15,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      4.882,
-      14.858,
-      14.858
-    ],
-    "barDrift": 0.142,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        5
-      ],
-      [
-        15
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Hitmontop",
-    "cp": 1888,
-    "hp": 113,
-    "atkIV": 9,
-    "defIV": 13,
-    "staIV": 13,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.965,
-      12.882,
-      12.882
-    ],
-    "barDrift": 0.118,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        13
-      ],
-      [
-        13
-      ]
-    ]
-  },
-  {
-    "i": 6,
-    "name": "Magnemite",
-    "cp": 829,
-    "hp": 66,
-    "atkIV": 11,
-    "defIV": 15,
-    "staIV": 13,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      10.983,
-      14.964,
-      12.974
-    ],
-    "barDrift": 0.036,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        11
-      ],
-      [
-        15
-      ],
-      [
-        13
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Roggenrola",
-    "cp": 518,
-    "hp": 81,
-    "atkIV": 10,
-    "defIV": 5,
-    "staIV": 2,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      9.847,
-      4.906,
-      2.012
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        10
-      ],
-      [
-        5
-      ],
-      [
-        2
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Caterpie",
-    "cp": 209,
-    "hp": 80,
-    "atkIV": 12,
-    "defIV": 12,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      11.894,
-      11.894,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        12
-      ],
-      [
-        12
-      ],
-      [
-        10,
-        14
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 2,
-    "name": "Drifloon",
-    "cp": 530,
-    "hp": 121,
-    "atkIV": 7,
-    "defIV": 10,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      6.953,
-      9.847,
-      13.871
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        10
-      ],
-      [
-        14
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Munna",
-    "cp": 178,
-    "hp": 62,
-    "atkIV": 13,
-    "defIV": 8,
-    "staIV": 11,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.882,
-      7.941,
-      10.906
-    ],
-    "barDrift": 0.118,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13
-      ],
-      [
-        8
-      ],
-      [
-        8,
-        11
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 6,
-    "name": "Squawkabilly",
-    "cp": 673,
-    "hp": 96,
-    "atkIV": 13,
-    "defIV": 2,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.882,
-      2.012,
-      7.976
-    ],
-    "barDrift": 0.118,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13
-      ],
-      [
-        2
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Rhyhorn",
-    "cp": 1051,
-    "hp": 132,
-    "atkIV": 7,
-    "defIV": 11,
-    "staIV": 12,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      6.953,
-      10.906,
-      11.894
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        11
-      ],
-      [
-        12
-      ]
-    ]
-  },
-  {
-    "i": 0,
-    "name": "Dunsparce",
-    "cp": 388,
-    "hp": 93,
-    "atkIV": 5,
-    "defIV": 9,
-    "staIV": 9,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      4.906,
-      8.929,
-      8.929
-    ],
-    "barDrift": 0.094,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        5
-      ],
-      [
-        9
-      ],
-      [
-        9
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Bounsweet",
-    "cp": 227,
-    "hp": 74,
-    "atkIV": 13,
-    "defIV": 7,
-    "staIV": 5,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.974,
-      7.002,
-      4.941
-    ],
-    "barDrift": 0.059,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13
-      ],
-      [
-        7
-      ],
-      [
-        5
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Cottonee",
-    "cp": 343,
-    "hp": 73,
-    "atkIV": 10,
-    "defIV": 12,
-    "staIV": 7,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      9.847,
-      11.894,
-      6.953
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        10
-      ],
-      [
-        12
-      ],
-      [
-        7
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Deino",
-    "cp": 296,
-    "hp": 66,
-    "atkIV": 10,
-    "defIV": 2,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      9.801,
-      2.002,
-      9.801
-    ],
-    "barDrift": 0.199,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        10
-      ],
-      [
-        2
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 6,
-    "name": "Dunsparce",
-    "cp": 620,
-    "hp": 114,
-    "atkIV": 11,
-    "defIV": 5,
-    "staIV": 5,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      10.906,
-      4.906,
-      4.906
-    ],
-    "barDrift": 0.094,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        11
-      ],
-      [
-        5
-      ],
-      [
-        5
-      ]
-    ]
-  },
-  {
-    "i": 0,
-    "name": "Bouffalant",
-    "cp": 532,
-    "hp": 77,
-    "atkIV": 14,
-    "defIV": 14,
-    "staIV": 7,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      13.871,
-      13.871,
-      6.953
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        14
-      ],
-      [
-        13,
-        14
-      ],
-      [
-        7
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 2,
-    "name": "Trapinch",
-    "cp": 201,
-    "hp": 45,
-    "atkIV": 9,
-    "defIV": 14,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      13.871,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        14
-      ],
-      [
-        14
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Blitzle",
-    "cp": 598,
-    "hp": 96,
-    "atkIV": 4,
-    "defIV": 3,
-    "staIV": 6,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      4.005,
-      3.021,
-      5.937
-    ],
-    "barDrift": 0.063,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        4
-      ],
-      [
-        3
-      ],
-      [
-        6
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Wailmer",
-    "cp": 728,
-    "hp": 165,
-    "atkIV": 9,
-    "defIV": 9,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      8.929,
-      7.976
-    ],
-    "barDrift": 0.071,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        9
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Shuckle",
-    "cp": 252,
-    "hp": 70,
-    "atkIV": 8,
-    "defIV": 13,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      7.981,
-      12.933,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        8
-      ],
-      [
-        13
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 6,
-    "name": "Surskit",
-    "cp": 419,
-    "hp": 77,
-    "atkIV": 15,
-    "defIV": 4,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.894,
-      4.033,
-      9.87
-    ],
-    "barDrift": 0.13,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        15
-      ],
-      [
-        4
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Dunsparce",
-    "cp": 345,
-    "hp": 85,
-    "atkIV": 12,
-    "defIV": 1,
-    "staIV": 3,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      11.894,
-      1.059,
-      3.0
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        12
-      ],
-      [
-        1
-      ],
-      [
-        3
-      ]
-    ]
-  },
-  {
-    "i": 0,
-    "name": "Pumpkaboo",
-    "cp": 217,
-    "hp": 49,
-    "atkIV": 10,
-    "defIV": 5,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      9.835,
-      4.882,
-      14.858
-    ],
-    "barDrift": 0.165,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        10
-      ],
-      [
-        5
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Dunsparce",
-    "cp": 346,
-    "hp": 89,
-    "atkIV": 3,
-    "defIV": 13,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      3.035,
-      12.882,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        3
-      ],
-      [
-        13
-      ],
-      [
-        14
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Dunsparce",
-    "cp": 561,
-    "hp": 113,
-    "atkIV": 1,
-    "defIV": 15,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      1.061,
-      14.894,
-      9.87
-    ],
-    "barDrift": 0.13,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        1
-      ],
-      [
-        15
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Dunsparce",
-    "cp": 56,
-    "hp": 113,
-    "atkIV": 1,
-    "defIV": 14,
-    "staIV": 9,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      1.054,
-      13.806,
-      8.782
-    ],
-    "barDrift": 0.218,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        1
-      ],
-      [
-        14
-      ],
-      [
-        9,
-        8
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Sandygast",
-    "cp": 15,
-    "hp": 14,
-    "atkIV": 1,
-    "defIV": 14,
-    "staIV": 7,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      1.054,
-      13.806,
-      6.92
-    ],
-    "barDrift": 0.194,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        1
-      ],
-      [
-        14
-      ],
-      [
-        7
-      ]
-    ]
-  },
-  {
-    "i": 6,
-    "name": "Zigzagoon",
-    "cp": 108,
-    "hp": 47,
-    "atkIV": 14,
-    "defIV": 10,
-    "staIV": 11,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      13.871,
-      9.847,
-      10.906
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        14
-      ],
-      [
-        10
-      ],
-      [
-        11
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Sobble",
-    "cp": 92,
-    "hp": 37,
-    "atkIV": 3,
-    "defIV": 1,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.775,
-      1.054,
-      7.939
-    ],
-    "barDrift": 0.225,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        3,
-        2
-      ],
-      [
-        1
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Caterpie",
-    "cp": 183,
-    "hp": 80,
-    "atkIV": 2,
-    "defIV": 10,
-    "staIV": 11,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.012,
-      9.847,
-      10.906
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        10
-      ],
-      [
-        11
-      ]
-    ]
-  },
-  {
-    "i": 2,
-    "name": "Caterpie",
-    "cp": 18,
-    "hp": 80,
-    "atkIV": 2,
-    "defIV": 11,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.012,
-      11.047,
-      9.847
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        11
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Shelmet",
-    "cp": 155,
-    "hp": 54,
-    "atkIV": 2,
-    "defIV": 12,
-    "staIV": 9,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.012,
-      11.894,
-      8.929
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        12
-      ],
-      [
-        9
-      ]
-    ]
-  },
-  {
-    "i": 5,
-    "name": "Venipede",
-    "cp": 570,
-    "hp": 84,
-    "atkIV": 13,
-    "defIV": 8,
-    "staIV": 13,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      12.882,
-      7.941,
-      12.882
-    ],
-    "barDrift": 0.118,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9,
-        13
-      ],
-      [
-        8
-      ],
-      [
-        13
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 7,
-    "name": "Sizzlipede",
-    "cp": 42,
-    "hp": 24,
-    "atkIV": 9,
-    "defIV": 9,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      8.929,
-      9.847
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        9
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Poochyena",
-    "cp": 56,
-    "hp": 28,
-    "atkIV": 1,
-    "defIV": 10,
-    "staIV": 1,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      1.066,
-      9.917,
-      1.066
-    ],
-    "barDrift": 0.083,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        1
-      ],
-      [
-        10
-      ],
-      [
-        1
-      ]
-    ]
-  },
-  {
-    "i": 2,
-    "name": "Beldum",
-    "cp": 547,
-    "hp": 75,
-    "atkIV": 9,
-    "defIV": 14,
-    "staIV": 1,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      13.871,
-      0.988
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        14
-      ],
-      [
-        1
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Rookidee",
-    "cp": 77,
-    "hp": 35,
-    "atkIV": 10,
-    "defIV": 6,
-    "staIV": 7,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      9.847,
-      6.106,
-      6.953
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        10
-      ],
-      [
-        5,
-        6
-      ],
-      [
-        7
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 6,
-    "name": "Illumise",
-    "cp": 611,
-    "hp": 84,
-    "atkIV": 9,
-    "defIV": 6,
-    "staIV": 12,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      5.965,
-      11.894
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        6
-      ],
-      [
-        12
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Bellsprout",
-    "cp": 765,
-    "hp": 102,
-    "atkIV": 15,
-    "defIV": 14,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.964,
-      13.863,
-      13.969
-    ],
-    "barDrift": 0.137,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        15
-      ],
-      [
-        14,
-        15
-      ],
-      [
-        14
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 2,
-    "name": "Shuckle",
-    "cp": 129,
-    "hp": 50,
-    "atkIV": 6,
-    "defIV": 14,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      5.965,
-      13.871,
-      9.847
-    ],
-    "barDrift": 0.153,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        6
-      ],
-      [
-        14
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Houndour",
-    "cp": 207,
-    "hp": 49,
-    "atkIV": 1,
-    "defIV": 4,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      1.059,
-      4.024,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        1
-      ],
-      [
-        4,
-        8
-      ],
-      [
-        14
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 5,
     "name": "Oshawott",
     "cp": 795,
     "hp": 111,
@@ -1685,41 +34,7 @@
     ]
   },
   {
-    "i": 6,
-    "name": "Chansey",
-    "cp": 335,
-    "hp": 218,
-    "atkIV": 7,
-    "defIV": 4,
-    "staIV": 6,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      6.953,
-      4.024,
-      5.965
-    ],
-    "barDrift": 0.047,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        4
-      ],
-      [
-        6
-      ]
-    ]
-  },
-  {
-    "i": 7,
+    "i": 1,
     "name": "Abra",
     "cp": 17,
     "hp": 10,
@@ -1753,322 +68,6 @@
     ]
   },
   {
-    "i": 0,
-    "name": "Joltik",
-    "cp": 511,
-    "hp": 86,
-    "atkIV": 3,
-    "defIV": 13,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      3.035,
-      12.882,
-      7.976
-    ],
-    "barDrift": 0.118,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        3
-      ],
-      [
-        13
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
-    "i": 1,
-    "name": "Rowlet",
-    "cp": 591,
-    "hp": 109,
-    "atkIV": 14,
-    "defIV": 12,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      13.969,
-      11.979,
-      14.964
-    ],
-    "barDrift": 0.036,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        14
-      ],
-      [
-        12
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 2,
-    "name": "Litten",
-    "cp": 116,
-    "hp": 37,
-    "atkIV": 2,
-    "defIV": 8,
-    "staIV": 2,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.002,
-      7.904,
-      2.002
-    ],
-    "barDrift": 0.096,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        8
-      ],
-      [
-        2
-      ]
-    ]
-  },
-  {
-    "i": 3,
-    "name": "Jynx",
-    "cp": 995,
-    "hp": 86,
-    "atkIV": 9,
-    "defIV": 2,
-    "staIV": 5,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      8.929,
-      2.012,
-      4.906
-    ],
-    "barDrift": 0.094,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        9
-      ],
-      [
-        2
-      ],
-      [
-        5
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Caterpie",
-    "cp": 55,
-    "hp": 43,
-    "atkIV": 3,
-    "defIV": 8,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      3.035,
-      7.941,
-      7.976
-    ],
-    "barDrift": 0.059,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        3
-      ],
-      [
-        8
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Meowth",
-    "cp": 443,
-    "hp": 78,
-    "atkIV": 15,
-    "defIV": 12,
-    "staIV": 12,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.964,
-      11.979,
-      11.979
-    ],
-    "barDrift": 0.036,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        13,
-        15
-      ],
-      [
-        12
-      ],
-      [
-        12
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 3,
-    "name": "Pawniard",
-    "cp": 988,
-    "hp": 90,
-    "atkIV": 4,
-    "defIV": 14,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      4.281,
-      13.903,
-      14.858
-    ],
-    "barDrift": 0.281,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        4,
-        7,
-        14
-      ],
-      [
-        7,
-        10,
-        14
-      ],
-      [
-        10,
-        11,
-        15
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 7,
-    "name": "Pawniard",
-    "cp": 924,
-    "hp": 87,
-    "atkIV": 7,
-    "defIV": 4,
-    "staIV": 4,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      7.002,
-      4.052,
-      4.052
-    ],
-    "barDrift": 0.052,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        4
-      ],
-      [
-        4
-      ]
-    ]
-  },
-  {
-    "i": 2,
-    "name": "Pawniard",
-    "cp": 176,
-    "hp": 40,
-    "atkIV": 2,
-    "defIV": 14,
-    "staIV": 13,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.012,
-      13.871,
-      12.882
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        14
-      ],
-      [
-        13
-      ]
-    ]
-  },
-  {
-    "i": 4,
     "name": "Pawniard",
     "cp": 1004,
     "hp": 97,
@@ -2077,11 +76,11 @@
     "staIV": 15,
     "ivSource": "bar-measure",
     "barRaw": [
-      5.95,
-      13.931,
-      14.857
+      6.007,
+      13.969,
+      14.964
     ],
-    "barDrift": 0.143,
+    "barDrift": 0.036,
     "barSegmentRaw": [
       null,
       null,
@@ -2102,7 +101,110 @@
     ]
   },
   {
-    "i": 5,
+    "i": 3,
+    "name": "Meowth",
+    "cp": 443,
+    "hp": 78,
+    "atkIV": 15,
+    "defIV": 12,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      11.922,
+      11.922
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Pawniard",
+    "cp": 924,
+    "hp": 87,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 5,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      9.847,
+      4.906
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        5
+      ]
+    ]
+  },
+  {
+    "name": "Pawniard",
+    "cp": 176,
+    "hp": 40,
+    "atkIV": 4,
+    "defIV": 14,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.882,
+      13.871,
+      12.882
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2,
+        4
+      ],
+      [
+        14
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 0,
     "name": "Pawniard",
     "cp": 136,
     "hp": 36,
@@ -2138,6 +240,40 @@
   {
     "i": 1,
     "name": "Pawniard",
+    "cp": 988,
+    "hp": 90,
+    "atkIV": 7,
+    "defIV": 4,
+    "staIV": 4,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.953,
+      4.024,
+      4.024
+    ],
+    "barDrift": 0.047,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        4
+      ],
+      [
+        4
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Pawniard",
     "cp": 783,
     "hp": 86,
     "atkIV": 3,
@@ -2159,60 +295,23 @@
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        3,
-        4
+        3
       ],
       [
-        10,
         11
       ],
       [
-        12,
-        14,
-        15
+        7,
+        14
       ]
     ],
     "ivConflict": true
   },
   {
-    "i": 3,
+    "i": 6,
     "name": "Pawniard",
     "cp": 401,
     "hp": 60,
-    "atkIV": 15,
-    "defIV": 10,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.929,
-      9.869,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        15
-      ],
-      [
-        10
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Pawniard",
-    "cp": 1021,
-    "hp": 94,
     "atkIV": 13,
     "defIV": 11,
     "staIV": 11,
@@ -2228,35 +327,42 @@
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        13
+        5,
+        11,
+        13,
+        15
       ],
       [
-        11
+        10,
+        11,
+        12
       ],
       [
-        11
+        11,
+        15
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
-    "i": 5,
+    "i": 0,
     "name": "Pawniard",
-    "cp": 1142,
-    "hp": 104,
-    "atkIV": 5,
-    "defIV": 12,
-    "staIV": 15,
+    "cp": 215,
+    "hp": 44,
+    "atkIV": 3,
+    "defIV": 15,
+    "staIV": 10,
     "ivSource": "bar-measure",
     "barRaw": [
-      4.881,
-      11.936,
-      14.857
+      3.042,
+      14.894,
+      9.87
     ],
-    "barDrift": 0.143,
+    "barDrift": 0.13,
     "barSegmentRaw": [
       null,
       null,
@@ -2266,22 +372,22 @@
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        4,
-        5
-      ],
-      [
-        12,
-        13
+        3,
+        4
       ],
       [
         14,
         15
+      ],
+      [
+        10,
+        11
       ]
     ],
     "ivConflict": true
   },
   {
-    "i": 7,
+    "i": 2,
     "name": "Bulbasaur",
     "cp": 454,
     "hp": 72,
@@ -2315,7 +421,7 @@
     ]
   },
   {
-    "i": 1,
+    "i": 4,
     "name": "Pawniard",
     "cp": 280,
     "hp": 52,
@@ -2324,21 +430,22 @@
     "staIV": 12,
     "ivSource": "bar-measure",
     "barRaw": [
-      1.059,
-      4.024,
-      11.894
+      1.054,
+      4.005,
+      11.838
     ],
-    "barDrift": 0.106,
+    "barDrift": 0.162,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        1
+        1,
+        5
       ],
       [
         4
@@ -2346,10 +453,10 @@
       [
         12
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
-    "i": 3,
     "name": "Pawniard",
     "cp": 218,
     "hp": 45,
@@ -2383,7 +490,6 @@
     ]
   },
   {
-    "i": 4,
     "name": "Pawniard",
     "cp": 792,
     "hp": 81,
@@ -2392,11 +498,11 @@
     "staIV": 9,
     "ivSource": "bar-measure",
     "barRaw": [
-      12.938,
-      14.929,
-      8.957
+      12.974,
+      14.964,
+      8.993
     ],
-    "barDrift": 0.071,
+    "barDrift": 0.036,
     "barSegmentRaw": [
       null,
       null,
@@ -2417,42 +523,7 @@
     ]
   },
   {
-    "i": 5,
-    "name": "Pawniard",
-    "cp": 133,
-    "hp": 34,
-    "atkIV": 7,
-    "defIV": 15,
-    "staIV": 8,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      7.307,
-      14.789,
-      7.939
-    ],
-    "barDrift": 0.307,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7,
-        8
-      ],
-      [
-        15,
-        14
-      ],
-      [
-        8
-      ]
-    ]
-  },
-  {
+    "i": 0,
     "name": "Pawniard",
     "cp": 821,
     "hp": 88,
@@ -2486,7 +557,7 @@
     ]
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Pawniard",
     "cp": 997,
     "hp": 95,
@@ -2520,75 +591,7 @@
     ]
   },
   {
-    "i": 1,
-    "name": "Hitmontop",
-    "cp": 899,
-    "hp": 76,
-    "atkIV": 14,
-    "defIV": 11,
-    "staIV": 11,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      13.969,
-      10.983,
-      10.983
-    ],
-    "barDrift": 0.031,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        14
-      ],
-      [
-        11
-      ],
-      [
-        11
-      ]
-    ]
-  },
-  {
     "i": 3,
-    "name": "Sableye",
-    "cp": 612,
-    "hp": 78,
-    "atkIV": 12,
-    "defIV": 11,
-    "staIV": 15,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      11.936,
-      10.938,
-      14.857
-    ],
-    "barDrift": 0.143,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        12
-      ],
-      [
-        11
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 5,
     "name": "Spheal",
     "cp": 410,
     "hp": 96,
@@ -2597,20 +600,21 @@
     "staIV": 15,
     "ivSource": "bar-measure",
     "barRaw": [
-      14.894,
-      13.903,
-      14.894
+      14.929,
+      13.931,
+      14.857
     ],
-    "barDrift": 0.106,
+    "barDrift": 0.143,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
+        14,
         15
       ],
       [
@@ -2619,10 +623,11 @@
       [
         15
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
-    "i": 7,
+    "i": 4,
     "name": "Pawniard",
     "cp": 1059,
     "hp": 96,
@@ -2631,11 +636,11 @@
     "staIV": 7,
     "ivSource": "bar-measure",
     "barRaw": [
-      7.094,
-      10.906,
-      7.094
+      7.109,
+      10.948,
+      7.073
     ],
-    "barDrift": 0.094,
+    "barDrift": 0.109,
     "barSegmentRaw": [
       null,
       null,
@@ -2656,7 +661,6 @@
     ]
   },
   {
-    "i": 0,
     "name": "Pawniard",
     "cp": 445,
     "hp": 62,
@@ -2665,32 +669,34 @@
     "staIV": 14,
     "ivSource": "bar-measure",
     "barRaw": [
-      14.964,
-      12.974,
-      13.969
+      14.894,
+      12.913,
+      13.903
     ],
-    "barDrift": 0.036,
+    "barDrift": 0.106,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
+        8,
         15
       ],
       [
         13
       ],
       [
+        12,
         14
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
-    "i": 2,
     "name": "Pawniard",
     "cp": 907,
     "hp": 91,
@@ -2724,44 +730,143 @@
     ]
   },
   {
-    "i": 3,
-    "name": "Weepinbell",
-    "cp": 908,
-    "hp": 105,
-    "atkIV": 15,
-    "defIV": 15,
-    "staIV": 15,
+    "i": 0,
+    "name": "Pawniard",
+    "cp": 90,
+    "hp": 91,
+    "atkIV": 13,
+    "defIV": 8,
+    "staIV": 14,
     "ivSource": "bar-measure",
     "barRaw": [
-      15.0,
-      15.0,
-      15.0
+      12.974,
+      8.14,
+      13.969
     ],
-    "barDrift": 0.0,
+    "barDrift": 0.14,
     "barSegmentRaw": [
-      15.0,
-      15.0,
-      15.0
+      null,
+      null,
+      null
     ],
-    "barConfidence": "low",
-    "barMethod": "colour",
+    "barConfidence": "high",
+    "barMethod": "warm",
     "ivCandidateSets": [
       [
-        13,
-        15
+        13
       ],
       [
-        15
+        8
       ],
       [
-        14,
-        15
+        14
       ]
-    ],
-    "ivConflict": true
+    ]
   },
   {
     "i": 1,
+    "name": "Weepinbell",
+    "cp": 908,
+    "hp": 105,
+    "atkIV": 13,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.974,
+      14.964,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Pawniard",
+    "cp": 485,
+    "hp": 68,
+    "atkIV": 2,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.017,
+      11.922,
+      14.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Pawniard",
+    "cp": 596,
+    "hp": 71,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 4,
     "name": "Pawniard",
     "cp": 175,
     "hp": 40,
@@ -2795,44 +900,10 @@
     ]
   },
   {
-    "i": 2,
+    "i": 7,
     "name": "Pawniard",
     "cp": 590,
     "hp": 72,
-    "atkIV": 12,
-    "defIV": 12,
-    "staIV": 12,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      11.894,
-      11.894,
-      11.894
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        12
-      ],
-      [
-        12
-      ],
-      [
-        12
-      ]
-    ]
-  },
-  {
-    "i": 4,
-    "name": "Pawniard",
-    "cp": 846,
-    "hp": 87,
     "atkIV": 7,
     "defIV": 15,
     "staIV": 11,
@@ -2848,56 +919,21 @@
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        15
-      ],
-      [
-        11
-      ]
-    ]
-  },
-  {
-    "i": 7,
-    "name": "Pawniard",
-    "cp": 1060,
-    "hp": 101,
-    "atkIV": 15,
-    "defIV": 8,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      14.894,
-      7.96,
-      13.903
-    ],
-    "barDrift": 0.106,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
     "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        1,
-        13,
+        7,
+        11,
+        12
+      ],
+      [
+        12,
         15
       ],
       [
-        8,
-        10,
-        14
-      ],
-      [
-        13,
-        14
+        11,
+        12
       ]
     ],
     "ivConflict": true
@@ -2905,41 +941,140 @@
   {
     "i": 0,
     "name": "Pawniard",
-    "cp": 900,
-    "hp": 87,
-    "atkIV": 9,
-    "defIV": 7,
-    "staIV": 8,
+    "cp": 1060,
+    "hp": 101,
+    "atkIV": 1,
+    "defIV": 10,
+    "staIV": 13,
     "ivSource": "bar-measure",
     "barRaw": [
-      9.318,
-      6.953,
-      8.294
+      1.059,
+      9.847,
+      12.882
     ],
-    "barDrift": 0.318,
+    "barDrift": 0.153,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "low",
+    "barConfidence": "high",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        9,
+        1
+      ],
+      [
         10
       ],
       [
-        7
+        13
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Pawniard",
+    "cp": 560,
+    "hp": 70,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      13.871,
+      12.882
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
       ],
       [
-        8,
-        9
+        14
+      ],
+      [
+        13
       ]
     ]
   },
   {
     "i": 2,
+    "name": "Pawniard",
+    "cp": 555,
+    "hp": 70,
+    "atkIV": 15,
+    "defIV": 8,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.964,
+      7.998,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        8
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Pawniard",
+    "cp": 900,
+    "hp": 87,
+    "atkIV": 3,
+    "defIV": 8,
+    "staIV": 1,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.141,
+      8.082,
+      1.165
+    ],
+    "barDrift": 0.165,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3
+      ],
+      [
+        8
+      ],
+      [
+        1
+      ]
+    ]
+  },
+  {
     "name": "Pawniard",
     "cp": 1035,
     "hp": 99,
@@ -2948,11 +1083,11 @@
     "staIV": 15,
     "ivSource": "bar-measure",
     "barRaw": [
-      7.981,
-      8.943,
-      14.857
+      7.939,
+      8.888,
+      14.754
     ],
-    "barDrift": 0.143,
+    "barDrift": 0.246,
     "barSegmentRaw": [
       null,
       null,
@@ -2975,7 +1110,6 @@
     "ivConflict": true
   },
   {
-    "i": 4,
     "name": "Pawniard",
     "cp": 1185,
     "hp": 104,
@@ -3009,7 +1143,6 @@
     ]
   },
   {
-    "i": 5,
     "name": "Pawniard",
     "cp": 801,
     "hp": 87,
@@ -3043,7 +1176,7 @@
     ]
   },
   {
-    "i": 6,
+    "i": 0,
     "name": "Pawniard",
     "cp": 1146,
     "hp": 99,
@@ -3062,12 +1195,46 @@
       null,
       null
     ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        15
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Pawniard",
+    "cp": 557,
+    "hp": 71,
+    "atkIV": 3,
+    "defIV": 15,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.007,
+      14.894,
+      9.87
+    ],
+    "barDrift": 0.13,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
     "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        11,
-        12
+        2,
+        3
       ],
       [
         15
@@ -3079,54 +1246,20 @@
     "ivConflict": true
   },
   {
-    "i": 0,
-    "name": "Pawniard",
-    "cp": 557,
-    "hp": 71,
-    "atkIV": 2,
-    "defIV": 15,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      2.017,
-      14.894,
-      9.87
-    ],
-    "barDrift": 0.13,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        2
-      ],
-      [
-        15
-      ],
-      [
-        10
-      ]
-    ]
-  },
-  {
-    "i": 2,
+    "i": 3,
     "name": "Pawniard",
     "cp": 473,
     "hp": 63,
-    "atkIV": 15,
+    "atkIV": 10,
     "defIV": 10,
     "staIV": 10,
     "ivSource": "bar-measure",
     "barRaw": [
-      14.789,
-      9.801,
-      9.801
+      9.847,
+      9.847,
+      9.847
     ],
-    "barDrift": 0.211,
+    "barDrift": 0.153,
     "barSegmentRaw": [
       null,
       null,
@@ -3136,8 +1269,8 @@
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        15,
-        14
+        10,
+        15
       ],
       [
         10
@@ -3145,81 +1278,50 @@
       [
         10
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
-    "i": 4,
-    "name": "Darumaka",
-    "cp": 607,
-    "hp": 96,
+    "i": 5,
+    "name": "Pawniard",
+    "cp": 60,
+    "hp": 23,
     "atkIV": 12,
-    "defIV": 15,
-    "staIV": 15,
+    "defIV": 13,
+    "staIV": 13,
     "ivSource": "bar-measure",
     "barRaw": [
-      11.887,
-      14.858,
-      14.858
+      11.894,
+      13.271,
+      13.235
     ],
-    "barDrift": 0.142,
+    "barDrift": 0.271,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
         12
       ],
       [
-        15
-      ],
-      [
-        15
-      ]
-    ]
-  },
-  {
-    "i": 6,
-    "name": "Magikarp",
-    "cp": 106,
-    "hp": 51,
-    "atkIV": 11,
-    "defIV": 14,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      10.906,
-      13.871,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "high",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        11
-      ],
-      [
+        13,
         14
       ],
       [
+        13,
         14
       ]
     ]
   },
   {
-    "i": 0,
-    "name": "Pawniard",
-    "cp": 60,
-    "hp": 23,
+    "i": 7,
+    "name": "Darumaka",
+    "cp": 607,
+    "hp": 96,
     "atkIV": 8,
     "defIV": 14,
     "staIV": 13,
@@ -3235,19 +1337,23 @@
       null,
       null
     ],
-    "barConfidence": "high",
+    "barConfidence": "low",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        8
+        8,
+        12
       ],
       [
-        14
+        14,
+        15
       ],
       [
-        13
+        13,
+        15
       ]
-    ]
+    ],
+    "ivConflict": true
   },
   {
     "i": 1,
@@ -3284,6 +1390,40 @@
     ]
   },
   {
+    "i": 2,
+    "name": "Pawniard",
+    "cp": 16,
+    "hp": 38,
+    "atkIV": 10,
+    "defIV": 3,
+    "staIV": 4,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      3.141,
+      4.165
+    ],
+    "barDrift": 0.165,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ]
+    ]
+  },
+  {
     "i": 3,
     "name": "Pawniard",
     "cp": 1141,
@@ -3303,27 +1443,22 @@
       null,
       null
     ],
-    "barConfidence": "low",
+    "barConfidence": "high",
     "barMethod": "warm",
     "ivCandidateSets": [
       [
-        11,
         12
       ],
       [
-        10,
-        11,
         12
       ],
       [
-        11,
         12
       ]
-    ],
-    "ivConflict": true
+    ]
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Pawniard",
     "cp": 855,
     "hp": 85,
@@ -3342,45 +1477,6 @@
       null,
       null
     ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        8
-      ],
-      [
-        3,
-        5,
-        9
-      ],
-      [
-        2,
-        5,
-        10
-      ]
-    ],
-    "ivConflict": true
-  },
-  {
-    "i": 0,
-    "name": "Drampa",
-    "cp": 2221,
-    "hp": 141,
-    "atkIV": 8,
-    "defIV": 9,
-    "staIV": 14,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      7.941,
-      8.929,
-      13.871
-    ],
-    "barDrift": 0.129,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
     "barConfidence": "high",
     "barMethod": "warm",
     "ivCandidateSets": [
@@ -3388,15 +1484,15 @@
         8
       ],
       [
-        9
+        3
       ],
       [
-        14
+        2
       ]
     ]
   },
   {
-    "i": 2,
+    "i": 5,
     "name": "Roggenrola",
     "cp": 287,
     "hp": 64,
@@ -3430,7 +1526,7 @@
     ]
   },
   {
-    "i": 3,
+    "i": 6,
     "name": "Stunfisk",
     "cp": 1195,
     "hp": 149,
@@ -3439,11 +1535,11 @@
     "staIV": 11,
     "ivSource": "bar-measure",
     "barRaw": [
-      10.932,
-      14.894,
-      10.932
+      10.983,
+      14.964,
+      10.983
     ],
-    "barDrift": 0.106,
+    "barDrift": 0.036,
     "barSegmentRaw": [
       null,
       null,
@@ -3464,7 +1560,7 @@
     ]
   },
   {
-    "i": 4,
+    "i": 7,
     "name": "Pawniard",
     "cp": 548,
     "hp": 68,
@@ -3473,11 +1569,11 @@
     "staIV": 9,
     "ivSource": "bar-measure",
     "barRaw": [
-      10.983,
-      14.964,
-      8.993
+      10.932,
+      14.894,
+      8.95
     ],
-    "barDrift": 0.036,
+    "barDrift": 0.106,
     "barSegmentRaw": [
       null,
       null,
@@ -3496,42 +1592,6 @@
         9
       ]
     ]
-  },
-  {
-    "i": 7,
-    "name": "Sizzlipede",
-    "cp": 234,
-    "hp": 58,
-    "atkIV": 7,
-    "defIV": 4,
-    "staIV": 10,
-    "ivSource": "bar-measure",
-    "barRaw": [
-      6.92,
-      4.005,
-      9.801
-    ],
-    "barDrift": 0.199,
-    "barSegmentRaw": [
-      null,
-      null,
-      null
-    ],
-    "barConfidence": "low",
-    "barMethod": "warm",
-    "ivCandidateSets": [
-      [
-        7
-      ],
-      [
-        4,
-        8
-      ],
-      [
-        10
-      ]
-    ],
-    "ivConflict": true
   },
   {
     "i": 1,
@@ -3602,7 +1662,7 @@
     ]
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Hoppip",
     "cp": 413,
     "hp": 85,
@@ -3636,20 +1696,88 @@
     ]
   },
   {
-    "i": 5,
-    "name": "Cyndaquil",
-    "cp": 270,
-    "hp": 54,
-    "atkIV": 15,
-    "defIV": 10,
-    "staIV": 12,
+    "i": 4,
+    "name": "Rhyhorn",
+    "cp": 648,
+    "hp": 102,
+    "atkIV": 4,
+    "defIV": 15,
+    "staIV": 9,
     "ivSource": "bar-measure",
     "barRaw": [
+      4.033,
       14.894,
-      9.87,
-      11.922
+      8.95
     ],
-    "barDrift": 0.13,
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        15
+      ],
+      [
+        9
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Zigzagoon",
+    "cp": 236,
+    "hp": 75,
+    "atkIV": 5,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.917,
+      14.894,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Cubone",
+    "cp": 358,
+    "hp": 71,
+    "atkIV": 14,
+    "defIV": 5,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      4.906,
+      10.906
+    ],
+    "barDrift": 0.129,
     "barSegmentRaw": [
       null,
       null,
@@ -3659,12 +1787,1467 @@
     "barMethod": "warm",
     "ivCandidateSets": [
       [
+        13,
+        14
+      ],
+      [
+        5,
+        7
+      ],
+      [
+        11
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 2,
+    "name": "Sewaddle",
+    "cp": 642,
+    "hp": 91,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.929,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Inkay",
+    "cp": 504,
+    "hp": 93,
+    "atkIV": 10,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.87,
+      14.894,
+      13.903
+    ],
+    "barDrift": 0.13,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Nosepass",
+    "cp": 657,
+    "hp": 76,
+    "atkIV": 9,
+    "defIV": 13,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.929,
+      12.882,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        13
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Pikachu",
+    "cp": 11,
+    "hp": 11,
+    "atkIV": 4,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.068,
+      11.922,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Hitmontop",
+    "cp": 1846,
+    "hp": 112,
+    "atkIV": 11,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      10.983,
+      13.969
+    ],
+    "barDrift": 0.031,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        11
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Sneasel",
+    "cp": 1169,
+    "hp": 98,
+    "atkIV": 2,
+    "defIV": 8,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.012,
+      7.941,
+      11.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2,
+        4
+      ],
+      [
+        8
+      ],
+      [
+        12
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 2,
+    "name": "Makuhita",
+    "cp": 330,
+    "hp": 102,
+    "atkIV": 4,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.99,
+      11.936,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Makuhita",
+    "cp": 33,
+    "hp": 102,
+    "atkIV": 3,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.881,
+      10.714,
+      13.806
+    ],
+    "barDrift": 0.286,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3
+      ],
+      [
+        11,
+        10
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Wailmer",
+    "cp": 824,
+    "hp": 176,
+    "atkIV": 6,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.007,
+      14.964,
+      11.979
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Woobat",
+    "cp": 211,
+    "hp": 65,
+    "atkIV": 10,
+    "defIV": 10,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      9.847,
+      10.906
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        10
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Sizzlipede",
+    "cp": 618,
+    "hp": 93,
+    "atkIV": 11,
+    "defIV": 10,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      9.847,
+      11.894
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        10
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Sizzlipede",
+    "cp": 61,
+    "hp": 93,
+    "atkIV": 12,
+    "defIV": 11,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.047,
+      10.8
+    ],
+    "barDrift": 0.2,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        11
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Furfrou",
+    "cp": 987,
+    "hp": 105,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.894,
+      9.847
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Spheal",
+    "cp": 747,
+    "hp": 132,
+    "atkIV": 15,
+    "defIV": 9,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.858,
+      8.915,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        9
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Snorlax",
+    "cp": 671,
+    "hp": 128,
+    "atkIV": 3,
+    "defIV": 9,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.035,
+      8.929,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3,
+        9
+      ],
+      [
+        9
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 5,
+    "name": "Dragonite",
+    "cp": 1586,
+    "hp": 113,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      9.847,
+      10.906
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Mankey",
+    "cp": 620,
+    "hp": 80,
+    "atkIV": 7,
+    "defIV": 12,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.953,
+      11.894,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        12
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Banette",
+    "cp": 1290,
+    "hp": 104,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barDrift": 0.0,
+    "barSegmentRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barConfidence": "low",
+    "barMethod": "colour",
+    "ivCandidateSets": [
+      [
+        13,
+        15
+      ],
+      [
         14,
         15
       ],
       [
+        13,
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 1,
+    "name": "Throh",
+    "cp": 1719,
+    "hp": 179,
+    "atkIV": 11,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.938,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
         10,
         11
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 3,
+    "name": "Shuppet",
+    "cp": 265,
+    "hp": 59,
+    "atkIV": 10,
+    "defIV": 2,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      2.012,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10,
+        15
+      ],
+      [
+        2
+      ],
+      [
+        14
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 5,
+    "name": "Banette",
+    "cp": 1280,
+    "hp": 105,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      9.847,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Beldum",
+    "cp": 672,
+    "hp": 87,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Smeargle",
+    "cp": 139,
+    "hp": 74,
+    "atkIV": 12,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.936,
+      13.931,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Pikachu",
+    "cp": 569,
+    "hp": 77,
+    "atkIV": 14,
+    "defIV": 11,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      10.906,
+      12.882
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        11
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Espurr",
+    "cp": 701,
+    "hp": 103,
+    "atkIV": 12,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.979,
+      13.969,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Rowlet",
+    "cp": 594,
+    "hp": 108,
+    "atkIV": 14,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.969,
+      14.964,
+      11.979
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Exeggcute",
+    "cp": 644,
+    "hp": 100,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.894,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Grookey",
+    "cp": 655,
+    "hp": 87,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 5,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.858,
+      14.858,
+      4.882
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        3,
+        5
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "name": "Spearow",
+    "cp": 327,
+    "hp": 71,
+    "atkIV": 4,
+    "defIV": 13,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      12.882,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        13
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Espurr",
+    "cp": 706,
+    "hp": 103,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.933,
+      13.931,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11,
+        13
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 2,
+    "name": "Sandshrew",
+    "cp": 772,
+    "hp": 96,
+    "atkIV": 2,
+    "defIV": 15,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.017,
+      14.894,
+      9.87
+    ],
+    "barDrift": 0.13,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2
+      ],
+      [
+        15
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Swablu",
+    "cp": 192,
+    "hp": 57,
+    "atkIV": 9,
+    "defIV": 8,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.888,
+      7.939,
+      14.789
+    ],
+    "barDrift": 0.211,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        8
+      ],
+      [
+        15,
+        14
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Drampa",
+    "cp": 638,
+    "hp": 74,
+    "atkIV": 10,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.917,
+      14.964,
+      11.979
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Feebas",
+    "cp": 108,
+    "hp": 51,
+    "atkIV": 12,
+    "defIV": 13,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.936,
+      12.933,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        13
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Purrloin",
+    "cp": 72,
+    "hp": 34,
+    "atkIV": 3,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.007,
+      14.858,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Cubone",
+    "cp": 466,
+    "hp": 85,
+    "atkIV": 4,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      13.871,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        14
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Shinx",
+    "cp": 176,
+    "hp": 53,
+    "atkIV": 3,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.042,
+      11.922,
+      14.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Misdreavus",
+    "cp": 1088,
+    "hp": 100,
+    "atkIV": 14,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.969,
+      14.964,
+      12.974
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Lampent",
+    "cp": 732,
+    "hp": 87,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.858,
+      14.858,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Mankey",
+    "cp": 145,
+    "hp": 39,
+    "atkIV": 3,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.007,
+      14.858,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3,
+        4,
+        6
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        14,
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 6,
+    "name": "Woobat",
+    "cp": 712,
+    "hp": 115,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      13.903,
+      9.87
+    ],
+    "barDrift": 0.13,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Nickit",
+    "cp": 10,
+    "hp": 12,
+    "atkIV": 2,
+    "defIV": 15,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.017,
+      14.894,
+      10.932
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        1,
+        2,
+        7
+      ],
+      [
+        14,
+        15
       ],
       [
         11,
@@ -3674,20 +3257,738 @@
     "ivConflict": true
   },
   {
+    "i": 2,
+    "name": "Makuhita",
+    "cp": 180,
+    "hp": 75,
+    "atkIV": 1,
+    "defIV": 13,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      1.059,
+      12.882,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        1
+      ],
+      [
+        13
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Karrablast",
+    "cp": 854,
+    "hp": 104,
+    "atkIV": 10,
+    "defIV": 10,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      9.847,
+      12.882
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9,
+        10
+      ],
+      [
+        10
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 5,
+    "name": "Munna",
+    "cp": 972,
+    "hp": 145,
+    "atkIV": 12,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.922,
+      14.894,
+      13.903
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Clefairy",
+    "cp": 871,
+    "hp": 132,
+    "atkIV": 8,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      7.96,
+      14.858,
+      14.858
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        8
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "name": "Elgyem",
+    "cp": 906,
+    "hp": 105,
+    "atkIV": 9,
+    "defIV": 13,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.993,
+      12.974,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        13
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Squawkabilly",
+    "cp": 1177,
+    "hp": 128,
+    "atkIV": 7,
+    "defIV": 14,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.953,
+      13.871,
+      11.894
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        14
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Lunatone",
+    "cp": 882,
+    "hp": 110,
+    "atkIV": 6,
+    "defIV": 13,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.007,
+      12.974,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6
+      ],
+      [
+        13
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Jigglypuff",
+    "cp": 195,
+    "hp": 110,
+    "atkIV": 12,
+    "defIV": 13,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      12.882,
+      10.906
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        13
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Elgyem",
+    "cp": 583,
+    "hp": 81,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      13.903,
+      10.932
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Pikachu",
+    "cp": 497,
+    "hp": 73,
+    "atkIV": 10,
+    "defIV": 10,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      9.847,
+      11.894
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        10
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Flamigo",
+    "cp": 1156,
+    "hp": 106,
+    "atkIV": 13,
+    "defIV": 13,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      12.882,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        13
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Bulbasaur",
+    "cp": 492,
+    "hp": 75,
+    "atkIV": 13,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      11.894,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
     "i": 7,
-    "name": "Smoliv",
-    "cp": 724,
-    "hp": 98,
+    "name": "Throh",
+    "cp": 2136,
+    "hp": 192,
+    "atkIV": 14,
+    "defIV": 15,
+    "staIV": 3,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.903,
+      14.894,
+      3.042
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        15
+      ],
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Munna",
+    "cp": 148,
+    "hp": 57,
+    "atkIV": 13,
+    "defIV": 10,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.974,
+      9.917,
+      14.929
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        10
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Staryu",
+    "cp": 747,
+    "hp": 78,
+    "atkIV": 1,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      0.998,
+      13.931,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        1
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Gulpin",
+    "cp": 370,
+    "hp": 99,
     "atkIV": 11,
+    "defIV": 10,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      9.917,
+      14.964
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10,
+        11
+      ],
+      [
+        10
+      ],
+      [
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 6,
+    "name": "Clefairy",
+    "cp": 717,
+    "hp": 123,
+    "atkIV": 4,
+    "defIV": 14,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.271,
+      13.871,
+      12.882
+    ],
+    "barDrift": 0.271,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4,
+        5
+      ],
+      [
+        14
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Munna",
+    "cp": 478,
+    "hp": 101,
+    "atkIV": 12,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.979,
+      14.964,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Purrloin",
+    "cp": 310,
+    "hp": 68,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      12.882,
+      10.906
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        13
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Clefairy",
+    "cp": 257,
+    "hp": 69,
+    "atkIV": 15,
+    "defIV": 13,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      12.913,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        13
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Magmar",
+    "cp": 1248,
+    "hp": 100,
+    "atkIV": 10,
     "defIV": 14,
     "staIV": 10,
     "ivSource": "bar-measure",
     "barRaw": [
-      10.906,
+      9.847,
       13.871,
       9.847
     ],
     "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        14
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Sobble",
+    "cp": 604,
+    "hp": 90,
+    "atkIV": 11,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      13.871,
+      13.871
+    ],
+    "barDrift": 0.129,
     "barSegmentRaw": [
       null,
       null,
@@ -3703,7 +4004,3190 @@
         14
       ],
       [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Maschiff",
+    "cp": 576,
+    "hp": 87,
+    "atkIV": 10,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      13.871,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
         10
+      ],
+      [
+        14
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Clefairy",
+    "cp": 805,
+    "hp": 125,
+    "atkIV": 7,
+    "defIV": 5,
+    "staIV": 5,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.953,
+      4.906,
+      4.906
+    ],
+    "barDrift": 0.094,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        5
+      ],
+      [
+        5
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Krabby",
+    "cp": 870,
+    "hp": 69,
+    "atkIV": 11,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      14.964,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Espurr",
+    "cp": 714,
+    "hp": 103,
+    "atkIV": 14,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.931,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Jigglypuff",
+    "cp": 27,
+    "hp": 43,
+    "atkIV": 4,
+    "defIV": 14,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      13.871,
+      11.894
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        14
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Cottonee",
+    "cp": 282,
+    "hp": 67,
+    "atkIV": 12,
+    "defIV": 13,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      12.882,
+      9.847
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        13
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Cottonee",
+    "cp": 292,
+    "hp": 69,
+    "atkIV": 13,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.974,
+      14.964,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Clefairy",
+    "cp": 854,
+    "hp": 128,
+    "atkIV": 11,
+    "defIV": 14,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      13.871,
+      12.882
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        14
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Swablu",
+    "cp": 442,
+    "hp": 83,
+    "atkIV": 12,
+    "defIV": 11,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      10.906,
+      10.906
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        11
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Weedle",
+    "cp": 19,
+    "hp": 22,
+    "atkIV": 15,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.964,
+      10.983,
+      13.969
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        11
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Deoxys",
+    "cp": 1576,
+    "hp": 100,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.894,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Deoxys",
+    "cp": 2013,
+    "hp": 100,
+    "atkIV": 13,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      11.894,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Deoxys",
+    "cp": 1454,
+    "hp": 88,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.823,
+      14.858,
+      10.896
+    ],
+    "barDrift": 0.177,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Ducklett",
+    "cp": 221,
+    "hp": 73,
+    "atkIV": 7,
+    "defIV": 12,
+    "staIV": 9,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      7.094,
+      11.894,
+      8.929
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        12
+      ],
+      [
+        9
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Sewaddle",
+    "cp": 818,
+    "hp": 104,
+    "atkIV": 10,
+    "defIV": 11,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.917,
+      10.983,
+      14.929
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10,
+        14
+      ],
+      [
+        11
+      ],
+      [
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 7,
+    "name": "Ralts",
+    "cp": 112,
+    "hp": 42,
+    "atkIV": 9,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.95,
+      14.894,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Clefairy",
+    "cp": 721,
+    "hp": 116,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      13.903,
+      13.903
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Clefairy",
+    "cp": 775,
+    "hp": 122,
+    "atkIV": 9,
+    "defIV": 14,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.929,
+      13.871,
+      11.894
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        14
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Machop",
+    "cp": 326,
+    "hp": 79,
+    "atkIV": 4,
+    "defIV": 8,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.033,
+      7.96,
+      14.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        8
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Wimpod",
+    "cp": 212,
+    "hp": 55,
+    "atkIV": 14,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.931,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Rockruff",
+    "cp": 320,
+    "hp": 68,
+    "atkIV": 4,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      13.871,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        14
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Electrike",
+    "cp": 393,
+    "hp": 69,
+    "atkIV": 11,
+    "defIV": 11,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      10.983,
+      14.929
+    ],
+    "barDrift": 0.071,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        11
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Staryu",
+    "cp": 482,
+    "hp": 60,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.931,
+      9.869,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Staryu",
+    "cp": 234,
+    "hp": 42,
+    "atkIV": 2,
+    "defIV": 15,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.017,
+      14.894,
+      10.932
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2
+      ],
+      [
+        15
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Staryu",
+    "cp": 478,
+    "hp": 57,
+    "atkIV": 13,
+    "defIV": 15,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.974,
+      14.964,
+      9.917
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        15
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Marill",
+    "cp": 194,
+    "hp": 94,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.964,
+      13.969,
+      10.983
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Electrike",
+    "cp": 402,
+    "hp": 67,
+    "atkIV": 14,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13,
+        14
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        10,
+        11
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 5,
+    "name": "Tadbulb",
+    "cp": 483,
+    "hp": 99,
+    "atkIV": 10,
+    "defIV": 12,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      11.894,
+      9.847
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        12
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Maschiff",
+    "cp": 581,
+    "hp": 86,
+    "atkIV": 11,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      14.964,
+      12.974
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Gligar",
+    "cp": 1187,
+    "hp": 112,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      9.847,
+      11.894
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Torracat",
+    "cp": 327,
+    "hp": 62,
+    "atkIV": 12,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.922,
+      13.903,
+      14.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Illumise",
+    "cp": 991,
+    "hp": 106,
+    "atkIV": 14,
+    "defIV": 10,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.931,
+      9.869,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        10
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Mareanie",
+    "cp": 540,
+    "hp": 89,
+    "atkIV": 13,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.913,
+      14.894,
+      11.922
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Morpeko",
+    "cp": 1089,
+    "hp": 98,
+    "atkIV": 14,
+    "defIV": 12,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      11.894,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        12
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Clefairy",
+    "cp": 380,
+    "hp": 85,
+    "atkIV": 13,
+    "defIV": 11,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      10.906,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        11
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Jigglypuff",
+    "cp": 477,
+    "hp": 170,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      13.871,
+      9.847
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        14
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Munna",
+    "cp": 565,
+    "hp": 117,
+    "atkIV": 5,
+    "defIV": 10,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.906,
+      9.847,
+      12.882
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        1,
+        5
+      ],
+      [
+        10
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 2,
+    "name": "Ekans",
+    "cp": 378,
+    "hp": 65,
+    "atkIV": 4,
+    "defIV": 13,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      12.882,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        13
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Jigglypuff",
+    "cp": 324,
+    "hp": 148,
+    "atkIV": 5,
+    "defIV": 13,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.906,
+      12.882,
+      10.906
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        13
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Clefairy",
+    "cp": 388,
+    "hp": 88,
+    "atkIV": 5,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.906,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Carvanha",
+    "cp": 550,
+    "hp": 86,
+    "atkIV": 4,
+    "defIV": 11,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.024,
+      10.906,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        4
+      ],
+      [
+        11
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Chikorita",
+    "cp": 508,
+    "hp": 83,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.894,
+      11.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Pichu",
+    "cp": 262,
+    "hp": 58,
+    "atkIV": 15,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      11.922,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Staryu",
+    "cp": 474,
+    "hp": 58,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      11.894,
+      11.894
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Elgyem",
+    "cp": 575,
+    "hp": 82,
+    "atkIV": 11,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.932,
+      14.894,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Chimecho",
+    "cp": 958,
+    "hp": 101,
+    "atkIV": 14,
+    "defIV": 13,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.931,
+      12.933,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        13
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Electrike",
+    "cp": 394,
+    "hp": 68,
+    "atkIV": 10,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.87,
+      14.858,
+      11.922
+    ],
+    "barDrift": 0.142,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Bramblin",
+    "cp": 360,
+    "hp": 69,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      12.974,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        13
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Elgyem",
+    "cp": 701,
+    "hp": 92,
+    "atkIV": 5,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.917,
+      14.894,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Tornadus",
+    "cp": 1845,
+    "hp": 120,
+    "atkIV": 9,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.929,
+      10.906,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        11
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Chimecho",
+    "cp": 500,
+    "hp": 72,
+    "atkIV": 14,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Greavard",
+    "cp": 427,
+    "hp": 78,
+    "atkIV": 14,
+    "defIV": 13,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      12.882,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        13
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Jigglypuff",
+    "cp": 73,
+    "hp": 67,
+    "atkIV": 14,
+    "defIV": 14,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      13.871,
+      11.894
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        14
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Paras",
+    "cp": 765,
+    "hp": 87,
+    "atkIV": 5,
+    "defIV": 14,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.906,
+      13.871,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        14
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Espurr",
+    "cp": 703,
+    "hp": 100,
+    "atkIV": 15,
+    "defIV": 12,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      11.922,
+      10.932
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        12
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Staryu",
+    "cp": 247,
+    "hp": 43,
+    "atkIV": 7,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.948,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Applin",
+    "cp": 292,
+    "hp": 69,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barDrift": 0.0,
+    "barSegmentRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barConfidence": "high",
+    "barMethod": "colour",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Rockruff",
+    "cp": 390,
+    "hp": 72,
+    "atkIV": 13,
+    "defIV": 12,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      11.894,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10,
+        13
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 2,
+    "name": "Corsola",
+    "cp": 815,
+    "hp": 99,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      12.882,
+      10.906
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        13
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Elgyem",
+    "cp": 459,
+    "hp": 72,
+    "atkIV": 13,
+    "defIV": 14,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      13.871,
+      9.847
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        14
+      ],
+      [
+        10
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Staryu",
+    "cp": 83,
+    "hp": 25,
+    "atkIV": 10,
+    "defIV": 15,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.917,
+      14.964,
+      13.969
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        15
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Espurr",
+    "cp": 705,
+    "hp": 101,
+    "atkIV": 15,
+    "defIV": 12,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      11.922,
+      11.922
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        12
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Staryu",
+    "cp": 622,
+    "hp": 71,
+    "atkIV": 6,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.05,
+      12.064,
+      15.036
+    ],
+    "barDrift": 0.064,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        1,
+        6
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 1,
+    "name": "Chimecho",
+    "cp": 1442,
+    "hp": 129,
+    "atkIV": 2,
+    "defIV": 4,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.012,
+      4.129,
+      12.882
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 3,
+    "name": "Clefairy",
+    "cp": 712,
+    "hp": 116,
+    "atkIV": 15,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      10.932,
+      13.903
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        11
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Elgyem",
+    "cp": 916,
+    "hp": 105,
+    "atkIV": 10,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.917,
+      13.969,
+      14.964
+    ],
+    "barDrift": 0.083,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Rhyhorn",
+    "cp": 357,
+    "hp": 75,
+    "atkIV": 13,
+    "defIV": 9,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      8.929,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        9
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "name": "Munna",
+    "cp": 246,
+    "hp": 73,
+    "atkIV": 12,
+    "defIV": 11,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      11.894,
+      10.906,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        11
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "name": "Chimecho",
+    "cp": 477,
+    "hp": 72,
+    "atkIV": 5,
+    "defIV": 15,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      4.917,
+      14.894,
+      10.932
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        5
+      ],
+      [
+        15
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Clefable",
+    "cp": 1392,
+    "hp": 137,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.929,
+      14.929,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Squirtle",
+    "cp": 554,
+    "hp": 90,
+    "atkIV": 2,
+    "defIV": 11,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.012,
+      10.906,
+      10.906
+    ],
+    "barDrift": 0.094,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2
+      ],
+      [
+        11
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Metagross",
+    "cp": 1597,
+    "hp": 106,
+    "atkIV": 11,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.983,
+      13.969,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Chimecho",
+    "cp": 1936,
+    "hp": 147,
+    "atkIV": 6,
+    "defIV": 10,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      5.965,
+      9.847,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6
+      ],
+      [
+        10
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Staryu",
+    "cp": 671,
+    "hp": 71,
+    "atkIV": 10,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.835,
+      14.858,
+      14.858
+    ],
+    "barDrift": 0.165,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Umbreon",
+    "cp": 872,
+    "hp": 118,
+    "atkIV": 10,
+    "defIV": 11,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      9.847,
+      10.906,
+      12.882
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        10
+      ],
+      [
+        11
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Clefairy",
+    "cp": 345,
+    "hp": 80,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.929,
+      13.931,
+      14.857
+    ],
+    "barDrift": 0.143,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Hatenna",
+    "cp": 381,
+    "hp": 72,
+    "atkIV": 15,
+    "defIV": 10,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      9.87,
+      12.913
+    ],
+    "barDrift": 0.13,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        10
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Passimian",
+    "cp": 1203,
+    "hp": 121,
+    "atkIV": 3,
+    "defIV": 10,
+    "staIV": 10,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.021,
+      9.801,
+      9.801
+    ],
+    "barDrift": 0.199,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3,
+        4
+      ],
+      [
+        10
+      ],
+      [
+        10
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 5,
+    "name": "Tadbulb",
+    "cp": 496,
+    "hp": 101,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      12.882,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        13
+      ],
+      [
+        14
+      ]
+    ]
+  },
+  {
+    "i": 6,
+    "name": "Roggenrola",
+    "cp": 761,
+    "hp": 102,
+    "atkIV": 6,
+    "defIV": 15,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.007,
+      14.964,
+      10.983
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6
+      ],
+      [
+        15
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "i": 0,
+    "name": "Elgyem",
+    "cp": 690,
+    "hp": 90,
+    "atkIV": 13,
+    "defIV": 12,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.882,
+      11.894,
+      12.882
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        13
+      ],
+      [
+        12
+      ],
+      [
+        13
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Clefairy",
+    "cp": 264,
+    "hp": 74,
+    "atkIV": 3,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      3.035,
+      13.871,
+      13.871
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        3,
+        6
+      ],
+      [
+        14
+      ],
+      [
+        14
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 3,
+    "name": "Staryu",
+    "cp": 898,
+    "hp": 84,
+    "atkIV": 6,
+    "defIV": 14,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      6.007,
+      13.969,
+      14.964
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6
+      ],
+      [
+        14
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 4,
+    "name": "Staryu",
+    "cp": 89,
+    "hp": 84,
+    "atkIV": 7,
+    "defIV": 14,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      7.094,
+      13.871,
+      13.765
+    ],
+    "barDrift": 0.235,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        7
+      ],
+      [
+        14
+      ],
+      [
+        14,
+        13
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Lillup",
+    "cp": 176,
+    "hp": 48,
+    "atkIV": 15,
+    "defIV": 14,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.859,
+      13.871,
+      11.894
+    ],
+    "barDrift": 0.141,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        14
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 7,
+    "name": "Elgyem",
+    "cp": 494,
+    "hp": 74,
+    "atkIV": 6,
+    "defIV": 10,
+    "staIV": 4,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      5.965,
+      9.847,
+      4.024
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        6,
+        8
+      ],
+      [
+        10
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 0,
+    "name": "Espurr",
+    "cp": 695,
+    "hp": 103,
+    "atkIV": 12,
+    "defIV": 12,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      12.064,
+      12.064,
+      15.036
+    ],
+    "barDrift": 0.064,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        12
+      ],
+      [
+        12
+      ],
+      [
+        15
+      ]
+    ]
+  },
+  {
+    "i": 1,
+    "name": "Staryu",
+    "cp": 481,
+    "hp": 58,
+    "atkIV": 15,
+    "defIV": 11,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      14.894,
+      10.932,
+      11.922
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        11
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 2,
+    "name": "Munna",
+    "cp": 1005,
+    "hp": 148,
+    "atkIV": 9,
+    "defIV": 15,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.993,
+      14.964,
+      11.979
+    ],
+    "barDrift": 0.036,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        15
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 3,
+    "name": "Chimecho",
+    "cp": 492,
+    "hp": 72,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      10.906,
+      12.882,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        11
+      ],
+      [
+        13
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  {
+    "i": 5,
+    "name": "Jigglypuff",
+    "cp": 46,
+    "hp": 56,
+    "atkIV": 2,
+    "defIV": 15,
+    "staIV": 13,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      2.017,
+      14.894,
+      12.913
+    ],
+    "barDrift": 0.106,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        2,
+        5
+      ],
+      [
+        15
+      ],
+      [
+        13
+      ]
+    ],
+    "ivConflict": true
+  },
+  {
+    "i": 7,
+    "name": "Electrike",
+    "cp": 400,
+    "hp": 67,
+    "atkIV": 14,
+    "defIV": 13,
+    "staIV": 11,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      13.871,
+      12.882,
+      10.906
+    ],
+    "barDrift": 0.129,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        14
+      ],
+      [
+        13
+      ],
+      [
+        11
+      ]
+    ]
+  },
+  {
+    "name": "Gligar",
+    "cp": 290,
+    "hp": 56,
+    "atkIV": 9,
+    "defIV": 10,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      8.929,
+      9.847,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "high",
+    "barMethod": "warm",
+    "ivCandidateSets": [
+      [
+        9
+      ],
+      [
+        10
+      ],
+      [
+        14
       ]
     ]
   }
