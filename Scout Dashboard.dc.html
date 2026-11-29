@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.392 &middot; built 2026-11-29{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.393 &middot; built 2026-11-29{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6508,6 +6508,7 @@ class Component extends DCLogic {
 
   gridPrompt() {
     return 'Each image is a frame from the Pokemon GO Pokemon list in grid view: tiles with the CP number above a picture and the name below, and a header reading "POKEMON n / max". '
+      + 'A tile is ONE card: its CP is the number at the top of that same card, directly above its own picture, and its name is the text under that same picture. The next row is a different card, so never pair a name with the CP of the row below it. '
       + 'For EACH image, in the order given, report the two numbers of the header (null if the header is not visible) and every tile whose CP and name are both fully visible, in reading order (left to right, top to bottom). '
       + 'Skip a tile cut off at an edge. Copy each name exactly as shown, a nickname included. Do not read stats, tags, stars or anything else. '
       + 'Respond with ONLY a JSON array, no markdown fences, one object per image: [{"image": 1, "count": number|null, "max": number|null, "tiles": [{"name": string, "cp": number}]}].';

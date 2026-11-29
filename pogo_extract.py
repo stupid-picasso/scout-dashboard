@@ -2609,6 +2609,100 @@ def vote_grid_readings(readings):
     return out, changed
 
 
+GRID_STILL_DIFF = 0.7        # mean grey difference (0-255, 32 px thumbnails) between consecutive frames below which the screen has stopped moving
+GRID_MIN_SETTLED_RUNS = 15   # fewer stops than this and the recording is a continuous scroll: every frame is used as before
+
+
+def settled_runs(frames, still=GRID_STILL_DIFF, size=32):
+    """Runs of consecutive frames in which the screen is not moving (each of at least two frames), in recording order."""
+    runs, cur = [], [frames[0]] if frames else []
+    prev = _frame_signature(frames[0], size) if frames else None
+    for f in frames[1:]:
+        sig = _frame_signature(f, size)
+        if sum(abs(a - b) for a, b in zip(sig, prev)) / len(sig) <= still:
+            cur.append(f)
+        else:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = [f]
+        prev = sig
+    if len(cur) >= 2:
+        runs.append(cur)
+    return runs
+
+
+def pick_settled_frames(frames, min_runs=GRID_MIN_SETTLED_RUNS):
+    """For a recording that stops after each swipe: the sharpest frame of every stop (frames of one stop show the same screen, so one read
+    is enough; the votes come from the overlap between screens). An empty list when the recording has fewer than `min_runs` stops."""
+    runs = settled_runs(frames)
+    if len(runs) < min_runs:
+        return []
+    return [max(run, key=lambda f: (_sharpness(f), run.index(f))) for run in runs]
+
+
+def _same_name(a, b):
+    a, b = a.lower(), b.lower()
+    return a == b or (len(a) > 3 and _edit_distance(a, b, 1) <= 1)
+
+
+def assemble_grid(readings, window=60):
+    """One ordered list of tiles from the frames' readings. Neighbouring frames show the same tiles, so each frame is lined up with the end of
+    the list by its NAMES (a misread CP does not stop it), the tiles it repeats are not added again, and every tile keeps all of its readings:
+    its name and CP are the ones read most often. A frame that cannot be lined up starts a new segment (a real gap in the recording).
+    Returns (readings, stats): one reading per segment, {"n": tiles, "head": the last header seen}."""
+    segs, cur, head = [], [], None   # cur: tracks {"names": [], "cps": []}
+    aligned = unaligned = 0
+
+    def start(f):
+        return [{"names": [t["name"]], "cps": [t["cp"]]} for t in f]
+
+    for r in readings:
+        if r is None or not r["n"]:
+            continue
+        f = r["n"]
+        if r.get("head"):
+            head = r["head"]
+        if not cur:
+            cur = start(f)
+            continue
+        best = None
+        for s0 in range(max(0, len(cur) - window), len(cur)):
+            ov = min(len(cur) - s0, len(f))
+            if ov < 3:
+                continue
+            names = sum(1 for i in range(ov) if _same_name(cur[s0 + i]["names"][-1], f[i]["name"]) or any(_same_name(n, f[i]["name"]) for n in cur[s0 + i]["names"]))
+            cps = sum(1 for i in range(ov) if f[i]["cp"] is not None and f[i]["cp"] in cur[s0 + i]["cps"])
+            if names >= max(3, -(-ov * 6 // 10)):
+                score = (names + 0.5 * cps, ov)
+                if best is None or score > best[0]:
+                    best = (score, s0, ov)
+        if best is None:
+            segs.append((cur, head))
+            cur = start(f)
+            unaligned += 1
+            continue
+        _, s0, ov = best
+        for i in range(ov):
+            cur[s0 + i]["names"].append(f[i]["name"])
+            cur[s0 + i]["cps"].append(f[i]["cp"])
+        cur.extend(start(f[ov:]))
+        aligned += 1
+    if cur:
+        segs.append((cur, head))
+
+    def most(vals):
+        vals = [v for v in vals if v is not None and v != ""]
+        if not vals:
+            return None
+        c = {}
+        for v in vals:
+            c[v] = c.get(v, 0) + 1
+        return max(c, key=lambda v: (c[v], len(vals) - vals[::-1].index(v)))   # most readings; a tie goes to the later one
+
+    out = [{"n": [{"name": most(t["names"]) or "", "cp": most(t["cps"])} for t in seg], "head": h} for seg, h in segs]
+    return out, {"tiles": sum(len(o["n"]) for o in out), "segments": len(out), "aligned": aligned, "unaligned": unaligned}
+
+
 def select_grid_frames(frames):
     """The frames of a grid recording to read: near-identical (paused) ones collapse, but if that leaves under a quarter of a long
     recording the thumbnails cannot tell the scroll positions apart, so every frame is kept; then at most GRID_MAX_FRAMES, evenly spaced."""
@@ -2631,6 +2725,7 @@ def thin_frames(frames, limit):
     return [frames[round(i * step)] for i in range(limit)]
 GRID_PROMPT = (
     'Each image is a frame from the Pokemon GO Pokemon list in grid view: tiles with the CP number above a picture and the name below, and a header reading "POKEMON n / max". '
+    'A tile is ONE card: its CP is the number at the top of that same card, directly above its own picture, and its name is the text under that same picture. The next row is a different card, so never pair a name with the CP of the row below it. '
     'For EACH image, in the order given, report the two numbers of the header (null if the header is not visible) and every tile whose CP and name are both fully visible, in reading order (left to right, top to bottom). '
     'Skip a tile cut off at an edge. Copy each name exactly as shown, a nickname included. Do not read stats, tags, stars or anything else. '
     'Respond with ONLY a JSON array, no markdown fences, one object per image: [{"image": 1, "count": number|null, "max": number|null, "tiles": [{"name": string, "cp": number}]}].'
@@ -2831,12 +2926,20 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
         if not frames:
             print("[Main] No frames extracted — nothing to do.")
             sys.exit(1)
-        frames = select_grid_frames(frames)
+        settled = pick_settled_frames(frames)
+        if settled:
+            print(f"[Grid] the recording stops after each swipe: {len(settled)} settled frames of {len(frames)}")
+            frames = settled if len(settled) <= GRID_MAX_FRAMES else thin_frames(settled, GRID_MAX_FRAMES)
+        else:
+            print("[Grid] too few stops for a stop-and-go recording: using the frames of the whole scroll")
+            frames = select_grid_frames(frames)
         readings = run_grid_ocr(frames)
         readings, corrected = vote_grid_readings(readings)
         print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
         readings, second = verify_rare_tiles(frames, readings)   # inside the with: it reads the frame files again
         print(f"[Grid] {second} tile(s) corrected by the second look")
+        readings, st = assemble_grid(readings)
+        print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
     read = sum(1 for r in readings if r is not None)
     if not read:
         print("[Main] ERROR: not one frame could be read (models overloaded or out of quota). Nothing written; re-run later.")
