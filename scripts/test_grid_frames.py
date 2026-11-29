@@ -108,6 +108,18 @@ out, n = px.verify_rare_tiles(files, base, lambda paths: (_ for _ in ()).throw(R
 check('a failed second look keeps the first reading', out == base and n == 0)
 out, n = px.verify_rare_tiles(files, [mk(T('A', 1))] * 5, reader)
 check('no rare tiles: no second look', n == 0 and len(calls) == 1)
+
+# pairing when the two readings of a frame found a different number of tiles
+a3 = [T('Heatmor', 2250), T('Aggron', 1119), T('Axew', 424), T('Gastly', 464)]
+b3 = [T('Aggron', 1119), T('Axew', 424), T('Gastly', 442), T('Liepard', 99)]       # the first tile is not in the stronger reading, a new one at the end
+check('tiles are paired by name, not by position', px._pair_tiles(a3, b3) == [(1, 0), (2, 1), (3, 2)], px._pair_tiles(a3, b3))
+check('a misread letter is still paired', px._pair_tiles([T('Liepardo', 5)], [T('Liepard', 5)]) == [(0, 0)])
+check('a different Pokemon in the same place is not paired', px._pair_tiles([T('Abra', 5)], [T('Zapdos', 5)]) == [])
+rd = [mk(*a3)] * 3
+rd[1] = mk(*a3)
+many = [mk(T('Gastly', 442))] * 6 + [mk(*a3)]       # Gastly 464 is rare (one frame)
+out, ch, sk = px.apply_verified_readings(many, [6], [mk(*b3)])
+check('a frame with a different tile count still gets the stronger reading of its rare tile', ch == 1 and out[6]['n'][3] == T('Gastly', 442) and out[6]['n'][0] == T('Heatmor', 2250), (ch, out[6]['n']))
 if fail:
     sys.exit(1)
 print('ok: grid frame selection checks passed')
