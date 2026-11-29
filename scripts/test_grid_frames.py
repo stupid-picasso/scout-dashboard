@@ -85,6 +85,29 @@ out, n = px.vote_grid_readings([fr(T('Pikachu', 427)), fr(T('Pikachu', 427)), fr
 check('a different Pokemon at the same CP is not a one-letter misread', n == 0, n)
 check('no frames at all', px.vote_grid_readings([None, None]) == ([None, None], 0))
 check('the frame limit is 700', px.GRID_MAX_FRAMES == 700)
+
+# the second look: rare tiles are re-read by the stronger tier and replaced by position
+mk = lambda *ts: {'n': list(ts), 'head': None}
+base = [mk(T('Gastly', 442), T('Axew', 424)) for _ in range(5)]
+base[2] = mk(T('Gastly', 464), T('Axew', 424))     # a rare tile (the CP read wrongly twice over, so no near variant outvotes it)
+base[3] = mk(T('Gastly', 442), T('Axew', 424), T('Extra', 1))   # a frame with a different number of tiles
+rare = px.rare_grid_keys(base)
+check('rare keys are the ones seen in at most 2 frames', rare == {('gastly', 464), ('extra', 1)}, rare)
+check('frames with rare tiles are picked, most first and capped', px.frames_to_verify(base) == [2, 3] and px.frames_to_verify(base, 1) == [2], px.frames_to_verify(base))
+calls = []
+def reader(paths):
+    calls.append(list(paths))
+    return [mk(T('Gastly', 442), T('Axew', 424)), mk(T('Gastly', 442), T('Axew', 424))]    # the stronger tier read both frames well
+files = ['f%d' % i for i in range(5)]
+out, n = px.verify_rare_tiles(files, base, reader)
+check('the frame with the rare tile gets the stronger reading', out[2]['n'][0] == T('Gastly', 442), out[2]['n'])
+check('a frame whose tile count differs is left as it was', out[3]['n'] == base[3]['n'])
+check('only the frames with rare tiles are sent', calls == [['f2', 'f3']], calls)
+check('the input is not modified by the second look', base[2]['n'][0] == T('Gastly', 464))
+out, n = px.verify_rare_tiles(files, base, lambda paths: (_ for _ in ()).throw(RuntimeError('quota')))
+check('a failed second look keeps the first reading', out == base and n == 0)
+out, n = px.verify_rare_tiles(files, [mk(T('A', 1))] * 5, reader)
+check('no rare tiles: no second look', n == 0 and len(calls) == 1)
 if fail:
     sys.exit(1)
 print('ok: grid frame selection checks passed')
