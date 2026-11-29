@@ -12,7 +12,7 @@ How it works. The dashboard's own <style> block is byte-identical in the source 
 resources, kept from the existing file) + the source's <style> block + the source's body with the dialect rules applied.
 pokemon-mechanics.js is re-embedded into the bundle, and index.html is derived by build_index.js.
 """
-import base64, gzip, json, os, re, subprocess, sys, html as _html
+import base64, datetime, gzip, json, os, re, subprocess, sys, html as _html
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DC_HTML = os.path.join(REPO, 'Scout Dashboard.dc.html')
@@ -171,6 +171,15 @@ def sync_embedded_mechanics(fix=True):
     return problems
 
 
+BUILD_DATE_RE = re.compile(r'(Professor v\d+\.\d+ (?:\u00b7|&middot;|\\u00b7) built )(\d{4}-\d{2}-\d{2})')
+
+
+def stamp_build_date(text, date):
+    """The build date shown in Home > About ("Professor v53.392 \u00b7 built 2026-11-29"). It lives in the source (not computed at build
+    or check time), so --check stays the same on any day; only --bump moves it. Returns (new text, number of places changed)."""
+    return BUILD_DATE_RE.subn(lambda m: m.group(1) + date, text)
+
+
 def bump_all_versions():
     dc = read(DC_HTML)
     m = re.search(r'v(\d+)\.(\d+)', dc)
@@ -183,8 +192,10 @@ def bump_all_versions():
     for path in [DC_HTML, STANDALONE_HTML] + BUNDLE_FILES:
         t = read(path)
         n = t.count(old_tag)
-        write(path, t.replace(old_tag, new_tag))
-        print(f"  {os.path.basename(path)}: {old_tag} -> {new_tag} ({n} occurrence(s))")
+        t = t.replace(old_tag, new_tag)
+        t, d = stamp_build_date(t, datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
+        write(path, t)
+        print(f"  {os.path.basename(path)}: {old_tag} -> {new_tag} ({n} occurrence(s)), build date in {d} place(s)")
 
     if os.path.exists(SW_JS):
         sw = read(SW_JS)

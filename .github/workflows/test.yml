@@ -62,6 +62,7 @@ jobs:
           python3 scripts/test_extract_pipeline.py
           python3 scripts/test_extract_grid.py
           python3 scripts/test_grid_frames.py
+          python3 scripts/test_build_stamp.py
           python3 scripts/test_postprocess.py
           python3 scripts/test_evolution_branches.py
           python3 scripts/test_powerup_runs.py
