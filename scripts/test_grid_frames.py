@@ -68,6 +68,23 @@ check('a short list is not second-guessed', len(px.select_grid_frames(scroll[:20
 px.dedupe_similar_frames = orig
 check('a normal scroll keeps its frames', len(px.select_grid_frames(scroll)) >= 100)
 check('a recording over the limit is thinned', len(px.select_grid_frames(scroll * 4)) <= px.GRID_MAX_FRAMES)
+
+# vote_grid_readings: one-off misreads are outvoted by the frames that saw the tile properly
+T = lambda n, c: {'name': n, 'cp': c}
+fr = lambda *ts: {'n': list(ts), 'head': {'count': 10, 'max': 20}}
+reads = [fr(T('Heatmor', 2250), T('Aggron', 1119)), fr(T('Heatmor', 2250), T('Aggron', 1119)), fr(T('Heatmcr', 2250), T('Aggron', 1119)),
+         fr(T('Heatmor', 2250), T('Aggron', 1118)), None, fr(T('Heatmor', 2250), T('Aggron', 1119))]
+out, n = px.vote_grid_readings(reads)
+check('a misread letter and a misread digit are corrected', n == 2 and out[2]['n'][0] == T('Heatmor', 2250) and out[3]['n'][1] == T('Aggron', 1119) and out[4] is None, (n, out[2]['n'], out[3]['n']))
+check('the input is not modified', reads[2]['n'][0]['name'] == 'Heatmcr')
+out, n = px.vote_grid_readings([fr(T('Axew', 424)), fr(T('Axew', 851))])
+check('two different Pokemon seen once each stay as they are', n == 0 and out[0]['n'][0] == T('Axew', 424), n)
+out, n = px.vote_grid_readings([fr(T('Axew', 424)), fr(T('Axew', 424)), fr(T('Axew', 425)), fr(T('Axew', 425))])
+check('two variants seen equally often are both kept', n == 0, n)
+out, n = px.vote_grid_readings([fr(T('Pikachu', 427)), fr(T('Pikachu', 427)), fr(T('Raichu', 427))])
+check('a different Pokemon at the same CP is not a one-letter misread', n == 0, n)
+check('no frames at all', px.vote_grid_readings([None, None]) == ([None, None], 0))
+check('the frame limit is 700', px.GRID_MAX_FRAMES == 700)
 if fail:
     sys.exit(1)
 print('ok: grid frame selection checks passed')
