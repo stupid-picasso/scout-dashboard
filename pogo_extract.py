@@ -2755,9 +2755,25 @@ def frames_to_verify(readings, limit=GRID_VERIFY_MAX_FRAMES):
     return sorted(i for _, i in sorted(scored)[:limit])
 
 
+def _pair_tiles(old, new):
+    """Index pairs (i, j) of the tiles two readings of one frame agree are the same tile, in reading order: tiles whose names are equal
+    (a sequence match on the names, so an extra or missing tile in one reading does not shift the others), and, inside a stretch where
+    both readings have the same number of tiles but the names differ, tiles whose names are within two edits (a misread letter)."""
+    import difflib
+    na, nb = [t["name"].lower() for t in old], [t["name"].lower() for t in new]
+    pairs = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, na, nb, autojunk=False).get_opcodes():
+        if tag == "equal":
+            pairs.extend(zip(range(i1, i2), range(j1, j2)))
+        elif tag == "replace" and i2 - i1 == j2 - j1:
+            pairs.extend((i, j) for i, j in zip(range(i1, i2), range(j1, j2)) if _edit_distance(na[i], nb[j], 2) <= 2)
+    return pairs
+
+
 def apply_verified_readings(readings, indexes, verified):
-    """Takes the stronger tier's tile for each rare tile of a re-read frame. The tiles are matched by position (both readings are in reading
-    order), so a frame is only changed when both tier readings found the same number of tiles. Returns (readings, tiles changed, frames skipped)."""
+    """Takes the stronger tier's tile for each rare tile of a re-read frame. The two readings of a frame are paired tile by tile (_pair_tiles),
+    so a frame is still used when the tiers found a different number of tiles. Returns (readings, tiles changed, frames skipped); a frame is
+    skipped when the stronger tier did not read it."""
     rare = rare_grid_keys(readings)
     out, changed, skipped = list(readings), 0, 0
     for i, v in zip(indexes, verified):
@@ -2765,16 +2781,12 @@ def apply_verified_readings(readings, indexes, verified):
         if v is None or r is None:
             skipped += 1
             continue
-        if len(v["n"]) != len(r["n"]):
-            skipped += 1
-            continue
-        n = []
-        for old, new in zip(r["n"], v["n"]):
+        n = list(r["n"])
+        for a, b in _pair_tiles(r["n"], v["n"]):
+            old, new = r["n"][a], v["n"][b]
             if _tile_key(old) in rare and _tile_key(new) != _tile_key(old) and (new["name"] or new["cp"] is not None):
-                n.append(new)
+                n[a] = new
                 changed += 1
-            else:
-                n.append(old)
         out[i] = {"n": n, "head": r["head"]}
     return out, changed, skipped
 
@@ -2792,7 +2804,7 @@ def verify_rare_tiles(frames, readings, reader=None):
         print(f"[Grid] verify pass failed ({ex}); keeping the first reading")
         return readings, 0
     out, changed, skipped = apply_verified_readings(readings, idx, verified)
-    print(f"[Grid] verify pass: {changed} tile(s) changed, {skipped} frame(s) skipped (different tile count or unread)")
+    print(f"[Grid] verify pass: {changed} tile(s) changed, {skipped} frame(s) not read by the stronger models")
     out, voted = vote_grid_readings(out)
     return out, changed + voted
 
