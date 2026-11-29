@@ -2681,7 +2681,7 @@ def grid_readings_from_reply(arr, size):
     return out
 
 
-def run_grid_ocr(frame_paths, per=GRID_PER_CALL):
+def run_grid_ocr(frame_paths, per=GRID_PER_CALL, tier="bulk"):
     """Reads every frame with the key pool and returns one reading (or None) per frame, in order. Requests of `per` frames go out side by
     side through the same pool, tiers and retries as the other modes; a request no bulk lane could answer goes to the stronger tier."""
     keys = get_gemini_keys()
@@ -2700,9 +2700,15 @@ def run_grid_ocr(frame_paths, per=GRID_PER_CALL):
             raise GeminiError("unparseable output", status=-1)
         return arr
 
-    results, _ = gemini_pool.run_batches(pool, range(len(chunks)), make_call, "bulk", workers,
-                                         max_attempts=len(pool.lanes) * 6, log=print, deadline=time.time() + BULK_BUDGET_S)
-    missing = [i for i in range(len(chunks)) if results.get(i) is None]
+    if tier == "verify":   # the stronger models only (the second look at the tiles the bulk tier read once or twice)
+        workers = max(1, len(pool.alive("verify")))
+        results, _ = gemini_pool.run_batches(pool, range(len(chunks)), make_call, "verify", workers,
+                                             max_attempts=len(pool.lanes) * 3, max_wait=60, log=print, deadline=time.time() + VERIFY_BUDGET_S)
+        missing = []
+    else:
+        results, _ = gemini_pool.run_batches(pool, range(len(chunks)), make_call, "bulk", workers,
+                                             max_attempts=len(pool.lanes) * 6, log=print, deadline=time.time() + BULK_BUDGET_S)
+        missing = [i for i in range(len(chunks)) if results.get(i) is None]
     if missing and pool.alive("verify"):
         print(f"[Grid] {len(missing)} request(s) unread by the bulk tier; trying the verify tier")
         rres, _ = gemini_pool.run_batches(pool, missing, make_call, "verify", len(pool.alive("verify")),
@@ -2716,6 +2722,79 @@ def run_grid_ocr(frame_paths, per=GRID_PER_CALL):
     for row in pool.summary():
         print("   " + row)
     return out
+
+
+GRID_VERIFY_MAX_FRAMES = 160   # the frames re-read by the stronger tier, at most (the ones with the most rare tiles first)
+GRID_VERIFY_PER_CALL = 2
+
+
+def _tile_key(t):
+    return (t["name"].lower(), t["cp"])
+
+
+def rare_grid_keys(readings, most=2):
+    """The name + CP pairs seen in at most `most` frames: real tiles are on screen for several frames, so these are mostly misreads
+    (or tiles a fast scroll showed once)."""
+    seen = {}
+    for r in readings:
+        if r is not None:
+            for k in {_tile_key(t) for t in r["n"]}:
+                seen[k] = seen.get(k, 0) + 1
+    return {k for k, c in seen.items() if c <= most}
+
+
+def frames_to_verify(readings, limit=GRID_VERIFY_MAX_FRAMES):
+    """Indexes of the frames holding rare tiles, most rare tiles first, at most `limit`, in frame order."""
+    rare = rare_grid_keys(readings)
+    scored = []
+    for i, r in enumerate(readings):
+        if r is not None:
+            n = sum(1 for t in r["n"] if _tile_key(t) in rare)
+            if n:
+                scored.append((-n, i))
+    return sorted(i for _, i in sorted(scored)[:limit])
+
+
+def apply_verified_readings(readings, indexes, verified):
+    """Takes the stronger tier's tile for each rare tile of a re-read frame. The tiles are matched by position (both readings are in reading
+    order), so a frame is only changed when both tier readings found the same number of tiles. Returns (readings, tiles changed, frames skipped)."""
+    rare = rare_grid_keys(readings)
+    out, changed, skipped = list(readings), 0, 0
+    for i, v in zip(indexes, verified):
+        r = readings[i]
+        if v is None or r is None:
+            skipped += 1
+            continue
+        if len(v["n"]) != len(r["n"]):
+            skipped += 1
+            continue
+        n = []
+        for old, new in zip(r["n"], v["n"]):
+            if _tile_key(old) in rare and _tile_key(new) != _tile_key(old) and (new["name"] or new["cp"] is not None):
+                n.append(new)
+                changed += 1
+            else:
+                n.append(old)
+        out[i] = {"n": n, "head": r["head"]}
+    return out, changed, skipped
+
+
+def verify_rare_tiles(frames, readings, reader=None):
+    """A second look by the stronger models at the frames with the most rare tiles; then the votes are counted again."""
+    reader = reader or (lambda paths: run_grid_ocr(paths, per=GRID_VERIFY_PER_CALL, tier="verify"))
+    idx = frames_to_verify(readings)
+    if not idx:
+        return readings, 0
+    print(f"[Grid] {len(rare_grid_keys(readings))} rare tile reading(s); the stronger models re-read {len(idx)} frame(s)")
+    try:
+        verified = reader([frames[i] for i in idx])
+    except Exception as ex:
+        print(f"[Grid] verify pass failed ({ex}); keeping the first reading")
+        return readings, 0
+    out, changed, skipped = apply_verified_readings(readings, idx, verified)
+    print(f"[Grid] verify pass: {changed} tile(s) changed, {skipped} frame(s) skipped (different tile count or unread)")
+    out, voted = vote_grid_readings(out)
+    return out, changed + voted
 
 
 def write_grid_import(path, readings, source, now=None):
@@ -2742,8 +2821,10 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
             sys.exit(1)
         frames = select_grid_frames(frames)
         readings = run_grid_ocr(frames)
-    readings, corrected = vote_grid_readings(readings)
-    print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
+        readings, corrected = vote_grid_readings(readings)
+        print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
+        readings, second = verify_rare_tiles(frames, readings)   # inside the with: it reads the frame files again
+        print(f"[Grid] {second} tile(s) corrected by the second look")
     read = sum(1 for r in readings if r is not None)
     if not read:
         print("[Main] ERROR: not one frame could be read (models overloaded or out of quota). Nothing written; re-run later.")
