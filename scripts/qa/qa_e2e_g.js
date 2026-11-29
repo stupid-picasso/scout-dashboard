@@ -161,4 +161,15 @@ module.exports = async function suiteG() {
     } finally { await s.close(); }
   });
 
+  await T('ABOUT-01', 'Boot', 'Home > About shows the version and the build date', async () => {
+    const s = await session({ feed: false, width: 390, height: 900 });
+    try {
+      await s.set({ addedPokemon: [mk('ab1', 'Azumarill', 184, [2, 15, 15], 1420, {})], roster: [], ivOverrides: {}, completedIds: [], tab: 'home' });
+      await s.go('HOME');
+      await s.page.waitForTimeout(500);
+      const t = await s.text();
+      expect(/Professor v\d+\.\d+ · built \d{4}-\d{2}-\d{2}/.test(t), 'About line: ' + (t.match(/Professor v[^\n]*/) || ['(none)'])[0]);
+    } finally { await s.close(); }
+  });
+
 };
