@@ -2535,7 +2535,78 @@ GRID_PER_CALL = 4  # frames per request, as in the app
 # thins to at most GRID_MAX_FRAMES evenly so the number of requests stays bounded.
 GRID_DEDUPE_THRESHOLD = 0.6
 GRID_DEDUPE_SIZE = 48
-GRID_MAX_FRAMES = 400
+GRID_MAX_FRAMES = 700
+
+
+def _edit_distance(a, b, limit=2):
+    """Levenshtein distance, giving up (returning limit + 1) once it is certain to exceed `limit`."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        if min(cur) > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
+def vote_grid_readings(readings):
+    """Outvote one-off misreads. A tile stays on screen for several frames, so a real name + CP shows up in more than one; a misread
+    (one wrong letter in the name, one wrong digit in the CP) shows up once. A tile seen in exactly one frame is changed to a near
+    variant (the same CP and a name one edit away, or the same name and a CP one edit away) that was seen in at least two frames and
+    at least twice as often. Returns (readings, number of tiles corrected); the input is not modified."""
+    seen = {}
+    for r in readings:
+        if r is None:
+            continue
+        for k in {(t["name"].lower(), t["cp"]) for t in r["n"]}:
+            seen[k] = seen.get(k, 0) + 1
+    fix = {}
+    strong = [(k, c) for k, c in seen.items() if c >= 2]
+    for k, c in seen.items():
+        if c != 1:
+            continue
+        name, cp = k
+        best = None
+        for (n2, cp2), c2 in strong:
+            if c2 < 2 * c:
+                continue
+            if cp2 == cp and n2 != name and name and _edit_distance(name, n2, 1) <= 1:
+                pass
+            elif n2 == name and cp is not None and cp2 is not None and cp != cp2 and _edit_distance(str(cp), str(cp2), 1) <= 1:
+                pass
+            else:
+                continue
+            if best is None or c2 > best[1]:
+                best = ((n2, cp2), c2)
+        if best:
+            fix[k] = best[0]
+    if not fix:
+        return readings, 0
+    names = {}   # the original capitalisation of each winning name
+    for r in readings:
+        if r is not None:
+            for t in r["n"]:
+                names.setdefault(t["name"].lower(), t["name"])
+    out, changed = [], 0
+    for r in readings:
+        if r is None:
+            out.append(None)
+            continue
+        n = []
+        for t in r["n"]:
+            k = (t["name"].lower(), t["cp"])
+            if k in fix:
+                n2, cp2 = fix[k]
+                n.append({"name": names.get(n2, n2), "cp": cp2})
+                changed += 1
+            else:
+                n.append(t)
+        out.append({"n": n, "head": r["head"]})
+    return out, changed
 
 
 def select_grid_frames(frames):
@@ -2671,6 +2742,8 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
             sys.exit(1)
         frames = select_grid_frames(frames)
         readings = run_grid_ocr(frames)
+    readings, corrected = vote_grid_readings(readings)
+    print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
     read = sum(1 for r in readings if r is not None)
     if not read:
         print("[Main] ERROR: not one frame could be read (models overloaded or out of quota). Nothing written; re-run later.")
