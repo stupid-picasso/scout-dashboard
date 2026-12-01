@@ -52,7 +52,7 @@ mech = open(os.path.join(os.path.dirname(HERE), "pokemon-mechanics.js"), encodin
 real = json.loads(re.search(r"// GENERATED BLOCK: EVOLUTION_NEEDS .*\nconst EVOLUTION_NEEDS = (\{.*\});\n// END GENERATED BLOCK: EVOLUTION_NEEDS", mech).group(1))
 check("pokemon-mechanics.js carries a generated EVOLUTION_NEEDS block", len(real) >= 30, len(real))
 check("the old hand-written entries are all still there", all(k in real for k in ("magneton", "nosepass", "charjabug", "yamask|galarian", "farfetch'd|galarian", "dipplin")))
-check("the new classes are in the real block", all(k in real for k in ("feebas", "primeape", "bisharp", "sliggoo", "crabrawler", "tyrunt", "amaura", "ursaring", "pawmo")))
+check("the new classes are in the real block", all(k in real for k in ("feebas", "primeape", "bisharp", "sliggoo|hisuian", "crabrawler", "tyrunt", "amaura", "ursaring", "pawmo")) and "sliggoo" not in real)
 check("EVOLUTION_NEEDS is on gm_lib.BLOCK_ORDER", "EVOLUTION_NEEDS" in gm_lib.BLOCK_ORDER)
 check("the generated block stays small", len(json.dumps(real, separators=(",", ":"))) < 6000)
 print("%d failed" % len(fails))
