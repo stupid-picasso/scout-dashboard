@@ -69,6 +69,8 @@ jobs:
           retry python scripts/import_size_data.py
           retry python scripts/import_species_class.py
           retry python scripts/import_evolution_branches.py
+          retry python scripts/import_evolution_needs.py
+          retry python scripts/import_evolution_costs.py
           retry python scripts/import_max_data.py
 
       - name: Rebuild the app bundles from the source
