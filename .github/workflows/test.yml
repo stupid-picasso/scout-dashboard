@@ -32,6 +32,7 @@ jobs:
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
           node scripts/test_flag_import.js
+          node scripts/test_keep_round3.js
           node scripts/test_keep_audit2.js
           node scripts/test_robustness.js
           node scripts/test_evolve_needs.js
