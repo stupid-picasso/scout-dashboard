@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.397 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.398 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8511,11 +8511,14 @@ class Component extends DCLogic {
   // A Pokemon with ANY reason here is never suggested for transfer, by any list, verdict or AI answer.
   // An empty array means nothing marks it as valuable. Deliberately generous: a missed transfer costs
   // a little storage, a wrong one costs a Pokemon that may be needed later.
+  // One group per species and form: '' and 'Normal' are the same form.
+  keepKey(p) { const f = String(p.form || ''); return p.dex + '_' + (f.toLowerCase() === 'normal' ? '' : f); }
+
   keepContext(roster) {
     const deps = this.memoDeps();
     if (this._keepCtx && this._keepCtx.roster === roster && this.sameDeps(this._keepCtx.deps, deps)) return this._keepCtx;
     const groups = {};
-    roster.forEach(p => { const k = p.dex + '_' + (p.form || ''); (groups[k] = groups[k] || []).push(p); });
+    roster.forEach(p => { const k = this.keepKey(p); (groups[k] = groups[k] || []).push(p); });
     Object.values(groups).forEach(g => g.sort((a, b) => (Number.isFinite(b.ivAvg) ? b.ivAvg : 0) - (Number.isFinite(a.ivAvg) ? a.ivAvg : 0) || (b.cp || 0) - (a.cp || 0)));
     const idxSeen = new Set(), dupIdx = new Set();
     roster.forEach(p => { const k = String(p.idx); if (idxSeen.has(k)) dupIdx.add(k); idxSeen.add(k); });
@@ -8602,6 +8605,10 @@ class Component extends DCLogic {
       maxGoodTierRank: 2,
       // IV averages the keep check reasons on.
       keepIv: 90, goodIv: 80, nearHundoIv: 93, hundoIv: 97,
+      // A purified copy under this IV average is only kept when it is the best purified copy of its kind. PvP tier data older than tierStaleDays is flagged.
+      purifiedIv: 60, tierStaleDays: 21,
+      // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy cloaks, Deerling seasons, sea forms, flower colours): the sole copy of a form stays.
+      formCollectors: Object.freeze([201, 327, 412, 422, 423, 585, 666, 669, 670, 671]),
       // A copy this far under its league cap (as a share of it) is told to power up.
       capSlack: 0.92,
       // "Has a raid role": within this share of the best attacker you own, for at least one of its types.
@@ -8906,7 +8913,7 @@ class Component extends DCLogic {
   // XXL/XXS, legendary/mythical (best two), nondo, anything unmeasured or inconsistent. SOFT reasons (good IV, best
   // league copy, Master tier, raid role, Mega-capable, good IV with moves) hold until the roster is over its keep
   // target; then the floating keep line (`floatCut`) lets the weakest of them go first.
-  isSoftKeep(reason) { return /^(Worth building: |In the .+ group$|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
+  isSoftKeep(reason) { return /^(Worth building: |In the .+ group$|Purified with low IVs|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
 
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
@@ -8948,13 +8955,13 @@ class Component extends DCLogic {
   // copy stays so the species is not wiped out. Every other copy loses its generic reasons. Returns { n, kept, jobs }
   // for a spare copy, else null.
   extraCopyOf(p, c) {
-    const key = p.dex + '_' + (p.form || '');
+    const key = this.keepKey(p);
     c.extraCopies = c.extraCopies || new Map();
     if (!c.extraCopies.has(key)) {
       const res = new Map();
       c.extraCopies.set(key, res);
       const g = c.groups[key] || [];
-      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg));
+      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && q.ivAvg < this.keepRules().hundoIv);   // a hundo-class copy is a hard keep and never a spare
       if (pool.length >= 3) {
         const cupMap = this.cupKeepMap(c);
         const rating = q => { const r = this.raidProfile(q); const v = r && (r.now || r.ceil); if (v && Number.isFinite(v.rating)) return v.rating; const sc = this.attackerCeilingOf(q); return Number.isFinite(sc) ? sc : -1; };
@@ -8998,6 +9005,16 @@ class Component extends DCLogic {
     return c.extraCopies.get(key).get(p.idx) || null;
   }
 
+  // A note, never a block: the tier tables behind the league and Master keeps are older than keepRules().tierStaleDays.
+  tierStaleNote(c) {
+    if (!c.tierNote) {
+      const m = this.mechanics, asof = m && (m.PVP_TIER_ASOF || (m.TIER_TRENDS && m.TIER_TRENDS.updated)), t = Date.parse(asof + 'T00:00:00Z');
+      const days = Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : 0;
+      c.tierNote = days > this.keepRules().tierStaleDays ? ['PvP tier data is ' + days + ' days old (as of ' + asof + '), so tier-based keeps may be out of date'] : [];
+    }
+    return c.tierNote;
+  }
+
   keepFull(p, c) {
     const m = this.mechanics;
     const R = this.keepRules();
@@ -9011,15 +9028,22 @@ class Component extends DCLogic {
     if (p.favorite) out.push(!this.state.selfProtect && (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0 ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
     const isShadowP = this.isShadow(p);
-    if (this.isPurified(p)) out.push('Purified');
-    if (this.sizeProtected(p, c)) out.push(this.sizeTagOf(p) + ' size (showcases)');
-    const g = c.groups[p.dex + '_' + (p.form || '')] || [p];
-    const pos = Math.max(1, g.findIndex(q => q.idx === p.idx) + 1);
-    const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
-    if (cls && pos <= 2) out.push(({ L: 'Legendary', M: 'Mythical', U: 'Ultra Beast' })[cls] + ', one of your best two');
-    if (this.needsAppraisal(p) || !Number.isFinite(p.ivAvg)) out.push('IVs not measured yet');
     const iv = Number.isFinite(p.ivAvg) ? p.ivAvg : null;
-    if (iv != null && iv >= R.keepIv) out.push('IV ' + iv.toFixed(0) + '%');
+    const g = c.groups[this.keepKey(p)] || [p];
+    // Purified is a hard lock, except a low-IV copy that is not the best purified one of its kind.
+    if (this.isPurified(p)) out.push(iv != null && iv < R.purifiedIv && (g.find(q => this.isPurified(q)) || p).idx !== p.idx ? 'Purified with low IVs' : 'Purified');
+    if (this.sizeProtected(p, c)) out.push(this.sizeTagOf(p) + ' size (showcases)');
+    if (p.costume) out.push('Costume');
+    if (p.background) out.push('Event background');
+    // Legendary / Mythical: one of the best two copies that are not already locked (lucky, shiny). Every Ultra Beast stays.
+    const pos = Math.max(1, g.filter(q => q.idx === p.idx || !(q.lucky || q.shiny)).findIndex(q => q.idx === p.idx) + 1);
+    const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
+    if (cls === 'U') out.push('Ultra Beast');
+    else if (cls && pos <= 2) out.push(({ L: 'Legendary', M: 'Mythical' })[cls] + ', one of your best two');
+    if (R.formCollectors.indexOf(p.dex) >= 0 && g.length === 1) out.push('Only copy of this form (form collector)');
+    if (this.needsAppraisal(p) || !Number.isFinite(p.ivAvg)) out.push('IVs not measured yet');
+    if (iv != null && iv >= R.hundoIv) out.push('Near-hundo IV ' + iv.toFixed(0) + '%');
+    else if (iv != null && iv >= R.keepIv) out.push('IV ' + iv.toFixed(0) + '%');
     // A shadow is not kept just for being one: 1/3/5 shadows go. A shadow with good IVs stays, and so does the best
     // of its kind per league (below).
     if (isShadowP && iv != null && iv >= R.goodIv) out.push('Shadow with good IVs');
@@ -9059,8 +9083,9 @@ class Component extends DCLogic {
     const generic = /^(IV \d|Raid attacker role|Good IV with known moves|Mega-capable with good IVs|Master League tier|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy)/;
     const outKept = extra ? out.filter(x => !generic.test(x)) : out;
     const soft = outKept.filter(x => this.isSoftKeep(x));
-    let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), extra };
-    if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, released: true, extra };
+    const notes = this.tierStaleNote(c);
+    let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), extra, notes };
+    if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, released: true, extra, notes };
     c.cacheFull.set(p, res);
     return res;
   }
@@ -9100,7 +9125,7 @@ class Component extends DCLogic {
     const groups = ctx.groups, typeBest = ctx.typeBest;
     const CLASS = { L: 'Legendary', M: 'Mythical', U: 'Ultra Beast' };
     const rows = roster.map(p => {
-      const g = groups[p.dex + '_' + (p.form || '')];
+      const g = groups[this.keepKey(p)];
       const copies = g.length, pos = g.indexOf(p) + 1;
       const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
       const rank = this.bestRank(p);
@@ -9135,7 +9160,7 @@ class Component extends DCLogic {
       const megaWorth = iv >= R.goodIv && this.megaTagFor(p) ? 1500 : 0;
       const overCapIv = rank < 1 && iv >= R.goodIv ? iv * 15 : 0;
       const score = nearHundo + megaWorth + overCapIv + (p.lucky ? 100000 : 0) + (p.favorite ? 100000 : 0) + (p.shiny ? 100000 : 0) + (sizeKeep ? 100000 : 0)
-        + (this.isPurified(p) ? 10000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
+        + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv && iv < R.hundoIv ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
         + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).length * 1500 + (iv >= R.keepIv ? 1500 : 0)
         + (onlyCopy ? 300 : 0) + (cls ? 4000 + (pos <= 2 ? 3000 : 0) : 0)
         + masterBonus + raidBonus + (movesetComplete ? 300 : 0) + rank * 30 + iv * 10 + (p.cp || 0) * 0.01 - (this.keeperOverrideOf(p) === 'release' ? 1e7 : 0);
@@ -15372,7 +15397,7 @@ class Component extends DCLogic {
     if (hit) return hit;
     let chain = this.evoChainNamesRaw(p);
     // A chosen branch leaves out its siblings: a Pokemon that will become Sylveon is not ranked as a Vaporeon.
-    if (pick) { const sib = Object.keys(this.evoBranchTable()[String(p.name).toLowerCase()]); chain = chain.filter(n => n === pick || sib.indexOf(n) < 0); }
+    if (pick) { const sib = Object.keys(this.evoBranchTable()[this.evoBranchKey(p)]); chain = chain.filter(n => n === pick || sib.indexOf(n) < 0); }
     this._evoChainCache.set(ck, chain);
     return chain;
   }
@@ -17248,9 +17273,9 @@ class Component extends DCLogic {
   // itself asks before any of them can be transferred.
   keeperCandidates() {
     const roster = this.effectiveRosterForMatch(), ctx = this.keepContext(roster), m = this.mechanics;
-    const real = /^(IV \d|Best |Rising: |Upcoming cup: |Master League tier|Shadow with good IVs|Raid attacker role)/;
+    const real = /^(IV \d|Near-hundo IV|Best |Rising: |Upcoming cup: |Master League tier|Shadow with good IVs|Raid attacker role)/;
     // XXL/XXS are not in the protect string any more (that would favourite all of them): only each species' best one is, here.
-    const covered = p => p.shiny || p.lucky || this.isPurified(p) || (m && m.speciesClassFor && m.speciesClassFor(p.dex)) || this.starsOf(p) === 4;
+    const covered = p => p.shiny || p.lucky || this.isPurified(p) || p.costume || p.background || (m && m.speciesClassFor && ['L', 'M'].indexOf(m.speciesClassFor(p.dex)) >= 0) || this.starsOf(p) === 4;
     return roster.filter(p => !p.favorite && !covered(p) && (this.sizeProtected(p, ctx) || (!this.needsAppraisal(p) && this.keepReasons(p, ctx).some(x => real.test(x)))));
   }
 
@@ -17722,7 +17747,7 @@ class Component extends DCLogic {
   // are covered by the keeper strings. Coverage = how many of these the game does not yet show as favourited.
   protectCoverage() {
     const m = this.mechanics;
-    const covered = p => p.shiny || p.lucky || this.isPurified(p) || (m && m.speciesClassFor && m.speciesClassFor(p.dex)) || this.starsOf(p) === 4;
+    const covered = p => p.shiny || p.lucky || this.isPurified(p) || p.costume || p.background || (m && m.speciesClassFor && m.speciesClassFor(p.dex)) || this.starsOf(p) === 4;
     const rows = this.effectiveRosterForMatch().filter(covered);
     const missing = rows.filter(p => !p.favorite);
     return { total: rows.length, missing: missing.length, sample: missing.slice(0, 5).map(p => p.name + ' ' + p.cp + ' CP') };
@@ -17766,7 +17791,7 @@ class Component extends DCLogic {
     const fresh = this.transferFreshness();
     const r = fresh.gated ? { batches: [], manual: [], total: 0 } : this.buildTransferBatches();
     const copied = this.state.copiedKey;
-    const protectText = 'shiny,lucky,purified,legendary,mythical,4*';
+    const protectText = 'shiny,lucky,purified,legendary,mythical,ultrabeast,costume,background,4*';
     const cov = this.protectCoverage();
     const kb = this.buildKeeperBatches();
     // One-time check that the game's NOT operator works on this account: `xxl,xxs & !xxl` must show exactly the XXS Pokemon.
@@ -17787,8 +17812,8 @@ class Component extends DCLogic {
       onBulkHoldClear: () => this.releaseHolds(),
       bulkFreshLine: fresh.newest != null ? 'Last import: ' + (fresh.newest === 0 ? 'today' : fresh.newest + ' day' + (fresh.newest === 1 ? '' : 's') + ' ago') + (fresh.oldestCand != null ? '. Oldest scan on this list: ' + fresh.oldestCand + ' days.' : '.') : '',
       bulkCoverageText: cov.total ? (cov.missing
-        ? cov.missing + ' of your ' + cov.total + ' shiny, lucky, purified, legendary, mythical and 4-star Pokemon are not favourited in the game yet (' + cov.sample.join(', ') + (cov.missing > 5 ? ', \u2026' : '') + '). Run the protect string below, then import again.'
-        : 'All ' + cov.total + ' of your shiny, lucky, purified, legendary, mythical and 4-star Pokemon are favourited in the game, so it will ask before transferring them.') : '',
+        ? cov.missing + ' of your ' + cov.total + ' shiny, lucky, purified, legendary, mythical, ultra beast, costume, background and 4-star Pokemon are not favourited in the game yet (' + cov.sample.join(', ') + (cov.missing > 5 ? ', \u2026' : '') + '). Run the protect string below, then import again.'
+        : 'All ' + cov.total + ' of your shiny, lucky, purified, legendary, mythical, ultra beast, costume, background and 4-star Pokemon are favourited in the game, so it will ask before transferring them.') : '',
       negationOk: !!this.state.negationOk,
       negationNotOk: !this.state.negationOk,
       negationTestText: testText,
@@ -18340,10 +18365,45 @@ class Component extends DCLogic {
     const base = real ? { to: real.to, candy: real.candy, item: real.itemLabel, itemKey: real.itemKey }
       : rec ? { to: rec.to, candy: rec.candy, item: rec.item || null, itemKey: null, ...(rec.assumed ? { assumed: true } : {}) } : null;
     // The game data holds ONE target per species (Eevee -> Vaporeon). When the trainer chose a branch, or the IVs decide it
-    // (Tyrogue), that branch's own target and item replace it; the candy cost is the species' own.
-    const pick = base ? this.evoPickOf(p) : null;
-    if (pick) { const t = this.evoBranchTable()[name][pick] || {}; return { ...base, to: pick, candy: t.candy != null ? t.candy : base.candy, item: t.item || null, itemKey: t.itemKey || null }; }
-    return base;
+    // (Tyrogue), that branch's own target and item replace it; the candy cost is the species' own. A branch still open
+    // follows evoDefaultOf. `req` is a lure or task the game asks for, which no candy or item count can cover.
+    const to = base ? this.evoPickOf(p, true) : null;
+    if (to) { const t = this.evoBranchTable()[this.evoBranchKey(p)][to] || {}; return { ...base, to, candy: t.candy != null ? t.candy : base.candy, item: t.item || null, itemKey: t.itemKey || null, ...(t.req ? { req: t.req } : {}) }; }
+    const needs = (m && m.EVOLUTION_NEEDS) || {}, need = base && (needs[name + '|' + String(p.form || '').toLowerCase()] || needs[name]);
+    return need ? { ...base, req: need } : base;
+  }
+
+  // Branches the game master's branch table (EVOLUTION_BRANCHES) does not carry, merged under it: Galarian Slowpoke and Kubfu,
+  // each branch by its own special task.
+  evoBranchSource() {
+    const m = this.mechanics;
+    if (this._brSrc && this._brSrcFor === m) return this._brSrc;
+    this._brSrcFor = m;
+    return (this._brSrc = {
+      'slowpoke|galarian': [{ to: 'Slowbro', candy: 50, task: true }, { to: 'Slowking', candy: 50, task: true }],
+      kubfu: [{ to: 'Urshifu-single-strike', candy: 200, task: true }, { to: 'Urshifu-rapid-strike', candy: 200, task: true }],
+      ...((m && m.EVOLUTION_BRANCHES) || {})
+    });
+  }
+
+  // The branch table key of a Pokemon: the species, or species|form for a Galarian or Hisuian form that branches. Null for any other
+  // form (only Burmy's cloaks branch by form).
+  evoBranchKey(p) {
+    const name = String(p && p.name || '').toLowerCase(), f = String(p && p.form || '').toLowerCase();
+    if (/^(galarian|hisuian)$/.test(f)) return this.evoBranchSource()[name + '|' + f] ? name + '|' + f : null;
+    return !f || f === 'normal' || name === 'burmy' ? name : null;
+  }
+
+  // The branch an unpicked species is judged as: the best-ranked one the trainer can take now (no lure or task, no item the bag is out
+  // of, not a gendered branch this copy may not be); when none is open, the best-ranked anyway. Null when the game decides.
+  evoDefaultOf(p) {
+    const info = this.evoBranchOptions(p);
+    if (!info || info.forced || info.random) return null;
+    const stock = this.state.evolutionItems || {}, g = String(p.gender || '').toLowerCase().charAt(0);
+    const val = o => (o.value == null ? -1 : o.value);
+    const ranked = info.opts.map((o, i) => ({ o, i })).sort((a, b) => val(b.o) - val(a.o) || a.i - b.i).map(x => x.o);
+    const open = o => !o.req && !(o.itemKey && stock[o.itemKey] != null && stock[o.itemKey] < 1) && (!o.gender || o.gender.charAt(0) === g);
+    return (ranked.find(open) || ranked[0]).name;
   }
 
   // Species whose next step branches into DIFFERENT species, from the game master (EVOLUTION_BRANCHES, regenerated by
@@ -18353,7 +18413,7 @@ class Component extends DCLogic {
   evoBranchTable() {
     const m = this.mechanics;
     if (this._branchTbl && this._branchTblFor === m) return this._branchTbl;
-    const src = (m && m.EVOLUTION_BRANCHES) || {};
+    const src = this.evoBranchSource();
     const out = {};
     Object.keys(src).forEach(sp => {
       const t = {};
@@ -18364,7 +18424,8 @@ class Component extends DCLogic {
         if (r.time) bits.push(r.time === 'day' ? 'evolve in daytime' : 'evolve at night');
         if (r.lure) bits.push('evolve near a ' + (r.lure === 'mossy' ? 'Mossy' : 'Glacial') + ' Lure');
         if (r.task && !r.buddyKm) bits.push(sp === 'eevee' ? 'special task: buddy hearts' : 'needs a special task');
-        t[r.to] = { candy: r.candy, item: r.itemLabel || '', itemKey: r.itemKey || null, note: bits.join(', ') };
+        const req = r.lure ? 'needs a ' + (r.lure === 'mossy' ? 'Mossy' : 'Glacial') + ' Lure' : r.buddyKm ? 'needs a buddy task (' + r.buddyKm + ' km)' : r.task ? 'needs a special task' : null;
+        t[r.to] = { candy: r.candy, item: r.itemLabel || '', itemKey: r.itemKey || null, note: bits.join(', '), req, gender: r.gender || null };
       });
       out[sp] = t;
     });
@@ -18377,7 +18438,7 @@ class Component extends DCLogic {
   // How a branching species decides: 'ivs' (Tyrogue), 'gender' (every branch is gendered: Burmy), 'random' (no branch
   // has any requirement, so the game picks: Wurmple, Clamperl) or 'choose' (the trainer decides).
   evoBranchMode(key) {
-    const rows = ((this.mechanics && this.mechanics.EVOLUTION_BRANCHES) || {})[key];
+    const rows = this.evoBranchSource()[key];
     if (!rows) return null;
     if (key === 'tyrogue') return 'ivs';
     if (rows.every(r => r.gender)) return 'gender';
@@ -18386,29 +18447,29 @@ class Component extends DCLogic {
   }
 
   // The branch this Pokemon will take, or null when it is still open. A saved choice wins; Tyrogue is decided by its
-  // measured IVs.
-  evoPickOf(p) {
-    const key = String(p && p.name || '').toLowerCase();
-    const tbl = this.evoBranchTable()[key];
-    if (!tbl || (p.form && String(p.form).toLowerCase() !== 'normal' && key !== 'burmy')) return null;
+  // measured IVs. With `open`, a branch still open is answered by evoDefaultOf instead of null.
+  evoPickOf(p, open) {
+    const key = this.evoBranchKey(p);
+    const tbl = key && this.evoBranchTable()[key];
+    if (!tbl) return null;
     const names = Object.keys(tbl);
     if (p.evoPick) { const hit = names.find(n => n.toLowerCase() === String(p.evoPick).toLowerCase()); if (hit) return hit; }
     const mode = this.evoBranchMode(key);
     if (mode === 'ivs' && !this.needsAppraisal(p) && Number.isFinite(p.atkIV) && Number.isFinite(p.defIV)) return p.atkIV > p.defIV ? 'Hitmonlee' : p.defIV > p.atkIV ? 'Hitmonchan' : 'Hitmontop';
     if (mode === 'gender' && p.gender) {
       const want = /^m/i.test(String(p.gender)) ? 'male' : /^f/i.test(String(p.gender)) ? 'female' : null;
-      const row = want ? this.mechanics.EVOLUTION_BRANCHES[key].find(r => r.gender === want) : null;
+      const row = want ? this.evoBranchSource()[key].find(r => r.gender === want) : null;
       if (row) return row.to;
     }
-    return null;
+    return open ? this.evoDefaultOf(p) : null;
   }
 
   // The options to show for a branching species, each with the league ranks and tier IT would have for these IVs.
   evoBranchOptions(p) {
     const m = this.mechanics;
-    const key = String(p && p.name || '').toLowerCase();
-    const tbl = this.evoBranchTable()[key];
-    if (!m || !tbl || (p.form && String(p.form).toLowerCase() !== 'normal' && key !== 'burmy')) return null;
+    const key = this.evoBranchKey(p);
+    const tbl = key && this.evoBranchTable()[key];
+    if (!m || !tbl) return null;
     const mode = this.evoBranchMode(key), pick = this.evoPickOf(p);
     const forced = mode === 'ivs' || (mode === 'gender' && !!pick), random = mode === 'random';
     const ivs = this.needsAppraisal(p) ? null : this.ivsOf(p);
@@ -18428,7 +18489,7 @@ class Component extends DCLogic {
         });
       }
       const d = tbl[name];
-      return { name, note: d.note || '', item: d.item || '', itemKey: d.itemKey || null, value, text: parts.join(' \u00b7 '), selected: pick === name, choosable: !forced && !random };
+      return { name, note: d.note || '', item: d.item || '', itemKey: d.itemKey || null, req: d.req, gender: d.gender, value, text: parts.join(' \u00b7 '), selected: pick === name, choosable: !forced && !random };
     });
     const best = opts.filter(o => o.value != null).sort((a, b) => b.value - a.value)[0];
     opts.forEach(o => { o.best = !!best && o === best; });
@@ -18495,7 +18556,8 @@ class Component extends DCLogic {
     const itemReady = rec.itemKey ? (itemHave != null ? itemHave >= 1 : null) : true;
     const candyReady = need != null && have != null ? have >= need : null;
     let ready;
-    if (candyReady === false || itemReady === false) ready = false;
+    // A lure or task the game asks for cannot be read off candy or the bag: it is never "ready" from here.
+    if (candyReady === false || itemReady === false || rec.req) ready = false;
     else if (candyReady == null || itemReady == null) ready = null;
     else ready = true;
     // Chain-aware on top of the immediate-step "ready": does the current
@@ -18511,6 +18573,7 @@ class Component extends DCLogic {
       to: rec.to,
       item: rec.item || null,
       itemKey: rec.itemKey || null,
+      req: rec.req || null,
       itemHave,
       itemReady,
       need,
@@ -18550,7 +18613,8 @@ class Component extends DCLogic {
     let overCap = null, capNote = null;
     const m = this.mechanics;
     if (goodLeagues.length && m && m.cpFor && m.leagueOf) {
-      const ivs = this.ivsOf(p), lv = Number.isFinite(p.lvlMin) && p.lvlMin === p.lvlMax ? p.lvlMin : null;
+      // A level range is judged at its top end, the worst case for going over the cap.
+      const ivs = this.ivsOf(p), lv = Number.isFinite(p.lvlMin) && Number.isFinite(p.lvlMax) ? p.lvlMax : null;
       const lost = [], kept = [];
       goodLeagues.forEach(({ lk, rank }) => {
         const form = this.pvpFormName(p, lk), dex = m.resolveDexByName ? m.resolveDexByName(form) : null;
@@ -19940,7 +20004,10 @@ class Component extends DCLogic {
     const R = this.keepRules();
     const withRank = roster.map(p => ({ p, rank: this.bestRank(p) }));
     const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p)).sort((a, b) => b.rank - a.rank).slice(0, 5).map(x => x.p);
-    const evolveSoon = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p))
+    // Only what the evolve queue itself lists: its candy, item, keep and event-hold rules decide, not a second copy of them here.
+    const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
+    const queued = soonPool.length ? new Set(this.evolveQueue().map(r => r.p.idx)) : null;
+    const evolveSoon = soonPool.filter(p => queued.has(p.idx))
       .sort((a, b) => (b.ivAvg || 0) - (a.ivAvg || 0)).slice(0, 5);
     const keepCtx = this.keepContext(roster);
     const transferSafe = this.transferSafePool(roster, keepCtx, keepCtx.typeBest, notDone).slice(0, 10);
