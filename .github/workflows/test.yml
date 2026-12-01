@@ -31,6 +31,7 @@ jobs:
           node scripts/test_ranking.js
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
+          node scripts/test_tier_data_integrity.js
           node scripts/test_pvp_fixes.js
           node scripts/test_squad_why_forms.js
           node scripts/test_grid_ghosts.js
@@ -65,6 +66,7 @@ jobs:
           python3 scripts/test_gemini_pool.py
           python3 scripts/test_extract_pipeline.py
           python3 scripts/test_extract_grid.py
+          python3 scripts/test_stamp_tier_data.py
           python3 scripts/test_pvp_fixes.py
           python3 scripts/test_grid_frames.py
           python3 scripts/test_grid_assemble.py
