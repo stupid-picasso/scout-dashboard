@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.405 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.406 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4653,6 +4653,7 @@
   <div role="main" class="su57">
     <div style="font:600 22px var(--font-display);letter-spacing:-.012em">Keeper review</div>
     <details class="su22"><summary style="list-style:none;cursor:pointer">For species where the app keeps more than 3 copies. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Keep locks a copy: it is never offered for transfer. Release puts it first in the transfer strings, right away, whatever your Keep best target says. A shiny, lucky, favourite or other hard lock still wins over Release. Tap a choice again to undo it.</div></details>
+    <sc-if value="{{ krNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500)">{{ krNote }}</div></sc-if>
     <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em">{{ krCount }}</div>
     <sc-if value="{{ krEmpty }}" hint-placeholder-val="{{ false }}"><div class="su7">{{ krEmpty }}</div></sc-if>
     <sc-for list="{{ krGroups }}" as="g" hint-placeholder-count="3">
@@ -5316,6 +5317,7 @@
         <div style="font:700 17px var(--font-display);text-align:center">Transfer strings</div>
         <div class="su90">{{ bulkTotal }} Pokemon the app would let go. None has a hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Paste one string into the game&rsquo;s search box, check the count, select all and transfer. Then tap &ldquo;I transferred this batch&rdquo; here.</div>
         <div style="font:12px/1.4 var(--font-body);text-align:center;color:var(--ink-500);margin-top:6px">{{ bulkFreshLine }}</div>
+        <sc-if value="{{ bulkNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" style="font:12px/1.4 var(--font-body);text-align:center;color:var(--ink-500);margin-top:6px">{{ bulkNote }}</div></sc-if>
         <sc-if value="{{ bulkHoldLine }}" hint-placeholder-val="{{ false }}">
           <div style="font:13px/1.45 var(--font-body);text-align:left;color:var(--ink-900);background:var(--surface-muted);border-radius:10px;padding:12px 12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>{{ bulkHoldLine }}</span><button type="button" onClick="{{ onBulkHoldClear }}" class="om-press" style="flex-shrink:0;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 12px var(--font-body)">BRING BACK</button></div>
         </sc-if>
@@ -8552,7 +8554,7 @@ class Component extends DCLogic {
   // An empty array means nothing marks it as valuable. Deliberately generous: a missed transfer costs
   // a little storage, a wrong one costs a Pokemon that may be needed later.
   // One group per species and form: '' and 'Normal' are the same form.
-  keepKey(p) { const f = String(p.form || ''); return p.dex + '_' + (f.toLowerCase() === 'normal' ? '' : f); }
+  keepKey(p) { const f = String(p.form || ''), d = p.dex == null || p.dex !== p.dex ? String(p.name || '').toLowerCase() : p.dex; return d + '_' + (f.toLowerCase() === 'normal' ? '' : f); }
 
   keepContext(roster) {
     const deps = this.memoDeps();
@@ -8649,8 +8651,8 @@ class Component extends DCLogic {
       keepIv: 90, goodIv: 80, nearHundoIv: 93, hundoIv: 97,
       // A purified copy under this IV average is only kept when it is the best purified copy of its kind. PvP tier data older than tierStaleDays is flagged.
       purifiedIv: 60, tierStaleDays: 21,
-      // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy cloaks, Deerling seasons, sea forms, flower colours): the sole copy of a form stays.
-      formCollectors: Object.freeze([201, 327, 412, 422, 423, 585, 666, 669, 670, 671]),
+      // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy and Wormadam cloaks, Deerling and Sawsbuck seasons, Scatterbug, Spewpa, Furfrou and Oricorio forms, sea forms, flower colours): the sole copy of a form stays.
+      formCollectors: Object.freeze([201, 327, 412, 413, 422, 423, 585, 586, 664, 665, 666, 669, 670, 671, 676, 741]),
       // A copy this far under its league cap (as a share of it) is told to power up.
       capSlack: 0.92,
       // "Has a raid role": within this share of the best attacker you own, for at least one of its types.
@@ -8959,7 +8961,7 @@ class Component extends DCLogic {
   // XXL/XXS, legendary/mythical (best two), nondo, anything unmeasured or inconsistent. SOFT reasons (good IV, best
   // league copy, Master tier, raid role, Mega-capable, good IV with moves) hold until the roster is over its keep
   // target; then the floating keep line (`floatCut`) lets the weakest of them go first.
-  isSoftKeep(reason) { return /^(Worth building: |In the .+ group$|Purified with low IVs|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
+  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|In the .+ group$|Purified with low IVs|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
 
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
@@ -9007,7 +9009,7 @@ class Component extends DCLogic {
       const res = new Map();
       c.extraCopies.set(key, res);
       const g = c.groups[key] || [];
-      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && q.ivAvg < 100);   // a 15/15/15 is never a spare
+      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && !((v => v.every(Number.isFinite) ? v.every(x => x === 15) : q.ivAvg >= 99.9)([q.atkIV, q.defIV, q.staIV])));   // a 15/15/15 is never a spare
       if (pool.length >= 3) {
         const cupMap = this.cupKeepMap(c);
         const rating = q => { const r = this.raidProfile(q); const v = r && (r.now || r.ceil); if (v && Number.isFinite(v.rating)) return v.rating; const sc = this.attackerCeilingOf(q); return Number.isFinite(sc) ? sc : -1; };
@@ -9054,7 +9056,10 @@ class Component extends DCLogic {
   // A note, never a block: the tier tables behind the league and Master keeps are older than keepRules().tierStaleDays.
   tierStaleNote(c) {
     if (!c.tierNote) {
-      const m = this.mechanics, asof = m && (m.PVP_TIER_ASOF || (m.TIER_TRENDS && m.TIER_TRENDS.updated)), t = Date.parse(asof + 'T00:00:00Z');
+      const m = this.mechanics, ts = m && m.tierDataStatus ? m.tierDataStatus() : null;
+      // The game-master status wins unless a PVP_TIER_ASOF override (a different date than the module's own) is supplied.
+      if (ts && ts.asOf === m.PVP_TIER_ASOF) { c.tierNote = ts.stale ? [ts.missing ? 'PvP tier data has no date, so tier-based keeps may be out of date' : 'PvP tier data is ' + Math.max(ts.ageAsOf, ts.ageChecked) + ' days old (as of ' + ts.asOf + ', last checked ' + ts.checkedOn + '), so tier-based keeps may be out of date'] : []; return c.tierNote; }
+      const asof = m && (m.PVP_TIER_ASOF || (m.TIER_TRENDS && m.TIER_TRENDS.updated)), t = Date.parse(asof + 'T00:00:00Z');
       const days = Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : 0;
       // The weekly job also stamps the day it last ran (TIER_CHECKED_ON), so "nothing changed" and "the job stopped" can be told apart.
       c.tierNote = days > this.keepRules().tierStaleDays ? ['PvP tier data is ' + days + ' days old (as of ' + asof + (m && m.TIER_CHECKED_ON ? ', last checked ' + m.TIER_CHECKED_ON : '') + '), so tier-based keeps may be out of date'] : [];
@@ -9080,8 +9085,11 @@ class Component extends DCLogic {
     // Purified is a hard lock, except a low-IV copy that is not the best purified one of its kind.
     if (this.isPurified(p)) out.push(iv != null && iv < R.purifiedIv && (g.find(q => this.isPurified(q)) || p).idx !== p.idx ? 'Purified with low IVs' : 'Purified');
     if (this.sizeProtected(p, c)) out.push(this.sizeTagOf(p) + ' size (showcases)');
-    if (p.costume) out.push('Costume');
-    if (p.background) out.push('Event background');
+    // Costume and event-background copies: the first copy of each kind (species, form, costume / background) is a hard lock; later
+    // copies are soft (the Keep best target can release them) unless their IV is good, so ten 1/1/1 Pikachu cannot block the target.
+    [['costume', 'Costume'], ['background', 'Event background']].forEach(([k, label]) => { if (!p[k]) return;
+      const first = g.find(q => !!q.costume === !!p.costume && !!q.background === !!p.background);
+      out.push(first === p || first == null || (iv != null && iv >= R.goodIv) ? label : label + ', extra copy'); });
     // Legendary / Mythical: one of the best two copies that are not already locked (lucky, shiny). Every Ultra Beast stays.
     const pos = Math.max(1, g.filter(q => q.idx === p.idx || !(q.lucky || q.shiny)).findIndex(q => q.idx === p.idx) + 1);
     const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
@@ -9110,8 +9118,8 @@ class Component extends DCLogic {
     const tagKeep = this.tagKeepReason(p, c);
     if (tagKeep) out.push(tagKeep);
     // Anything that does not add up is kept and flagged, never offered for transfer.
-    const ivsOk = [p.atkIV, p.defIV, p.staIV].every(v => v == null || (Number.isInteger(v) && v >= 0 && v <= 15));
     const sum = [p.atkIV, p.defIV, p.staIV];
+    const ivsOk = sum.every(v => v == null || (Number.isInteger(v) && v >= 0 && v <= 15));
     const avgOk = !sum.every(Number.isFinite) || !Number.isFinite(p.ivAvg) || Math.abs(p.ivAvg - (sum[0] + sum[1] + sum[2]) / 45 * 100) < 1.5;
     // A height that no Pokemon of the species can have is a misread, and a misread must not be what lets one go.
     const sz = this.sizeOf(p);
@@ -17559,6 +17567,7 @@ class Component extends DCLogic {
     const shown = list.slice(0, this.state.krVisible || 12);
     const btn = (on, color) => ({ bg: on ? color : 'var(--surface-muted)', fg: on ? '#fff' : 'var(--ink-900)' });
     return {
+      krNote: this.tierStaleNote(ctx).join('. '),
       krCount: list.length + ' species with more than 3 kept copies' + (list.length > shown.length ? ', showing ' + shown.length : ''),
       krEmpty: list.length === 0 ? 'No species has more than 3 copies the app keeps.' : '',
       krMore: list.length > shown.length, onKrMore: () => this.setState({ krVisible: (this.state.krVisible || 12) + 12 }),
@@ -17878,6 +17887,7 @@ class Component extends DCLogic {
     const softRows = this.transferCandidates().filter(c => c.soft && c.soft.length).sort((a, b) => (b.p.ivAvg || 0) - (a.p.ivAvg || 0));
     return {
       bulkGate: fresh.gated,
+      bulkNote: this.tierStaleNote(this.keepContext(roster0)).join('. '),
       ...(() => { const w = this.storageWarning(); const bad = w.level === 'full' || w.level === 'blocked'; return { bulkStorageText: w.text, bulkStorageColor: bad ? '#8f1d1d' : 'var(--ink-700)', bulkStorageBg: bad ? '#fde8e8' : 'var(--surface-muted)' }; })(),
       bulkGateText: fresh.gated ? 'Your roster was last imported ' + fresh.newest + ' day' + (fresh.newest === 1 ? '' : 's') + ' ago. Anything you caught, favourited, traded or evolved since is not in the app. Import again first, or confirm that nothing has changed.' : '',
       onBulkFresh: () => this.ackTransferFresh(),
