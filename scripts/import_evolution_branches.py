@@ -6,7 +6,7 @@ branch's own candy cost and requirement, from the game master.
 
 The app's REAL_EVOLUTION_TABLE keeps ONE target per species (Eevee -> Vaporeon). This writes the EVOLUTION_BRANCHES
 GENERATED BLOCK in pokemon-mechanics.js so the app can offer the real list to choose from:
-    EVOLUTION_BRANCHES["eevee"] = [{to, candy, itemKey, itemLabel, gender, time, buddyKm, lure, task}, ...]
+    EVOLUTION_BRANCHES["eevee"] = [{to, candy, itemKey, itemLabel, gender, time, buddyKm, lure, task, itemCost, candyP}, ...]
 A species whose branches only differ by FORM of the same species (Dunsparce, Rockruff, Toxel, Meowstic, ...) is not a
 branch and is left out.
 
@@ -48,6 +48,10 @@ def branches_of(gm):
                 "buddyKm": b.get("kmBuddyDistanceRequirement") if b.get("mustBeBuddy") else None,
                 "lure": "mossy" if "MOSSY" in lure else "glacial" if "GLACIAL" in lure else None,
                 "task": bool(b.get("questDisplay")),
+                # how many of the item it takes (Applin: 20 of each Maple item); 1 is the norm and is left out
+                "itemCost": b["evolutionItemRequirementCost"] if (b.get("evolutionItemRequirementCost") or 1) != 1 else None,
+                # the Purified discount, only where it differs from the normal cost
+                "candyP": b["candyCostPurified"] if b.get("candyCostPurified") not in (None, b["candyCost"]) else None,
             })
         if len(rows) >= 2:
             out.setdefault(pretty_name(ps["pokemonId"]).lower(), rows)

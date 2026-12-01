@@ -33,6 +33,7 @@ jobs:
           node scripts/test_grid_reconcile.js
           node scripts/test_flag_import.js
           node scripts/test_keep_round3.js
+          node scripts/test_evolve_round3.js
           node scripts/test_keep_audit2.js
           node scripts/test_robustness.js
           node scripts/test_evolve_needs.js
@@ -72,6 +73,7 @@ jobs:
           python3 scripts/test_gemini_pool.py
           python3 scripts/test_extract_pipeline.py
           python3 scripts/test_extract_grid.py
+          python3 scripts/test_evolution_round3.py
           python3 scripts/test_evolution_needs.py
           python3 scripts/test_pvp_round2.py
           python3 scripts/test_stamp_tier_data.py

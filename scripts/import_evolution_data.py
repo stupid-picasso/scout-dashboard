@@ -164,6 +164,9 @@ def extract_evolutions(gamemaster):
             "itemKey": item_key,
             "itemLabel": item_label,
         }
+        # the Purified discount, kept only where it differs (to_js_literal does not write it; import_evolution_costs.py does)
+        if b.get("candyCostPurified") not in (None, b["candyCost"]):
+            found[row_key]["candyPurified"] = b["candyCostPurified"]
     return found
 
 
