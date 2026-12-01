@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.411 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.413 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7862,7 +7862,9 @@ class Component extends DCLogic {
     // "Good" = reaches the grade the trainer picked (by spread percentile, see gradeLimits) in a league where the species is S/A/B.
     ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk) }); });
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
-    if (Number.isFinite(lc) && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little') });
+    // A Little Cup copy is only "good" on a species PvPoke ranks A or better there (a Pidgey, Rattata or Caterpie at its best spread has no Little tier).
+    const m = this.mechanics, lt = m && m.pvpTierFor ? m.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
+    if (Number.isFinite(lc) && lt && m.TIER_RANK[lt.tier] <= this.keepRules().readyTierRank && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little') });
     return out;
   }
 
@@ -7999,7 +8001,8 @@ class Component extends DCLogic {
       const t = base ? m.pvpTierFor(name, this.isShadow(p), 'master', p.form) : null;
       if (!t || !(m.TIER_RANK[t.tier] <= this.keepRules().maxGoodTierRank)) return;
       const r = m.rankPctForLeague(base, [p.atkIV, p.defIV, p.staIV], 'master', this.isShadow(p));
-      if (Number.isFinite(r) && r >= this.keepRules().pvpReady.rank && (!top || t.score > top.score)) top = { tier: t.tier, score: t.score, name };
+      // Same Master spread gate as the tags (Attack IV 14+, best 10% of spreads): a 94.7% Metagross 11/11/11 is not a Master copy.
+      if (Number.isFinite(r) && r >= this.keepRules().pvpReady.rank && (!m.masterSpreadOk || m.masterSpreadOk(base, this.ivsOf(p), this.isShadow(p))) && (!top || t.score > top.score)) top = { tier: t.tier, score: t.score, name };
     });
     return top;
   }
@@ -9055,9 +9058,9 @@ class Component extends DCLogic {
     return (has(pool.fastLegacy) || has(pool.chargeLegacy)) && !has(pool.fast) && !has(pool.charge);
   }
 
-  // "PvP ready": 90%+ IV rank on a species PvPoke rates S, A or B in that
-  // league, or 90%+ in Little Cup (no tier data exists there). IV rank alone
-  // is not enough: a perfect-IV Pikachu is 100% and still weak.
+  // "PvP ready": 90%+ IV rank on a species PvPoke rates S or A in that league (readyTierRank) with an Excellent spread (percent and
+  // top-% of spreads), or a Good Little Cup spread on a species with a Little tier. IV rank alone is not enough: a perfect-IV
+  // Pikachu is 100% and still weak.
   isPvpWorthy(p) {
     // Estimated IVs can look elite and be wrong, so only measured ones count.
     if (this.needsAppraisal(p)) return false;
@@ -9438,7 +9441,7 @@ class Component extends DCLogic {
       mk('evo', 'Evolution unknown', 'Missing from the evolve queue even when candy is ready.',
         'Run the evolution lookup on the Today tab.',
         p => !this.evoRecordFor(p)),
-      mk('pvpmoves', 'PvP-ready but missing recommended moves', 'These rank ' + pvpRank + '%+ for an S/A/B species, but do not know the moves its PvP rating assumes (the detail sheet marks the ones that need an Elite TM, which is a one-off cost worth weighing).',
+      mk('pvpmoves', 'PvP-ready but missing recommended moves', 'These rank ' + pvpRank + '%+ with an Excellent spread for an S/A species, but do not know the moves its PvP rating assumes (the detail sheet marks the ones that need an Elite TM, which is a one-off cost worth weighing).',
         'Open it, check PvP moves, then use a TM (or an Elite TM where marked).',
         p => !this.needsAppraisal(p) && ['great', 'ultra'].some(k => { const a = this.pvpAssess(p, k); return !!(a && a.rank >= this.keepRules().pvpReady.rank && a.tierRank <= this.keepRules().maxGoodTierRank && a.confirmed && a.movesOk === false); })),
       mk('cpfit', 'CP and IVs do not agree', 'The CP, HP and IVs on file cannot all be true at any level of this species, so one of them was misread. Ranks, power-up costs and keep/transfer advice rest on them.',
@@ -16646,7 +16649,7 @@ class Component extends DCLogic {
       const t = base ? m.pvpTierFor(name, shadow, 'master', p.form) : null;
       if (!t) return;
       const rank = this.atCap(p, () => m.rankPctForLeague(base, ivs, 'master', shadow)), tr = m.TIER_RANK[t.tier];
-      if (Number.isFinite(rank) && (!best || tr < best.tr || (tr === best.tr && rank > best.rank))) best = { name, tier: t.tier, tr, rank };
+      if (Number.isFinite(rank) && (!best || tr < best.tr || (tr === best.tr && rank > best.rank))) best = { name, tier: t.tier, tr, rank, spreadOk: !!(m.masterSpreadOk && this.atCap(p, () => m.masterSpreadOk(base, ivs, shadow))) };
     });
     return best;
   }
@@ -16660,9 +16663,10 @@ class Component extends DCLogic {
       roster.forEach(p => {
         if (this.needsAppraisal(p) || (d.cup && !this.cupAllows(d.cup, p))) return;
         if (d.lk === 'master') {
-          // Master tags use the evolved form (a Beldum is judged as Metagross) and the same Excellent grade as the other leagues.
+          // Master tags use the evolved form (a Beldum is judged as Metagross), the same Excellent grade as the other leagues, and the
+          // Master spread gate (Attack IV 14+ and the best 10% of spreads, see MASTER_SPREAD_GATE in pokemon-mechanics.js).
           const mf = this.masterFormFor(p);
-          if (mf && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true });
+          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
@@ -17233,12 +17237,13 @@ class Component extends DCLogic {
     const notFullyEvolved = !!this.evolvesToName(p);
     const isShadow = p.shadowPurified === '1' || p.shadowPurified === 1;
     const pvp = this.pvpBest(p);
-    const tierOk = !!(pvp && pvp.tierRank <= this.keepRules().maxGoodTierRank);
+    // The strict PvP-worthy rule: tier S or A (readyTierRank) and an Excellent spread, not a flat IV rank.
+    const tierOk = !!(pvp && pvp.tierRank <= this.keepRules().readyTierRank && this.gradeMeets(p, pvp.league, pvp.tier, 'excellent', true));
     const needs = pvp && pvp.movesOk === false ? ' Needs ' + pvp.missing.map(n => n.replace(/\b\w/g, c => c.toUpperCase())).join(' + ') + ' for its best PvP set.' : '';
     if (p.lucky && tierOk && pvp.rank >= 90) return 'Lucky, elite IVs and a ' + pvp.tier + '-tier ' + this.mechanics.leagueOf(pvp.league).name + ' species \u2014 power up now, cheap dust cost.' + needs;
     if (tierOk && pvp.rank >= 95) return pvp.tier + '-tier ' + this.mechanics.leagueOf(pvp.league).name + ' species with near-perfect IVs. Power up.' + needs;
     if (tierOk && pvp.rank >= 85) return 'Strong ' + pvp.tier + '-tier league contender. Worth the investment.' + needs;
-    if (pvp && pvp.tierRank > this.keepRules().maxGoodTierRank && pvp.rank >= 85) return 'Great IVs, but PvPoke rates this species ' + (pvp.tier ? pvp.tier + ' tier' : 'unranked') + ' in the leagues \u2014 not worth the dust for PvP.';
+    if (pvp && pvp.tierRank > this.keepRules().readyTierRank && pvp.rank >= 85) return 'Great IVs, but PvPoke rates this species ' + (pvp.tier ? pvp.tier + ' tier' : 'unranked') + ' in the leagues \u2014 not worth the dust for PvP.';
     if (!pvp && bestRank >= 85) return 'Strong IVs for Little Cup. Worth keeping for that league only.';
     if (isShadow && bestRank >= 70) return 'Shadow attacker with real PvP value — consider purifying only if you need it for PvP; keep shadow for raids otherwise.';
     if (notFullyEvolved && (p.ivAvg || 0) >= 60) return 'Decent IV and not fully evolved yet — worth evolving to see final stats.';
@@ -18654,10 +18659,12 @@ class Component extends DCLogic {
   cupAllows(cup, p) {
     if (!cup) return true;
     // Only the evolution target of the cup's OWN league counts (a Dratini is fine in a Great cup that bans Dragonite).
-    const own = cup.lk === 'ultra' ? 'ultra' : 'great';   // cup.lk is set where a cup is built from the feed (seasonOptions, the GBL card)
+    // cup.lk is set where a cup is built from the feed (seasonOptions, the GBL card). A Little rank is for the copy itself (pvpFormName),
+    // so a Little cup has no evolution target to test; Master has no stored rank and judges the evolved form, which p.ultra names.
+    const own = cup.lk === 'little' ? null : (cup.lk === 'ultra' || cup.lk === 'master') ? 'ultra' : 'great';
     const types = String(this.typeOf(p) || '').split('/').map(x => x.trim()).filter(Boolean);
     if (!this.cupAllowsSpecies(cup, p.name, p.form, types)) return false;
-    for (const lg of [p[own]]) {
+    for (const lg of [own ? p[own] : null]) {
       const to = lg && lg.evolvesTo;
       if (!to || String(to).toLowerCase() === String(p.name).toLowerCase()) continue;
       const info = this.mechanics && this.mechanics.speciesInfo ? this.mechanics.speciesInfo(to, p.form) : null;
@@ -20248,14 +20255,14 @@ class Component extends DCLogic {
       });
     });
     const suggestedTeamDisplay = (suggestedTeam.length && !pvpTeam) ? suggestedTeam : null;
-    // Power up or evolve: good copies (tier S/A/B, IV rank 90%+) whose CP is under the band. For each, the level that
+    // Power up or evolve: good copies (tier S/A, IV rank 90%+ and an Excellent spread) whose CP is under the band. For each, the level that
     // fills the cap for the form the rank is for, the CP that gives, and what it costs from the level it is at now.
     const upList = [];
     if (band && underPool.length) {
       const mm = this.mechanics;
       underPool.forEach(p => {
         const a = assessFor(p);
-        if (!a || a.tierRank > this.keepRules().maxGoodTierRank || a.rank < this.keepRules().pvpReady.rank || !mm || !mm.maxLevelUnderCap || !mm.cpFor) return;
+        if (!a || a.tierRank > this.keepRules().readyTierRank || a.rank < this.keepRules().pvpReady.rank || !this.gradeMeets(p, leagueKey, a.tier, 'excellent', true) || !mm || !mm.maxLevelUnderCap || !mm.cpFor) return;
         const form = this.pvpFormName(p, leagueKey), sameForm = String(form).toLowerCase() === String(p.name).toLowerCase();
         const dex = sameForm ? p.dex : (mm.resolveDexByName ? mm.resolveDexByName(form) : null);
         const base = sameForm ? this.baseStatsOf(p) : (dex != null ? mm.BASE_STATS[dex] : null);

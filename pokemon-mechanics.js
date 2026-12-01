@@ -1422,6 +1422,15 @@ function spreadStanding(base, ivs, leagueKey, isShadow) {
   return { rank, topPct: spreadTopPctForRank(base, leagueKey, isShadow, rank) };
 }
 
+// Master League spread gate for the tags and the keep check (the owner may tune these two numbers): a copy has to have Attack IV 14 or
+// more AND sit inside the best 10% of the species' spreads. Rank alone is not enough there: a Metagross 11/11/11 is 94.7% but only top 11%.
+const MASTER_SPREAD_GATE = Object.freeze({ minAtk: 14, topPct: 10 });
+function masterSpreadOk(base, ivs, isShadow) {
+  if (!base || !ivs || !(ivs[0] >= MASTER_SPREAD_GATE.minAtk)) return false;
+  const st = spreadStanding(base, ivs, 'master', isShadow);
+  return !!st && st.topPct <= MASTER_SPREAD_GATE.topPct + 1e-9;
+}
+
 function rankPctForLeague(base, ivs, leagueKey, isShadow) {
   const cap = LEAGUE_CAPS[leagueKey];
   const own = ownBestStatProductUnderCap(base, ivs, cap, isShadow);
@@ -5425,7 +5434,7 @@ function _speciesKeys(name, form) {
   // BASE_STATS_BY_FORM / movepools say "alola" and "paldea"; PvPoke ids say "alolan" and "paldean".
   const FORM_ALIAS = { alola: 'alolan', paldea: 'paldean', hisui: 'hisuian', galar: 'galarian', ten_percent: '10', fifty_percent: '50' };
   // PvPoke spells the default form of these species out ("thundurus_incarnate"); the app often stores no form for it.
-  const DEFAULT_FORM = { thundurus: 'incarnate', tornadus: 'incarnate', landorus: 'incarnate', enamorus: 'incarnate', aegislash: 'shield', giratina: 'altered', darmanitan: 'standard', basculegion: 'male' };
+  const DEFAULT_FORM = { thundurus: 'incarnate', tornadus: 'incarnate', landorus: 'incarnate', enamorus: 'incarnate', aegislash: 'shield', giratina: 'altered', darmanitan: 'standard', basculegion: 'male', zacian: 'hero', zamazenta: 'hero', cherrim: 'overcast' };
   let f = norm(String(form || '').replace(/%/g, ''));
   f = FORM_ALIAS[f] || f;
   const keys = [];
@@ -5435,6 +5444,8 @@ function _speciesKeys(name, form) {
   keys.push(n);
   // Zygarde 10% / Complete are other Pokemon than the 50% forme: no falling back to its row.
   keys.strict = hasForm && n === 'zygarde' && (f === '10' || f === 'complete');
+  // A regional variant (Galarian Stunfisk) is another Pokemon than the base species: with no row of its own it is unranked, not the base row.
+  if (hasForm && !keys.strict) { const rd = resolveDexByName(name), rf = { alolan: 'alola', galarian: 'galarian', hisuian: 'hisuian', paldean: 'paldea' }[f]; keys.strict = !!(rd != null && rf && BASE_STATS_BY_FORM[rd + '_' + rf]); }
   return keys;
 }
 
@@ -6255,7 +6266,7 @@ function pvpMovesetFor(name, isShadow, leagueKey, form) {
 }
 
 if (typeof window !== 'undefined') {
-  window.PokemonMechanics = { CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
+  window.PokemonMechanics = { CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
