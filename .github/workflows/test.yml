@@ -31,6 +31,8 @@ jobs:
           node scripts/test_ranking.js
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
+          node scripts/test_keep_audit2.js
+          node scripts/test_robustness.js
           node scripts/test_tier_data_integrity.js
           node scripts/test_pvp_fixes.js
           node scripts/test_squad_why_forms.js
