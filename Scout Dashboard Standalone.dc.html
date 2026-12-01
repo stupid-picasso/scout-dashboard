@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.408 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.409 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5125,8 +5125,11 @@
               <div class="su37">{{ chk.pendingNames }}</div>
               <sc-if value="{{ chk.pendingUnmatched }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--type-electric)">{{ chk.pendingUnmatched }}</div></sc-if>
               <sc-if value="{{ chk.pendingAmbiguous }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--type-electric)">{{ chk.pendingAmbiguous }}</div></sc-if>
+              <sc-if value="{{ chk.pendingUnconfirmed }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--type-electric)">{{ chk.pendingUnconfirmed }}</div></sc-if>
+              <sc-if value="{{ chk.pendingNear }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--type-electric)">{{ chk.pendingNear }}</div></sc-if>
               <div class="su5">
                 <sc-if value="{{ chk.canApply }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ chk.onApply }}" class="om-press" style="padding:0 20px;border-radius:999px;background:var(--ios-blue);color:#fff;font:700 13px var(--font-display)">{{ chk.applyLabel }}</button></sc-if>
+                <sc-if value="{{ chk.canApplyNear }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ chk.onApplyNear }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--surface-muted);color:var(--ink-700);font:700 12px var(--font-display)">{{ chk.applyNearLabel }}</button></sc-if>
                 <button type="button" onClick="{{ chk.onClear }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--surface-muted);color:var(--ink-700);font:700 12px var(--font-display)">DISCARD</button>
               </div>
               <sc-if value="{{ chk.hasClear }}" hint-placeholder-val="{{ false }}">
@@ -7339,25 +7342,35 @@ class Component extends DCLogic {
     const has = p => shiny ? !!p.shiny && p.shinyState !== 'suspected' : !!p[flag] && (flag !== 'background' || !kind || p.backgroundKind === kind);
     const byKey = new Map();
     roster.forEach(p => { if (!Number.isFinite(p.cp)) return; const k = this.costumeNorm(p.name) + '|' + p.cp; (byKey.get(k) || byKey.set(k, []).get(k)).push(p); });
-    const matched = [], unmatched = [], ambiguous = [], seen = new Set(), lostCp = new Set();
+    const matched = [], unmatched = [], ambiguous = [], seen = new Set(), lostCp = new Set(), miss = [];
     let already = 0;
     reads.forEach(r => {
       const all = byKey.get(this.costumeNorm(r.name) + '|' + r.cp) || [];
       const fresh = all.filter(p => !has(p));
-      fresh.sort((a, b) => !!b[flag] - !!a[flag]);
+      // Twins cannot be told apart by name and CP: take the one already suspected for this flag first, then one carrying the flag.
+      const sus = p => shiny ? !!p.shiny && p.shinyState === 'suspected' : !!p[flag + 'Suspected'];
+      fresh.sort((a, b) => (sus(b) - sus(a)) || (!!b[flag] - !!a[flag]));
       already += Math.min(r.n, all.length - fresh.length);
       all.filter(has).slice(0, r.n).forEach(p => seen.add(p.idx));
       const need = Math.max(0, r.n - (all.length - fresh.length));
       if (!need) return;
-      if (!fresh.length) { unmatched.push(r.name + ' ' + r.cp); lostCp.add(r.cp); return; }
+      if (!fresh.length) { unmatched.push(r.name + ' ' + r.cp); lostCp.add(r.cp); miss.push({ name: r.name, cp: r.cp, n: need }); return; }
       matched.push(...fresh.slice(0, need));
       if (fresh.length > need) ambiguous.push(r.name + ' ' + r.cp + ': you own ' + fresh.length + ' with that CP and ' + need + ' showed as ' + flag + ', so the first ' + need + ' were taken (they cannot be told apart by name and CP)');
-      if (need > fresh.length) { unmatched.push((need - fresh.length) + ' × ' + r.name + ' ' + r.cp); lostCp.add(r.cp); }
+      if (need > fresh.length) { unmatched.push((need - fresh.length) + ' × ' + r.name + ' ' + r.cp); lostCp.add(r.cp); miss.push({ name: r.name, cp: r.cp, n: need - fresh.length }); }
     });
     const hit = new Set(matched.map(p => p.idx)), nm = p => p.name + ' ' + p.cp;
+    // A tile with no copy at its CP may be a misread CP (one or two digits off, at most 10%). The unmarked copy of the same species that
+    // is nearest, unique and mutual, is offered as "probably" and never marked by itself: a wrong mark is worse than a missing one.
+    const ed = (x, y) => { x = String(x); y = String(y); let q = Array.from({ length: y.length + 1 }, (_, j) => j); for (let i = 1; i <= x.length; i++) { const c = [i]; for (let j = 1; j <= y.length; j++) c[j] = Math.min(q[j] + 1, c[j - 1] + 1, q[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); q = c; } return q[y.length]; };
+    const dist = (a, b) => { if (this.costumeNorm(a.name) !== this.costumeNorm(b.name) || a.cp === b.cp) return 99; const d = ed(a.cp, b.cp); return d <= 2 && Math.abs(a.cp - b.cp) <= 0.1 * Math.max(a.cp, b.cp) ? d : 99; };
+    const pool = roster.filter(p => Number.isFinite(p.cp) && !has(p) && !hit.has(p.idx));
+    const nearest = (x, list) => { let d = 99, h = []; list.forEach(y => { const v = dist(x, y); if (v < d) { d = v; h = [y]; } else if (v === d && v < 99) h.push(y); }); return d < 99 ? h : []; };
+    const near = [], usedNear = new Set();
+    miss.forEach(m => { const c = nearest(m, pool.filter(p => !usedNear.has(p.idx))); if (c.length !== 1) return; const back = nearest(c[0], miss); if (back.length !== 1 || back[0] !== m) return; usedNear.add(c[0].idx); near.push({ read: m.name + ' ' + m.cp, idx: c[0].idx, name: nm(c[0]) }); });
     const gone = roster.filter(p => Number.isFinite(p.cp) && (shiny ? p.shiny : has(p)) && !seen.has(p.idx) && !hit.has(p.idx) && !lostCp.has(p.cp));
     const strong = gone.filter(p => shiny && p.shinyState !== 'suspected'), soft = gone.filter(p => strong.indexOf(p) < 0);
-    return { idxs: matched.map(p => p.idx), names: matched.map(nm), unmatched, ambiguous, already, tiles: reads.reduce((a, r) => a + r.n, 0), flag, kind: kind || '',
+    return { idxs: matched.map(p => p.idx), names: matched.map(nm), unmatched, ambiguous, already, tiles: reads.reduce((a, r) => a + r.n, 0), flag, kind: kind || '', near,
       clear: soft.map(p => p.idx), clearNames: soft.map(nm), strong: strong.map(p => p.idx), strongNames: strong.map(nm) };
   }
 
@@ -7415,6 +7428,15 @@ class Component extends DCLogic {
     const left = off ? { ...pend, [strong ? 'strong' : 'clear']: [] } : { ...pend, idxs: [], names: [], already: pend.already + idxs.length };
     this.offerUndo(idxs.length + (off ? ' cleared of ' : ' marked as ') + pend.flag, ['ivOverrides']);
     this.patchEach(idxs, { ...this.flagPatch(pend.flag, pend.kind, off), ...(pend.flag === 'shiny' ? {} : { [pend.flag + 'Suspected']: false }) }, { push: 'soon', state: { costumePending: left.idxs.length || left.clear.length || left.strong.length ? left : null } });
+  }
+
+  // Mark the copies offered as "probably a misread CP". Only on the owner's tap: nothing here is marked by itself.
+  costumeApplyNear() {
+    const pend = this.state.costumePending;
+    if (!pend || !pend.near || !pend.near.length) return;
+    const idxs = pend.near.map(n => n.idx), left = { ...pend, near: [], already: pend.already + idxs.length };
+    this.offerUndo(idxs.length + ' marked as ' + pend.flag, ['ivOverrides']);
+    this.patchEach(idxs, { ...this.flagPatch(pend.flag, pend.kind, false), ...(pend.flag === 'shiny' ? {} : { [pend.flag + 'Suspected']: false }) }, { push: 'soon', state: { costumePending: left.idxs.length || left.clear.length || left.strong.length ? left : null } });
   }
 
   // ---- Grid reconcile -----------------------------------------------------------------------------------------
@@ -7665,9 +7687,18 @@ class Component extends DCLogic {
     let res;
     if (flag) {
       // Search results: tiles counted per name and CP (the merge already took out the overlap between frames).
-      const cnt = new Map(), usable = merged.tiles.filter(t => t.name && Number.isFinite(t.cp));
-      usable.forEach(t => { const k = this.costumeNorm(t.name) + '|' + t.cp, c = cnt.get(k); if (c) c.n++; else cnt.set(k, { name: t.name, cp: t.cp, n: 1 }); });
+      // The top row of a stretch that starts after a jump may be cut off by the header and read as another row's CP (the grid check has
+      // seen it). Everything is matched as before, but a Pokemon that would be newly marked on the strength of such reads alone is not
+      // marked: it is listed to check by hand (a wrong mark is worse than a missing one). A read that another frame backs up is trusted.
+      const cnt = new Map(), usable = merged.tiles.filter(t => t.name && Number.isFinite(t.cp)), sus = new Set(merged.suspect || []);
+      const keyOf = t => this.costumeNorm(t.name) + '|' + t.cp;
+      merged.tiles.forEach((t, i) => { if (!(t.name && Number.isFinite(t.cp))) return; const k = keyOf(t); let c = cnt.get(k); if (!c) cnt.set(k, c = { name: t.name, cp: t.cp, n: 0, s: 0 }); c.n++; if (sus.has(i)) c.s++; });
       res = this.flagMatch([...cnt.values()], flag, this.state.costumeKind);
+      const doubtful = new Set([...cnt.entries()].filter(([, c]) => c.s === c.n).map(([k]) => k)), byIdx = new Map(this.effectiveRosterForMatch().map(p => [p.idx, p]));
+      const held = new Set(res.idxs.filter(i => byIdx.get(i) && doubtful.has(keyOf(byIdx.get(i))))), all = res.idxs.slice();
+      res.unconfirmed = res.names.filter((_, j) => held.has(all[j]));
+      res.names = res.names.filter((_, j) => !held.has(all[j]));
+      res.idxs = all.filter(i => !held.has(i));
       res.read = { input: 'video', tiles: res.tiles, gaps: merged.gaps, failed: merged.failed, dropped: merged.tiles.length - usable.length };
     } else {
       res = this.gridReconcile(merged.tiles, this.effectiveRosterForMatch(), hp ? { n: hp[0], max: hp[1] } : null, merged.suspect);
@@ -7736,6 +7767,9 @@ class Component extends DCLogic {
       pendingNames: pend ? names(pend.names, 14) : '',
       pendingUnmatched: pend && pend.unmatched.length ? 'Not found (renamed, traded away or misread): ' + pend.unmatched.slice(0, 8).join(', ') + (pend.unmatched.length > 8 ? ', \u2026' : '') : '',
       pendingAmbiguous: pend && pend.ambiguous.length ? pend.ambiguous.slice(0, 3).join('. ') : '',
+      pendingUnconfirmed: pend && pend.unconfirmed && pend.unconfirmed.length ? 'Not marked, check by hand (seen only in the top row after a jump, which can be cut off): ' + pend.unconfirmed.slice(0, 8).join(', ') + (pend.unconfirmed.length > 8 ? ', \u2026' : '') : '',
+      pendingNear: pend && pend.near && pend.near.length ? 'Probably a misread CP: ' + pend.near.slice(0, 6).map(n => n.read + ' \u2192 you own ' + n.name).join(', ') + (pend.near.length > 6 ? ', \u2026' : '') : '',
+      canApplyNear: !!(pend && pend.near && pend.near.length), applyNearLabel: 'MARK THESE ' + (pend && pend.near ? pend.near.length : 0) + ' TOO', onApplyNear: () => this.costumeApplyNear(),
       canApply: !!(pend && pend.idxs.length), applyLabel: 'MARK ' + (pend ? pend.idxs.length : 0) + ' AS ' + this.flagWord(pf).toUpperCase(), onApply: () => this.costumeApply(),
       onClear: () => this.setState({ costumePending: null }),
       hasClear: !!(pend && (nc || ns)), isShots: !!(pend && pend.read && pend.read.input === 'shots'), allPages: !!st.costumeAll, onAllPages: () => this.setState({ costumeAll: !st.costumeAll }),
@@ -8968,7 +9002,7 @@ class Component extends DCLogic {
   // XXL/XXS, legendary/mythical (best two), nondo, anything unmeasured or inconsistent. SOFT reasons (good IV, best
   // league copy, Master tier, raid role, Mega-capable, good IV with moves) hold until the roster is over its keep
   // target; then the floating keep line (`floatCut`) lets the weakest of them go first.
-  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|In the .+ group$|Purified with low IVs|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
+  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
 
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
@@ -9097,6 +9131,9 @@ class Component extends DCLogic {
     [['costume', 'Costume'], ['background', 'Event background']].forEach(([k, label]) => { if (!p[k]) return;
       const first = g.find(q => !!q.costume === !!p.costume && !!q.background === !!p.background);
       out.push(first === p || first == null || (iv != null && iv >= R.goodIv) ? label : label + ', extra copy'); });
+    // A costume or background the app only suspects (read off a detail screen, never confirmed by the game's search) is not junk either:
+    // a soft reason, so the Keep best target can still release it. A confirmed flag already gave the reasons above.
+    [['costumeSuspected', 'May be a costume (unconfirmed)', 'costume'], ['backgroundSuspected', 'May be an event background (unconfirmed)', 'background']].forEach(([k, label, f]) => { if (p[k] && !p[f]) out.push(label); });
     // Legendary / Mythical: one of the best two copies that are not already locked (lucky, shiny). Every Ultra Beast stays.
     const pos = Math.max(1, g.filter(q => q.idx === p.idx || !(q.lucky || q.shiny)).findIndex(q => q.idx === p.idx) + 1);
     const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
