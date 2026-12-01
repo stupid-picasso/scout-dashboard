@@ -100,6 +100,21 @@ const [A, B, C, D, E, F, G, H] = ['Abra', 'Bidoof', 'Caterpie', 'Drowzee', 'Eeve
   check('lowest app CP takes the lowest game CP above it within the range; the rest stays', [two.pairs, two.missingInApp, two.extraInApp], [[{ name: 'Pawniard', game: 120, app: 60 }], [t('Pawniard', 908)], [t('Pawniard', 136)]]);
 })();
 
+// ---- misread digits on a twin surplus (a real sheet: Darkrai 2072 read twice, the app has 2072 and 2070) ----
+(function twinMisreads() {
+  const r = ctx.gridReconcile([t('Darkrai', 2072), t('Darkrai', 2072)], [mon('Darkrai', 2072), mon('Darkrai', 2070)]);
+  check('the second 2072 is a misread of the owned 2070', [r.misreads, r.ambiguous, r.missingInApp, r.extraInApp, r.find], [[{ name: 'Darkrai', game: 2072, app: 2070 }], [], [], [], []]);
+  const n = ctx.gridReconcile([t('Ninetales', 1490), t('Ninetales', 1490), t('Ninetales', 1490)], [mon('Ninetales', 1480), mon('Ninetales', 1480), mon('Ninetales', 1490)]);
+  check('two units pair one at a time', [n.misreads.length, n.ambiguous, n.missingInApp, n.extraInApp], [2, [], [], []]);
+  const e = ctx.gridReconcile([t('Espurr', 706), t('Espurr', 706), t('Espurr', 706), t('Espurr', 706)], [mon('Espurr', 706)]);
+  check('a twin surplus with no near app CP stays a count difference', [e.misreads, e.ambiguous], [[], [{ name: 'Espurr', cp: 706, game: 4, app: 1 }]]);
+  const tie = ctx.gridReconcile([t('Pidgey', 301), t('Pidgey', 301)], [mon('Pidgey', 301), mon('Pidgey', 300), mon('Pidgey', 302)]);
+  check('two equally near CPs: not guessed', [tie.misreads, tie.ambiguous.length], [[], 1]);
+  check('the game tiles stay as read for the search isolation', r.game.map(g => g.name + g.cp + 'x' + g.n), ['Darkrai2072x2']);
+  const s = ctx.gridSheet(r);
+  check('nothing is searched for it', [s.strings, s.toFind], [[], 0]);
+})();
+
 if (failures.length) {
   console.error('FAIL ' + failures.length + ' (passed ' + pass + ')\n' + failures.join('\n'));
   process.exit(1);
