@@ -3,8 +3,10 @@ name: QA
 # Data accuracy audit, end-to-end suites (Chromium and WebKit), axe accessibility and
 # Lighthouse. Nightly and on every push. Thresholds are a ratchet: raise them as areas improve.
 
+# One run per head: pushes to main, and every pull request (a push to a branch with an open PR used to start a second, identical run).
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: '40 3 * * *'
@@ -13,8 +15,64 @@ on:
 permissions:
   contents: read   # default for every job; a job that commits overrides it below
 
+# A newer push to the same branch cancels the older run. Main and the nightly run are never cancelled.
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  # The end-to-end suites run as parallel shards, so one head takes the time of the slowest shard (suite b) and not the sum of all of them.
+  # A shard is a failing job of its own; nothing is skipped or made report-only that was not before.
   qa:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        shard: [a, b, ce]
+        include:
+          - shard: a
+            suites: 'a'
+          - shard: b
+            suites: 'b'
+          - shard: ce
+            suites: 'c e'
+    env:
+      QA_BROWSER: ${{ matrix.browser }}
+      # The tests that do not gate, each named once. A gating step leaves them out with QA_SKIP; the report-only step beside it runs only them with QA_ONLY.
+      WEBKIT_TIMING_TESTS: '^PERF-01$'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install tooling and browsers
+        run: |
+          npm install
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: End-to-end suites (gating)
+        # Suites a, b, c and e on both browsers, one shard each (c and e together). A failed test fails the job. The one exception is PERF-01 on WebKit: it is a wall-clock
+        # limit (400 ms average tab switch) that the CI WebKit runner measures at about 400 ms on main, so it runs in its own report-only
+        # step below and is left out of this one. Everything else in these suites has to pass.
+        env:
+          QA_SKIP: ${{ matrix.browser == 'webkit' && env.WEBKIT_TIMING_TESTS || '' }}
+        run: QA_OUT=qa-e2e-${{ matrix.browser }}-${{ matrix.shard }}.json node scripts/qa/qa_run.js ${{ matrix.suites }}
+      - name: Tab-switch timing (WebKit, report-only)
+        # TODO task #31: WebKit's tab switch is at the 400 ms limit on the runner (403 ms on main), so a timing blip must not fail the job. Make the switch faster or
+        # move the limit with evidence, then drop this step and the QA_SKIP above.
+        if: matrix.browser == 'webkit' && matrix.shard == 'ce'
+        continue-on-error: true
+        run: QA_ONLY="$WEBKIT_TIMING_TESTS" QA_OUT=qa-perf-webkit.json node scripts/qa/qa_run.js c
+      - name: Content-Security-Policy over http://localhost
+        if: matrix.shard == 'a'
+        run: CSP_REQUIRE_WEBKIT=1 node scripts/test_csp.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-${{ matrix.browser }}-${{ matrix.shard }}
+          path: qa-*.json
+
+  qa-sync:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -22,8 +80,6 @@ jobs:
         browser: [chromium, webkit]
     env:
       QA_BROWSER: ${{ matrix.browser }}
-      # The tests that do not gate, each named once. A gating step leaves them out with QA_SKIP; the report-only step beside it runs only them with QA_ONLY.
-      WEBKIT_TIMING_TESTS: '^PERF-01$'
       WEBKIT_A11Y_TESTS: '^(AXE|KEY|THEME|CASE)'
     steps:
       - uses: actions/checkout@v4
@@ -34,24 +90,6 @@ jobs:
         run: |
           npm install
           npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Data accuracy audit (game master + PvPoke)
-        if: matrix.browser == 'chromium'
-        run: node scripts/qa/qa_accuracy.js qa-accuracy.json
-      - name: End-to-end suites (gating)
-        # Suites a, b, c and e on both browsers. A failed test fails the job. The one exception is PERF-01 on WebKit: it is a wall-clock
-        # limit (400 ms average tab switch) that the CI WebKit runner measures at about 400 ms on main, so it runs in its own report-only
-        # step below and is left out of this one. Everything else in these suites has to pass.
-        env:
-          QA_SKIP: ${{ matrix.browser == 'webkit' && env.WEBKIT_TIMING_TESTS || '' }}
-        run: QA_OUT=qa-e2e-${{ matrix.browser }}.json node scripts/qa/qa_run.js a b c e
-      - name: Tab-switch timing (WebKit, report-only)
-        # TODO task #31: WebKit's tab switch is at the 400 ms limit on the runner (403 ms on main), so a timing blip must not fail the job. Make the switch faster or
-        # move the limit with evidence, then drop this step and the QA_SKIP above.
-        if: matrix.browser == 'webkit'
-        continue-on-error: true
-        run: QA_ONLY="$WEBKIT_TIMING_TESTS" QA_OUT=qa-perf-webkit.json node scripts/qa/qa_run.js c
-      - name: Content-Security-Policy over http://localhost
-        run: CSP_REQUIRE_WEBKIT=1 node scripts/test_csp.js
       - name: Cloud sync, data, security and accessibility suite (gating)
         # Suite d: SYNC, STANDIN and DATA tests, and the axe-core / keyboard / theme / case checks (AXE, KEY, THEME, CASE). A failure fails the job.
         # On WebKit the accessibility checks are left out and run report-only in the next step: KEY-01 fails there (keyboard focus order differs).
@@ -63,8 +101,31 @@ jobs:
         if: matrix.browser == 'webkit'
         continue-on-error: true
         run: QA_ONLY="$WEBKIT_A11Y_TESTS" QA_OUT=qa-axe-webkit.json QA_AXE_OUT=axe-webkit.json node scripts/qa/qa_run.js d
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-sync-${{ matrix.browser }}
+          path: |
+            qa-*.json
+            axe-*.json
+
+  qa-extras:
+    # Chromium only: the data accuracy audit and Lighthouse.
+    runs-on: ubuntu-latest
+    env:
+      QA_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install tooling and browsers
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Data accuracy audit (game master + PvPoke)
+        run: node scripts/qa/qa_accuracy.js qa-accuracy.json
       - name: Lighthouse (mobile)
-        if: matrix.browser == 'chromium'
         run: |
           export PW_CHROMIUM=$(node -e "console.log(require('playwright').chromium.executablePath())")
           # Floors from measured values: performance 37 on the runner (run 44446605697) and 38 to 40 locally in three runs, accessibility 100 in all four.
@@ -73,8 +134,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: qa-${{ matrix.browser }}
+          name: qa-extras
           path: |
             qa-*.json
-            axe-*.json
             lighthouse.json
