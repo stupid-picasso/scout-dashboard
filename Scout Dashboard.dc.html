@@ -7935,7 +7935,7 @@ class Component extends DCLogic {
       const res = new Map();
       c.extraCopies.set(key, res);
       const g = c.groups[key] || [];
-      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && q.ivAvg < this.keepRules().hundoIv);   // a hundo-class copy is a hard keep and never a spare
+      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && q.ivAvg < 100);   // a 15/15/15 is never a spare
       if (pool.length >= 3) {
         const cupMap = this.cupKeepMap(c);
         const rating = q => { const r = this.raidProfile(q); const v = r && (r.now || r.ceil); if (v && Number.isFinite(v.rating)) return v.rating; const sc = this.attackerCeilingOf(q); return Number.isFinite(sc) ? sc : -1; };
@@ -8016,8 +8016,7 @@ class Component extends DCLogic {
     else if (cls && pos <= 2) out.push(({ L: 'Legendary', M: 'Mythical' })[cls] + ', one of your best two');
     if (R.formCollectors.indexOf(p.dex) >= 0 && g.length === 1) out.push('Only copy of this form (form collector)');
     if (this.needsAppraisal(p) || !Number.isFinite(p.ivAvg)) out.push('IVs not measured yet');
-    if (iv != null && iv >= R.hundoIv) out.push('Near-hundo IV ' + iv.toFixed(0) + '%');
-    else if (iv != null && iv >= R.keepIv) out.push('IV ' + iv.toFixed(0) + '%');
+    if (iv != null && iv >= R.keepIv) out.push('IV ' + iv.toFixed(0) + '%');
     // A shadow is not kept just for being one: 1/3/5 shadows go. A shadow with good IVs stays, and so does the best
     // of its kind per league (below).
     if (isShadowP && iv != null && iv >= R.goodIv) out.push('Shadow with good IVs');
@@ -8134,7 +8133,7 @@ class Component extends DCLogic {
       const megaWorth = iv >= R.goodIv && this.megaTagFor(p) ? 1500 : 0;
       const overCapIv = rank < 1 && iv >= R.goodIv ? iv * 15 : 0;
       const score = nearHundo + megaWorth + overCapIv + (p.lucky ? 100000 : 0) + (p.favorite ? 100000 : 0) + (p.shiny ? 100000 : 0) + (sizeKeep ? 100000 : 0)
-        + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv && iv < R.hundoIv ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
+        + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv ? 30000 : 0) + (iv >= 100 ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
         + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).length * 1500 + (iv >= R.keepIv ? 1500 : 0)
         + (onlyCopy ? 300 : 0) + (cls ? 4000 + (pos <= 2 ? 3000 : 0) : 0)
         + masterBonus + raidBonus + (movesetComplete ? 300 : 0) + rank * 30 + iv * 10 + (p.cp || 0) * 0.01 - (this.keeperOverrideOf(p) === 'release' ? 1e7 : 0);
@@ -16247,7 +16246,7 @@ class Component extends DCLogic {
   // itself asks before any of them can be transferred.
   keeperCandidates() {
     const roster = this.effectiveRosterForMatch(), ctx = this.keepContext(roster), m = this.mechanics;
-    const real = /^(IV \d|Near-hundo IV|Best |Rising: |Upcoming cup: |Master League tier|Shadow with good IVs|Raid attacker role)/;
+    const real = /^(IV \d|Best |Rising: |Upcoming cup: |Master League tier|Shadow with good IVs|Raid attacker role)/;
     // XXL/XXS are not in the protect string any more (that would favourite all of them): only each species' best one is, here.
     const covered = p => p.shiny || p.lucky || this.isPurified(p) || p.costume || p.background || (m && m.speciesClassFor && ['L', 'M'].indexOf(m.speciesClassFor(p.dex)) >= 0) || this.starsOf(p) === 4;
     return roster.filter(p => !p.favorite && !covered(p) && (this.sizeProtected(p, ctx) || (!this.needsAppraisal(p) && this.keepReasons(p, ctx).some(x => real.test(x)))));
@@ -18981,7 +18980,9 @@ class Component extends DCLogic {
     // Only what the evolve queue itself lists: its candy, item, keep and event-hold rules decide, not a second copy of them here.
     const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
     const queued = soonPool.length ? new Set(this.evolveQueue().map(r => r.p.idx)) : null;
-    const evolveSoon = soonPool.filter(p => queued.has(p.idx))
+    // A Pokemon the queue skips for a reason that is known (candy short, item missing, not kept) is left out; unknown candy keeps it.
+    const skipped = p => !queued.has(p.idx) && (this.evoInfoFor(p).ready !== null || !this.keepReasons(p, this.keepContext(roster)).length);
+    const evolveSoon = soonPool.filter(p => !skipped(p))
       .sort((a, b) => (b.ivAvg || 0) - (a.ivAvg || 0)).slice(0, 5);
     const keepCtx = this.keepContext(roster);
     const transferSafe = this.transferSafePool(roster, keepCtx, keepCtx.typeBest, notDone).slice(0, 10);

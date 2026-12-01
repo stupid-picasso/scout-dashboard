@@ -65,10 +65,10 @@ const hard = (ctx, c, p) => ctx.keepFull(p, c).hard;
   const { ctx, c } = keepCtx(roster);
   check('K1 all three 15/15/15 shadow Gyarados keep', roster.map(p => ctx.keepReasons(p, c).length > 0), [true, true, true]);
   check('K1 none is a spare copy', roster.map(p => ctx.extraCopyOf(p, c)), [null, null, null]);
-  check('K1 the reason is hard', hard(ctx, c, roster[2]), ['Near-hundo IV 100%']);
+  check('K1 the reason is the soft IV 100% keep', ctx.keepFull(roster[2], c).soft.slice(0, 1), ['IV 100%']);
   const r97 = [mon('Rattata', [15, 15, 14]), mon('Rattata', [15, 15, 13]), mon('Rattata', [15, 14, 13])];
   const k = keepCtx(r97);
-  check('K1 IV 98% is hard, IV 96% stays soft', [hard(k.ctx, k.c, r97[0]).length, k.ctx.keepFull(r97[1], k.c).soft, hard(k.ctx, k.c, r97[1]).length], [1, ['IV 96%'], 0]);
+  check('K1 97-99% copies are still spares of a three-copy group', r97.map(p => !!k.ctx.extraCopyOf(p, k.c)), [false, true, true]);
 })();
 
 (function k2CostumeBackgroundUltraBeast() {
