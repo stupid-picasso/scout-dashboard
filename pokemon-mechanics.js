@@ -4865,6 +4865,16 @@ function megaFormsFor(name) {
   return MEGA_LEVEL_DATA.forms[String(name || '').toLowerCase()] || [];
 }
 
+// Primal Reversion forms (Kyogre, Groudon): shaped like megaFormsFor rows with form 'primal'. They are not Mega Evolutions (no Mega Energy), so
+// megaFormsFor leaves them out and the Mega energy tracker is untouched; PvPoke ranks them in its Mega table as kyogre_primal / groudon_primal.
+const PRIMAL_FORMS = {
+  kyogre: [{ form: 'primal', base: [353, 268, 218], types: ['Water'] }],
+  groudon: [{ form: 'primal', base: [353, 268, 218], types: ['Fire', 'Ground'] }]
+};
+function primalFormsFor(name) {
+  return PRIMAL_FORMS[String(name || '').toLowerCase()] || [];
+}
+
 // Energy needed to Mega Evolve right now. Level 0 is the first-time cost; at
 // level 1+ the Pokemon rests after each Mega Evolution and the cost to skip
 // the rest is the level's cost scaled by the rest left (nothing once rested).
@@ -6268,7 +6278,7 @@ function pvpMovesetFor(name, isShadow, leagueKey, form) {
 if (typeof window !== 'undefined') {
   window.PokemonMechanics = { CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
-    MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, candyFamilyKey,
+    MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
     MOVEPOOL_TABLE, movepoolFor,
