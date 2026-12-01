@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.400 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.401 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7421,13 +7421,14 @@ class Component extends DCLogic {
     const nz = s => this.costumeNorm(s), m = this.mechanics;
     const own = new Set((roster || []).map(p => nz(p.name)));
     const known = nm => own.has(nz(nm)) || !!(m && m.speciesInfo && m.speciesInfo(nm, ''));
-    const game = new Map(), nameCheck = [];
+    const game = new Map(), nameCheck = [], unconfirmed = [], sus = new Set(arguments[3] || []);   // 4th argument: positions of reads that may be cut off
     (reads || []).forEach((r, i) => {
       const name = String((r && r.name) || '').trim(), cp = r && r.cp != null && r.cp !== '' ? Number(r.cp) : NaN;
       if (!name || !Number.isFinite(cp) || !known(name)) { nameCheck.push({ pos: i + 1, name, cp: Number.isFinite(cp) ? cp : null }); return; }
       const k = nz(name) + '|' + cp;
-      const g = game.get(k) || game.set(k, { name, cp, n: 0 }).get(k);
+      const g = game.get(k) || game.set(k, { name, cp, n: 0, s: 0 }).get(k);
       g.n++;
+      if (sus.has(i)) g.s++;
     });
     const app = new Map();
     let noCp = 0;
@@ -7441,6 +7442,8 @@ class Component extends DCLogic {
     new Set([...game.keys(), ...app.keys()]).forEach(k => {
       const g = game.get(k), a = app.get(k), n = g ? g.n : 0, c = a ? a.n : 0, e = g || a;
       if (n === c) return;
+      // A surplus that only suspect (maybe cut-off) reads make is not asked for: it goes to a hand check, never into the search.
+      if (n > c && g && n - g.s <= c) { unconfirmed.push({ name: e.name, cp: e.cp }); return; }
       if (Math.max(n, c) > 1) { ambiguous.push({ name: e.name, cp: e.cp, game: n, app: c }); return; }
       (n > c ? missing : extra).push({ name: e.name, cp: e.cp });
     });
@@ -7459,7 +7462,8 @@ class Component extends DCLogic {
     // The same species both missing and extra: most likely powered up since the import.
     const byName = list => { const o = new Map(); list.forEach(x => { const k = nz(x.name); (o.get(k) || o.set(k, []).get(k)).push(x); }); o.forEach(v => v.sort((a, b) => a.cp - b.cp)); return o; };
     const pairs = [], bm = byName(missing), be = byName(extra), paired = new Set();
-    bm.forEach((ms, nm) => { const es = be.get(nm) || []; for (let i = 0; i < Math.min(ms.length, es.length); i++) { pairs.push({ name: ms[i].name, game: ms[i].cp, app: es[i].cp }); paired.add(ms[i]); paired.add(es[i]); } });
+    // A power-up only raises the CP, and not past ~2.5 times: lowest app CP first, it takes the lowest game CP above it within that.
+    be.forEach((es, nm) => es.forEach(e => { const m = (bm.get(nm) || []).find(x => !paired.has(x) && x.cp > e.cp && x.cp <= 2.5 * e.cp); if (m) { pairs.push({ name: m.name, game: m.cp, app: e.cp }); paired.add(m); paired.add(e); } }));
     missing = missing.filter(x => !paired.has(x));
     extra = extra.filter(x => !paired.has(x));
     const order = (a, b) => nz(a.name).localeCompare(nz(b.name)) || a.cp - b.cp;
@@ -7469,25 +7473,46 @@ class Component extends DCLogic {
     const find = [...missing, ...pairs.map(p => ({ name: p.name, cp: p.game })), ...ambiguous.filter(x => x.game > x.app).map(x => ({ name: x.name, cp: x.cp }))].sort(order);
     const hn = header && Number.isFinite(header.n) ? header.n : null, read = reads ? reads.length : 0;
     misreads.sort((a, b) => nz(a.name).localeCompare(nz(b.name)) || a.game - b.game);
-    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, find, game: [...game.values()],
+    unconfirmed.sort(order);
+    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, unconfirmed, find, game: [...game.values()],
       count: { read, header: hn, max: header && Number.isFinite(header.max) ? header.max : null, short: hn == null ? null : hn - read, app: (roster || []).length, noCp } };
   }
 
   // Frames' tile lists (in recording order; null = a frame that could not be read) into one list. Neighbouring frames overlap: the
   // longest tail of the previous frame that opens the next one is the same tiles and counts once. No overlap is a gap.
   gridMerge(frames) {
-    const key = t => this.costumeNorm(t.name) + '|' + t.cp, tiles = [];
-    let prev = null, gaps = 0, failed = 0;
+    const key = t => this.costumeNorm(t.name) + '|' + t.cp, tiles = [], suspect = [], COLS = 3;
+    let prev = null, gaps = 0, failed = 0, started = false;
     (frames || []).forEach(f => {
       if (!f) { failed++; prev = null; return; }
       if (!f.length) return;
       let k = 0;
       if (prev) for (let n = Math.min(prev.length, f.length); n > 0 && !k; n--) if (prev.slice(-n).every((t, i) => key(t) === key(f[i]))) k = n;
+      // No exact overlap: a frame whose top row was misread (a cut-off row) or that differs by a tile still overlaps the tail of the last
+      // frame. Accept 70% of at least 3 tiles, skipping up to one row at the head of the frame.
+      if (prev && !k) for (let off = 0; off <= COLS && !k; off++) for (let n = Math.min(prev.length, f.length - off); n >= 3 && !k; n--) {
+        let m = 0;
+        for (let i = 0; i < n; i++) if (key(prev[prev.length - n + i]) === key(f[off + i])) m++;
+        if (m >= Math.ceil(n * 0.7)) k = off + n;
+      }
+      // A frame that lies inside what was already read (the recording went back a little): it adds nothing and is no gap.
+      if (prev && !k && f.length >= 4) {
+        const win = tiles.slice(-60);
+        let inside = false;
+        for (let s0 = 0; s0 + f.length <= win.length && !inside; s0++) { let m = 0; for (let i = 0; i < f.length; i++) if (key(win[s0 + i]) === key(f[i])) m++; inside = m >= Math.ceil(f.length * 0.8); }
+        if (inside) return;
+      }
       if (prev && !k) gaps++;
+      // A frame that starts a new stretch after the first (a jump, or an unread frame before it) has a top row that may be cut off by the
+      // header: those tiles are suspect. The very first frame starts at the top of the list, so its first row is whole.
+      if (!k && started) for (let i = 0; i < Math.min(COLS, f.length); i++) suspect.push(tiles.length + i);
       tiles.push(...f.slice(k));
       prev = f;
+      started = true;
     });
-    return { tiles, gaps, failed };
+    const res = { tiles, gaps, failed };
+    Object.defineProperty(res, 'suspect', { value: suspect });   // not enumerable: the callers and tests that compare the result stay as they are
+    return res;
   }
 
   // In-game search strings for tiles [{name, cp}], in the format of isolationStrings: `name1,name2 & cp1,cp2` (names or-ed, then exact CPs
@@ -7537,6 +7562,7 @@ class Component extends DCLogic {
       { key: 'misreads', title: 'Probably misread', note: 'Same species, CP differs by a digit or two. Likely a misread tile. Check by hand.', rows: cap(res.misreads || [], p => p.name + ': CP ' + p.app + ' in the app, ' + p.game + ' read in the game') },
       { key: 'pairs', title: 'Probably powered up', note: 'Same species, new CP. Import again to update.', rows: cap(res.pairs, p => p.name + ': CP ' + p.app + ' in the app, ' + p.game + ' in the game') },
       { key: 'extra', title: 'In the app, not in the game', note: c.short > 0 ? 'Not confirmed: tiles that were not read show here too.' : 'Traded, released or changed since the import.', rows: cap(res.extraInApp, cpOf) },
+      { key: 'unconfirmed', title: 'Unconfirmed', note: 'Read only from the top row of a frame after a jump, which can be cut off. Not searched. Check by hand or scroll slower.', rows: cap(res.unconfirmed || [], cpOf) },
       { key: 'ambiguous', title: 'Same name and CP', note: 'Twins cannot be told apart. The counts differ.', rows: cap(res.ambiguous, x => cpOf(x) + ': ' + x.game + ' in the game, ' + x.app + ' in the app') },
       { key: 'names', title: 'Check by hand', note: 'Nickname or unreadable tile. Not matched, not guessed.', rows: cap(res.nameCheck, t => 'Tile ' + t.pos + ': ' + (t.name || 'no name') + (t.cp != null ? ' CP ' + t.cp : ' no CP') + (t.near ? ' (the app has ' + t.near + ' at this CP)' : '')) }
     ];
@@ -7628,7 +7654,7 @@ class Component extends DCLogic {
       res = this.flagMatch([...cnt.values()], flag, this.state.costumeKind);
       res.read = { input: 'video', tiles: res.tiles, gaps: merged.gaps, failed: merged.failed, dropped: merged.tiles.length - usable.length };
     } else {
-      res = this.gridReconcile(merged.tiles, this.effectiveRosterForMatch(), hp ? { n: hp[0], max: hp[1] } : null);
+      res = this.gridReconcile(merged.tiles, this.effectiveRosterForMatch(), hp ? { n: hp[0], max: hp[1] } : null, merged.suspect);
       res.gaps = merged.gaps;
       res.failed = merged.failed;
     }

@@ -32,6 +32,7 @@ jobs:
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
           node scripts/test_squad_why_forms.js
+          node scripts/test_grid_ghosts.js
           node scripts/test_keep_evolve_fixes.js
           node scripts/test_grid_server.js
           node scripts/test_import_stages.js
