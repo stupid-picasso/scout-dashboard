@@ -220,6 +220,6 @@ if __name__ == '__main__':
     # the facts the divergences rest on, stated directly so the recorded list is not vacuous
     d = want['known_divergences']
     check('H2 is real today: the Python prompt says powerUpDust, the app prompts say powerUpStardust', d['H2_power_up_stardust_name']['python_prompt'] == ['powerUpDust'] and d['H2_power_up_stardust_name']['app_prompts'] == ['powerUpStardust'])
-    check('H1 is real today: the app prompts ask for shiny and shinyIcon, which the Python prompt does not', all('shiny' in v['app_only'] for v in d['H1_detail_prompt_fields'].values()))
+    check('H1 is closed: the Python prompt asks for shiny, shinyIcon, costume and background like the app prompts, and no flag key is left unasked', not any({'shiny', 'shinyIcon', 'costume', 'background'} & set(v['app_only']) for v in d['H1_detail_prompt_fields'].values()) and d['H1_flag_keys_the_prompt_never_asks_for'] == [])
     print('%d failed' % len(fails))
     sys.exit(1 if fails else 0)

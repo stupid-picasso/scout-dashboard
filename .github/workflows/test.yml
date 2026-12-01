@@ -100,6 +100,7 @@ jobs:
           python3 scripts/test_ci_push.py
           python3 scripts/test_gm_lib.py
           python3 scripts/test_reader_contract.py
+          python3 scripts/test_extract_round4.py
 
       - name: Install Playwright
         run: |
