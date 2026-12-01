@@ -645,6 +645,74 @@ def fix_units(it):
     return it
 
 
+_SIZE_DATA = None
+_DEX_BY_NAME = None
+_REGION_WORDS = {"alolan": "alola", "galarian": "galarian", "hisuian": "hisuian", "paldean": "paldea"}
+SIZE_HEIGHT_SLACK = 1.10   # a height may sit this far outside the game's own smallest/tallest value before it is suspect
+SIZE_WEIGHT_RANGE = (0.15, 6.0)   # a weight is suspect outside this multiple of the species' Pokedex weight
+
+
+def _load_size_tables():
+    """SIZE_DATA and the dex-number table from pokemon-mechanics.js (the only size data in the repo); ({}, {}) when unreadable."""
+    global _SIZE_DATA, _DEX_BY_NAME
+    if _SIZE_DATA is None:
+        _SIZE_DATA, _DEX_BY_NAME = {}, {}
+        try:
+            js = (Path(__file__).resolve().parent / "pokemon-mechanics.js").read_text(encoding="utf-8")
+            a = js.index("const SIZE_DATA = ") + len("const SIZE_DATA = ")
+            _SIZE_DATA = json.loads(js[a:js.index(";\n", a)])
+            start = js.index("const DEX_NAMES")
+            for dex, nm in re.findall(r'(\d+)\s*:\s*"([^"]+)"', js[start:js.index("};", start)]):
+                _DEX_BY_NAME.setdefault(nm.lower(), int(dex))
+        except (OSError, ValueError) as e:
+            print(f"[Clean] WARNING: no size data for the weight/height check ({e})")
+    return _SIZE_DATA, _DEX_BY_NAME
+
+
+def _size_row(name):
+    size, dexes = _load_size_tables()
+    low = str(name or "").strip().lower()
+    form = ""
+    words = low.split()
+    if words and words[0] in _REGION_WORDS:
+        form, low = _REGION_WORDS[words[0]], " ".join(words[1:])
+    dex = dexes.get(low)
+    if dex is None:
+        return None
+    return (form and size.get("%d_%s" % (dex, form))) or size.get(str(dex))
+
+
+def size_suspect(rec):
+    """True when the record's weight or height cannot belong to its species: outside a generous range around the species'
+    Pokedex size (heights: the game's smallest and tallest value +-10%; weights: 0.15x to 6x the Pokedex weight). False when it is
+    plausible or the species / value is unknown. Only flags; nothing is changed or removed."""
+    row = _size_row(rec.get("name"))
+    if not row:
+        return False
+    base_h, base_w, xxs_lo, xxl_up = row[0], row[1], row[2], row[7]
+    mh = _M.match(rec["height"].strip()) if isinstance(rec.get("height"), str) else None
+    mw = _KG.match(rec["weight"].strip()) if isinstance(rec.get("weight"), str) else None
+    if mh:
+        h = float(re.sub(r"[^0-9.]", "", rec["height"]))
+        if h < xxs_lo / SIZE_HEIGHT_SLACK or h > xxl_up * SIZE_HEIGHT_SLACK:
+            return True
+    if mw:
+        w = float(re.sub(r"[^0-9.]", "", rec["weight"]))
+        if w < base_w * SIZE_WEIGHT_RANGE[0] or w > base_w * SIZE_WEIGHT_RANGE[1]:
+            return True
+    return False
+
+
+def flag_size_suspect(records):
+    """Sets sizeSuspect true on every record with an implausible weight/height for its species. Returns how many."""
+    n = 0
+    for rec in records:
+        if isinstance(rec, dict) and size_suspect(rec):
+            rec["sizeSuspect"] = True
+            n += 1
+    return n
+
+
 def clean_video_items(items):
     """Post-processing of model output: snap species names, normalise type casing."""
     fixed = 0
@@ -707,6 +775,9 @@ def drop_sparse(records):
 
 _SCALAR_KEYS = ("cp", "hp", "weight", "height")
 _FLAG_KEYS = ("favorite", "lucky", "shadow", "dynamax", "gigantamax", "shiny", "evolveButton", "cpCovered")
+# Max Move levels sit below the fold of a detail card, so one frame of a Pokemon shows them and the others do not (or show an
+# older, lower number mid-scroll). The merged record carries the highest level seen in any frame, never a lower one.
+_MAX_LEVEL_KEYS = ("maxAttackLevel", "maxGuardLevel", "maxSpiritLevel")
 
 
 def _vote(values):
@@ -771,6 +842,9 @@ def merge_frames(seq, max_gap=4):
             vals = [x.get(k) for x in g["items"]]
             if k in _FLAG_KEYS:
                 rec[k] = True if any(v is True for v in vals) else (False if any(v is False for v in vals) else None)
+            elif k in _MAX_LEVEL_KEYS:
+                lv = [v for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
+                rec[k] = max(lv) if lv else _vote(vals)
             elif k == "megaForms":
                 rich = [v for v in vals if isinstance(v, list) and v]
                 rec[k] = max(rich, key=lambda v: sum(1 for f in v for fv in f.values() if fv is not None)) if rich else (vals[0] if vals else [])
@@ -2519,6 +2593,9 @@ def run_gemini_video_ocr(frame_paths, prompt=VIDEO_IMPORT_PROMPT, merge_key=None
         merged, sparse = drop_sparse(merged)
         if sparse:
             print(f"[Clean] dropped {len(sparse)} sparse sighting(s) with no CP/HP/candy: {', '.join(map(str, sparse))}")
+        sus = flag_size_suspect(merged)
+        if sus:
+            print(f"[Clean] {sus} record(s) with a weight/height implausible for the species flagged sizeSuspect")
     print(f"[Gemini] {len(collected)} raw sightings merged into {len(merged)} unique Pokemon")
     return merged
 
@@ -2645,6 +2722,39 @@ def _same_name(a, b):
     return a == b or (len(a) > 3 and _edit_distance(a, b, 1) <= 1)
 
 
+GRID_COLS = 3   # tiles per row of the list in grid view
+
+
+def _drop_cross_row(tracks, cols=GRID_COLS):
+    """The known misread pairs a name with the CP of the row BELOW it. A tile is dropped only when all of this holds: its own CP reads
+    disagree across frames, the CP it ended up with is the CP of the tile `cols` places on (whose own reads all agree), and the name
+    is a different one. Agreeing reads, or a differing CP that was only read once and not outvoted, never drop anything.
+    tracks: [{"names": [], "cps": []}]; returns (kept tracks, number dropped)."""
+    def winner(t):
+        vals = [v for v in t["cps"] if v is not None]
+        if not vals:
+            return None
+        c = {}
+        for v in vals:
+            c[v] = c.get(v, 0) + 1
+        return max(c, key=lambda v: (c[v], len(vals) - vals[::-1].index(v)))
+
+    drop = set()
+    for i, t in enumerate(tracks):
+        if i + cols >= len(tracks):
+            break
+        vals = {v for v in t["cps"] if v is not None}
+        below = tracks[i + cols]
+        bvals = {v for v in below["cps"] if v is not None}
+        w = winner(t)
+        if len(vals) < 2 or w is None or len(bvals) != 1 or w not in bvals:
+            continue
+        if any(_same_name(n, m) for n in t["names"] for m in below["names"]):
+            continue
+        drop.add(i)
+    return [t for i, t in enumerate(tracks) if i not in drop], len(drop)
+
+
 def assemble_grid(readings, window=60):
     """One ordered list of tiles from the frames' readings. Neighbouring frames show the same tiles, so each frame is lined up with the end of
     the list by its NAMES (a misread CP does not stop it), the tiles it repeats are not added again, and every tile keeps all of its readings:
@@ -2699,8 +2809,17 @@ def assemble_grid(readings, window=60):
             c[v] = c.get(v, 0) + 1
         return max(c, key=lambda v: (c[v], len(vals) - vals[::-1].index(v)))   # most readings; a tie goes to the later one
 
-    out = [{"n": [{"name": most(t["names"]) or "", "cp": most(t["cps"])} for t in seg], "head": h} for seg, h in segs]
-    return out, {"tiles": sum(len(o["n"]) for o in out), "segments": len(out), "aligned": aligned, "unaligned": unaligned}
+    cross = 0
+    kept_segs = []
+    for seg, h in segs:
+        seg, n_drop = _drop_cross_row(seg)
+        cross += n_drop
+        kept_segs.append((seg, h))
+    out = [{"n": [{"name": most(t["names"]) or "", "cp": most(t["cps"])} for t in seg], "head": h} for seg, h in kept_segs]
+    stats = {"tiles": sum(len(o["n"]) for o in out), "segments": len(out), "aligned": aligned, "unaligned": unaligned}
+    if cross:
+        stats["cross_row_dropped"] = cross   # only present when something was dropped, so the stats of a clean read keep their shape
+    return out, stats
 
 
 def select_grid_frames(frames):
