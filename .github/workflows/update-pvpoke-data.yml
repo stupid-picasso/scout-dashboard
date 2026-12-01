@@ -84,7 +84,7 @@ jobs:
         run: |
           {
             echo '```'
-            for t in "node scripts/test_ranking.js" "node scripts/test_rank_reference.js" "node scripts/test_roster_logic.js" "node scripts/test_pvp_sim.js" "python3 scripts/test_bundles_current.py"; do
+            for t in "node scripts/test_ranking.js" "node scripts/test_rank_reference.js" "node scripts/test_roster_logic.js" "node scripts/test_pvp_sim.js" "node scripts/test_pvp_fixes.js" "node scripts/test_pvp_round2.js" "node scripts/test_tier_data_integrity.js" "python3 scripts/test_bundles_current.py"; do
               echo "\$ $t"
               if $t > /tmp/one_test.out 2>&1; then tail -2 /tmp/one_test.out; else tail -6 /tmp/one_test.out; echo "FAILED: $t"; echo "failed=1" >> "$GITHUB_OUTPUT"; fi
             done

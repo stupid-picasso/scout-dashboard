@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.407 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.408 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7679,10 +7679,13 @@ class Component extends DCLogic {
   }
 
   // The level cap a copy's ranks use: 51 for a best buddy (p.bestBuddy), else the Settings cap. atCap runs fn with it.
+  // NOTE: p.bestBuddy is currently never set anywhere (no import or screen writes it), so every copy uses the Settings cap; this is the hook for when it is.
   pvpCapOf(p) { return p && p.bestBuddy ? 51 : (this.state.pvpMaxLevel || 50); }
   atCap(p, fn) { const m = this.mechanics; return m && m.withPvpMaxLevel ? m.withPvpMaxLevel(this.pvpCapOf(p), fn) : fn(); }
 
-  gradeMeets(p, lk, tier, grade) {
+  // `strict` adds the Great / Ultra spread gate below. Only the tags and the PvP-ready label ask for it: the keep logic that also calls
+  // gradeMeets judges a copy against the others you own (best copy, replaced by), and a stricter grade there changed those verdicts.
+  gradeMeets(p, lk, tier, grade, strict) {
     const st = this.gradeStanding(p, lk);
     if (!st) return false;
     const g = grade || this.state.keepGrade || 'excellent';
@@ -7691,6 +7694,10 @@ class Component extends DCLogic {
     // Little Cup percentages are squeezed together (almost any low-IV spread scores 91-95%), so the percent alone cannot tell a good
     // spread from a bad one. It also has to sit in the best few percent of the 4096 spreads: top 2% / 5% / 10% for top / excellent / good.
     if (lk === 'little') return st.topPct <= ({ top: 2, excellent: 5, good: 10 }[g] || 5) + 1e-9;
+    // Great / Ultra: a high percent can hide a middling spread too (a 0/0/0 Altaria is 96.5% but only top 17% of spreads), so the
+    // copy also has to sit in the best ~10% (Great) / ~15% (Ultra) of spreads at Excellent; Top is half that, Good is one and a half times.
+    const cut = strict ? { great: 10, ultra: 15 }[lk] : null;
+    if (cut) return st.topPct <= cut * ({ top: 0.5, excellent: 1, good: 1.5 }[g] || 1) + 1e-9;
     return true;
   }
 
@@ -8161,9 +8168,9 @@ class Component extends DCLogic {
       const shadow = this.isShadow(p);
       // Master League: PvPoke's tier for the species, scaled by how good these IVs are for it.
       let masterBonus = 0, masterTier = '';
-      const mr = this.masterRankFor(p);
-      const mt = m && m.pvpTierFor && mr && Number.isFinite(mr.rankPct) ? m.pvpTierFor(p.name, shadow, 'master') : null;
-      if (mt) { masterBonus = ({ S: 2500, A: 1800, B: 1000, C: 300 }[mt.tier] || 0) * (mr.rankPct / 100); masterTier = mt.tier; }
+      // Judged as the evolved form with the shadow flag, like the ML tags and masterBestFor (a Dratini counts as a Dragonite).
+      const mf = m && m.pvpTierFor && this.masterFormFor ? this.masterFormFor(p) : null;
+      if (mf && Number.isFinite(mf.rank)) { masterBonus = ({ S: 2500, A: 1800, B: 1000, C: 300 }[mf.tier] || 0) * (mf.rank / 100); masterTier = mf.tier; }
       // Raid / Max: how close this is to the best attacker you own of one of its types.
       let raidBonus = 0, raidShare = null;
       const prof = this.raidProfile(p);
@@ -8762,7 +8769,7 @@ class Component extends DCLogic {
     const mm = this.mechanics;
     return wk.leagues.map(l => {
       const league = mm ? mm.leagueKeyForCp(l.cp) : null;
-      const cup = l.cup && (l.cup.types || l.cup.banTypes || l.cup.allow || l.cup.ban) ? l.cup : null;
+      const cup = l.cup && (l.cup.types || l.cup.banTypes || l.cup.allow || l.cup.ban) ? { ...l.cup, lk: league } : null;
       const tableKey = l.pvpoke && mm && mm.pvpTableFor && mm.pvpTableFor('cup:' + l.pvpoke) ? 'cup:' + l.pvpoke : null;
       return { name: l.name, cp: l.cp, league, cup, tableKey, rules: (l.rules || []).join(' '), mega: !!l.mega, rawCup: l.cup || null };
     }).filter(o => o.league);
@@ -9019,9 +9026,12 @@ class Component extends DCLogic {
     // Any league counts, not just the one pvpBest happens to prefer.
     const list = ['great', 'ultra'].map(k => this.pvpAssess(p, k)).filter(Boolean);
     const R = this.keepRules();
-    if (list.some(a => a.rank >= R.pvpReady.rank && a.tierRank <= R.readyTierRank)) return true;
+    // The Excellent grade (percent and top-% of spreads) when gradeMeets exists, else the flat 90 bar.
+    if (list.some(a => a.rank >= R.pvpReady.rank && a.tierRank <= R.readyTierRank && (!this.gradeMeets || this.gradeMeets(p, a.league, a.tier, 'excellent', true)))) return true;
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
-    return Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
+    // Little Cup needs a Little tier too (PvPoke ranks only its top 80 there): a Pidgey 0/15/15 has none.
+    const lt = this.mechanics && this.mechanics.pvpTierFor ? this.mechanics.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
+    return !!lt && Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
   }
 
   // Data-completeness note for a Pokemon's known moveset — NOT a judgment of
@@ -16618,7 +16628,7 @@ class Component extends DCLogic {
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
-        if (!a || !this.gradeMeets(p, d.lk, a.tier, 'excellent')) return;
+        if (!a || !this.gradeMeets(p, d.lk, a.tier, 'excellent', true)) return;
         const inBand = this.inBand(p, d.lk);
         if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true }); return; }
         if (!inBand) return;
@@ -18610,9 +18620,11 @@ class Component extends DCLogic {
   // A Meditite's rank is Medicham's (p.great / p.ultra .evolvesTo), so the cup must allow that form too, not only p.name.
   cupAllows(cup, p) {
     if (!cup) return true;
+    // Only the evolution target of the cup's OWN league counts (a Dratini is fine in a Great cup that bans Dragonite).
+    const own = cup.lk === 'ultra' ? 'ultra' : 'great';   // cup.lk is set where a cup is built from the feed (seasonOptions, the GBL card)
     const types = String(this.typeOf(p) || '').split('/').map(x => x.trim()).filter(Boolean);
     if (!this.cupAllowsSpecies(cup, p.name, p.form, types)) return false;
-    for (const lg of [p.great, p.ultra]) {
+    for (const lg of [p[own]]) {
       const to = lg && lg.evolvesTo;
       if (!to || String(to).toLowerCase() === String(p.name).toLowerCase()) continue;
       const info = this.mechanics && this.mechanics.speciesInfo ? this.mechanics.speciesInfo(to, p.form) : null;
@@ -18780,7 +18792,7 @@ class Component extends DCLogic {
       leagues: w.leagues.map(l => {
         const mm = this.mechanics;
         const league = mm ? mm.leagueKeyForCp(l.cp) : null;
-        const cup = l.cup && (l.cup.types || l.cup.banTypes || l.cup.allow || l.cup.ban) ? l.cup : null;
+        const cup = l.cup && (l.cup.types || l.cup.banTypes || l.cup.allow || l.cup.ban) ? { ...l.cup, lk: league } : null;
         const tableKey = l.pvpoke && mm && mm.pvpTableFor && mm.pvpTableFor('cup:' + l.pvpoke) ? 'cup:' + l.pvpoke : null;
         const top = this.leagueTopSpecies(l.cp, 5, cup, l.mega, tableKey);
         let squad = null;
