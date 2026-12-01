@@ -1,0 +1,613 @@
+[
+ {
+  "templateId": "V0016_POKEMON_PIDGEY",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "PIDGEY",
+    "evolutionBranch": [
+     {
+      "evolution": "PIDGEOTTO",
+      "candyCost": 12
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0057_POKEMON_PRIMEAPE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "PRIMEAPE",
+    "evolutionBranch": [
+     {
+      "evolution": "ANNIHILAPE",
+      "candyCost": 100,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "ANNIHILAPE_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0082_POKEMON_MAGNETON",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "MAGNETON",
+    "evolutionBranch": [
+     {
+      "evolution": "MAGNEZONE",
+      "candyCost": 100,
+      "lureItemRequirement": "ITEM_TROY_DISK_MAGNETIC"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0133_POKEMON_EEVEE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "EEVEE",
+    "evolutionBranch": [
+     {
+      "evolution": "VAPOREON",
+      "candyCost": 25,
+      "form": "VAPOREON_NORMAL"
+     },
+     {
+      "evolution": "JOLTEON",
+      "candyCost": 25,
+      "form": "JOLTEON_NORMAL"
+     },
+     {
+      "evolution": "FLAREON",
+      "candyCost": 25,
+      "form": "FLAREON_NORMAL"
+     },
+     {
+      "evolution": "ESPEON",
+      "candyCost": 25,
+      "form": "ESPEON_NORMAL",
+      "kmBuddyDistanceRequirement": 10.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "ESPEON_EVOLUTION_QUEST"
+       }
+      ],
+      "onlyDaytime": true,
+      "mustBeBuddy": true
+     },
+     {
+      "evolution": "UMBREON",
+      "candyCost": 25,
+      "form": "UMBREON_NORMAL",
+      "kmBuddyDistanceRequirement": 10.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "UMBREON_EVOLUTION_QUEST"
+       }
+      ],
+      "onlyNighttime": true,
+      "mustBeBuddy": true
+     },
+     {
+      "evolution": "LEAFEON",
+      "candyCost": 25,
+      "form": "LEAFEON_NORMAL",
+      "lureItemRequirement": "ITEM_TROY_DISK_MOSSY"
+     },
+     {
+      "evolution": "GLACEON",
+      "candyCost": 25,
+      "form": "GLACEON_NORMAL",
+      "lureItemRequirement": "ITEM_TROY_DISK_GLACIAL"
+     },
+     {
+      "evolution": "SYLVEON",
+      "candyCost": 25,
+      "form": "SYLVEON_NORMAL",
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SYLVEON_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0211_POKEMON_QWILFISH_HISUIAN",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "QWILFISH",
+    "form": "QWILFISH_HISUIAN",
+    "evolutionBranch": [
+     {
+      "evolution": "OVERQWIL",
+      "candyCost": 50,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "OVERQWIL_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0215_POKEMON_SNEASEL_HISUIAN",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "SNEASEL",
+    "form": "SNEASEL_HISUIAN",
+    "evolutionBranch": [
+     {
+      "evolution": "SNEASLER",
+      "candyCost": 100,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SNEASLER_EVOLUTION_QUEST"
+       }
+      ],
+      "onlyDaytime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0217_POKEMON_URSARING",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "URSARING",
+    "evolutionBranch": [
+     {
+      "evolution": "URSALUNA",
+      "candyCost": 100,
+      "onlyFullMoon": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0349_POKEMON_FEEBAS",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "FEEBAS",
+    "evolutionBranch": [
+     {
+      "evolution": "MILOTIC",
+      "candyCost": 100,
+      "kmBuddyDistanceRequirement": 20.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "MILOTIC_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0438_POKEMON_BONSLY",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "BONSLY",
+    "evolutionBranch": [
+     {
+      "evolution": "SUDOWOODO",
+      "candyCost": 50,
+      "kmBuddyDistanceRequirement": 15.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SUDOWOODO_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0439_POKEMON_MIME_JR",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "MIME_JR",
+    "evolutionBranch": [
+     {
+      "evolution": "MR_MIME",
+      "candyCost": 50,
+      "kmBuddyDistanceRequirement": 15.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "MR_MIME_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0440_POKEMON_HAPPINY",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "HAPPINY",
+    "evolutionBranch": [
+     {
+      "evolution": "CHANSEY",
+      "candyCost": 25,
+      "form": "CHANSEY_NORMAL",
+      "kmBuddyDistanceRequirement": 15.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "CHANSEY_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0527_POKEMON_WOOBAT",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "WOOBAT",
+    "evolutionBranch": [
+     {
+      "evolution": "SWOOBAT",
+      "candyCost": 50,
+      "kmBuddyDistanceRequirement": 1.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SWOOBAT_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0625_POKEMON_BISHARP",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "BISHARP",
+    "evolutionBranch": [
+     {
+      "evolution": "KINGAMBIT",
+      "candyCost": 100,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "BISHARP_KINGAMBIT_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0670_POKEMON_FLOETTE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "FLOETTE",
+    "evolutionBranch": [
+     {
+      "evolution": "FLORGES",
+      "candyCost": 100,
+      "form": "FLORGES_RED",
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "FLORGES_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0670_POKEMON_FLOETTE_BLUE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "FLOETTE",
+    "form": "FLOETTE_BLUE",
+    "evolutionBranch": [
+     {
+      "evolution": "FLORGES",
+      "candyCost": 100,
+      "form": "FLORGES_BLUE",
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "FLORGES_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0674_POKEMON_PANCHAM",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "PANCHAM",
+    "evolutionBranch": [
+     {
+      "evolution": "PANGORO",
+      "candyCost": 50,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "PANCHAM_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0682_POKEMON_SPRITZEE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "SPRITZEE",
+    "evolutionBranch": [
+     {
+      "evolution": "AROMATISSE",
+      "candyCost": 50,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SPRITZEE_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0684_POKEMON_SWIRLIX",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "SWIRLIX",
+    "evolutionBranch": [
+     {
+      "evolution": "SLURPUFF",
+      "candyCost": 50,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SWIRLIX_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0696_POKEMON_TYRUNT",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "TYRUNT",
+    "evolutionBranch": [
+     {
+      "evolution": "TYRANTRUM",
+      "candyCost": 50,
+      "onlyDaytime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0698_POKEMON_AMAURA",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "AMAURA",
+    "evolutionBranch": [
+     {
+      "evolution": "AURORUS",
+      "candyCost": 50,
+      "onlyNighttime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0705_POKEMON_SLIGGOO",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "SLIGGOO",
+    "evolutionBranch": [
+     {
+      "evolution": "GOODRA",
+      "candyCost": 100,
+      "lureItemRequirement": "ITEM_TROY_DISK_RAINY"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0734_POKEMON_YUNGOOS",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "YUNGOOS",
+    "evolutionBranch": [
+     {
+      "evolution": "GUMSHOOS",
+      "candyCost": 50,
+      "onlyDaytime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0737_POKEMON_CHARJABUG",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "CHARJABUG",
+    "evolutionBranch": [
+     {
+      "evolution": "VIKAVOLT",
+      "candyCost": 100,
+      "lureItemRequirement": "ITEM_TROY_DISK_MAGNETIC"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0739_POKEMON_CRABRAWLER",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "CRABRAWLER",
+    "evolutionBranch": [
+     {
+      "evolution": "CRABOMINABLE",
+      "candyCost": 50,
+      "lureItemRequirement": "ITEM_TROY_DISK_GLACIAL"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0744_POKEMON_ROCKRUFF",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "ROCKRUFF",
+    "evolutionBranch": [
+     {
+      "evolution": "LYCANROC",
+      "candyCost": 50,
+      "form": "LYCANROC_MIDDAY",
+      "onlyDaytime": true
+     },
+     {
+      "evolution": "LYCANROC",
+      "candyCost": 50,
+      "form": "LYCANROC_MIDNIGHT",
+      "onlyNighttime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0753_POKEMON_FOMANTIS",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "FOMANTIS",
+    "evolutionBranch": [
+     {
+      "evolution": "LURANTIS",
+      "candyCost": 50,
+      "onlyDaytime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0803_POKEMON_POIPOLE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "POIPOLE",
+    "evolutionBranch": [
+     {
+      "evolution": "NAGANADEL",
+      "candyCost": 200,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "NAGANADEL_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0872_POKEMON_SNOM",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "SNOM",
+    "evolutionBranch": [
+     {
+      "evolution": "FROSMOTH",
+      "candyCost": 400,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "SNOM_FROSMOTH_EVOLUTION_QUEST"
+       }
+      ],
+      "onlyNighttime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0891_POKEMON_KUBFU",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "KUBFU",
+    "evolutionBranch": [
+     {
+      "evolution": "URSHIFU",
+      "candyCost": 200,
+      "form": "URSHIFU_SINGLE_STRIKE",
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "KUBFU_SINGLE_STRIKE_EVOLUTION_QUEST"
+       }
+      ]
+     },
+     {
+      "evolution": "URSHIFU",
+      "candyCost": 200,
+      "form": "URSHIFU_RAPID_STRIKE",
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "KUBFU_RAPID_STRIKE_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0922_POKEMON_PAWMO",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "PAWMO",
+    "evolutionBranch": [
+     {
+      "evolution": "PAWMOT",
+      "candyCost": 100,
+      "kmBuddyDistanceRequirement": 25.0,
+      "questDisplay": [
+       {
+        "questRequirementTemplateId": "PAWMOT_EVOLUTION_QUEST"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+]
