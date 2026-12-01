@@ -179,6 +179,21 @@ const rec = (reads, roster, header) => ctx.gridReconcile(frozen(reads), frozen(r
   check('no result, no sheet', ctx.gridSheet(null, false), null);
 })();
 
+// ---- misread digits: same species, CP off by one or two digits, one owned match ----
+(function misreads() {
+  const r = rec([t('Garchomp', 473), t('Dialga', 765)], [mon('Garchomp', 447), mon('Dialga', 763)], { n: 2, max: 9 });
+  check('digit misreads pair up', r.misreads, [{ name: 'Dialga', game: 765, app: 763 }, { name: 'Garchomp', game: 473, app: 447 }]);
+  check('a misread is not missing, extra, a power-up or something to look for', [r.missingInApp, r.extraInApp, r.pairs, r.find], [[], [], [], []]);
+  const up = rec([t('Feebas', 130)], [mon('Feebas', 109)]);
+  check('a real power-up (too far apart) stays a pair', [up.misreads, up.pairs], [[], [{ name: 'Feebas', game: 130, app: 109 }]]);
+  const two = rec([t('Pidgey', 301)], [mon('Pidgey', 300), mon('Pidgey', 302)]);
+  check('a tie is not guessed', [two.misreads, two.pairs.length], [[], 1]);
+  const other = rec([t('Pidgey', 301)], [mon('Rattata', 300)]);
+  check('another species is not a misread', [other.misreads, other.missingInApp, other.extraInApp], [[], [t('Pidgey', 301)], [t('Rattata', 300)]]);
+  const s = ctx.gridSheet(r);
+  check('the sheet has a misread section and nothing to search', [s.sections.map(x => x.key), s.sections[0].rows, s.toFind], [['misreads'], ['Dialga: CP 763 in the app, 765 read in the game', 'Garchomp: CP 447 in the app, 473 read in the game'], 0]);
+})();
+
 if (failures.length) {
   console.error('FAIL ' + failures.length + ' (passed ' + pass + ')\n' + failures.join('\n'));
   process.exit(1);
