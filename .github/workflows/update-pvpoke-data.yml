@@ -64,6 +64,7 @@ jobs:
           retry python scripts/import_pvp_tier_data.py
           retry python scripts/import_pvpoke_gamemaster.py
           python scripts/record_tier_trends.py
+          python scripts/stamp_tier_data.py
           retry python scripts/import_mega_levels.py
           retry python scripts/import_size_data.py
           retry python scripts/import_species_class.py

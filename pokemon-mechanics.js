@@ -4803,8 +4803,8 @@ const TIER_TRENDS = {"updated":"2026-10-27","changes":[]};
 // END GENERATED BLOCK: TIER_TRENDS
 
 // GENERATED BLOCK: TIER_STAMP (stamp_tier_data.py) — do not hand-edit
-const PVP_TIER_ASOF = "2026-10-27";
-const TIER_CHECKED_ON = "2026-10-27";
+const PVP_TIER_ASOF = "2026-12-01";
+const TIER_CHECKED_ON = "2026-12-01";
 // END GENERATED BLOCK: TIER_STAMP
 
 // Mega Level rules for a species (see MEGA_LEVEL_DATA): energy cost and rest

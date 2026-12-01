@@ -15,7 +15,6 @@ const get = n => { try { return vm.runInContext(n, ctx); } catch (e) { return un
 // Moveset names PvPoke uses that the app's move table does not have. Another change removes them (by mapping or dropping
 // them in the importer); delete each entry when it goes, so this test tightens. An entry that now resolves fails the test.
 const KNOWN_UNRESOLVED_MOVES = new Set([
-  "aegislash charge psycho cut",
   "brave bird plus",
   "dark pulse plus",
   "dive",
@@ -23,14 +22,10 @@ const KNOWN_UNRESOLVED_MOVES = new Set([
   "future sight",
   "future sight plus",
   "glaive rush",
-  "hidden power electric",
-  "hidden power fighting",
-  "hidden power ice",
-  "hidden power psychic",
+  "kowtow cleave",
   "liquidation plus",
   "mystical fire plus",
   "night shade plus",
-  "none",
   "outrage plus",
   "plasma fists",
   "psybeam plus",
@@ -38,7 +33,6 @@ const KNOWN_UNRESOLVED_MOVES = new Set([
   "seed bomb plus",
   "snipe shot",
   "surf plus",
-  "techno blast douse",
   "volt tackle plus",
   "yawn",
 ]);

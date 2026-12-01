@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.403 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.404 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4209,6 +4209,9 @@
         <div class="su41">Import your roster to see rankings and advice.</div>
         <button type="button" onClick="{{ pickCsv }}" class="su89 om-press ui-btn-fill">Import roster</button>
       </div>
+    </sc-if>
+    <sc-if value="{{ tierStale }}" hint-placeholder-val="{{ false }}">
+      <div data-tier-stale="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 10px">{{ tierStaleLine }}</div>
     </sc-if>
     <div data-scroller="1" class="om-scroll" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
       <sc-for list="{{ leagueList }}" as="lg" hint-placeholder-count="3">
@@ -9053,7 +9056,8 @@ class Component extends DCLogic {
     if (!c.tierNote) {
       const m = this.mechanics, asof = m && (m.PVP_TIER_ASOF || (m.TIER_TRENDS && m.TIER_TRENDS.updated)), t = Date.parse(asof + 'T00:00:00Z');
       const days = Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : 0;
-      c.tierNote = days > this.keepRules().tierStaleDays ? ['PvP tier data is ' + days + ' days old (as of ' + asof + '), so tier-based keeps may be out of date'] : [];
+      // The weekly job also stamps the day it last ran (TIER_CHECKED_ON), so "nothing changed" and "the job stopped" can be told apart.
+      c.tierNote = days > this.keepRules().tierStaleDays ? ['PvP tier data is ' + days + ' days old (as of ' + asof + (m && m.TIER_CHECKED_ON ? ', last checked ' + m.TIER_CHECKED_ON : '') + '), so tier-based keeps may be out of date'] : [];
     }
     return c.tierNote;
   }
@@ -22295,6 +22299,8 @@ class Component extends DCLogic {
       isHome: tab === 'home',
       isRoster: tab === 'roster',
       isPvp: tab === 'pvp',
+      ...(() => { const ts = this.mechanics && this.mechanics.tierDataStatus ? this.mechanics.tierDataStatus() : null;
+        return { tierStale: !!(ts && ts.stale), tierStaleLine: !ts ? '' : ts.asOf == null || ts.checkedOn == null ? 'PvP tier data has no date, so it may be out of date.' : 'PvP tier data is ' + Math.max(ts.ageAsOf, ts.ageChecked) + ' days old (imported ' + ts.asOf + ', last checked ' + ts.checkedOn + '), so tiers may be out of date.' }; })(),
       isAttackers: tab === 'attackers',
       isBestIv: tab === 'bestiv',
       isDitto: tab === 'dittorank',
