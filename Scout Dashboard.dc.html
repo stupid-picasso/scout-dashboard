@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.396 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.397 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6443,7 +6443,7 @@ class Component extends DCLogic {
     const find = [...missing, ...pairs.map(p => ({ name: p.name, cp: p.game })), ...ambiguous.filter(x => x.game > x.app).map(x => ({ name: x.name, cp: x.cp }))].sort(order);
     const hn = header && Number.isFinite(header.n) ? header.n : null, read = reads ? reads.length : 0;
     misreads.sort((a, b) => nz(a.name).localeCompare(nz(b.name)) || a.game - b.game);
-    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, find,
+    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, find, game: [...game.values()],
       count: { read, header: hn, max: header && Number.isFinite(header.max) ? header.max : null, short: hn == null ? null : hn - read, app: (roster || []).length, noCp } };
   }
 
@@ -6469,6 +6469,9 @@ class Component extends DCLogic {
   // Mr. Mime, a nickname) cannot be typed that way: it goes to `manual`. No roster check: a surplus match only updates a Pokemon.
   gridStrings(list) {
     const MAX = 90, seen = new Set(), manual = [], batches = [];
+    // Optional 2nd argument: the game's tiles [{name, cp}]. Then a batch is only taken if its name x CP cross-product finds no game tile
+    // outside the wanted ones (the signature stays one-argument because the tests find the method by it).
+    const gt = (arguments[1] || []).map(g => ({ name: String(g.name || '').trim().toLowerCase(), cp: g.cp }));
     let items = [];
     (list || []).forEach(t => {
       const name = String(t.name || '').trim().toLowerCase(), k = name + '|' + t.cp;
@@ -6478,9 +6481,10 @@ class Component extends DCLogic {
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
     const textOf = it => [...new Set(it.map(x => x.name))].join(',') + ' & ' + [...new Set(it.map(x => x.cp))].sort((a, b) => a - b).map(c => 'cp' + c).join(',');
+    const isolated = it => { if (!gt.length) return true; const N = new Set(it.map(x => x.name)), C = new Set(it.map(x => x.cp)), want = new Set(it.map(x => x.name + '|' + x.cp)); return gt.every(g => !(N.has(g.name) && C.has(g.cp)) || want.has(g.name + '|' + g.cp)); };
     while (items.length) {
       let cur = [];
-      items.forEach(x => { const trial = cur.concat(x); if (textOf(trial).length <= MAX) cur = trial; });
+      items.forEach(x => { const trial = cur.concat(x); if (textOf(trial).length <= MAX && isolated(trial)) cur = trial; });
       if (!cur.length) { manual.push({ name: items[0].name, cp: items[0].cp }); items = items.slice(1); continue; }
       batches.push({ text: textOf(cur), n: cur.length });
       items = items.filter(x => cur.indexOf(x) < 0);
@@ -6510,7 +6514,7 @@ class Component extends DCLogic {
       { key: 'ambiguous', title: 'Same name and CP', note: 'Twins cannot be told apart. The counts differ.', rows: cap(res.ambiguous, x => cpOf(x) + ': ' + x.game + ' in the game, ' + x.app + ' in the app') },
       { key: 'names', title: 'Check by hand', note: 'Nickname or unreadable tile. Not matched, not guessed.', rows: cap(res.nameCheck, t => 'Tile ' + t.pos + ': ' + (t.name || 'no name') + (t.cp != null ? ' CP ' + t.cp : ' no CP') + (t.near ? ' (the app has ' + t.near + ' at this CP)' : '')) }
     ];
-    const st = this.gridStrings(res.find);
+    const st = this.gridStrings(res.find, res.game);
     sections.push({ key: 'manual', title: 'Search by hand', note: 'These names cannot be typed into a search string.', rows: cap(st.manual, cpOf) });
     return { line, notes, sections: sections.filter(s => s.rows.length), strings: st.batches, toFind: res.find.length };
   }
