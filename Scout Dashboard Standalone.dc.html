@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.406 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.407 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -18611,11 +18611,13 @@ class Component extends DCLogic {
   // rather than silently underclaiming what's owed).
   chainCandyCost(p) {
     let name = String(p && p.name || '').toLowerCase();
+    // The form rides along every hop: Galarian Zigzagoon -> Galarian Linoone -> Obstagoon is 25 + 100, not the plain line's 50.
+    const form = p && p.form;
     const seen = new Set();
     let total = 0;
     while (!seen.has(name)) {
       seen.add(name);
-      const rec = this.evoRecordFor({ name });
+      const rec = this.evoRecordFor({ name, form });
       if (!rec || !rec.to) break;
       if (rec.candy == null) return null;
       total += rec.candy;
@@ -18976,6 +18978,30 @@ class Component extends DCLogic {
     });
     // Default order is value. "Per candy" ranks by value for each candy spent: the best use of a scarce stock.
     return out.sort(this.state.evolveSort === 'perCandy' ? (a, b) => b.perCandy - a.perCandy : (a, b) => b.score - a.score);
+  }
+
+  // Evolutions the game gates on a lure, task, buddy walk, time of day or full moon (evo.req): the candy is there but nothing in
+  // the app can say the gate is met, so they are never in evolveQueue (never "ready", never counted, never in Evolve soon). They
+  // are listed here, last, as flagged rows ("candy ready, needs a Glacial Lure") so the trainer sees what is waiting on the
+  // gate. One row per species and form (the best copy), the same keep and event-hold rules as the queue.
+  evolveGatedRows() {
+    const done = new Set(this.state.completedIds || []);
+    const roster = this.effectiveRosterForMatch();
+    const keepCtx = this.keepContext(roster);
+    const heldForEvent = this.eventHeldIds(roster);
+    const best = {}, copies = {};
+    roster.forEach(p => {
+      if (done.has(p.idx) || heldForEvent.has(p.idx)) return;
+      const evo = this.evoInfoFor(p);
+      if (!evo || !evo.req || evo.need == null || evo.have == null || evo.have < evo.need || evo.itemReady === false) return;
+      if (!this.keepReasons(p, keepCtx).length) return;
+      const val = this.evolveValueOf(p, keepCtx);
+      const key = String(p.name || '').toLowerCase() + '|' + String(p.form || '').toLowerCase();
+      copies[key] = (copies[key] || 0) + 1;
+      const score = val.value + val.iv * 0.4 + val.bonus;
+      if (!best[key] || score > best[key].score) best[key] = { p, evo, score, gated: true, flag: 'candy ready, ' + evo.req, why: val.why };
+    });
+    return Object.keys(best).map(k => ({ ...best[k], copies: copies[k] })).sort((a, b) => b.score - a.score);
   }
 
   toggleEvolveSort() {
@@ -20100,7 +20126,9 @@ class Component extends DCLogic {
     const queued = soonPool.length ? new Set(this.evolveQueue().map(r => r.p.idx)) : null;
     // A Pokemon the queue skips for a reason that is known (candy short, item missing, not kept) is left out; unknown candy keeps it.
     // evoInfoFor is null for a species with no evolution record but a legacy evolvesTo (an import): nothing is known, so it stays.
-    const skipped = p => { const ei = this.evoInfoFor(p); return !queued.has(p.idx) && ((ei && ei.ready !== null) || !this.keepReasons(p, this.keepContext(roster)).length); };
+    // A copy the event hold took out of the queue stays out here too: waiting for the event is the plan, not "evolve soon".
+    const heldForEvent = soonPool.length ? this.eventHeldIds(roster) : new Set();
+    const skipped = p => { const ei = this.evoInfoFor(p); return heldForEvent.has(p.idx) || !queued.has(p.idx) && ((ei && ei.ready !== null) || !this.keepReasons(p, this.keepContext(roster)).length); };
     const evolveSoon = soonPool.filter(p => !skipped(p))
       .sort((a, b) => (b.ivAvg || 0) - (a.ivAvg || 0)).slice(0, 5);
     const keepCtx = this.keepContext(roster);
@@ -22146,6 +22174,8 @@ class Component extends DCLogic {
     const expand = this.state.todayExpand || {};
     const BLOCK = 10;
     const evoShown = expand.evolve ? evoQueueAll : evoQueueAll.slice(0, BLOCK);
+    // Lure / task / walk / time-of-day evolutions with the candy in hand: flagged rows after the ready ones, never counted as ready.
+    const evoGated = this.evolveGatedRows();
     const gapsShown = expand.gaps ? dexGapsAll : dexGapsAll.slice(0, BLOCK);
     const missingEvo = this.missingEvoNames().length;
     // How many distinct moves on the roster have no damage data on file yet —
@@ -23030,7 +23060,7 @@ class Component extends DCLogic {
           onClick: () => this.goToTab('attackers')
         }] : []),
 
-      todayEvolveCount: evoQueueAll.length ? evoQueueAll.length + ' ready' + (this._evolveSkipped ? ' \u00b7 ' + this._evolveSkipped + ' hidden: you would transfer them' : '') + (this._evolveHeld ? ' \u00b7 ' + this._evolveHeld + ' waiting for an event' : '') : '',
+      todayEvolveCount: evoQueueAll.length ? evoQueueAll.length + ' ready' + (this._evolveSkipped ? ' \u00b7 ' + this._evolveSkipped + ' hidden: you would transfer them' : '') + (this._evolveHeld ? ' \u00b7 ' + this._evolveHeld + ' waiting for an event' : '') + (evoGated.length ? ' \u00b7 ' + evoGated.length + ' waiting on a lure, task or time' : '') : (evoGated.length ? evoGated.length + ' waiting on a lure, task or time' : ''),
       todayEventSection: (eventOpps.length || eventWatch.length || (this.state.eventMoves && this.state.eventMoves.health && this.state.eventMoves.health.status === 'degraded')) ? true : null,
       eventMoveHealthNote: (() => { const h = this.state.eventMoves && this.state.eventMoves.health; return h && h.status === 'degraded' ? 'Event move data may be incomplete: the page for ' + ((h.pagesParsedNothing || []).slice(0, 2).join(', ') || 'an event') + ' changed and could not be read. Check the event page before you evolve.' : ''; })(),
       todayEventWatch: eventWatch.length ? 'Coming up, Pokemon not announced yet: ' + eventWatch.map(ev => new Date(ev.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + ev.name).join(' · ') + '. Hold a final evolution you care about until the Pokemon is named (usually 1–2 weeks ahead).' : '',
@@ -23054,7 +23084,7 @@ class Component extends DCLogic {
       }),
       todayEventEvolveCount: eventOpps.length ? eventOpps.filter(o => o.held).length + ' held \u00b7 ' + eventOpps.filter(o => o.active).length + ' open now' : '',
       todayEvolveEmpty: evoQueueAll.length ? null : true,
-      todayEvolve: evoShown.map(row => ({
+      todayEvolve: [...evoShown, ...evoGated].map(row => ({
         name: row.p.name + (row.p.form ? ' \u00b7 ' + row.p.form : ''),
         spriteRef: this.makeSpriteRefByDex(row.p.dex, row.p.form),
         badgeColor: this.dsTypeColor(row.p),
@@ -23069,12 +23099,12 @@ class Component extends DCLogic {
         branchHint: row.branches ? (row.branches.forced ? 'Its IVs decide this one. Tap done when it has evolved.' : row.branches.random ? 'Wurmple evolves at random. Tap done, then say what you got.'
           : row.branches.pick ? 'You chose ' + row.branches.pick + '. Tap another to change it. Best is marked (best). Requirements shown are the usual ones: confirm in the game.'
           : 'Choose what it will become ((best) marks the best for these IVs). Ranks are Great and Ultra League for this exact spread.') : '',
-        candyLabel: candyLabelFor(row.evo),
-        candyColor: candyColorFor(row.evo),
+        candyLabel: row.gated ? row.flag : candyLabelFor(row.evo),
+        candyColor: row.gated ? 'var(--type-electric)' : candyColorFor(row.evo),
         candyPct: (row.evo.need && row.evo.have != null)
           ? Math.min(100, Math.round(row.evo.have / row.evo.need * 100)) + '%'
           : (row.evo.ready ? '100%' : '0%'),
-        dupNote: [row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), chainNoteFor(row.evo)].filter(Boolean).join(' \u00b7 ') || null,
+        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), chainNoteFor(row.evo)].filter(Boolean).join(' \u00b7 ') || null,
         dupNoteColor: (chainNoteFor(row.evo) || row.capNote) ? 'var(--type-electric)' : 'var(--grass-700)',
         risk: row.risk,
         riskNote: 'Strong Little Cup pick \u2014 evolving puts it over the ' + this.mechanics.leagueOf('little').cap + ' CP cap.',
