@@ -1,0 +1,212 @@
+[
+ {
+  "templateId": "V0001_POKEMON_MAGIKARP",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "MAGIKARP",
+    "evolutionBranch": [
+     {
+      "evolution": "GYARADOS",
+      "candyCost": 400,
+      "candyCostPurified": 360
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_DRATINI",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "DRATINI",
+    "evolutionBranch": [
+     {
+      "evolution": "DRAGONAIR",
+      "candyCost": 25,
+      "candyCostPurified": 22
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_PIDGEY",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "PIDGEY",
+    "evolutionBranch": [
+     {
+      "evolution": "PIDGEOTTO",
+      "candyCost": 12,
+      "candyCostPurified": 12
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_INKAY",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "INKAY",
+    "evolutionBranch": [
+     {
+      "evolution": "MALAMAR",
+      "candyCost": 50,
+      "onlyUpsideDown": true,
+      "candyCostPurified": 45
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_ROCKRUFF",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "ROCKRUFF",
+    "evolutionBranch": [
+     {
+      "evolution": "LYCANROC",
+      "candyCost": 50,
+      "form": "LYCANROC_MIDDAY",
+      "onlyDaytime": true
+     },
+     {
+      "evolution": "LYCANROC",
+      "candyCost": 50,
+      "form": "LYCANROC_MIDNIGHT",
+      "onlyNighttime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_ROCKRUFF_DUSK",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "ROCKRUFF",
+    "evolutionBranch": [
+     {
+      "evolution": "LYCANROC",
+      "candyCost": 50,
+      "form": "LYCANROC_DUSK",
+      "onlyDuskPeriod": true
+     }
+    ],
+    "form": "ROCKRUFF_DUSK"
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_COSMOEM",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "COSMOEM",
+    "evolutionBranch": [
+     {
+      "evolution": "SOLGALEO",
+      "candyCost": 100,
+      "onlyDaytime": true
+     },
+     {
+      "evolution": "LUNALA",
+      "candyCost": 100,
+      "onlyNighttime": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_APPLIN",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "APPLIN",
+    "evolutionBranch": [
+     {
+      "evolution": "APPLETUN",
+      "candyCost": 200,
+      "evolutionItemRequirement": "ITEM_OTHER_EVOLUTION_STONE_MAPLE_A",
+      "evolutionItemRequirementCost": 20
+     },
+     {
+      "evolution": "FLAPPLE",
+      "candyCost": 200,
+      "evolutionItemRequirement": "ITEM_OTHER_EVOLUTION_STONE_MAPLE_B",
+      "evolutionItemRequirementCost": 20
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_GIMMIGHOUL",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "GIMMIGHOUL",
+    "evolutionBranch": [
+     {
+      "evolution": "GHOLDENGO",
+      "evolutionItemRequirement": "ITEM_OTHER_EVOLUTION_STONE_A",
+      "evolutionItemRequirementCost": 999
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_GLOOM",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "GLOOM",
+    "evolutionBranch": [
+     {
+      "evolution": "VILEPLUME",
+      "candyCost": 100,
+      "candyCostPurified": 90
+     },
+     {
+      "evolution": "BELLOSSOM",
+      "candyCost": 100,
+      "candyCostPurified": 90,
+      "evolutionItemRequirement": "ITEM_SUN_STONE",
+      "evolutionItemRequirementCost": 1
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_ZIGZAGOON_GALARIAN",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "ZIGZAGOON",
+    "evolutionBranch": [
+     {
+      "evolution": "LINOONE",
+      "candyCost": 25,
+      "candyCostPurified": 22
+     }
+    ],
+    "form": "ZIGZAGOON_GALARIAN"
+   }
+  }
+ },
+ {
+  "templateId": "V0001_POKEMON_ZYGARDE",
+  "data": {
+   "pokemonSettings": {
+    "pokemonId": "ZYGARDE",
+    "evolutionBranch": [
+     {
+      "evolution": "ZYGARDE_COMPLETE",
+      "candyCost": 0,
+      "evolutionItemRequirementCost": 50
+     }
+    ]
+   }
+  }
+ }
+]

@@ -5,7 +5,7 @@ game master, written as the EVOLUTION_NEEDS GENERATED BLOCK in pokemon-mechanics
     EVOLUTION_NEEDS["feebas"] = "needs a 20 km buddy walk"          (key: species, or species|form)
 
 Classes (strongest first): a lure (Magnetic / Mossy / Glacial / Rainy), a buddy walk (kmBuddyDistanceRequirement, with or
-without its task), a special task (questDisplay), a time of day only (onlyDaytime / onlyNighttime), a full moon only.
+without its task), a special task (questDisplay), a time of day only (onlyDaytime / onlyNighttime / onlyDuskPeriod), the phone held upside down (Inkay), a full moon only.
 A species whose next step branches into DIFFERENT species is left to EVOLUTION_BRANCHES (import_evolution_branches.py), and a
 species whose forms of one target have different gates (Rockruff: day for Midday, night for Midnight) has no single need.
 
@@ -37,6 +37,10 @@ def need_of(b):
         return "needs daytime"
     if b.get("onlyNighttime"):
         return "needs night"
+    if b.get("onlyDuskPeriod"):
+        return "needs dusk"
+    if b.get("onlyUpsideDown"):
+        return "needs the phone held upside down"
     if b.get("onlyFullMoon"):
         return "needs a full moon"
     return None
