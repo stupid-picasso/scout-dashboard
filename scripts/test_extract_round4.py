@@ -40,6 +40,16 @@ check('a level is never lowered by later frames', r2.get("maxSpiritLevel") == 5,
 r3 = px.merge_frames([(1, dict(base, maxAttackLevel=None)), (2, dict(base))])[0]
 check('no level anywhere stays null', r3.get("maxAttackLevel") is None, r3)
 
+# ---- the detail prompt asks for the look flags, and their frames merge like the other flags -------------------------------------
+for k in ("shiny", "shinyIcon", "costume", "background"):
+    check('VIDEO_IMPORT_PROMPT asks for %s' % k, '"%s": boolean' % k in px.VIDEO_IMPORT_PROMPT)
+    check('VIDEO_FRAME_PROMPT asks for %s' % k, '"%s": boolean' % k in px.VIDEO_FRAME_PROMPT)
+    check('%s is a flag key (a true sighting wins)' % k, k in px._FLAG_KEYS)
+check('prompt keeps the unsure-means-false rule for costume/background', 'Answer false when unsure' in px.VIDEO_IMPORT_PROMPT)
+rf = px.merge_frames([(1, dict(base, costume=False, background=False, shinyIcon=False)), (2, dict(base, costume=True, background=True, shinyIcon=True)),
+                      (3, dict(base, costume=False, background=False, shinyIcon=False)), (4, dict(base, costume=False, background=False, shinyIcon=False))])[0]
+check('costume/background/shinyIcon: a true flag wins the vote', rf.get("costume") is True and rf.get("background") is True and rf.get("shinyIcon") is True, rf)
+
 # ---- size sanity -----------------------------------------------------------------------------------------------------------------
 ok = {"name": "Charizard", "weight": "90.5 kg", "height": "1.70 m"}
 check('plausible Charizard is not suspect', not px.size_suspect(ok) if hasattr(px, 'size_suspect') else False)

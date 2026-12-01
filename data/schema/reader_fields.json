@@ -293,6 +293,42 @@
    "app_aliases": []
   },
   {
+   "name": "shiny",
+   "type": "boolean",
+   "prompts": [
+    "detail",
+    "frame"
+   ],
+   "app_aliases": []
+  },
+  {
+   "name": "shinyIcon",
+   "type": "boolean",
+   "prompts": [
+    "detail",
+    "frame"
+   ],
+   "app_aliases": []
+  },
+  {
+   "name": "costume",
+   "type": "boolean",
+   "prompts": [
+    "detail",
+    "frame"
+   ],
+   "app_aliases": []
+  },
+  {
+   "name": "background",
+   "type": "boolean",
+   "prompts": [
+    "detail",
+    "frame"
+   ],
+   "app_aliases": []
+  },
+  {
    "name": "dynamax",
    "type": "true|null",
    "prompts": [
@@ -468,11 +504,7 @@
      "powerUpDust"
     ],
     "app_only": [
-     "background",
-     "costume",
-     "powerUpStardust",
-     "shiny",
-     "shinyIcon"
+     "powerUpStardust"
     ]
    },
    "python VIDEO_IMPORT_PROMPT vs app importPromptText": {
@@ -481,11 +513,7 @@
      "type"
     ],
     "app_only": [
-     "background",
-     "costume",
      "powerUpStardust",
-     "shiny",
-     "shinyIcon",
      "type1",
      "type2"
     ]
@@ -496,12 +524,8 @@
      "type"
     ],
     "app_only": [
-     "background",
-     "costume",
      "powerUpStardust",
      "purified",
-     "shiny",
-     "shinyIcon",
      "sizeClass",
      "type1",
      "type2"
@@ -518,9 +542,7 @@
    "same_fields": true,
    "same_text_ignoring_punctuation": true
   },
-  "H1_flag_keys_the_prompt_never_asks_for": [
-   "shiny"
-  ],
+  "H1_flag_keys_the_prompt_never_asks_for": [],
   "H2_power_up_stardust_name": {
    "python_prompt": [
     "powerUpDust"

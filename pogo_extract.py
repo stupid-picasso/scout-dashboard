@@ -774,7 +774,7 @@ def drop_sparse(records):
 
 
 _SCALAR_KEYS = ("cp", "hp", "weight", "height")
-_FLAG_KEYS = ("favorite", "lucky", "shadow", "dynamax", "gigantamax", "shiny", "evolveButton", "cpCovered")
+_FLAG_KEYS = ("favorite", "lucky", "shadow", "dynamax", "gigantamax", "shiny", "shinyIcon", "costume", "background", "evolveButton", "cpCovered")
 # Max Move levels sit below the fold of a detail card, so one frame of a Pokemon shows them and the others do not (or show an
 # older, lower number mid-scroll). The merged record carries the highest level seen in any frame, never a lower one.
 _MAX_LEVEL_KEYS = ("maxAttackLevel", "maxGuardLevel", "maxSpiritLevel")
@@ -882,7 +882,8 @@ VIDEO_IMPORT_PROMPT = (
     '"megaEnergy": number|null, "megaEnergyX": number|null, "megaEnergyY": number|null, '
     '"megaForms": [{"form":"X"|"Y"|null,"cost":number|null,"dotsFilled":number|null,'
     '"dotsTotal":number|null,"rest":string|null}], '
-    '"staIV": number|null, "lucky": boolean, "shadow": boolean, '
+    '"staIV": number|null, "lucky": boolean, "shadow": boolean, "shiny": boolean, "shinyIcon": boolean, '
+    '"costume": boolean, "background": boolean, '
     '"dynamax": true|null, "gigantamax": true|null, "maxMoveName": string|null, "maxAttackLevel": number|null, '
     '"maxGuardLevel": number|null, "maxSpiritLevel": number|null, "maxParticles": number|null, '
     '"favorite": boolean}. '
@@ -919,7 +920,12 @@ VIDEO_IMPORT_PROMPT = (
     "CP is the badge at the TOP of a detail card \u2014 never the stardust figure (the "
     "large comma-grouped number). If a card is scrolled past its top and no CP badge "
     "is visible in any frame, use null. A shadow Pokemon shows a PURIFY button and the "
-    "Frustration move. Moves come from the Gyms & Raids section: the first is "
+    "Frustration move. A shiny Pokemon has a visibly different color palette from its normal coloring (e.g. a gold Magikarp "
+    "instead of red-orange) \u2014 set shiny true only when you can see that distinct coloring or the small sparkles icon on the "
+    "card, never guess from name or CP alone. Set shinyIcon true ONLY if you can actually see that sparkles icon. costume: true only "
+    "if the Pokemon visibly wears a hat, outfit or accessory it does not wear by default. background: true only if the detail card "
+    "shows a special illustrated backdrop (event or location art) instead of the plain default sky or gradient. Answer false when "
+    "unsure. Moves come from the Gyms & Raids section: the first is "
     "fastMove, the rest are charge moves; names only, without the type in parentheses. "
     "VISIBLE-ONLY RULE: weight, height, gender, type, moves, candy and stardust are copied ONLY from "
     "text or symbols actually visible in a frame of that Pokemon. If a frame is scrolled so the "
