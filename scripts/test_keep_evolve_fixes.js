@@ -162,6 +162,11 @@ const measured = (name, ivs, o) => mon(name, ivs, o);
   }, { evoTable: {}, evolutionItems: { sinnohStone: 0, metalCoat: 0 }, completedIds: [] });
   check('E1 an item count of 0 no longer hides Kirlia from the queue', ctx.evolveQueue().map(r => r.p.name + '>' + r.evo.to), ['Kirlia>Gardevoir']);
   check('E2 evolveSoon holds only what the queue lists (not the item-blocked Onix, the unkept Pidgey or the event-held Rattata)', ctx.buildOptimizePlan(roster).evolveSoon.map(p => p.name), ['Kirlia']);
+  // A species the evolution tables do not know but an import gave an evolvesTo (new release): the plan must not throw.
+  const legacy = { idx: 'z', name: 'Zzzmon', form: '', ivAvg: 90, great: { evolvesTo: 'Zzzevo' } };
+  let threw = null, soon = null;
+  try { roster.push(legacy); soon = ctx.buildOptimizePlan(roster).evolveSoon.map(p => p.name); } catch (e) { threw = e.message; } finally { roster.pop(); }
+  check('E2 a species with only a legacy evolvesTo does not crash the plan and is left in (nothing is known against it)', [threw, soon], [null, ['Zzzmon', 'Kirlia']]);
 })();
 
 (function e3LureAndTaskEvolutions() {

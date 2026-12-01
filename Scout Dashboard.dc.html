@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.404 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.405 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19063,7 +19063,8 @@ class Component extends DCLogic {
     const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
     const queued = soonPool.length ? new Set(this.evolveQueue().map(r => r.p.idx)) : null;
     // A Pokemon the queue skips for a reason that is known (candy short, item missing, not kept) is left out; unknown candy keeps it.
-    const skipped = p => !queued.has(p.idx) && (this.evoInfoFor(p).ready !== null || !this.keepReasons(p, this.keepContext(roster)).length);
+    // evoInfoFor is null for a species with no evolution record but a legacy evolvesTo (an import): nothing is known, so it stays.
+    const skipped = p => { const ei = this.evoInfoFor(p); return !queued.has(p.idx) && ((ei && ei.ready !== null) || !this.keepReasons(p, this.keepContext(roster)).length); };
     const evolveSoon = soonPool.filter(p => !skipped(p))
       .sort((a, b) => (b.ivAvg || 0) - (a.ivAvg || 0)).slice(0, 5);
     const keepCtx = this.keepContext(roster);
