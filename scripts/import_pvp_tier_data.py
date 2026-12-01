@@ -174,6 +174,23 @@ def build_table(rankings, cuts=None, rank_tiers=None):
     return table
 
 
+def add_tier_only_rows(table, rows, cuts):
+    """Beyond a cup's top rows, add every species scoring at or above the A cut as {score, tier} only (no moves, counters or matchups),
+    so a cup's tier cuts (taken from the full ranking) have a row for each A-tier species. Species already in `table` are left alone."""
+    if not cuts or cuts[1] == float("inf"): return table
+    for row in rows:
+        score, sid = row.get("score"), row.get("speciesId", "")
+        if score is None or score < cuts[1]: continue
+        shadow = sid.endswith("_shadow")
+        base = sid[:-len("_shadow")] if shadow else sid
+        e = table.get(base)
+        if e is None: e = table[base] = {}
+        elif ("shadowScore" if shadow else "score") in e: continue
+        if shadow: e["shadowScore"], e["shadowTier"] = round(score, 1), tier_for(score, cuts)
+        else: e["score"], e["tier"] = round(score, 1), tier_for(score, cuts)
+    return table
+
+
 def main():
     great = build_table(fetch(GREAT_URL))
     ultra = build_table(fetch(ULTRA_URL))
@@ -193,10 +210,11 @@ def main():
         except Exception as ex:
             print(f"cup {cid}@{cp} unavailable ({ex}); skipped")
             continue
-        t = build_table(rows[:CUP_TOP * 2], tier_cuts(rows))
+        cuts = tier_cuts(rows)
+        t = build_table(rows[:CUP_TOP * 2], cuts)
         best = lambda e: max(e.get("score", 0), e.get("shadowScore", 0))
         keep = sorted(t, key=lambda k: -best(t[k]))[:CUP_TOP]
-        cups[f"{cid}@{cp}"] = {k: t[k] for k in keep}
+        cups[f"{cid}@{cp}"] = add_tier_only_rows({k: t[k] for k in keep}, rows, cuts)
     print(f"Cup tables: {sorted(cups)}")
     print(f"Great League: {len(great)} species")
     print(f"Ultra League: {len(ultra)} species")

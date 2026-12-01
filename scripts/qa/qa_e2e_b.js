@@ -1030,7 +1030,7 @@ module.exports = async function suiteB() {
     const mk = (idx, name, dex, iv, cp, g) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: g, evolvesTo: name }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01' });
     const st0 = await s.state();
     const L = () => s.logic(l => { window.__qaL = l; return true; });
-    await s.set({ addedPokemon: [mk('tg1', 'Azumarill', 184, [2, 15, 15], 1420, 98), mk('tg2', 'Altaria', 334, [3, 14, 15], 1450, 97), mk('tg3', 'Registeel', 379, [4, 15, 14], 1400, 96), mk('tg4', 'Pidgey', 16, [15, 15, 15], 300, 99)], roster: [], tagSnap: {}, appFavourited: [] }); await s.recalc(); await L();
+    await s.set({ addedPokemon: [mk('tg1', 'Azumarill', 184, [2, 15, 15], 1420, 98), mk('tg2', 'Altaria', 334, [0, 14, 15], 1450, 97), mk('tg3', 'Registeel', 379, [4, 15, 14], 1400, 96), mk('tg4', 'Pidgey', 16, [15, 15, 15], 300, 99)], roster: [], tagSnap: {}, appFavourited: [] }); await s.recalc(); await L();
     const info = await s.page.evaluate(() => { const l = window.__qaL; const g = l.tagGroups(); const by = k => g.find(x => x.key === k).members.map(p => p.name).sort().join(','); return { s: by('GL-S'), a: by('GL-A'), keys: g.map(x => x.key) }; });
     expect(info.s === 'Altaria,Azumarill' && info.a === 'Registeel', 'S and A groups: ' + JSON.stringify(info));
     const vals = await s.page.evaluate(() => { const l = window.__qaL; const v = l.tagsVals(); const gs = v.tagGroupsList.find(x => x.key === 'GL-S'); return { text: gs.addBatches.map(b => b.text + ' [' + b.expect + ']'), status: gs.status }; });
