@@ -11,6 +11,19 @@ const IS_WEBKIT = (process.env.QA_BROWSER || 'chromium') === 'webkit';
 const results = [];
 let current = null;
 
+// The QA clock. Fixtures (scripts/fixtures/ui_feed.json, push_feed.json, ui_promo.json) hold calendar weeks and promo windows, and a fixture whose last week
+// has ended made UIQ-16/27 fail on every PR (2026-12-01T21:00Z). So every QA run lives on a fixed day: node's Date starts at QA_PIN and the browser clock of every
+// session is installed at the same moment, then both keep running in real time, so timers, waits and "N days ago" data all agree. QA_REAL_CLOCK=1 turns it off.
+const QA_PIN = Date.parse(process.env.QA_PIN || '2026-12-01T12:00:00Z');
+if (!process.env.QA_REAL_CLOCK && !global.__qaClockPinned) {
+  global.__qaClockPinned = true;
+  const RealDate = Date, off = QA_PIN - RealDate.now();
+  global.Date = class QaDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(RealDate.now() + off); else super(...a); }
+    static now() { return RealDate.now() + off; }
+  };
+}
+
 class Skip extends Error {}
 const expect = (cond, msg) => { if (!cond) throw new Error(msg || 'assertion failed'); };
 const skip = msg => { throw new Skip(msg); };
@@ -408,6 +421,7 @@ async function session(opts = {}) {
   const b = await launch();
   const base = IS_WEBKIT && !opts.url ? await webBase() : '';
   const ctx = await b.newContext({ viewport: { width: opts.width || 430, height: opts.height || 932 }, hasTouch: opts.touch !== false, deviceScaleFactor: 2, colorScheme: opts.colorScheme || 'dark', ...(base || opts.blockServiceWorkers ? { serviceWorkers: 'block' } : {}) });
+  if (!process.env.QA_REAL_CLOCK) await ctx.clock.install({ time: Date.now() });   // the browser starts at node's pinned now and then runs in real time
   await ctx.addInitScript('window.__qaFindLogic = ' + findLogic + ';');
   await ctx.addInitScript(() => { window.__noImportGate = true; });
   if (!opts.firstRun) await ctx.addInitScript(() => { window.__noFirstRun = true; });   // the first-run page covers the app; Task 3's FIRSTRUN tests turn it on with session({ firstRun: true })
