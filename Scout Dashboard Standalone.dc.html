@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.401 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.402 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8032,7 +8032,7 @@ class Component extends DCLogic {
           Object.assign(patch, { atkIV: null, defIV: null, staIV: null, ivAvg: null, ivRange: m.candidateRange(cands), ivCandidates: cands.length, ivSolved: false, lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv), great: null, ultra: null, little: null });
         }
       }
-      if (ivs) Object.assign(patch, m.rankFields(base, ivs, p.name, this.isShadow(p), this.littleCupEligible(p)));
+      if (ivs) Object.assign(patch, this.atCap(p, () => m.rankFields(base, ivs, p.name, this.isShadow(p), this.littleCupEligible(p))));
     }
     this.patchMon(p.idx, patch, { push: 'soon' });
   }
@@ -8629,6 +8629,8 @@ class Component extends DCLogic {
       // "PvP ready": this IV rank or better on a species whose tier rank is at most maxGoodTierRank (S, A or B). Dust candidates use the same bar.
       pvpReady: Object.freeze({ rank: 90 }),
       maxGoodTierRank: 2,
+      // "PvP ready" and the in-game tags need tier A or better (B stays a soft keep reason only) and a copy that passes the Excellent grade.
+      readyTierRank: 1,
       // IV averages the keep check reasons on.
       keepIv: 90, goodIv: 80, nearHundoIv: 93, hundoIv: 97,
       // A purified copy under this IV average is only kept when it is the best purified copy of its kind. PvP tier data older than tierStaleDays is flagged.
@@ -8677,14 +8679,18 @@ class Component extends DCLogic {
     if (!base) return null;
     const shadow = !!this.isShadow(p);
     this._gradeCache = this._gradeCache || new Map();
-    const key = base.join('_') + '|' + ivs.join(',') + '|' + lk + '|' + (shadow ? 1 : 0) + '|' + (this.state.pvpMaxLevel || 50);
+    const key = base.join('_') + '|' + ivs.join(',') + '|' + lk + '|' + (shadow ? 1 : 0) + '|' + this.pvpCapOf(p);
     if (this._gradeCache.has(key)) return this._gradeCache.get(key);
     let res = null;
-    try { res = m.spreadStanding(base, ivs, lk, shadow); } catch (e) { res = null; }
+    try { res = this.atCap(p, () => m.spreadStanding(base, ivs, lk, shadow)); } catch (e) { res = null; }
     if (this._gradeCache.size > 8000) this._gradeCache.clear();
     this._gradeCache.set(key, res);
     return res;
   }
+
+  // The level cap a copy's ranks use: 51 for a best buddy (p.bestBuddy), else the Settings cap. atCap runs fn with it.
+  pvpCapOf(p) { return p && p.bestBuddy ? 51 : (this.state.pvpMaxLevel || 50); }
+  atCap(p, fn) { const m = this.mechanics; return m && m.withPvpMaxLevel ? m.withPvpMaxLevel(this.pvpCapOf(p), fn) : fn(); }
 
   gradeMeets(p, lk, tier, grade) {
     const st = this.gradeStanding(p, lk);
@@ -9219,9 +9225,9 @@ class Component extends DCLogic {
     if (!base) return null;
     const ivs = [p.atkIV, p.defIV, p.staIV];
     const shadow = this.isShadow(p);
-    const rankPct = this.mechanics.rankPctForLeague(base, ivs, 'master', shadow);
-    const ownProd = this.mechanics.ownBestStatProductUnderCap(base, ivs, Infinity, shadow);
-    const maxProd = this.mechanics.bestStatProductUnderCap(base, Infinity, shadow);
+    const rankPct = this.atCap(p, () => this.mechanics.rankPctForLeague(base, ivs, 'master', shadow));
+    const ownProd = this.atCap(p, () => this.mechanics.ownBestStatProductUnderCap(base, ivs, Infinity, shadow));
+    const maxProd = this.atCap(p, () => this.mechanics.bestStatProductUnderCap(base, Infinity, shadow));
     const statProd = maxProd > 0 ? (ownProd / maxProd) * 100 : null;
     return { rankPct, rankNum: null, statProd, evolvesTo: (p.great && p.great.evolvesTo) || p.name };
   }
@@ -10016,7 +10022,7 @@ class Component extends DCLogic {
     // Any league counts, not just the one pvpBest happens to prefer.
     const list = ['great', 'ultra'].map(k => this.pvpAssess(p, k)).filter(Boolean);
     const R = this.keepRules();
-    if (list.some(a => a.rank >= R.pvpReady.rank && a.tierRank <= R.maxGoodTierRank)) return true;
+    if (list.some(a => a.rank >= R.pvpReady.rank && a.tierRank <= R.readyTierRank)) return true;
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     return Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
   }
@@ -11238,7 +11244,7 @@ class Component extends DCLogic {
         if (!base) base = m.BASE_STATS[p.dex];
         if (!base) { skipped++; return; }
         const ivs = [p.atkIV, p.defIV, p.staIV];
-        overrides[p.idx] = { ...overrides[p.idx], ...m.rankFields(base, ivs, p.name, this.isShadow(p), this.littleCupEligible(p)) };
+        overrides[p.idx] = { ...overrides[p.idx], ...this.atCap(p, () => m.rankFields(base, ivs, p.name, this.isShadow(p), this.littleCupEligible(p))) };
         updated++;
       });
       const summary = updated + ' recalculated' + (skipped ? ' \u00b7 ' + skipped + ' skipped (no IVs on file)' : '');
@@ -17577,8 +17583,26 @@ class Component extends DCLogic {
     });
     (m ? ['great', 'ultra'] : []).forEach(lk => { const lg = m.leagueOf(lk); defs.push({ key: lg.abbr + '-BUILD', title: lg.name + ', worth powering up', lk, kind: 'build' }); });
     const sd = this.seasonLeague();
-    if (sd && sd.league !== 'master') defs.push({ key: 'SEASON', title: 'Live cup: ' + sd.name, lk: sd.league, kind: 'season', cup: sd.cup, tableKey: sd.tableKey });
+    // A cup PvPoke has no table for is tagged on the open league's tiers; the title says so.
+    if (sd && sd.league !== 'master') defs.push({ key: 'SEASON', title: 'Live cup: ' + sd.name + (!sd.tableKey && (sd.cup || sd.rawCup) && m ? ' (open ' + m.leagueOf(sd.league).name + ' tiers, no cup data)' : ''), lk: sd.league, kind: 'season', cup: sd.cup, tableKey: sd.tableKey });
     return defs;
+  }
+
+  // The Master League form a copy is tagged as: the best-tiered form in its evolution chain, with the copy's rank as that form.
+  masterFormFor(p) {
+    const m = this.mechanics, ivs = this.ivsOf(p);
+    if (!m || !ivs || p.dex == null || !m.pvpTierFor) return null;
+    const shadow = !!this.isShadow(p);
+    let best = null;
+    this.evoChainNames(p).forEach(name => {
+      const dex = String(name).toLowerCase() === String(p.name).toLowerCase() ? p.dex : (m.resolveDexByName ? m.resolveDexByName(name) : null);
+      const base = dex != null ? ((p.form && m.BASE_STATS_BY_FORM[dex + '_' + String(p.form).toLowerCase()]) || m.BASE_STATS[dex]) : null;
+      const t = base ? m.pvpTierFor(name, shadow, 'master', p.form) : null;
+      if (!t) return;
+      const rank = this.atCap(p, () => m.rankPctForLeague(base, ivs, 'master', shadow)), tr = m.TIER_RANK[t.tier];
+      if (Number.isFinite(rank) && (!best || tr < best.tr || (tr === best.tr && rank > best.rank))) best = { name, tier: t.tier, tr, rank };
+    });
+    return best;
   }
 
   tagGroups() {
@@ -17590,14 +17614,15 @@ class Component extends DCLogic {
       roster.forEach(p => {
         if (this.needsAppraisal(p) || (d.cup && !this.cupAllows(d.cup, p))) return;
         if (d.lk === 'master') {
-          const mr = this.masterRankFor(p), mt = m && m.pvpTierFor && mr ? m.pvpTierFor(p.name, this.isShadow(p), 'master', p.form) : null;
-          if (mt && mt.tier === d.tier && Number.isFinite(mr.rankPct) && mr.rankPct >= 90) rows.push({ p, tr: 0, rank: mr.rankPct, ok: true });
+          // Master tags use the evolved form (a Beldum is judged as Metagross) and the same Excellent grade as the other leagues.
+          const mf = this.masterFormFor(p);
+          if (mf && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
-        if (!a || a.rank < this.keepRules().pvpReady.rank) return;
+        if (!a || !this.gradeMeets(p, d.lk, a.tier, 'excellent')) return;
         const inBand = this.inBand(p, d.lk);
-        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().maxGoodTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true }); return; }
+        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true }); return; }
         if (!inBand) return;
         if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true });
       });
@@ -19388,7 +19413,7 @@ class Component extends DCLogic {
       const hp = m.hpFor(newBase, ivs[2], level);
       if (cp != null) patch.cp = cp;
       if (hp != null) patch.hp = hp;
-      Object.assign(patch, m.rankFields(newBase, ivs, toName, this.isShadow(p), this.littleCupEligible({ name: toName })));
+      Object.assign(patch, this.atCap(p, () => m.rankFields(newBase, ivs, toName, this.isShadow(p), this.littleCupEligible({ name: toName }))));
     }
 
     // Spend the candy this evolution actually cost.
@@ -19557,10 +19582,17 @@ class Component extends DCLogic {
   // The same check for one of the user's Pokemon: species/types, the level cap of
   // Classic cups, and the Catch Cup's catch-date window. A Pokemon with no catch date
   // is let through (see cupUnknown) rather than silently dropped.
+  // A Meditite's rank is Medicham's (p.great / p.ultra .evolvesTo), so the cup must allow that form too, not only p.name.
   cupAllows(cup, p) {
     if (!cup) return true;
     const types = String(this.typeOf(p) || '').split('/').map(x => x.trim()).filter(Boolean);
     if (!this.cupAllowsSpecies(cup, p.name, p.form, types)) return false;
+    for (const lg of [p.great, p.ultra]) {
+      const to = lg && lg.evolvesTo;
+      if (!to || String(to).toLowerCase() === String(p.name).toLowerCase()) continue;
+      const info = this.mechanics && this.mechanics.speciesInfo ? this.mechanics.speciesInfo(to, p.form) : null;
+      if (!this.cupAllowsSpecies(cup, to, p.form, info && info.types ? info.types : types)) return false;
+    }
     const maxLv = cup.level && cup.level.maxLevel;
     const lv = Number.isFinite(p.lvlMax) ? p.lvlMax : (Number.isFinite(p.lvlMin) ? p.lvlMin : null);
     if (maxLv && lv != null && lv > maxLv) return false;
@@ -19926,8 +19958,8 @@ class Component extends DCLogic {
     if (pvp) {
       out.push({ label: 'PVP SPECIES', text: (pvp.tier ? pvp.tier + ' tier' : 'not ranked by PvPoke') + ' in ' + pvp.league + ' league' + (pvp.tierScore != null ? ' (score ' + pvp.tierScore + ')' : '')
         + (pvp.movesOk === true ? ' \u00b7 has the recommended moves' : (pvp.movesOk === false ? ' \u00b7 missing ' + pvp.missing.map(tidy).join(', ') : '')) + '.' });
-      out.push({ label: 'PVP READY', text: this.isPvpWorthy(p) ? 'Yes \u2014 measured IVs and ' + this.keepRules().pvpReady.rank + '%+ IV rank on an S/A/B species.'
-        : 'No \u2014 ' + (this.needsAppraisal(p) ? 'IVs are not measured yet.' : (pvp.tierRank > this.keepRules().maxGoodTierRank ? 'the species is not S/A/B in the leagues.' : 'IV rank is under ' + this.keepRules().pvpReady.rank + '%.')) });
+      out.push({ label: 'PVP READY', text: this.isPvpWorthy(p) ? 'Yes \u2014 measured IVs and ' + this.keepRules().pvpReady.rank + '%+ IV rank on an S or A species.'
+        : 'No \u2014 ' + (this.needsAppraisal(p) ? 'IVs are not measured yet.' : (pvp.tierRank > this.keepRules().readyTierRank ? 'the species is not S or A in the leagues.' : 'IV rank is under ' + this.keepRules().pvpReady.rank + '%.')) });
     } else {
       out.push({ label: 'PVP SPECIES', text: 'No league data for this species.' });
     }

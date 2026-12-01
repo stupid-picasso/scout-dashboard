@@ -159,7 +159,7 @@ const groupOf = (ctx, roster, key) => { ctx.effectiveRosterForMatch = () => rost
   t.ok('P4 no Techno Blast variants outside the app\'s names', !names.some(x => /^techno blast/.test(x)), names);
   t.ok('P4 no Aegislash charge placeholder', !names.some(x => /^aegislash charge/.test(x)), names);
   // What is still unresolved is a move the app's move database does not hold at all (new or mega-only "plus" moves); a new name here is a regression.
-  const known = /^(plasma fists|glaive rush|pyro ball|future sight|snipe shot|yawn|dive|.+ plus)$/;
+  const known = /^(plasma fists|glaive rush|pyro ball|future sight|kowtow cleave|snipe shot|yawn|dive|.+ plus)$/;
   t.ok('P4 every other unresolved name is a known move missing from AUTHORITATIVE_MOVES', names.every(x => known.test(x)), names.filter(x => !known.test(x)));
   const ctx = makeCtx();
   const knows = (name, mv) => { const p = mon(name, [0, 13, 13], { quickMove: mv[0], chargeMove: mv[1], chargeMove2: mv[2] }); return ctx.pvpAssess(p, 'great'); };

@@ -23,7 +23,7 @@ already uses for its own league buckets.)
 
 TIER BUCKETS
 ------------
-With --rank-tiers (default stays fixed bars S>=90 A>=75 B>=55 until the gm golden is re-recorded): rank-based, per league (PvPoke's absolute scores drift between seasons, so fixed
+Rank-based by default (--fixed-bars: the old bars S>=90 A>=75 B>=55): rank-based, per league (PvPoke's absolute scores drift between seasons, so fixed
 score bars make tiers meaningless): species are ordered by score and
   S: top 4%     A: next 11%     B: next 20%     C: the rest
 The cut-off scores come from the whole ranking file (tier_cuts), also when only
@@ -116,8 +116,8 @@ def tier_cuts(rankings):
     return tuple(cuts)
 
 
-# Rank-based tiers are opt-in (--rank-tiers) until scripts/fixtures/gm/golden.json (fixed score bars: S>=90, A>=75, B>=55) is re-recorded.
-RANK_TIERS = "--rank-tiers" in sys.argv
+# Rank-based tiers are the default; --fixed-bars restores the old fixed score bars (S>=90, A>=75, B>=55).
+RANK_TIERS = "--fixed-bars" not in sys.argv
 
 
 def tier_for(score, cuts=None):
