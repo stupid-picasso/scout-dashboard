@@ -53,7 +53,7 @@ const kctx = (roster, state, stubs, mech) => { const ctx = make(FNS, { ...STUBS,
   check('K1 weaker costume copies are soft', [mix[0], mix[2]].map(p => k.ctx.keepFull(p, k.c).soft.length), [1, 1]);
   const ub = [1, 2, 3].map(i => mon('Nihilego', [i, i, i]));
   const u = kctx(ub);
-  check('K1 Ultra Beasts all stay hard', ub.map(p => u.ctx.keepFull(p, u.c).hard), [['Ultra Beast'], ['Ultra Beast'], ['Ultra Beast']]);
+  check('K1 the best two Ultra Beasts stay hard, the weakest third is soft (round 3: no unlimited lock)', ub.map(p => u.ctx.keepFull(p, u.c).hard), [[], ['Ultra Beast'], ['Ultra Beast']]);
 })();
 
 (function k2KeepKeyNoDex() {
@@ -73,7 +73,7 @@ const kctx = (roster, state, stubs, mech) => { const ctx = make(FNS, { ...STUBS,
   check('K3 Alcremie (one form in the data) is not added, Unown stays', [fc.indexOf(869) < 0, fc.indexOf(201) >= 0], [true, true]);
   const roster = [mon('Furfrou', [5, 5, 5], { form: 'Heart' }), mon('Furfrou', [5, 5, 5], { form: 'Star' }), mon('Furfrou', [4, 4, 4], { form: 'Star' })];
   const k = kctx(roster);
-  check('K3 a sole Furfrou form is kept, a duplicate form is not', roster.map(p => k.ctx.keepFull(p, k.c).hard.some(x => /^Only copy of this form/.test(x))), [true, false, false]);
+  check('K3 a sole Furfrou form is kept, the best copy of a duplicate form is kept and the other is not (round 3)', roster.map(p => k.ctx.keepFull(p, k.c).hard.some(x => /^Only copy of this form/.test(x))), [true, true, false]);
 })();
 
 (function k4HundoExemption() {

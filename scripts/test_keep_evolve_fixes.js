@@ -74,7 +74,7 @@ const hard = (ctx, c, p) => ctx.keepFull(p, c).hard;
 (function k2CostumeBackgroundUltraBeast() {
   const roster = [mon('Nihilego', [3, 3, 3]), mon('Nihilego', [2, 2, 2]), mon('Nihilego', [1, 1, 1]), mon('Rattata', [2, 2, 2], { costume: true }), mon('Rattata', [2, 2, 2], { background: true }), mon('Rattata', [2, 2, 2])];
   const { ctx, c } = keepCtx(roster);
-  check('K2 every Ultra Beast copy is a hard keep, not only the best two', roster.slice(0, 3).map(p => hard(ctx, c, p)), [['Ultra Beast'], ['Ultra Beast'], ['Ultra Beast']]);
+  check('K2 the best two Ultra Beasts are hard keeps, the third is not (round 3)', roster.slice(0, 3).map(p => hard(ctx, c, p)), [['Ultra Beast'], ['Ultra Beast'], []]);
   check('K2 costume and event background are hard keeps', [hard(ctx, c, roster[3]), hard(ctx, c, roster[4]), hard(ctx, c, roster[5])], [['Costume'], ['Event background'], []]);
   const str = (SRC.match(/const protectText = '([^']*)'/) || [])[1].split(',');
   check('K2 the protect string names ultrabeast, costume and background', ['ultrabeast', 'costume', 'background'].map(t => str.indexOf(t) >= 0), [true, true, true]);
@@ -118,7 +118,7 @@ const hard = (ctx, c, p) => ctx.keepFull(p, c).hard;
   const roster = [mon('Unown', [5, 5, 5], { form: 'A' }), mon('Unown', [5, 5, 5], { form: 'B' }), mon('Unown', [4, 4, 4], { form: 'B' }), mon('Rattata', [5, 5, 5])];
   const { ctx, c } = keepCtx(roster);
   const only = p => hard(ctx, c, p).some(x => /^Only copy of this form/.test(x));
-  check('K7 the sole Unown A and the sole-form check only hit single copies of a form', roster.map(only), [true, false, false, false]);
+  check('K7 the sole Unown A and the best copy of a duplicate form are kept (round 3)', roster.map(only), [true, true, false, false]);
 })();
 
 (function k8StaleTierNote() {
