@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.402 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.403 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6411,6 +6411,24 @@ class Component extends DCLogic {
       const k = nz(p.name) + '|' + p.cp;
       (app.get(k) || app.set(k, { name: p.name, cp: p.cp, n: 0 }).get(k)).n++;
     });
+    // A game CP whose digits differ by one or two (at most 10%) from an app CP of the same species is more likely a misread than a different
+    // Pokemon. Done on the counts, one unit at a time, so a twin surplus works too (the game read 2072 twice, the app has 2072 and 2070).
+    // Only a unique, mutual best match counts; ties are left for the powered-up step.
+    const ed = (x, y) => { x = String(x); y = String(y); let prev = Array.from({ length: y.length + 1 }, (_, j) => j); for (let i = 1; i <= x.length; i++) { const cur = [i]; for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); prev = cur; } return prev[y.length]; };
+    const near = (a, b) => { if (nz(a.name) !== nz(b.name) || a.cp === b.cp) return 99; const d = ed(a.cp, b.cp); return d <= 2 && Math.abs(a.cp - b.cp) <= 0.1 * Math.max(a.cp, b.cp) ? d : 99; };
+    const best = (x, list) => { let d = 99, hit = []; list.forEach(y => { const v = near(x, y); if (v < d) { d = v; hit = [y]; } else if (v === d && v < 99) hit.push(y); }); return d < 99 ? hit : []; };
+    const misreads = [], gameAll = [...game.values()].map(g => ({ ...g }));
+    const spare = (from, other) => [...from.entries()].map(([k, x]) => ({ k, name: x.name, cp: x.cp, u: x.n - ((other.get(k) || {}).n || 0) })).filter(x => x.u > 0);
+    for (let guard = 0; guard < 5000; guard++) {
+      const S = spare(game, app), D = spare(app, game);
+      let hit = null;
+      for (const x of S) { const h = best(x, D); if (h.length !== 1) continue; const back = best(h[0], S); if (back.length === 1 && back[0] === x) { hit = [x, h[0]]; break; } }
+      if (!hit) break;
+      const [x, d] = hit, g = game.get(x.k), a = app.get(d.k);
+      misreads.push({ name: x.name, game: x.cp, app: d.cp });
+      g.n--; g.s = Math.min(g.s, g.n); if (!g.n) game.delete(x.k);
+      a.n--; if (!a.n) app.delete(d.k);
+    }
     let missing = [], extra = [];
     const ambiguous = [];
     new Set([...game.keys(), ...app.keys()]).forEach(k => {
@@ -6426,13 +6444,6 @@ class Component extends DCLogic {
       const j = Number.isFinite(t.cp) ? extra.findIndex(x => x.cp === t.cp) : -1;
       if (j >= 0) t.near = extra.splice(j, 1)[0].name;
     });
-    // A game tile whose CP differs from one unmatched owned Pokemon of the same species by one or two digits (and at most 10%) is more
-    // likely a misread digit than a missing Pokemon. Only a unique, mutual best match counts; ties are left for the powered-up step.
-    const ed = (x, y) => { x = String(x); y = String(y); let prev = Array.from({ length: y.length + 1 }, (_, j) => j); for (let i = 1; i <= x.length; i++) { const cur = [i]; for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); prev = cur; } return prev[y.length]; };
-    const near = (a, b) => { if (nz(a.name) !== nz(b.name) || a.cp === b.cp) return 99; const d = ed(a.cp, b.cp); return d <= 2 && Math.abs(a.cp - b.cp) <= 0.1 * Math.max(a.cp, b.cp) ? d : 99; };
-    const best = (x, list) => { let d = 99, hit = []; list.forEach(y => { const v = near(x, y); if (v < d) { d = v; hit = [y]; } else if (v === d && v < 99) hit.push(y); }); return d < 99 ? hit : []; };
-    const misreads = [];
-    missing.slice().forEach(mm => { const h = best(mm, extra); if (h.length !== 1) return; const back = best(h[0], missing); if (back.length !== 1 || back[0] !== mm) return; misreads.push({ name: mm.name, game: mm.cp, app: h[0].cp }); missing = missing.filter(x => x !== mm); extra = extra.filter(x => x !== h[0]); });
     // The same species both missing and extra: most likely powered up since the import.
     const byName = list => { const o = new Map(); list.forEach(x => { const k = nz(x.name); (o.get(k) || o.set(k, []).get(k)).push(x); }); o.forEach(v => v.sort((a, b) => a.cp - b.cp)); return o; };
     const pairs = [], bm = byName(missing), be = byName(extra), paired = new Set();
@@ -6448,7 +6459,7 @@ class Component extends DCLogic {
     const hn = header && Number.isFinite(header.n) ? header.n : null, read = reads ? reads.length : 0;
     misreads.sort((a, b) => nz(a.name).localeCompare(nz(b.name)) || a.game - b.game);
     unconfirmed.sort(order);
-    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, unconfirmed, find, game: [...game.values()],
+    return { missingInApp: missing, extraInApp: extra, pairs, misreads, ambiguous, nameCheck, unconfirmed, find, game: gameAll,
       count: { read, header: hn, max: header && Number.isFinite(header.max) ? header.max : null, short: hn == null ? null : hn - read, app: (roster || []).length, noCp } };
   }
 
