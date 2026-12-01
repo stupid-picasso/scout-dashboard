@@ -23,9 +23,11 @@ already uses for its own league buckets.)
 
 TIER BUCKETS
 ------------
-Same shape as a typical community tier list, bucketed off PvPoke's own
-0-100 score:
-  S: score >= 90       A: score >= 75       B: score >= 55       C: below 55
+With --rank-tiers (default stays fixed bars S>=90 A>=75 B>=55 until the gm golden is re-recorded): rank-based, per league (PvPoke's absolute scores drift between seasons, so fixed
+score bars make tiers meaningless): species are ordered by score and
+  S: top 4%     A: next 11%     B: next 20%     C: the rest
+The cut-off scores come from the whole ranking file (tier_cuts), also when only
+the top rows of a cup table are stored.
 
 SHADOW HANDLING
 ---------------
@@ -47,6 +49,7 @@ pokemon-mechanics.js (same GENERATED BLOCK convention as the other
 import_*.py scripts in this repo).
 """
 import json
+import sys
 
 import gm_lib
 
@@ -76,14 +79,59 @@ def fetch(url):
     return gm_lib.fetch_json(url, timeout=30)
 
 
-def tier_for(score):
-    if score >= 90: return "S"
-    if score >= 75: return "A"
-    if score >= 55: return "B"
+TIER_SHARES = (0.04, 0.11, 0.20)   # S, A, B as shares of the species in a league; the rest is C
+# Moves PvPoke spells per type/form, mapped to the app's AUTHORITATIVE_MOVES names; "none" is a placeholder and is dropped.
+MOVE_FIXES = {"aegislash charge psycho cut": "psycho cut", "techno blast douse": "techno blast water"}
+
+
+def norm_move(name):
+    m = name.lower().replace("_", " ").strip()
+    if m == "none" or not m: return None
+    if m.startswith("hidden power"): return "hidden power"
+    return MOVE_FIXES.get(m, m)
+
+
+def norm_moveset(moves):
+    out = []
+    for x in moves or []:
+        m = norm_move(x)
+        if m and m not in out: out.append(m)
+    return "|".join(out) if len(out) >= 2 else None
+
+
+def tier_cuts(rankings):
+    """Score cut-offs (S, A, B) for a league: the lowest score still inside each top share of its species."""
+    best = {}
+    for r in rankings:
+        if r.get("score") is None: continue
+        sid = r.get("speciesId", "")
+        base = sid[:-len("_shadow")] if sid.endswith("_shadow") else sid
+        best[base] = max(best.get(base, 0), r["score"])
+    scores = sorted(best.values(), reverse=True)
+    n, cuts, acc = len(scores), [], 0.0
+    if not n: return (float("inf"),) * 3
+    for share in TIER_SHARES:
+        acc += share
+        cuts.append(scores[max(1, int(n * acc + 0.5)) - 1])
+    return tuple(cuts)
+
+
+# Rank-based tiers are opt-in (--rank-tiers) until scripts/fixtures/gm/golden.json (fixed score bars: S>=90, A>=75, B>=55) is re-recorded.
+RANK_TIERS = "--rank-tiers" in sys.argv
+
+
+def tier_for(score, cuts=None):
+    if cuts is None:
+        cuts = (90, 75, 55)
+    if score >= cuts[0]: return "S"
+    if score >= cuts[1]: return "A"
+    if score >= cuts[2]: return "B"
     return "C"
 
 
-def build_table(rankings):
+def build_table(rankings, cuts=None, rank_tiers=None):
+    """cuts: tier_cuts of the full ranking when `rankings` is only its top rows."""
+    cuts = (cuts or tier_cuts(rankings)) if (RANK_TIERS if rank_tiers is None else rank_tiers) else None
     table = {}
     for row in rankings:
         sid = row.get("speciesId", "")
@@ -101,24 +149,24 @@ def build_table(rankings):
         # one compact "fast|charged1|charged2" string in the app's own move
         # naming (lowercase, spaces) to keep the generated block small.
         moveset = row.get("moveset") or []
-        mv = "|".join(m.lower().replace("_", " ") for m in moveset) if moveset else None
+        mv = norm_moveset(moveset)
         # PvPoke's simulated matchups: the 5 species this one beats best ("mu")
         # and the 5 that beat it ("cn"), as "id:rating|id:rating". Rating is
         # 0-1000, above 500 is a win. Kept only for species worth fielding
         # (tier B or better) so the generated block stays small.
         def pack(rows):
             return "|".join(f"{r['opponent']}:{int(r['rating'])}" for r in (rows or [])[:5])
-        keep_matchups = score >= 55
+        keep_matchups = tier_for(score, cuts) != "C"
         if is_shadow:
             entry["shadowScore"] = round(score, 1)
-            entry["shadowTier"] = tier_for(score)
+            entry["shadowTier"] = tier_for(score, cuts)
             if mv: entry["shadowMoves"] = mv
             if keep_matchups:
                 entry["shadowCn"] = pack(row.get("counters"))
                 entry["shadowMu"] = pack(row.get("matchups"))
         else:
             entry["score"] = round(score, 1)
-            entry["tier"] = tier_for(score)
+            entry["tier"] = tier_for(score, cuts)
             if mv: entry["moves"] = mv
             if keep_matchups:
                 entry["cn"] = pack(row.get("counters"))
@@ -132,7 +180,7 @@ def main():
     extra = {}
     for key, url in EXTRA:
         rows = sorted((r for r in fetch(url) if r.get("score") is not None), key=lambda r: -r["score"])
-        extra[key] = build_table(rows[:EXTRA_TOP * 2])
+        extra[key] = build_table(rows[:EXTRA_TOP * 2], tier_cuts(rows))
         # build_table merges shadow + plain rows; trim to the best EXTRA_TOP keys
         best = lambda e: max(e.get("score", 0), e.get("shadowScore", 0))
         keep = sorted(extra[key], key=lambda k: -best(extra[key][k]))[:EXTRA_TOP]
@@ -145,7 +193,7 @@ def main():
         except Exception as ex:
             print(f"cup {cid}@{cp} unavailable ({ex}); skipped")
             continue
-        t = build_table(rows[:CUP_TOP * 2])
+        t = build_table(rows[:CUP_TOP * 2], tier_cuts(rows))
         best = lambda e: max(e.get("score", 0), e.get("shadowScore", 0))
         keep = sorted(t, key=lambda k: -best(t[k]))[:CUP_TOP]
         cups[f"{cid}@{cp}"] = {k: t[k] for k in keep}
