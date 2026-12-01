@@ -34,6 +34,7 @@ jobs:
           node scripts/test_flag_import.js
           node scripts/test_keep_round3.js
           node scripts/test_evolve_round3.js
+          node scripts/test_pvp_round3.js
           node scripts/test_keep_audit2.js
           node scripts/test_robustness.js
           node scripts/test_evolve_needs.js
