@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.399 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.400 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9914,9 +9914,18 @@ class Component extends DCLogic {
   squadWhy(leagueKey, eligible, tableKey, species, team) {
     const m = this.mechanics;
     const want = String(species || '').toLowerCase();
-    const owned = this.effectiveRosterForMatch().filter(p => String(p.name || '').toLowerCase() === want);
+    // The species label can carry a form ("Morpeko Full Belly", "Darmanitan Galarian"); the roster keeps the name and the form apart.
+    // A copy with no form recorded counts as the label's form; a copy with a different one does not.
+    const named = p => {
+      const nm = String(p.name || '').toLowerCase();
+      if (nm === want) return true;
+      if (!nm || want.indexOf(nm + ' ') !== 0) return false;
+      const form = String(p.form || '').toLowerCase().replace(/_/g, ' ').trim();
+      return !form || form === 'normal' || want.slice(nm.length + 1).indexOf(form) >= 0;
+    };
+    const owned = this.effectiveRosterForMatch().filter(named);
     if (!owned.length) return 'You do not own one.';
-    const inTeam = team && team.members.find(c => String(c.p.name || '').toLowerCase() === want);
+    const inTeam = team && team.members.find(c => named(c.p));
     if (inTeam) return 'In your squad (' + Math.round(inTeam.a.rank) + '% IV rank).';
     const why = p => {
       if (this.needsAppraisal(p)) return { n: 0, t: 'IVs not measured yet. Appraise it so the squad can use it.' };
