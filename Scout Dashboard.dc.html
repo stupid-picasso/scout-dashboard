@@ -3184,6 +3184,9 @@
         <button type="button" onClick="{{ pickCsv }}" class="su89 om-press ui-btn-fill">Import roster</button>
       </div>
     </sc-if>
+    <sc-if value="{{ tierStale }}" hint-placeholder-val="{{ false }}">
+      <div data-tier-stale="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 10px">{{ tierStaleLine }}</div>
+    </sc-if>
     <div data-scroller="1" class="om-scroll" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
       <sc-for list="{{ leagueList }}" as="lg" hint-placeholder-count="3">
         <div onClick="{{ lg.onClick }}" style="cursor:pointer;flex-shrink:0;padding:8px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap;background:{{ lg.bg }};color:{{ lg.fg }}">{{ lg.label }}</div>
@@ -21269,6 +21272,8 @@ class Component extends DCLogic {
       isHome: tab === 'home',
       isRoster: tab === 'roster',
       isPvp: tab === 'pvp',
+      ...(() => { const ts = this.mechanics && this.mechanics.tierDataStatus ? this.mechanics.tierDataStatus() : null;
+        return { tierStale: !!(ts && ts.stale), tierStaleLine: !ts ? '' : ts.asOf == null || ts.checkedOn == null ? 'PvP tier data has no date, so it may be out of date.' : 'PvP tier data is ' + Math.max(ts.ageAsOf, ts.ageChecked) + ' days old (imported ' + ts.asOf + ', last checked ' + ts.checkedOn + '), so tiers may be out of date.' }; })(),
       isAttackers: tab === 'attackers',
       isBestIv: tab === 'bestiv',
       isDitto: tab === 'dittorank',
