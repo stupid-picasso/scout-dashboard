@@ -194,6 +194,22 @@ const rec = (reads, roster, header) => ctx.gridReconcile(frozen(reads), frozen(r
   check('the sheet has a misread section and nothing to search', [s.sections.map(x => x.key), s.sections[0].rows, s.toFind], [['misreads'], ['Dialga: CP 763 in the app, 765 read in the game', 'Garchomp: CP 447 in the app, 473 read in the game'], 0]);
 })();
 
+// ---- search strings isolated against the game's own tiles ----
+(function isolation() {
+  const gs = (l, g) => ctx.gridStrings(l, g);
+  const want = [t('Feebas', 109), t('Whismur', 81)];
+  check('no game list: one string, as before', gs(want).batches.map(b => b.text), ['feebas,whismur & cp81,cp109']);
+  check('a cross-product hit in the game splits the batch', gs(want, [t('Feebas', 109), t('Whismur', 81), t('Feebas', 81)]).batches.map(b => [b.text, b.n]), [['feebas & cp109', 1], ['whismur & cp81', 1]]);
+  check('no cross-product hit: still one string', gs(want, [t('Feebas', 109), t('Whismur', 81), t('Feebas', 90), t('Pidgey', 81)]).batches.map(b => b.text), ['feebas,whismur & cp81,cp109']);
+  check('twins of a wanted tile are not extras', gs([t('Feebas', 109)], [t('Feebas', 109), t('Feebas', 109)]).batches.map(b => b.text), ['feebas & cp109']);
+  const many = Array.from({ length: 30 }, (_, i) => t('Feebas', 100 + i));
+  check('the 90 character cap still holds with a game list', gs(many, many).batches.every(b => b.text.length <= 90), true);
+  const roster = [mon('Feebas', 81), mon('Pidgey', 5)];
+  const r = rec([t('Feebas', 109), t('Whismur', 81), t('Feebas', 81)], roster, null);
+  check('reconcile hands the game tiles over', r.game.map(g => g.name + g.cp + 'x' + g.n).sort(), ['Feebas109x1', 'Feebas81x1', 'Whismur81x1']);
+  check('the sheet isolates its strings', ctx.gridSheet(r).strings.map(b => b.text), ['feebas & cp109', 'whismur & cp81']);
+})();
+
 if (failures.length) {
   console.error('FAIL ' + failures.length + ' (passed ' + pass + ')\n' + failures.join('\n'));
   process.exit(1);
