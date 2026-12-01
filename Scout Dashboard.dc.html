@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.418 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.419 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8137,6 +8137,7 @@ class Component extends DCLogic {
     const masterBest = this.masterBestFor(p);
     if (masterBest) out.push('Master League tier ' + masterBest.tier + (masterBest.name !== p.name ? ' as ' + masterBest.name : ''));
     if (this.hasRaidRole(p, c.typeBest)) out.push('Raid attacker role');
+    if (this.gmaxBestFor && this.gmaxBestFor(p, c)) out.push('Best G-Max copy');
     const maxTop = this.maxTopFor(p, c);
     if (maxTop) out.push(maxTop);
     const rising = this.risingReason(p);
@@ -15752,17 +15753,17 @@ class Component extends DCLogic {
     return c.maxTop.get(String(p.idx)) || '';
   }
 
-  // The best copy of each G-Max-capable species (the hand list MAX_GMAX): a Gigantamax copy first, then the higher Max Move levels
-  // (Attack + Guard + Spirit), then IV, then the lower idx so the pick is stable. NOT yet wired into keepFull: as a hard keep reason it
-  // locks Snorlax / Venusaur in the QA rosters of KEEP-03, WHY-02 and others (owner decision pending). Computed once per keep context.
+  // The best Gigantamax copy of each G-Max species: only copies that ARE Gigantamax (p.gigantamax, a scan or the owner's own mark) can
+  // win, so a species-capable plain copy gets no lock. Then the higher Max Move levels (Attack + Guard + Spirit), then IV, then the lower
+  // idx so the pick is stable. A hard keep reason; every other copy falls under the usual rules. Computed once per keep context.
   gmaxBestFor(p, c) {
     const m = this.mechanics;
-    if (!c || !p || !m || !m.gmaxFor || !m.maxBaseName || !m.gmaxFor(p.name)) return false;
+    if (!c || !p || !p.gigantamax || !m || !m.gmaxFor || !m.maxBaseName || !m.gmaxFor(p.name)) return false;
     if (!c.gmaxBest) {
       c.gmaxBest = new Map();
-      const score = q => [q.gigantamax ? 1 : 0, (Number(q.maxAttackLevel) || 0) + (Number(q.maxGuardLevel) || 0) + (Number(q.maxSpiritLevel) || 0), Number.isFinite(q.ivAvg) ? q.ivAvg : -1];
+      const score = q => [0, (Number(q.maxAttackLevel) || 0) + (Number(q.maxGuardLevel) || 0) + (Number(q.maxSpiritLevel) || 0), Number.isFinite(q.ivAvg) ? q.ivAvg : -1];
       c.roster.forEach(q => {
-        if (!m.gmaxFor(q.name)) return;
+        if (!q.gigantamax || !m.gmaxFor(q.name)) return;
         const k = m.maxBaseName(q.name), cur = c.gmaxBest.get(k);
         if (!cur) { c.gmaxBest.set(k, q); return; }
         const a = score(q), b = score(cur);

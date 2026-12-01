@@ -57,30 +57,41 @@ ok('a 15/15/15 against 0/0/0 outweighs full Guard + Spirit', a.score > b.score);
 eq('equal levels keep the order', M.maxRating(base, [15, 15, 15], 40, { ...o, guardLevel: 2, spiritLevel: 2 }).score > M.maxRating(base, [14, 14, 14], 40, { ...o, guardLevel: 2, spiritLevel: 2 }).score, true);
 ok('levels are clamped', M.maxRating(base, ivs, 40, { ...o, guardLevel: 99, spiritLevel: 99 }).score === rB.score);
 
-// ---- Best G-Max copy ----
+// ---- Best G-Max copy: only Gigantamax copies, the single best per species ----
 let n = 1;
 const mon = (name, o2) => ({ idx: n++, name, dex: M.resolveDexByName(name), form: '', ivAvg: 80, ...o2 });
-const ctxFor = (roster) => bind(['gmaxBestFor'], { roster });
+const winners = (roster) => { const ctx = bind(['gmaxBestFor'], { roster }), c = { roster }; return roster.filter(p => ctx.gmaxBestFor && ctx.gmaxBestFor(p, c)).map(p => p.idx); };
 {
-  const roster = [mon('Charizard', { ivAvg: 90 }), mon('Charizard', { ivAvg: 70, gigantamax: true }), mon('Charizard', { ivAvg: 99 }), mon('Machamp'), mon('Pidgey')];
-  const ctx = ctxFor(roster), c = { roster };
-  const w = roster.filter(p => ctx.gmaxBestFor && ctx.gmaxBestFor(p, c)).map(p => p.idx);
-  eq('Gigantamax copy beats a higher-IV plain copy; one winner per species', w, [roster[1].idx, roster[3].idx]);
-  eq('a species without a G-Max Move never wins', ctx.gmaxBestFor && ctx.gmaxBestFor(roster[4], c), false);
+  const r = [mon('Charizard', { ivAvg: 99 }), mon('Charizard', { ivAvg: 70, gigantamax: true }), mon('Charizard', { ivAvg: 75, gigantamax: true }), mon('Machamp', { gigantamax: true }), mon('Pidgey', { gigantamax: true })];
+  eq('only Gigantamax copies; one winner per species; higher IV breaks the tie', winners(r), [r[2].idx, r[3].idx]);
 }
+eq('species-capable but not Gigantamax: no winner', winners([mon('Snorlax'), mon('Venusaur', { ivAvg: 99 })]), []);
 {
-  const roster = [mon('Snorlax', { ivAvg: 95, maxAttackLevel: 1 }), mon('Snorlax', { ivAvg: 60, maxAttackLevel: 3, maxGuardLevel: 2 }), mon('Snorlax', { ivAvg: 99, maxAttackLevel: 3, maxGuardLevel: 2 })];
-  const ctx = ctxFor(roster), c = { roster };
-  eq('then Max levels, then IV', roster.filter(p => ctx.gmaxBestFor && ctx.gmaxBestFor(p, c)).map(p => p.idx), [roster[2].idx]);
+  const r = [mon('Snorlax', { gigantamax: true, ivAvg: 95, maxAttackLevel: 1 }), mon('Snorlax', { gigantamax: true, ivAvg: 60, maxAttackLevel: 3, maxGuardLevel: 2 }), mon('Snorlax', { gigantamax: true, ivAvg: 99, maxAttackLevel: 3, maxGuardLevel: 2 })];
+  eq('Max levels first, then IV', winners(r), [r[2].idx]);
 }
-{
-  const roster = [mon('Lapras', { ivAvg: 80 }), mon('Lapras', { ivAvg: 80 })];
-  const ctx = ctxFor(roster), c = { roster };
-  eq('a full tie goes to the lower idx', roster.filter(p => ctx.gmaxBestFor && ctx.gmaxBestFor(p, c)).map(p => p.idx), [roster[0].idx]);
-}
+{ const r = [mon('Lapras', { gigantamax: true }), mon('Lapras', { gigantamax: true })]; eq('a full tie goes to the lower idx', winners(r), [r[0].idx]); }
 
-// NOTE: the 'Best G-Max copy' hard keep reason is deliberately not wired into keepFull (it breaks KEEP-03 / WHY-02 in qa_e2e_b.js; owner decision).
-ok('gmaxBestFor is not a keep reason yet (existing QA rosters unchanged)', !/Best G-Max copy'\)/.test(SRC));
+// keepFull: a hard reason for the Gigantamax winner only; top-2 Max rule untouched
+{
+  const FNS = ['keepKey', 'keepContext', 'keepRules', 'isSoftKeep', 'keepFull', 'gmaxBestFor', 'isShadow', 'isPurified', 'needsAppraisal'];
+  const stubs = {
+    memoDeps: () => 0, raidRoleTypeBest: () => ({ r: {}, s: {} }), sameDeps: (x, y) => x === y, effectiveRosterForMatch() { return this.roster; },
+    sizeProtected: () => false, sizeTagOf: () => '', leagueBestFor: () => [], masterBestFor: () => null, hasRaidRole: () => false,
+    maxTopFor: (p) => (p.top ? 'Max attacker: top 2 for Fire Max Attacks' : ''), risingReason: () => null, cupKeepMap: () => new Map(), tagKeepReason: () => null,
+    sizeOf: () => null, lookalikeOf: () => null, formMismatchOf: () => null, megaTagFor: () => null, movesetDataNote: () => 'unknown', keeperOverrideOf: () => null,
+    extraCopyOf: () => null, tierStaleNote: () => null, bestRank: () => 0
+  };
+  const iv = { atkIV: 5, defIV: 5, staIV: 8 };
+  const roster = [mon('Pikachu', { ivAvg: 40, ...iv, top: true }), mon('Pikachu', { ivAvg: 41, ...iv, gigantamax: true }), mon('Pikachu', { ivAvg: 39, ...iv, gigantamax: true }), mon('Snorlax', { ivAvg: 90, ...iv })];
+  const ctx = bind(FNS, { ...stubs, roster }); ctx.state = { cutTarget: 300 };
+  const c = ctx.keepContext(roster), full = roster.map(p => ctx.keepFull(p, c));
+  ok('the best Gigantamax copy has Best G-Max copy as a HARD reason', full[1].hard.indexOf('Best G-Max copy') >= 0 && full[1].soft.indexOf('Best G-Max copy') < 0);
+  ok('other Gigantamax copies and plain copies get none', [0, 2, 3].every(i => full[i].all.indexOf('Best G-Max copy') < 0));
+  ok('a plain species-capable copy gets no new lock', full[3].hard.indexOf('Best G-Max copy') < 0);
+  ok('the soft top-2 Max rule still applies to its own copy', full[0].soft.some(x => /^Max attacker/.test(x)));
+  ok('the reason is not soft', !ctx.isSoftKeep('Best G-Max copy'));
+}
 
 // ---- can Gigantamax note ----
 {
