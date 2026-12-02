@@ -476,7 +476,10 @@ async function session(opts = {}) {
     await page.setInputFiles('input[type=file][accept=".csv"]', csv);
     await page.waitForFunction(() => window.__qaImported === true);
     if (opts.noConfirm) return;
+    // The "Replace your roster?" question is app state first and a drawn button a moment later (WebKit draws it late, and an instant look for the
+    // button then missed it and the import never finished: 4 timeouts in 100 WebKit runs of IMP-11). Ask the state, then wait for the button.
     const b = page.getByText('REPLACE', { exact: true });
+    if (await page.evaluate(() => { const l = window.__qaFindLogic(); return !!(l && l.state.pendingConfirm); })) await b.first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
     if (await b.count()) { await b.first().click(); await page.waitForFunction(() => { const l = window.__qaFindLogic(); return !!l && !l.state.pendingConfirm; }); }
     await settled();
   };
