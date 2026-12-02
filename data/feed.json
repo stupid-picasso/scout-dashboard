@@ -1,51 +1,7 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-01T02:18:49Z",
+ "fetchedAt": "2026-12-02T02:45:21Z",
  "events": [
-  {
-   "id": "season-24-twilight-trails",
-   "name": "Twilight Trails",
-   "type": "season",
-   "start": "2026-09-08T10:00:00.000",
-   "end": "2026-12-01T10:00:00.000",
-   "link": "https://leekduck.com/events/season-24-twilight-trails/"
-  },
-  {
-   "id": "shadow-tornadus-incarnate-forme-in-shadow-raids-november-16-2026",
-   "name": "Shadow Tornadus (Incarnate Forme) in Shadow Raids",
-   "type": "raid-battles",
-   "start": "2026-11-16T06:00:00.000",
-   "end": "2026-12-01T22:00:00.000",
-   "link": "https://leekduck.com/events/shadow-tornadus-incarnate-forme-in-shadow-raids-november-16-2026/",
-   "bosses": [
-    "Tornadus (Incarnate)"
-   ]
-  },
-  {
-   "id": "deoxys-normal-defense-attack-speed-formes-in-5-star-raid-battles-november-2026",
-   "name": "Deoxys (Normal, Defense, Attack, and Speed Formes) in 5-star Raid Battles",
-   "type": "raid-battles",
-   "start": "2026-11-25T06:00:00.000",
-   "end": "2026-12-01T22:00:00.000",
-   "link": "https://leekduck.com/events/deoxys-normal-defense-attack-speed-formes-in-5-star-raid-battles-november-2026/",
-   "bosses": [
-    "Deoxys (Normal)",
-    "Deoxys (Defense)",
-    "Deoxys (Attack)",
-    "Deoxys (Speed)"
-   ]
-  },
-  {
-   "id": "mega-metagross-in-mega-raids-november-2026",
-   "name": "Mega Metagross in Mega Raids",
-   "type": "raid-battles",
-   "start": "2026-11-25T06:00:00.000",
-   "end": "2026-12-01T22:00:00.000",
-   "link": "https://leekduck.com/events/mega-metagross-in-mega-raids-november-2026/",
-   "bosses": [
-    "Mega Metagross"
-   ]
-  },
   {
    "id": "tropical-paradise-2026",
    "name": "Tropical Paradise",
@@ -512,36 +468,6 @@
   }
  ],
  "gbl": [
-  {
-   "start": "2026-11-24T21:00:00.000Z",
-   "end": "2026-12-01T21:00:00.000Z",
-   "season": "Twilight Trails",
-   "leagues": [
-    {
-     "name": "Master League",
-     "cp": 10000,
-     "mega": false,
-     "rules": [
-      "No CP limit."
-     ]
-    },
-    {
-     "name": "Mega Catch Cup: Great League Edition",
-     "cp": 1500,
-     "mega": true,
-     "rules": [
-      "Pokemon must be at or below 1,500 CP.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "src": "game master COMBAT_LEAGUE_GREAT_CATCH",
-      "caughtWindowUnknown": true
-     },
-     "pvpoke": "catch@1500"
-    }
-   ],
-   "link": "https://leekduck.com/events/gbl-twilight-trails_master-league_mega-catch-cup-great-league-edition/"
-  },
   {
    "start": "2026-12-01T21:00:00.000Z",
    "end": "2026-12-08T21:00:00.000Z",
@@ -1125,26 +1051,7 @@
      "mega": false,
      "rules": [
       "Pokemon must be at or below 1,500 CP."
-     ],
-     "cup": {
-      "ban": [
-       "altaria",
-       "annihilape",
-       "araquanid",
-       "chansey",
-       "clodsire",
-       "corsola:galarian",
-       "dusclops",
-       "furret",
-       "jellicent",
-       "kingdra",
-       "medicham",
-       "oranguru",
-       "snorlax",
-       "wobbuffet"
-      ],
-      "src": "PvPoke rules text"
-     }
+     ]
     }
    ],
    "link": "https://leekduck.com/events/gbl-daydream-destinations_ultra-league-mega-edition_love-cup-great-league-edition_2027-go-euic-cup/"
@@ -1187,26 +1094,7 @@
      "mega": false,
      "rules": [
       "Pokemon must be at or below 1,500 CP."
-     ],
-     "cup": {
-      "ban": [
-       "altaria",
-       "annihilape",
-       "araquanid",
-       "chansey",
-       "clodsire",
-       "corsola:galarian",
-       "dusclops",
-       "furret",
-       "jellicent",
-       "kingdra",
-       "medicham",
-       "oranguru",
-       "snorlax",
-       "wobbuffet"
-      ],
-      "src": "PvPoke rules text"
-     }
+     ]
     }
    ],
    "link": "https://leekduck.com/events/gbl-daydream-destinations_master-league-mega-edition_mega-catch-cup-great-league-edition_2027-go-euic-cup/"
