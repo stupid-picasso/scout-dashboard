@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.415 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.416 &middot; built 2026-12-01{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4238,6 +4238,7 @@
             <div class="su11"><div style="font:700 15px var(--font-display)">{{ tg.title }}</div><div style="font:700 12px var(--font-display);color:var(--ink-500)">{{ tg.count }}</div></div>
             <div style="font:700 13px var(--font-body);color:{{ tg.statusColor }};margin-top:4px">{{ tg.status }}</div>
             <div class="su63">{{ tg.members }}</div>
+            <sc-if value="{{ tg.tmNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--type-electric);margin-top:2px">{{ tg.tmNote }}</div></sc-if>
             <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:12px 0 6px">TAG NAME <span style="font-weight:600;letter-spacing:0">{{ tg.tagNameCount }}</span></div>
             <div class="su70">
               <input value="{{ tg.tagName }}" onInput="{{ tg.onNameChange }}" aria-label="Tag name for {{ tg.key }}" autocapitalize="off" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;box-sizing:border-box;padding:12px 12px;min-height:44px;border-radius:14px;border:1.5px solid var(--line-300);background:var(--surface-field);color:var(--ink-900);font:600 15px var(--font-display)" />
@@ -8963,7 +8964,9 @@ class Component extends DCLogic {
       if (!mu) return;
       // Open leagues: judge the matchups by simulating this Pokemon's own IVs and moves; cups keep PvPoke's table. An unevolved copy is not simulated as itself.
       const sim = !evolves && (!tableKey || tableKey === leagueKey) ? this.pvpSimMu(p, leagueKey) : null;
-      pool.push({ p, a, mu: sim || mu, sim: !!sim, evolves, id: String(formName).toLowerCase() + (this.isShadow(p) ? '_shadow' : '') });
+      // The id carries the form: a Stunfisk and a Galarian Stunfisk are different species here (different typing, tier and matchups).
+      const formKey = String(p.form || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      pool.push({ p, a, mu: sim || mu, sim: !!sim, evolves, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
     });
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
     pool.sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
@@ -9076,7 +9079,11 @@ class Component extends DCLogic {
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     // Little Cup needs a Little tier too (PvPoke ranks only its top 80 there): a Pidgey 0/15/15 has none.
     const lt = this.mechanics && this.mechanics.pvpTierFor ? this.mechanics.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
-    return !!lt && Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
+    const littleOk = !!lt && (this.mechanics.TIER_RANK[lt.tier] <= R.readyTierRank) && Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
+    if (littleOk) return true;
+    // Master counts too: a Dialga 15/15/15 is a Master copy (same spread gate as the ML tags) even when it never fits Great or Ultra.
+    const mb = this.masterBestFor ? this.masterBestFor(p) : null;
+    return !!mb && this.mechanics.TIER_RANK[mb.tier] <= R.readyTierRank;
   }
 
   // Data-completeness note for a Pokemon's known moveset — NOT a judgment of
@@ -16676,14 +16683,15 @@ class Component extends DCLogic {
         const a = this.pvpAssess(p, d.lk, d.tableKey);
         if (!a || !this.gradeMeets(p, d.lk, a.tier, 'excellent', true)) return;
         const inBand = this.inBand(p, d.lk);
-        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true }); return; }
+        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false }); return; }
         if (!inBand) return;
-        if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true });
+        if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false });
       });
       rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank));
-      const per = {}, members = [];
-      rows.forEach(r => { const k = r.p.dex + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) members.push(r.p); });
-      return { ...d, members };
+      const per = {}, members = [], needsTm = [];
+      rows.forEach(r => { const k = r.p.dex + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
+      // needsTm: members still missing their recommended moves (they stay in the tag; the tag text says a TM is needed).
+      return { ...d, members, needsTm };
     });
     this._tagCache = { deps, groups };
     return groups;
@@ -16802,6 +16810,7 @@ class Component extends DCLogic {
         status: g.members.length === 0 && st.fresh ? 'Nothing qualifies yet' : st.fresh ? 'Not tagged yet: tag all ' + g.members.length : st.stale ? 'Needs updating: add ' + st.added.length + ', remove ' + st.removed.length : 'Up to date',
         statusColor: st.stale ? 'var(--ink-500)' : upToDate ? 'var(--ios-blue)' : 'var(--ink-500)',
         members: g.members.map(p => p.name + ' ' + p.cp).join(' · '),
+        tmNote: (g.needsTm || []).length ? 'Needs a TM for its recommended moves: ' + g.members.filter(p => g.needsTm.indexOf(String(p.idx)) >= 0).map(p => p.name + ' ' + p.cp).join(', ') : '',
         hasAdd: add.batches.length > 0, addBatches: add.batches.map((b, i) => mk(b, 'a', i)), addTitle: st.fresh ? 'TAG THESE' : 'ADD THE TAG TO',
         hasRem: rem.batches.length > 0, remBatches: rem.batches.map((b, i) => mk(b, 'r', i)),
         manual: (add.manual.length || rem.manual.length) ? 'By hand (a search would catch others): ' + add.manual.concat(rem.manual).slice(0, 6).map(p => p.name + ' ' + p.cp + ' CP').join(', ') : '',
@@ -18725,9 +18734,17 @@ class Component extends DCLogic {
       for (let k = 1; k < parts.length; k++) tries.push([parts.slice(0, k).join(''), parts.slice(k).join('')]);
       return tries.some(([sp, fm]) => this.cupAllowsSpecies(cup, sp, fm, types)) && !(cup.ban && tries.some(([sp, fm]) => !this.cupAllowsSpecies({ ban: cup.ban }, sp, fm, [])));
     };
-    return Object.keys(table).sort((a, b) => table[b].score - table[a].score).filter(ok).slice(0, n || 6).map(id => ({
-      name: tidy(id), id, dex: this.dexFromPvpokeId(id), tier: table[id].tier, score: table[id].score,
-      moves: String(table[id].moves || '').split('|').filter(Boolean).map(x => x.replace(/\b\w/g, c => c.toUpperCase())).join(' / ')
+    // One row per species, ranked by its better form: a Shadow row where the Shadow score beats the normal one (PvPoke keeps it as
+    // shadowScore / shadowTier on the same row), and rows with no tier at all are skipped.
+    const rows = [];
+    Object.keys(table).forEach(id => {
+      const e = table[id], ns = Number.isFinite(e.score) && e.tier != null, ss = Number.isFinite(e.shadowScore) && e.shadowTier != null;
+      if (ss && (!ns || e.shadowScore > e.score)) rows.push({ id: id + '_shadow', tier: e.shadowTier, score: e.shadowScore, moves: e.shadowMoves || e.moves });
+      else if (ns) rows.push({ id, tier: e.tier, score: e.score, moves: e.moves });
+    });
+    return rows.sort((a, b) => b.score - a.score).filter(r => ok(r.id)).slice(0, n || 6).map(r => ({
+      name: tidy(r.id), id: r.id, dex: this.dexFromPvpokeId(r.id), tier: r.tier, score: r.score,
+      moves: String(r.moves || '').split('|').filter(Boolean).map(x => x.replace(/\b\w/g, c => c.toUpperCase())).join(' / ')
     }));
   }
 
@@ -18754,9 +18771,11 @@ class Component extends DCLogic {
     });
     const out = [];
     Object.keys(table).sort((a, b) => table[b].score - table[a].score).forEach(id => {
-      const mm = /^(.*)_mega(?:_([xy]))?$/.exec(id);
+      const mm = /^(.*)_mega(?:_([xy]))?$/.exec(id) || /^(.*)_(primal)$/.exec(id);
       if (!mm || !byName.has(mm[1])) return;
-      const form = m.megaFormsFor(mm[1]).find(f => f.form === (mm[2] || ''));
+      // Primal Kyogre / Groudon are a reversion, not a Mega: their forms come from primalFormsFor and they cost no Mega Energy.
+      const primal = mm[2] === 'primal';
+      const form = primal ? (m.primalFormsFor ? m.primalFormsFor(mm[1]) : []).find(f => f.form === 'primal') : m.megaFormsFor(mm[1]).find(f => f.form === (mm[2] || ''));
       if (!form) return;
       let best = null;
       byName.get(mm[1]).forEach(p => {
@@ -18768,17 +18787,25 @@ class Component extends DCLogic {
         if (!best || (rank != null && (best.rank == null || rank > best.rank))) best = { p, rank, level: lvl };
       });
       if (!best) return;
-      const info = (this.megaEvolveInfoFor(mm[1]) || []).find(r => (r.form || '') === form.form);
-      out.push({ dex: best.p.dex, name: mm[1].replace(/\b\w/g, c => c.toUpperCase()) + (form.form ? ' ' + form.form.toUpperCase() : ''),
+      const info = primal ? null : (this.megaEvolveInfoFor(mm[1]) || []).find(r => (r.form || '') === form.form);
+      const formLabel = primal ? 'Primal' : (form.form ? form.form.toUpperCase() : '');
+      out.push({ dex: best.p.dex, name: mm[1].replace(/\b\w/g, c => c.toUpperCase()) + (formLabel ? ' ' + formLabel : ''),
         tier: table[id].tier, score: table[id].score.toFixed(0),
         have: info && info.have != null ? info.have : null, cost: info ? info.cost : null, ready: !!(info && info.evolve),
-        text: mm[1].replace(/\b\w/g, c => c.toUpperCase()) + (form.form ? ' ' + form.form.toUpperCase() : '')
+        text: mm[1].replace(/\b\w/g, c => c.toUpperCase()) + (formLabel ? ' ' + formLabel : '')
         + ' \u2014 ' + table[id].tier + ' ' + table[id].score.toFixed(0)
         + (best.rank != null ? ' \u00b7 IV rank ' + best.rank.toFixed(0) + '% as Mega, fits at L' + best.level : ' \u00b7 IVs not measured')
+        + (primal ? ' \u00b7 needs the Primal reversion (no Mega Energy)' : '')
         + (info ? ' \u00b7 ' + (info.have == null ? 'energy not logged' : info.have + '/' + info.cost + ' energy' + (info.evolve ? ' (ready)' : '')) : '') });
     });
     return out.slice(0, n || 5);
   }
+
+  // The squad keeps its order (a copy that already has the recommended moves outranks a better tier), so the cost of fixing the gap is spelled out instead.
+  tmNeedNote(a) { return a && a.movesOk === false ? ' \u00b7 needs ' + (a.missingElite && a.missingElite.length ? 'an Elite TM' : 'a TM') : ''; }
+
+  // A PvPoke id or a display name reduced to lowercase letters and digits, so 'Ho-Oh', 'ho_oh' and 'Ho Oh' compare equal.
+  squashPvpId(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
 
   // "What to build for this cup": the cup's strongest species, each matched against the copies you own (judged as the form they would be played
   // as), with the next concrete step: play it, power it up, evolve, appraise, find a better spread, or catch one (with the IVs to look for).
@@ -18793,20 +18820,39 @@ class Component extends DCLogic {
     return top.map(t => {
       const wantShadow = / \(Shadow\)$/.test(t.name);
       const sp = String(t.name).replace(/ \(Shadow\)$/, '').toLowerCase();
-      const copies = roster.filter(p => String(this.pvpFormName(p, league) || '').toLowerCase() === sp && !!this.isShadow(p) === wantShadow && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
+      // Match by PvPoke id (species + form, with hyphens, case and spaces normalised): 'corsola_galarian' is a Galarian Corsola, 'ho_oh' is Ho-Oh.
+      const rid = this.squashPvpId(String(t.id || sp).replace(/_shadow$/, ''));
+      const alias = { alola: 'alolan', galar: 'galarian', hisui: 'hisuian', paldea: 'paldean' };
+      const idOf = (name, form) => { const f = String(form || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return this.squashPvpId(name) + (f && f !== 'normal' ? this.squashPvpId(alias[f] || f) : ''); };
+      const tierNow = (name, form) => m.pvpTierFor ? m.pvpTierFor(name, wantShadow, tableKey || league, form) : null;
+      // A copy is this row when its species + form is the id, or (form not stored, e.g. Thundurus) when PvPoke resolves it to this very row.
+      const isRow = (name, form) => {
+        if (idOf(name, form) === rid) return true;
+        const f = String(form || '').trim().toLowerCase();
+        if ((f && f !== 'normal') || rid.indexOf(this.squashPvpId(name)) !== 0) return false;
+        const x = tierNow(name, form);
+        return !!x && x.tier === t.tier && x.score === t.score;
+      };
+      const copies = roster.filter(p => isRow(this.pvpFormName(p, league) || p.name, p.form) && !!this.isShadow(p) === wantShadow && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
       copies.sort((a, b) => ((!this.needsAppraisal(b)) - (!this.needsAppraisal(a))) || ((rankOf(b) || 0) - (rankOf(a) || 0)));
       const best = copies[0] || null;
       const row = { name: t.name, tier: t.tier, dex: t.dex, p: best };
       if (!best) {
-        const dex = m.resolveDexByName ? m.resolveDexByName(sp) : null;
-        const base = dex != null ? m.BASE_STATS[dex] : null;
+        const dex = t.dex != null ? t.dex : (m.resolveDexByName ? m.resolveDexByName(sp) : null);
+        const idParts = String(t.id || '').replace(/_shadow$/, '').split('_');
+        let base = dex != null ? m.BASE_STATS[dex] : null;
+        for (let k = 1; base && m.BASE_STATS_BY_FORM && k < idParts.length; k++) {
+          const f = idParts.slice(k).join('_'), a = { alolan: 'alola', galarian: 'galar', hisuian: 'hisui', paldean: 'paldea' }[f] || f;
+          const fb = m.BASE_STATS_BY_FORM[dex + '_' + a];
+          if (fb) { base = fb; break; }
+        }
         const sb = base && m.bestSpreadUnderCap ? m.bestSpreadUnderCap(base, cap, wantShadow) : null;
         return { ...row, status: 'GET', color: 'var(--ink-500)', detail: 'Not in your box' + (sb ? '. Look for IVs near ' + sb.ivs.join('/') + ' (level ' + sb.level + ').' : '.') };
       }
       const rank = rankOf(best);
       if (this.needsAppraisal(best)) return { ...row, status: 'APPRAISE', color: 'var(--ios-yellow)', detail: 'Your ' + best.name + ' has estimated IVs only. Appraise it to know if it is worth building.' };
       const evo = this.evoInfoFor(best);
-      if (String(best.name).toLowerCase() !== sp) {
+      if (!isRow(best.name, best.form)) {
         return { ...row, status: 'EVOLVE', color: 'var(--ios-blue)', detail: 'Evolve your ' + best.name + (evo && evo.need != null ? ' (' + evo.need + ' candy)' : '') + (rank != null ? ', ' + rank.toFixed(0) + '% rank as ' + t.name : '') + '.' };
       }
       if (rank != null && rank < 80) return { ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank. Hunt a better spread.' };
@@ -18867,7 +18913,7 @@ class Component extends DCLogic {
           label: t.name + ', tier ' + t.tier, onClick: () => this.setState({ leagueSel: sel === t.name ? null : { k: selKey, n: t.name } }) }));
         const selTop = (top || []).find(t => t.name === sel);
         const tidyMv = n => String(n).replace(/\b\w/g, ch => ch.toUpperCase());
-        const squadMoves = squad ? squad.members.map(c => ({ text: c.p.name + ' \u00b7 ' + (c.a.movesOk === true ? 'has the recommended moves' : c.a.movesOk === false ? 'needs ' + c.a.missing.map(tidyMv).join(', ') : 'moves not checked'), ok: c.a.movesOk === true })) : [];
+        const squadMoves = squad ? squad.members.map(c => ({ text: c.p.name + ' \u00b7 ' + (c.a.movesOk === true ? 'has the recommended moves' : c.a.movesOk === false ? 'needs ' + c.a.missing.map(tidyMv).join(', ') + this.tmNeedNote(c.a) : 'moves not checked'), ok: c.a.movesOk === true, needsTm: c.a.movesOk === false })) : [];
         const squadLack = squad ? squad.members.filter(c => c.a.movesOk !== true).length : 0;
         const squadCards = squad ? squad.members.map(c => ({ name: c.p.name, initial: c.p.dex != null ? '' : String(c.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(c.p.dex, c.p.form), onClick: () => this.openDetail(c.p) })) : [];
         const megaCards = picks.map(x => ({ name: x.name.replace(/ (Mega|Primal)\b/, ''), initial: x.dex != null ? '' : x.name.charAt(0), spriteRef: x.dex != null ? this.makeSpriteRefByDex(x.dex, null) : null,
@@ -20217,7 +20263,8 @@ class Component extends DCLogic {
         badgeColor: this.dsTypeColor(c.p),
         initial: (c.p.name || '?').charAt(0),
         line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% IV',
-        moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') : ''),
+        moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
+        needsTm: c.a.movesOk === false,
         onClick: () => this.openDetail(c.p)
       })),
       onSave: () => this.saveTeam(teamRaw),
