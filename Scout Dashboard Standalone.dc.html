@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.423 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.424 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8708,8 +8708,8 @@ class Component extends DCLogic {
       keepIv: 90, goodIv: 80, nearHundoIv: 93, hundoIv: 97,
       // A purified copy under this IV average is only kept when it is the best purified copy of its kind. PvP tier data older than tierStaleDays is flagged.
       purifiedIv: 60, tierStaleDays: 21,
-      // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy and Wormadam cloaks, Deerling and Sawsbuck seasons, Scatterbug, Spewpa, Furfrou and Oricorio forms, sea forms, flower colours, Cherrim weather, Basculin stripes, Pumpkaboo and Gourgeist sizes, Minior colours, Sinistea and Polteageist antique / phony, Squawkabilly plumage, Tatsugiri): the sole copy of a form stays.
-      formCollectors: Object.freeze([201, 327, 412, 413, 421, 422, 423, 550, 585, 586, 664, 665, 666, 669, 670, 671, 676, 710, 711, 741, 774, 854, 855, 931, 978]),
+      // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy and Wormadam cloaks, Deerling and Sawsbuck seasons, Scatterbug, Spewpa, Furfrou and Oricorio forms, sea forms, flower colours, Cherrim weather, Basculin stripes, Pumpkaboo and Gourgeist sizes, Minior colours, Sinistea and Polteageist antique / phony, Squawkabilly plumage, Tatsugiri, Castform weather forms, Rotom appliance forms, Lycanroc and Rockruff, Wishiwashi, Aegislash): the sole copy of a form stays.
+      formCollectors: Object.freeze([201, 327, 351, 412, 413, 421, 422, 423, 479, 550, 585, 586, 664, 665, 666, 669, 670, 671, 676, 681, 710, 711, 741, 744, 745, 746, 774, 854, 855, 931, 978]),
       // A copy this far under its league cap (as a share of it) is told to power up.
       capSlack: 0.92,
       // "Has a raid role": within this share of the best attacker you own, for at least one of its types.
@@ -8909,11 +8909,21 @@ class Component extends DCLogic {
     // `to` is the form the rank is for: a Poliwag that suits Politoed and one that suits Poliwrath do not compete.
     const toOf = lk => String((lk !== 'little' && p[lk] && p[lk].evolvesTo) || p.name || '').toLowerCase();
     // "Good" = reaches the grade the trainer picked (by spread percentile, see gradeLimits) in a league where the species is S/A/B.
-    ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk) }); });
+    // `form` keeps regional forms in their own league slot (an Alolan Diglett does not compete with a plain one). It is dropped for a species
+    // the game data knows only in the regional form (Obstagoon, Sirfetch'd), so a Galarian Zigzagoon and an Obstagoon stay one slot, and
+    // a Galarian Stunfisk is always the same slot as itself.
+    const formOf = lk => {
+      const f = String(p.form || '').trim().toLowerCase();
+      if (!f || f === 'normal' || f === 'unknown' || f === '?') return '';
+      const to = toOf(lk), mm = this.mechanics;
+      if (to && mm && mm.resolveDexByName && mm.BASE_STATS_BY_FORM) { const d = mm.resolveDexByName(to); if (d != null && !mm.BASE_STATS_BY_FORM[d + '_normal']) return ''; }
+      return f;
+    };
+    ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk), form: formOf(lk) }); });
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     // A Little Cup copy is only "good" on a species PvPoke ranks A or better there (a Pidgey, Rattata or Caterpie at its best spread has no Little tier).
     const m = this.mechanics, lt = m && m.pvpTierFor ? m.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
-    if (Number.isFinite(lc) && lt && m.TIER_RANK[lt.tier] <= this.keepRules().readyTierRank && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little') });
+    if (Number.isFinite(lc) && lt && m.TIER_RANK[lt.tier] <= this.keepRules().readyTierRank && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little'), form: formOf('little') });
     return out;
   }
 
@@ -8930,13 +8940,13 @@ class Component extends DCLogic {
       const mine = this.goodLeagues(q);
       if (!mine.length) return;
       const shadow = this.isShadow(q);
-      mine.forEach(({ lk, rank, to }) => {
+      mine.forEach(({ lk, rank, to, form }) => {
         const chain = lk === 'little' ? [q.name] : this.evoChainNames(q).map(n => String(n).toLowerCase());
         const at = chain.indexOf(to);
         const steps = at > 0 ? at : 0;
         let aff = steps === 0;
         if (!aff) { const ei = this.evoInfoFor(q); aff = !!(ei && ei.chainReady === true); }
-        const key = lk + '|' + to + '|' + shadow;
+        const key = lk + '|' + to + '|' + shadow + (form ? '|' + form : '');
         if (!idx.has(key)) idx.set(key, []);
         idx.get(key).push({ q, rank, steps, aff, toName: (lk !== 'little' && q[lk] && q[lk].evolvesTo) || q.name });
       });
@@ -8977,8 +8987,8 @@ class Component extends DCLogic {
     const idx = this.leagueIndexOf(c);
     c.lb = c.lb || new Map();
     const out = [];
-    mine.forEach(({ lk, rank, to }) => {
-      const key = lk + '|' + to + '|' + shadow;
+    mine.forEach(({ lk, rank, to, form }) => {
+      const key = lk + '|' + to + '|' + shadow + (form ? '|' + form : '');
       const inIdx = (idx.get(key) || []).some(e => String(e.q.idx) === String(p.idx));
       let hit = inIdx ? c.lb.get(key) : null;   // a copy outside the roster is judged on its own, not cached
       if (!hit) {
@@ -9006,8 +9016,8 @@ class Component extends DCLogic {
     const shadow = this.isShadow(p);
     const idx = this.leagueIndexOf(ctx);
     let win = null;
-    mine.forEach(({ lk, rank, to }) => {
-      const key = lk + '|' + to + '|' + shadow;
+    mine.forEach(({ lk, rank, to, form }) => {
+      const key = lk + '|' + to + '|' + shadow + (form ? '|' + form : '');
       const list = this.leagueListFor(idx, key, p, lk, rank, to);
       const w = this.leagueWinner(list);
       if (!w || String(w.q.idx) === String(p.idx)) return;
@@ -9076,7 +9086,7 @@ class Component extends DCLogic {
       const res = new Map();
       c.extraCopies.set(key, res);
       const g = c.groups[key] || [];
-      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && !((v => v.every(Number.isFinite) ? v.every(x => x === 15) : q.ivAvg >= 99.9)([q.atkIV, q.defIV, q.staIV])));   // a 15/15/15 is never a spare
+      const pool = g.filter(q => !(q.lucky || q.favorite || q.shiny || q.costume || q.background || this.isPurified(q)) && !this.needsAppraisal(q) && Number.isFinite(q.ivAvg) && !((v => v.every(Number.isFinite) ? v.every(x => x === 15) : q.ivAvg >= 99.9)([q.atkIV, q.defIV, q.staIV])));   // a 15/15/15 is never a spare
       if (pool.length >= 3) {   // cheap pre-check; each kind (normal / shadow) needs 3 of its own below
         const cupMap = this.cupKeepMap(c);
         const rating = q => { const r = this.raidProfile(q); const v = r && (r.now || r.ceil); if (v && Number.isFinite(v.rating)) return v.rating; const sc = this.attackerCeilingOf(q); return Number.isFinite(sc) ? sc : -1; };
@@ -9156,13 +9166,17 @@ class Component extends DCLogic {
     // Costume and event-background copies: the first copy of each kind (species, form, costume / background) is a hard lock; later
     // copies of the SAME background kind (Go Fest 2023 vs Worlds 2024 are different kinds) are soft (the Keep best target can release them) unless their IV is good, so ten 1/1/1 Pikachu cannot block the target.
     [['costume', 'Costume'], ['background', 'Event background']].forEach(([k, label]) => { if (!p[k]) return;
-      const first = g.find(q => !!q.costume === !!p.costume && !!q.background === !!p.background && (!q.backgroundKind || !p.backgroundKind || q.backgroundKind === p.backgroundKind));
+      // A labelled copy duplicates only an earlier copy of the SAME known kind (an unlabelled copy ahead of it is no stand-in); an unlabelled
+      // copy cannot be told apart from any earlier one. Shiny and lucky status must match too: a plain costume copy is not a duplicate of a shiny one.
+      const first = g.find(q => !!q.costume === !!p.costume && !!q.background === !!p.background && !!q.shiny === !!p.shiny && !!q.lucky === !!p.lucky && (q === p || !p.backgroundKind || q.backgroundKind === p.backgroundKind));
       out.push(first === p || first == null || (iv != null && iv >= R.goodIv) ? label : label + ', extra copy'); });
     // A costume or background the app only suspects (read off a detail screen, never confirmed by the game's search) is not junk either:
     // a soft reason, so the Keep best target can still release it. A confirmed flag already gave the reasons above.
     [['costumeSuspected', 'May be a costume (unconfirmed)', 'costume'], ['backgroundSuspected', 'May be an event background (unconfirmed)', 'background']].forEach(([k, label, f]) => { if (p[k] && !p[f]) out.push(label); });
     // Legendary / Mythical: one of the best two copies that are not already locked (lucky, shiny); normal and shadow are counted apart. Ultra Beasts follow the same best-two rule.
-    const pos = Math.max(1, g.filter(q => q.idx === p.idx || (!(q.lucky || q.shiny) && this.isShadow(q) === isShadowP)).findIndex(q => q.idx === p.idx) + 1);
+    // Copies that already have a hard lock of their own (favourite, the best purified copy, lucky, shiny) do not use a slot.
+    const bestPur = g.find(q => this.isPurified(q));
+    const pos = Math.max(1, g.filter(q => q.idx === p.idx || (!(q.lucky || q.shiny || q.favorite || (bestPur && q === bestPur)) && this.isShadow(q) === isShadowP)).findIndex(q => q.idx === p.idx) + 1);
     const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
     if (cls === 'U') out.push(pos <= 2 || p.lucky || p.shiny ? 'Ultra Beast' : 'Ultra Beast, extra copy');   // best two per species hard, later ones soft
     else if (cls && pos <= 2) out.push(({ L: 'Legendary', M: 'Mythical' })[cls] + ', one of your best two');
@@ -9289,7 +9303,9 @@ class Component extends DCLogic {
       const nearHundo = (iv >= R.hundoIv ? 4000 : 0) + tagWorth;
       const megaWorth = iv >= R.goodIv && this.megaTagFor(p) ? 1500 : 0;
       const overCapIv = rank < 1 && iv >= R.goodIv ? iv * 15 : 0;
-      const score = nearHundo + megaWorth + overCapIv + (p.lucky ? 100000 : 0) + (p.favorite ? 100000 : 0) + (p.shiny ? 100000 : 0) + (sizeKeep ? 100000 : 0)
+      // Soft reasons that carry no league rank or raid share of their own (Max attacker, Rising, a cup keep) still count for something.
+      const softWorth = (() => { const kf = this.keepFull(p, ctx); return kf && Array.isArray(kf.all) && kf.all.some(x => /^(Max attacker|Rising: |Upcoming cup: |Worth building: )/.test(x)) ? 1200 : 0; })();
+      const score = softWorth + nearHundo + megaWorth + overCapIv + (p.lucky ? 100000 : 0) + (p.favorite ? 100000 : 0) + (p.shiny ? 100000 : 0) + (sizeKeep ? 100000 : 0)
         + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv ? 30000 : 0) + (iv >= 100 ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
         + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).length * 1500 + (iv >= R.keepIv ? 1500 : 0)
         + (onlyCopy ? 300 : 0) + (cls ? 4000 + (pos <= 2 ? 3000 : 0) : 0)
@@ -10523,7 +10539,11 @@ class Component extends DCLogic {
     const roster = this.effectiveRosterForMatch();
     const ctx = this.keepContext(roster);
     const LUCKY_FLOOR = 12;
+    // Shadow Pokemon and Mythicals cannot be traded at all.
+    const m = this.mechanics;
+    const noTrade = p => !!(this.isShadow(p) || (m && typeof m.speciesClassFor === 'function' && m.speciesClassFor(p.dex) === 'M'));
     const lucky = roster.filter(p => {
+      if (noTrade(p)) return false;
       if (p.lucky) return false; // already lucky: a second lucky trade is impossible
       // A trade re-rolls the IVs, which can destroy a spread that is already valuable.
       if (p.shiny || p.favorite || this.needsAppraisal(p) || this.isPvpWorthy(p) || this.sizeProtected(p)) return false;
@@ -10547,6 +10567,7 @@ class Component extends DCLogic {
         .sort((a, b) => (b.rank - a.rank) || (b.iv - a.iv));
       const winner = ranked[0];
       ranked.slice(1).forEach(loser => {
+        if (noTrade(loser.p)) return;   // a Shadow or a Mythical cannot be traded
         if (this.keepReasons(loser.p, ctx).length) return; // never advise trading these away
         if (loser.rank >= winner.rank) return;
         dupes.push({ loser: loser.p, winner: winner.p, loserRank: loser.rank, winnerRank: winner.rank });
@@ -20435,7 +20456,7 @@ class Component extends DCLogic {
     const dexCounts = {};
     roster.forEach(p => { dexCounts[p.dex] = (dexCounts[p.dex] || 0) + 1; });
     // Trade fodder only from Pokemon the keep check would let go: a trade re-rolls the IVs and the Pokemon is gone.
-    const luckyTrade = roster.filter(p => !p.lucky && dexCounts[p.dex] > 1 && Number.isFinite(p.ivAvg) && p.ivAvg < R.luckyTradeIvBelow && notDone(p) && !this.keepReasons(p, keepCtx).length).slice(0, 8);
+    const luckyTrade = roster.filter(p => !p.lucky && dexCounts[p.dex] > 1 && Number.isFinite(p.ivAvg) && p.ivAvg < R.luckyTradeIvBelow && !this.isShadow(p) && !(this.mechanics && typeof this.mechanics.speciesClassFor === 'function' && this.mechanics.speciesClassFor(p.dex) === 'M') && notDone(p) && !this.keepReasons(p, keepCtx).length).slice(0, 8);
     const buddySuggestion = withRank.filter(x => !x.p.favorite).sort((a, b) => b.rank - a.rank)[0]?.p || null;
     // A strong Pokemon with only one charge move is the cheapest real PvP
     // upgrade available — an unlocked second move roughly doubles its shield
