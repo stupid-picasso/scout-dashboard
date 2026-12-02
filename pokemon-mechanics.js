@@ -5399,6 +5399,17 @@ function _pvpEntry(table, name, form) {
   return res;
 }
 
+// The table key (PvPoke row id, without any _shadow suffix) a species + form resolves to in a league's table, or null: two copies with the same
+// key are the same row (every Florges colour is 'florges'). Same lookup order as _pvpEntry.
+function pvpRowKeyFor(name, leagueKey, form) {
+  const table = pvpTableFor(leagueKey);
+  if (!table) return null;
+  const keys = _speciesKeys(name, form);
+  for (const k of keys.strict ? keys.slice(0, 1) : keys) { if (table[k]) return k; }
+  const plain = String(name || '').toLowerCase();
+  return !keys.strict && table[plain] ? plain : null;
+}
+
 function pvpTierFor(name, isShadow, leagueKey, form) {
   const table = pvpTableFor(leagueKey);
   const entry = _pvpEntry(table, name, form);
@@ -5456,12 +5467,16 @@ function _speciesKeys(name, form) {
   f = FORM_ALIAS[f] || f;
   const keys = [];
   const hasForm = f && f !== 'normal';
+  // Paldean Tauros forms ('paldea_aqua' / 'paldean_blaze'): PvPoke's row is tauros_aqua, so probe the form without its regional prefix first.
+  const pal = hasForm ? /^paldea(?:n)?_(.+)$/.exec(f) : null;
+  if (pal) keys.push(n + '_' + pal[1]);
   if (hasForm) { keys.push(n + '_' + f); if (DEFAULT_FORM[n] && f !== DEFAULT_FORM[n]) keys.push(n + '_' + f + '_' + DEFAULT_FORM[n]); }
   else if (DEFAULT_FORM[n]) keys.push(n + '_' + DEFAULT_FORM[n]);
   keys.push(n);
   // Zygarde 10% / Complete are other Pokemon than the 50% forme: no falling back to its row.
   keys.strict = hasForm && n === 'zygarde' && (f === '10' || f === 'complete');
   // A regional variant (Galarian Stunfisk) is another Pokemon than the base species: with no row of its own it is unranked, not the base row.
+  if (pal && !keys.strict) { const pd = resolveDexByName(name); keys.strict = !!(pd != null && BASE_STATS_BY_FORM[pd + '_paldea_' + pal[1]]); }
   if (hasForm && !keys.strict) { const rd = resolveDexByName(name), rf = { alolan: 'alola', galarian: 'galarian', hisuian: 'hisuian', paldean: 'paldea' }[f]; keys.strict = !!(rd != null && rf && BASE_STATS_BY_FORM[rd + '_' + rf]); }
   return keys;
 }
@@ -6295,7 +6310,7 @@ if (typeof window !== 'undefined') {
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
     MOVEPOOL_TABLE, movepoolFor,
     PURIFY_COST_TABLE, purifyCostFor,
-    PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpShadowOnly, pvpMovesetFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
+    PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
     setPvpMaxLevel, getPvpMaxLevel, withPvpMaxLevel, bestSpreadUnderCap,
     speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
