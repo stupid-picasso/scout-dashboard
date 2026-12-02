@@ -124,6 +124,7 @@ jobs:
       - name: Cloud sync and data suite, AUTH and DATA tests (gating)
         env:
           QA_ONLY: '^(AUTH|DATA)'
+          QA_AXE_OUT: axe-auth-${{ matrix.browser }}.json   # suite d writes its axe file at the end even when no AXE test ran
         run: QA_OUT=qa-sync-auth-${{ matrix.browser }}.json node scripts/qa/qa_run.js d
       - uses: actions/upload-artifact@v4
         if: always()
