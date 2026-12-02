@@ -4,7 +4,7 @@
  * the Master rows judge a copy as its best evolved form with the Master spread gate (a Beldum 15/15/15 is a Metagross in waiting), the squad looks an
  * Alolan copy up as the Alolan form, 'Alolan' / 'alola' / 'Alola' all reach the same base stats, a regional copy is not offered a Mega, "PvP ready" uses the
  * tags' Excellent bar in Little Cup, and a missing move no TM teaches says 'needs a move'.
- * (The squad's own spread check was left out on purpose: test_pvp_round3.js pins "squad pool unchanged".)
+ * The squad drops only clear junk (worst 10% of spreads); middling spreads stay in, which test_pvp_round3.js C3 and test_pvp_round4.js D1/D7 pin.
  * Methods are extracted from Scout Dashboard.dc.html and run on synthetic rosters against the real pokemon-mechanics.js tables.
  *   node scripts/test_round6_pvp.js            (ROUND6_PVP_SRC=<file> runs it against another copy of the page source)
  */
@@ -76,6 +76,22 @@ const rowOf = (rows, name) => rows.find(r => r.name === name);
   // with no gradeMeets around (a stub) the old behaviour stays
   const stub = makeCtx([alt], { gradeMeets: undefined });
   t.eq('1 without the strict check the row is as before (READY)', rowOf(stub.cupBuildRows('great', null, 'great', 1500, false), 'Altaria').status, 'READY');
+}
+
+// ---- 2: the squad drops junk spreads, keeps middling ones ---------------------------------------------------------------------------------
+{
+  const junk = [['Mimikyu', [15, 1, 2]], ['Cramorant', [15, 1, 2]], ['Corviknight', [14, 1, 1]]].map(([n, v]) => withRanks(n, v, { cp: 1490 }));
+  const ctx = makeCtx(junk);
+  t.ok('2 fixture: the three are 90%+ rank Great candidates on tier alone, in the worst 10% of spreads', junk.every(p => { const a = ctx.pvpAssess(p, 'great'); const st = ctx.gradeStanding(p, 'great'); return a && a.tierRank <= 2 && a.rank >= 90 && st.topPct > 90; }));
+  t.eq('2 three junk spreads make no squad', ctx.pvpTeamFor('great'), null);
+  const mid = ['Mimikyu', 'Cramorant', 'Corviknight'].map(n => withRanks(n, bestIvs(n, 'great'), { cp: 1490 }));
+  t.ok('2 control: the best spreads of the same three do make a squad', !!makeCtx(mid).pvpTeamFor('great'));
+  const mixed = makeCtx([junk[0], mid[1], mid[2], withRanks('Azumarill', [15, 15, 15], { cp: 1490 })]);
+  const team = mixed.pvpTeamFor('great');
+  t.ok('2 a junk copy is left out when the others fill the squad', !!team && !team.members.some(c => c.p === junk[0]), team && team.members.map(c => c.p.name));
+  const ctxW = makeCtx(junk, { squadWhy: method('squadWhy') && method('squadWhy').bind(ctx), leagueBand: () => ({ floor: 0 }) });
+  const w = ctxW.squadWhy ? ctxW.squadWhy('great', null, null, 'Mimikyu', null) : '';
+  t.ok('2 squadWhy names the junk spread', /worst 10%/.test(w), w);
 }
 
 // ---- 4: Master rows ------------------------------------------------------------------------------------------------------------------------

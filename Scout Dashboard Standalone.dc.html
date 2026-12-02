@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.425 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.426 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10022,6 +10022,8 @@ class Component extends DCLogic {
       if (eligible && !eligible(p)) return;
       const a = this.pvpAssess(p, leagueKey, tableKey);
       if (!a || a.tierRank > R.maxGoodTierRank || a.rank < R.pvpReady.rank || !this.inBand(p, leagueKey)) return;
+      // Clear junk spreads stay out: a 90% rank can hide a spread in the worst few percent (Mimikyu 15/1/2 is top 100%). Only the worst 10% of spreads are dropped, so middling spreads still count; a missing check passes.
+      if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return;
       // The form the copy is played as: a Froakie whose league rank is judged on Greninja is a Greninja here, and competes with the Greninjas.
       const formName = this.pvpFormName(p, leagueKey) || p.name;
       const evolves = String(formName).toLowerCase() !== String(p.name).toLowerCase();
@@ -10086,6 +10088,7 @@ class Component extends DCLogic {
       if (!this.inBand(p, leagueKey)) return { n: 2.5, t: 'CP ' + p.cp + ' is under the ' + this.leagueBand(leagueKey).floor + ' CP floor for this league. Power it up (or evolve it) first.' };
       if (a.tierRank > this.keepRules().maxGoodTierRank) return { n: 3, t: 'Tier ' + (a.tier || '?') + ' here; the squad uses S, A or B.' };
       if (a.rank < this.keepRules().pvpReady.rank) return { n: 4, t: 'IV rank ' + a.rank.toFixed(1) + '%; the squad needs ' + this.keepRules().pvpReady.rank + '% or better.' };
+      if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return { n: 4.5, t: 'IV rank ' + a.rank.toFixed(1) + '% but the spread is among the worst 10% for this league.' };
       const mu = m && m.pvpMatchupsFor ? (m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, p.form) || (p.form ? m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, undefined) : null)) : null;
       if (!mu) return { n: 5, t: 'No matchup data for it yet.' };
       return { n: 9, p, a, mu };
