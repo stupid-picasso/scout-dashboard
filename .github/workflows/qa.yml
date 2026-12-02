@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # The end-to-end suites run as parallel shards, so one head takes the time of the slowest shard (suite b) and not the sum of all of them.
+  # The end-to-end suites run as parallel shards (a, b, c, e; suite d in two halves below), so one head takes the time of the slowest shard and not the sum of all of them.
   # A shard is a failing job of its own; nothing is skipped or made report-only that was not before.
   qa:
     runs-on: ubuntu-latest
@@ -29,14 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [a, b, ce]
-        include:
-          - shard: a
-            suites: 'a'
-          - shard: b
-            suites: 'b'
-          - shard: ce
-            suites: 'c e'
+        shard: [a, b, c, e]
     env:
       QA_BROWSER: ${{ matrix.browser }}
       # The tests that do not gate, each named once. A gating step leaves them out with QA_SKIP; the report-only step beside it runs only them with QA_ONLY.
@@ -56,11 +49,11 @@ jobs:
         # step below and is left out of this one. Everything else in these suites has to pass.
         env:
           QA_SKIP: ${{ matrix.browser == 'webkit' && env.WEBKIT_TIMING_TESTS || '' }}
-        run: QA_OUT=qa-e2e-${{ matrix.browser }}-${{ matrix.shard }}.json node scripts/qa/qa_run.js ${{ matrix.suites }}
+        run: QA_OUT=qa-e2e-${{ matrix.browser }}-${{ matrix.shard }}.json node scripts/qa/qa_run.js ${{ matrix.shard }}
       - name: Tab-switch timing (WebKit, report-only)
         # TODO task #31: WebKit's tab switch is at the 400 ms limit on the runner (403 ms on main), so a timing blip must not fail the job. Make the switch faster or
         # move the limit with evidence, then drop this step and the QA_SKIP above.
-        if: matrix.browser == 'webkit' && matrix.shard == 'ce'
+        if: matrix.browser == 'webkit' && matrix.shard == 'c'
         continue-on-error: true
         run: QA_ONLY="$WEBKIT_TIMING_TESTS" QA_OUT=qa-perf-webkit.json node scripts/qa/qa_run.js c
       - name: Content-Security-Policy over http://localhost
@@ -72,6 +65,7 @@ jobs:
           name: qa-${{ matrix.browser }}-${{ matrix.shard }}
           path: qa-*.json
 
+  # Suite d in two halves, same tests and same gating. Half 1 (this job) is everything except the AUTH and DATA tests; half 2 (qa-sync-auth) runs only those.
   qa-sync:
     runs-on: ubuntu-latest
     strategy:
@@ -94,7 +88,7 @@ jobs:
         # Suite d: SYNC, STANDIN and DATA tests, and the axe-core / keyboard / theme / case checks (AXE, KEY, THEME, CASE). A failure fails the job.
         # On WebKit the accessibility checks are left out and run report-only in the next step: KEY-01 fails there (keyboard focus order differs).
         env:
-          QA_SKIP: ${{ matrix.browser == 'webkit' && env.WEBKIT_A11Y_TESTS || '' }}
+          QA_SKIP: ${{ matrix.browser == 'webkit' && format('^(AUTH|DATA)|{0}', env.WEBKIT_A11Y_TESTS) || '^(AUTH|DATA)' }}
           QA_AXE_OUT: axe-${{ matrix.browser }}.json
         run: QA_OUT=qa-sync-${{ matrix.browser }}.json node scripts/qa/qa_run.js d
       - name: Accessibility on WebKit (report-only)
@@ -108,6 +102,35 @@ jobs:
           path: |
             qa-*.json
             axe-*.json
+
+  # Suite d, half 2: the AUTH and DATA tests (gating on both browsers, as before).
+  qa-sync-auth:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      QA_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install tooling and browsers
+        run: |
+          npm install
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Cloud sync and data suite, AUTH and DATA tests (gating)
+        env:
+          QA_ONLY: '^(AUTH|DATA)'
+          QA_AXE_OUT: axe-auth-${{ matrix.browser }}.json   # suite d writes its axe file at the end even when no AXE test ran
+        run: QA_OUT=qa-sync-auth-${{ matrix.browser }}.json node scripts/qa/qa_run.js d
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-sync-auth-${{ matrix.browser }}
+          path: qa-*.json
 
   qa-extras:
     # Chromium only: the data accuracy audit and Lighthouse.
