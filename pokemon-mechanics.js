@@ -5510,14 +5510,17 @@ const MAX_MOVE_IDS = {"types":{"Fire":"VN_BM_001","Bug":"VN_BM_002","Electric":"
 // (Serebii's Dynamax list, Pokemon GO Hub, Bulbapedia, Nov 2026) and can fall behind the game: scans of the "Dynamax"
 // mark on a Pokemon's screen add species this list does not know. Names are lowercase species names.
 const MAX_DYNAMAX_SEED = ['bulbasaur', 'ivysaur', 'venusaur', 'charmander', 'charmeleon', 'charizard', 'squirtle', 'wartortle', 'blastoise', 'caterpie', 'metapod', 'butterfree', 'pikachu', 'raichu', 'growlithe', 'arcanine', 'abra', 'kadabra', 'alakazam', 'machop', 'machoke', 'machamp', 'gastly', 'haunter', 'gengar', 'krabby', 'kingler', 'hitmonlee', 'hitmonchan', 'rhyhorn', 'rhydon', 'chansey', 'electabuzz', 'magmar', 'eevee', 'vaporeon', 'jolteon', 'flareon', 'omanyte', 'omastar', 'kabuto', 'kabutops', 'articuno', 'zapdos', 'moltres', 'hoothoot', 'noctowl', 'espeon', 'umbreon', 'shuckle', 'hitmontop', 'blissey', 'raikou', 'entei', 'suicune', 'lugia', 'ho-oh', 'ralts', 'kirlia', 'gardevoir', 'sableye', 'mawile', 'wailmer', 'wailord', 'trapinch', 'vibrava', 'flygon', 'beldum', 'metang', 'metagross', 'regirock', 'regice', 'registeel', 'latias', 'latios', 'combee', 'vespiquen', 'rhyperior', 'electivire', 'magmortar', 'leafeon', 'glaceon', 'gallade', 'uxie', 'mesprit', 'azelf', 'dialga', 'palkia', 'pidove', 'tranquill', 'unfezant', 'roggenrola', 'boldore', 'gigalith', 'woobat', 'swoobat', 'drilbur', 'excadrill', 'darumaka', 'darmanitan', 'trubbish', 'garbodor', 'cryogonal', 'deino', 'zweilous', 'hydreigon', 'inkay', 'malamar', 'sylveon', 'bounsweet', 'steenee', 'tsareena', 'passimian', 'drampa', 'meltan', 'melmetal', 'grookey', 'thwackey', 'rillaboom', 'scorbunny', 'raboot', 'cinderace', 'sobble', 'drizzile', 'inteleon', 'skwovet', 'greedent', 'rookidee', 'corvisquire', 'corviknight', 'wooloo', 'dubwool', 'toxtricity', 'sizzlipede', 'centiskorch', 'hatenna', 'hattrem', 'hatterene', 'falinks', 'duraludon', 'kubfu', 'urshifu', 'regidrago', 'meowth', 'lapras', 'snorlax', 'grimmsnarl'];
-// Gigantamax: the species-fixed G-Max Move and its type.
+// Gigantamax: the species-fixed G-Max Move and its type. Hand-kept: pokemongo.com publishes no full species list, so this is the union of
+// Serebii (17, with Pikachu) and Pokemon GO Hub (18, with Garbodor and Melmetal), Dec 2026. Refresh it from those two pages; every move must
+// exist in the generated MAX_MOVE_IDS block above (test_max_data.js checks it).
 const MAX_GMAX = {
   venusaur: ['G-Max Vine Lash', 'Grass'], charizard: ['G-Max Wildfire', 'Fire'], blastoise: ['G-Max Cannonade', 'Water'],
   butterfree: ['G-Max Befuddle', 'Bug'], pikachu: ['G-Max Volt Crash', 'Electric'], meowth: ['G-Max Gold Rush', 'Normal'],
   machamp: ['G-Max Chi Strike', 'Fighting'], gengar: ['G-Max Terror', 'Ghost'], kingler: ['G-Max Foam Burst', 'Water'],
   lapras: ['G-Max Resonance', 'Ice'], snorlax: ['G-Max Replenish', 'Normal'],
   rillaboom: ['G-Max Drum Solo', 'Grass'], cinderace: ['G-Max Fireball', 'Fire'], inteleon: ['G-Max Hydrosnipe', 'Water'],
-  toxtricity: ['G-Max Stun Shock', 'Electric'], grimmsnarl: ['G-Max Snooze', 'Dark'], duraludon: ['G-Max Depletion', 'Dragon']
+  toxtricity: ['G-Max Stun Shock', 'Electric'], grimmsnarl: ['G-Max Snooze', 'Dark'], duraludon: ['G-Max Depletion', 'Dragon'],
+  garbodor: ['G-Max Malodor', 'Poison'], melmetal: ['G-Max Meltdown', 'Steel']
 };
 // Max Move base power by move level (index 0 = level 1); a Gigantamax attack starts at what a Max
 // attack reaches at level 3. Max Guard = HP per shield, Max Spirit = % of max HP healed.

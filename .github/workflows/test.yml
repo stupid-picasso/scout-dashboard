@@ -73,6 +73,7 @@ jobs:
           node scripts/test_max_refresh.js
           node scripts/test_max_levels.js
           node scripts/test_max_round4.js
+          node scripts/test_gmax_round8.js
           node scripts/test_leagues.js
           node scripts/test_powerup_table.js
           node scripts/test_cp_recovery.js
