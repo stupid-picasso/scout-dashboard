@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.419 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.421 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19021,6 +19021,40 @@ class Component extends DCLogic {
     return held;
   }
 
+  // Little Cup is judged on the current form, so evolving the only good copy of a Little Cup keeper ends its Little Cup use. A copy
+  // is held while it is unevolved, Little-eligible and the ONLY good entry in its Little slot (`little|name|shadow`). A second good
+  // copy of that slot releases the hold.
+  littleHeldIds(rosterIn, ctxIn) {
+    const held = new Set();
+    const roster = rosterIn || this.effectiveRosterForMatch();
+    const idx = this.leagueIndexOf(ctxIn || this.keepContext(roster));
+    roster.forEach(p => {
+      if (!this.evolvesToName(p) || !this.littleCupEligible(p)) return;
+      const g = this.goodLeagues(p).find(x => x.lk === 'little');
+      if (!g) return;
+      const list = idx.get('little|' + g.to + '|' + this.isShadow(p)) || [];
+      if (!list.some(e => String(e.q.idx) !== String(p.idx))) held.add(p.idx);
+    });
+    return held;
+  }
+
+  // Evolving only pays when the evolved copy beats the evolved copy the trainer already keeps in the same league: R_evo (this copy's
+  // rank as the evolved form) against R_slot (the best already-evolved copy of that form, same shadow state). Returns the note when it
+  // does not strictly beat it in any league where it would count; null when some league has an empty slot or it wins there.
+  evolveBeatNote(p, ctx) {
+    const idx = this.leagueIndexOf(ctx);
+    const shadow = this.isShadow(p), notes = [];
+    const mine = this.goodLeagues(p).filter(x => x.lk !== 'little');
+    if (!mine.length) return null;
+    for (const { lk, rank, to } of mine) {
+      const list = (idx.get(lk + '|' + to + '|' + shadow) || []).filter(e => e.steps === 0 && String(e.q.idx) !== String(p.idx));
+      const w = this.leagueWinner(list);
+      if (!w || rank > w.rank) return null;
+      notes.push('Does not beat your ' + w.q.name + ' (rank ' + Math.round(rank) + ' vs ' + Math.round(w.rank) + ')');
+    }
+    return notes.filter((n, i) => notes.indexOf(n) === i).join(' \u00b7 ');
+  }
+
   // Duplicates of one species all draw on the SAME candy pool, so listing five
   // ready Pidgey when 62 candy only funds two is a lie of omission. Candidates
   // are grouped by species, ranked within the group, and only the number the
@@ -19045,6 +19079,7 @@ class Component extends DCLogic {
     this._evolveSkipped = 0;
     this._evolveHeld = 0;
     const heldForEvent = this.eventHeldIds(roster);
+    const heldLittle = typeof this.littleHeldIds === 'function' ? (this.littleHeldIds(roster, keepCtx) || new Set()) : new Set();
     roster.forEach(p => {
       if (done.has(p.idx)) return;
       const evo = this.evoInfoFor(p);
@@ -19059,11 +19094,13 @@ class Component extends DCLogic {
       const val = this.evolveValueOf(p, keepCtx);
       // Score favours what the evolution is worth: the evolved form's league value (tier-weighted rank), IV,
       // being the best copy for a league, and a ready candy stock over one still being collected.
-      const base = val.value + val.iv * 0.4 + val.bonus - (risk ? 40 : 0) - (val.overCap ? 40 : 0);
+      const littleHold = heldLittle.has(p.idx);
+      const noBeat = typeof this.evolveBeatNote === 'function' ? this.evolveBeatNote(p, keepCtx) : null;
+      const base = val.value + val.iv * 0.4 + val.bonus - (risk ? 40 : 0) - (val.overCap ? 40 : 0) - (noBeat ? 40 : 0);
       const score = base + (evo.ready ? 25 : 0);
       const capNote = val.capNote;
       const key = familyRoot(p.name);
-      (groups[key] = groups[key] || []).push({ p, evo, rank, risk, score, why: val.why, measured: val.measured, capNote, perCandy: base / Math.max(5, Number(evo.need) || 25), branches: this.evoBranchOptions(p) });
+      (groups[key] = groups[key] || []).push({ p, evo, rank, risk, littleHold, noBeat, score, why: val.why, measured: val.measured, capNote, perCandy: base / Math.max(5, Number(evo.need) || 25), branches: this.evoBranchOptions(p) });
     });
     const out = [];
     // One pass over every row, best score first, so a shared evolution item is spent in the same order as the candy: 1 Sinnoh Stone
@@ -19124,6 +19161,7 @@ class Component extends DCLogic {
     const roster = this.effectiveRosterForMatch();
     const keepCtx = this.keepContext(roster);
     const heldForEvent = this.eventHeldIds(roster);
+    const heldLittle = typeof this.littleHeldIds === 'function' ? (this.littleHeldIds(roster, keepCtx) || new Set()) : new Set();
     const best = {}, copies = {};
     roster.forEach(p => {
       if (done.has(p.idx) || heldForEvent.has(p.idx)) return;
@@ -19134,7 +19172,7 @@ class Component extends DCLogic {
       const key = String(p.name || '').toLowerCase() + '|' + String(p.form || '').toLowerCase();
       copies[key] = (copies[key] || 0) + 1;
       const score = val.value + val.iv * 0.4 + val.bonus;
-      if (!best[key] || score > best[key].score) best[key] = { p, evo, score, gated: true, flag: 'candy ready, ' + evo.req, why: val.why };
+      if (!best[key] || score > best[key].score) best[key] = { p, evo, score, gated: true, flag: 'candy ready, ' + evo.req, why: val.why, littleHold: heldLittle.has(p.idx) };
     });
     return Object.keys(best).map(k => ({ ...best[k], copies: copies[k] })).sort((a, b) => b.score - a.score);
   }
@@ -20307,7 +20345,9 @@ class Component extends DCLogic {
     // evoInfoFor is null for a species with no evolution record but a legacy evolvesTo (an import): nothing is known, so it stays.
     // A copy the event hold took out of the queue stays out here too: waiting for the event is the plan, not "evolve soon".
     const heldForEvent = soonPool.length ? this.eventHeldIds(roster) : new Set();
-    const skipped = p => { const ei = this.evoInfoFor(p); return heldForEvent.has(p.idx) || !queued.has(p.idx) && ((ei && ei.ready !== null) || !this.keepReasons(p, this.keepContext(roster)).length); };
+    const heldLittle = soonPool.length && typeof this.littleHeldIds === 'function' ? (this.littleHeldIds(roster, this.keepContext(roster)) || new Set()) : new Set();
+    const noBeatIdx = new Set(qRows.filter(r => r.noBeat).map(r => r.p.idx));
+    const skipped = p => { const ei = this.evoInfoFor(p); return heldForEvent.has(p.idx) || heldLittle.has(p.idx) || noBeatIdx.has(p.idx) || !queued.has(p.idx) && ((ei && ei.ready !== null) || !this.keepReasons(p, this.keepContext(roster)).length); };
     // The same order the Evolve list shows (best evolution value first), so both name the same top Pokemon; a copy the queue does not
     // list at all (an imported legacy evolvesTo) follows, by IV. A copy the queue could only mark "item short" is not soon.
     const qPos = new Map(qRows.map((r, i) => [r.p.idx, i])), itemShortIdx = new Set(qRows.filter(r => r.itemShort).map(r => r.p.idx));
@@ -23288,7 +23328,7 @@ class Component extends DCLogic {
         candyPct: (row.evo.need && row.evo.have != null)
           ? Math.min(100, Math.round(row.evo.have / row.evo.need * 100)) + '%'
           : (row.evo.ready ? '100%' : '0%'),
-        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo), this.gmaxEvolveNote(row.p, row.evo.to)].filter(Boolean).join(' \u00b7 ') || null,
+        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.littleHold ? 'Only Little Cup keeper. Catch or keep a second copy first.' : null, row.noBeat, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo), this.gmaxEvolveNote(row.p, row.evo.to)].filter(Boolean).join(' \u00b7 ') || null,
         dupNoteColor: (chainNoteFor(row.evo) || row.capNote) ? 'var(--type-electric)' : 'var(--grass-700)',
         risk: row.risk,
         riskNote: 'Strong Little Cup pick \u2014 evolving puts it over the ' + this.mechanics.leagueOf('little').cap + ' CP cap.',
