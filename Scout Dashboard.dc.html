@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.429 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.430 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7585,7 +7585,14 @@ class Component extends DCLogic {
   // An empty array means nothing marks it as valuable. Deliberately generous: a missed transfer costs
   // a little storage, a wrong one costs a Pokemon that may be needed later.
   // One group per species and form: '' and 'Normal' are the same form.
-  keepKey(p) { const f = String(p.form || '').trim().toLowerCase(), d = p.dex == null || p.dex !== p.dex ? String(p.name || '').toLowerCase() : p.dex; return d + '_' + (f === 'normal' ? '' : f); }
+  keepKey(p) {
+    let f = String(p.form || '').trim().toLowerCase();
+    const mm = this.mechanics;
+    // 'Alolan' / 'Alola' (and 'Galar' / 'Galarian', ...) are one form: the mechanics module's alias table decides.
+    if (f && mm && typeof mm.formBaseKey === 'function') { const b = mm.formBaseKey(f); if (typeof b === 'string') f = b; }
+    const d = p.dex == null || p.dex !== p.dex ? String(p.name || '').toLowerCase() : p.dex;
+    return d + '_' + (f === 'normal' ? '' : f);
+  }
 
   keepContext(roster) {
     const deps = this.memoDeps();
@@ -7683,7 +7690,7 @@ class Component extends DCLogic {
       // A purified copy under this IV average is only kept when it is the best purified copy of its kind. PvP tier data older than tierStaleDays is flagged.
       purifiedIv: 60, tierStaleDays: 21,
       // Species whose forms are collected one by one (Unown letters, Vivillon patterns, Spinda, Burmy and Wormadam cloaks, Deerling and Sawsbuck seasons, Scatterbug, Spewpa, Furfrou and Oricorio forms, sea forms, flower colours, Cherrim weather, Basculin stripes, Pumpkaboo and Gourgeist sizes, Minior colours, Sinistea and Polteageist antique / phony, Squawkabilly plumage, Tatsugiri, Castform weather forms, Rotom appliance forms, Lycanroc and Rockruff, Wishiwashi, Aegislash): the sole copy of a form stays.
-      formCollectors: Object.freeze([201, 327, 351, 412, 413, 421, 422, 423, 479, 550, 585, 586, 664, 665, 666, 669, 670, 671, 676, 681, 710, 711, 741, 744, 745, 746, 774, 854, 855, 931, 978]),
+      formCollectors: Object.freeze([201, 327, 351, 412, 413, 421, 422, 423, 479, 550, 585, 586, 664, 665, 666, 669, 670, 671, 676, 681, 710, 711, 741, 744, 745, 746, 774, 854, 855, 875, 931, 964, 978]),
       // A copy this far under its league cap (as a share of it) is told to power up.
       capSlack: 0.92,
       // "Has a raid role": within this share of the best attacker you own, for at least one of its types.
@@ -7891,6 +7898,7 @@ class Component extends DCLogic {
       if (!f || f === 'normal' || f === 'unknown' || f === '?') return '';
       const to = toOf(lk), mm = this.mechanics;
       if (to && mm && mm.resolveDexByName && mm.BASE_STATS_BY_FORM) { const d = mm.resolveDexByName(to); if (d != null && !mm.BASE_STATS_BY_FORM[d + '_normal']) return ''; }
+      if (mm && typeof mm.formBaseKey === 'function') { const b = mm.formBaseKey(f); if (b && typeof b === 'string') return b; }   // 'alolan' and 'alola' are one slot
       return f;
     };
     ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk), form: formOf(lk) }); });
@@ -8149,10 +8157,12 @@ class Component extends DCLogic {
     [['costumeSuspected', 'May be a costume (unconfirmed)', 'costume'], ['backgroundSuspected', 'May be an event background (unconfirmed)', 'background']].forEach(([k, label, f]) => { if (p[k] && !p[f]) out.push(label); });
     // Legendary / Mythical: one of the best two copies that are not already locked (lucky, shiny); normal and shadow are counted apart. Ultra Beasts follow the same best-two rule.
     // Copies that already have a hard lock of their own (favourite, the best purified copy, lucky, shiny) do not use a slot.
-    const bestPur = g.find(q => this.isPurified(q));
-    const pos = Math.max(1, g.filter(q => q.idx === p.idx || (!(q.lucky || q.shiny || q.favorite || (bestPur && q === bestPur)) && this.isShadow(q) === isShadowP)).findIndex(q => q.idx === p.idx) + 1);
+    // Every purified copy is left out of the slot pool (the best one is already a hard lock above, the rest are judged by their IVs), so a
+    // low purified copy cannot push a normal one out of the best two.
+    const pos = Math.max(1, g.filter(q => q.idx === p.idx || (!(q.lucky || q.shiny || q.favorite || this.isPurified(q)) && this.isShadow(q) === isShadowP)).findIndex(q => q.idx === p.idx) + 1);
     const cls = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : '';
-    if (cls === 'U') out.push(pos <= 2 || p.lucky || p.shiny ? 'Ultra Beast' : 'Ultra Beast, extra copy');   // best two per species hard, later ones soft
+    if (this.isPurified(p) && (g.find(q => this.isPurified(q)) || p).idx !== p.idx) { /* a purified copy that is not the best one has its own soft reason above and takes no slot */ }
+    else if (cls === 'U') out.push(pos <= 2 || p.lucky || p.shiny ? 'Ultra Beast' : 'Ultra Beast, extra copy');   // best two per species hard, later ones soft
     else if (cls && pos <= 2) out.push(({ L: 'Legendary', M: 'Mythical' })[cls] + ', one of your best two');
     if (R.formCollectors.indexOf(p.dex) >= 0) {
       // A collector copy whose form was never read cannot be told from its twins: every such copy stays (hard) until the form is set.
@@ -9543,6 +9553,8 @@ class Component extends DCLogic {
       if (p.lucky) return false; // already lucky: a second lucky trade is impossible
       // A trade re-rolls the IVs, which can destroy a spread that is already valuable.
       if (p.shiny || p.favorite || this.needsAppraisal(p) || this.isPvpWorthy(p) || this.sizeProtected(p)) return false;
+      // The keep check has the last word: a lucky trade re-rolls the IVs, which is as final as a transfer.
+      if (typeof this.keepReasons === 'function' && ((this.keepReasons(p, ctx) || []).length)) return false;
       const floor = this.ivFloorOf(p);
       if (floor == null || floor >= LUCKY_FLOOR) return false;
       // Only worth the lucky trade if the species is actually worth investing in.
@@ -9554,18 +9566,23 @@ class Component extends DCLogic {
     // Duplicates where one individual is beaten outright: trade the loser away instead of transferring
     // it. Same species AND form, and the keep check has the last word: a trade is as final as a transfer.
     const byDex = {};
-    roster.forEach(p => { if (p.dex != null) (byDex[p.dex + '_' + (p.form || '')] = byDex[p.dex + '_' + (p.form || '')] || []).push(p); });
+    // 'Normal' and no form are one group (keepKey also folds the regional spellings).
+    const groupKey = p => { const k = typeof this.keepKey === 'function' ? this.keepKey(p) : null; return typeof k === 'string' ? k : p.dex + '_' + (p.form || ''); };
+    roster.forEach(p => { if (p.dex != null) (byDex[groupKey(p)] = byDex[groupKey(p)] || []).push(p); });
+    // A winner must be measured (a guess is no proof) and the same kind as the loser (a shadow is not a stand-in for a normal copy).
+    const kindOf = p => (typeof this.isShadow === 'function' && this.isShadow(p) ? 's' : '') + (typeof this.isPurified === 'function' && this.isPurified(p) ? 'p' : '');
+    const measured = p => !(typeof this.needsAppraisal === 'function' && this.needsAppraisal(p));
     const dupes = [];
     Object.keys(byDex).forEach(key => {
       const group = byDex[key];
       if (group.length < 2) return;
       const ranked = group.map(p => ({ p, rank: this.bestRank(p), iv: p.ivAvg || 0 }))
         .sort((a, b) => (b.rank - a.rank) || (b.iv - a.iv));
-      const winner = ranked[0];
-      ranked.slice(1).forEach(loser => {
+      ranked.forEach(loser => {
         if (noTrade(loser.p)) return;   // a Shadow or a Mythical cannot be traded
         if (this.keepReasons(loser.p, ctx).length) return; // never advise trading these away
-        if (loser.rank >= winner.rank) return;
+        const winner = ranked.find(w => w !== loser && measured(w.p) && kindOf(w.p) === kindOf(loser.p));
+        if (!winner || loser.rank >= winner.rank) return;
         dupes.push({ loser: loser.p, winner: winner.p, loserRank: loser.rank, winnerRank: winner.rank });
       });
     });
@@ -9793,7 +9810,8 @@ class Component extends DCLogic {
     const groups = {};
     roster.forEach(p => {
       if (p.dex == null || !this.ivsOf(p)) return;
-      const key = p.dex + '|' + (p.form || '');
+      const gk = typeof this.keepKey === 'function' ? this.keepKey(p) : null;   // 'Normal' and no form are one group
+      const key = typeof gk === 'string' ? gk : p.dex + '|' + (p.form || '');
       (groups[key] = groups[key] || []).push(p);
     });
     const out = [];
@@ -9806,6 +9824,10 @@ class Component extends DCLogic {
         const lv = Number.isFinite(p.lvlMin) ? p.lvlMin : 0;
         const beater = g.find(q => {
           if (q === p) return false;
+          // The winner must be measured (a guess is no proof) and the same kind (shadow / purified) as the one it replaces.
+          if (typeof this.needsAppraisal === 'function' && this.needsAppraisal(q)) return false;
+          if (!!(typeof this.isShadow === 'function' && this.isShadow(q)) !== !!(typeof this.isShadow === 'function' && this.isShadow(p))) return false;
+          if (!!(typeof this.isPurified === 'function' && this.isPurified(q)) !== !!(typeof this.isPurified === 'function' && this.isPurified(p))) return false;
           const b = this.ivsOf(q);
           if (!b) return false;
           const qlv = Number.isFinite(q.lvlMin) ? q.lvlMin : 0;
