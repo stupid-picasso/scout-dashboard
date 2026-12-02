@@ -139,9 +139,9 @@ const measured = (name, ivs, o) => mon(name, ivs, o);
 (function e1ItemBlockedFallsBackToItemFreeSibling() {
   const ctx = evoCtx({ sinnohStone: 0, kingsRock: 0, sweetApple: 0, tartApple: 1, syrupyApple: 0 }, 500);
   const to = n => ctx.evoRecordFor(unmeasured(n)).to;
-  check('E1 Kirlia, Snorunt, Slowpoke, Poliwhirl fall back to Gardevoir, Glalie, Slowbro, Poliwrath', ['Kirlia', 'Snorunt', 'Slowpoke', 'Poliwhirl'].map(to), ['Gardevoir', 'Glalie', 'Slowbro', 'Poliwrath']);
+  check('E1 Slowpoke, Poliwhirl fall back to Slowbro, Poliwrath; Kirlia, Snorunt with no gender logged name no target (round 4: gender unknown)', ['Kirlia', 'Snorunt', 'Slowpoke', 'Poliwhirl'].map(to), [null, null, 'Slowbro', 'Poliwrath']);
   check('E1 Applin goes to the apple that is in the bag (Flapple)', to('Applin'), 'Flapple');
-  check('E1 the fallback is ready', ctx.evoInfoFor(unmeasured('Kirlia')).ready, true);
+  check('E1 an unknown-gender Kirlia is not ready, and says why (round 4)', [ctx.evoInfoFor(unmeasured('Kirlia')).ready, ctx.evoInfoFor(unmeasured('Kirlia')).open], [null, 'gender unknown']);
   const none = evoCtx({ sweetApple: 0, tartApple: 0, syrupyApple: 0 }, 500);
   check('E1 Applin with no apple at all stays blocked', none.evoInfoFor(unmeasured('Applin')).ready, false);
   const unlogged = evoCtx({}, 500);
@@ -160,13 +160,13 @@ const measured = (name, ivs, o) => mon(name, ivs, o);
     keepReasons: p => (p.idx === 'c' ? [] : ['kept']), eventHeldIds: () => new Set(['d']), bestRank: () => 0, littleCupRisk: () => false,
     evolveValueOf: () => ({ value: 0, iv: 0, bonus: 0, measured: false, why: '' }), transferSafePool: () => [], hasRaidRole: () => false
   }, { evoTable: {}, evolutionItems: { sinnohStone: 0, metalCoat: 0 }, completedIds: [] });
-  check('E1 an item count of 0 no longer hides Kirlia from the queue', ctx.evolveQueue().map(r => r.p.name + '>' + r.evo.to), ['Kirlia>Gardevoir']);
-  check('E2 evolveSoon holds only what the queue lists (not the item-blocked Onix, the unkept Pidgey or the event-held Rattata)', ctx.buildOptimizePlan(roster).evolveSoon.map(p => p.name), ['Kirlia']);
+  check('E1 an item count of 0 no longer hides Kirlia from the queue', ctx.evolveQueue().map(r => r.p.name + '>' + r.evo.to), ['Kirlia>null']);
+  check('E2 evolveSoon holds only what the queue lists (not the item-blocked Onix, the unkept Pidgey or the event-held Rattata); Kirlia has no target yet (round 4)', ctx.buildOptimizePlan(roster).evolveSoon.map(p => p.name), []);
   // A species the evolution tables do not know but an import gave an evolvesTo (new release): the plan must not throw.
   const legacy = { idx: 'z', name: 'Zzzmon', form: '', ivAvg: 90, great: { evolvesTo: 'Zzzevo' } };
   let threw = null, soon = null;
   try { roster.push(legacy); soon = ctx.buildOptimizePlan(roster).evolveSoon.map(p => p.name); } catch (e) { threw = e.message; } finally { roster.pop(); }
-  check('E2 a species with only a legacy evolvesTo does not crash the plan and is left in (nothing is known against it)', [threw, soon], [null, ['Zzzmon', 'Kirlia']]);
+  check('E2 a species with only a legacy evolvesTo does not crash the plan and is left in (nothing is known against it)', [threw, soon], [null, ['Zzzmon']]);
 })();
 
 (function e3LureAndTaskEvolutions() {
@@ -194,7 +194,8 @@ const measured = (name, ivs, o) => mon(name, ivs, o);
   // Pick spreads where the best-ranked sibling is not the first one in the table.
   const trials = [['Eevee', [0, 15, 15], true], ['Eevee', [15, 15, 15], true], ['Cosmoem', [2, 15, 14], false], ['Charcadet', [1, 14, 15], false], ['Cosmoem', [15, 0, 0], false]];
   const rows = trials.map(([n, ivs, open]) => { const p = measured(n, ivs); const to = ctx.evoRecordFor(p).to; return [to === best(p, open), to]; });
-  check('E6 an unpicked Eevee / Cosmoem / Charcadet follows its best-ranked sibling', rows.map(r => r[0]), rows.map(() => true));
+  check('E6 an unpicked Eevee names no target (round 4); Cosmoem / Charcadet follow their best-ranked sibling', rows.map(r => r[0]), [false, false, true, true, true]);
+  check('E6 the unpicked Eevee target is null', [rows[0][1], rows[1][1]], [null, null]);
   check('E6 the default is not simply the first branch for at least one of them', rows.some(([, to], i) => to !== { Eevee: 'Vaporeon', Cosmoem: 'Solgaleo', Charcadet: 'Armarouge' }[trials[i][0]]), true);
   check('E6 a saved pick still wins', ctx.evoRecordFor(measured('Eevee', [15, 15, 15], { evoPick: 'Jolteon' })).to, 'Jolteon');
 })();

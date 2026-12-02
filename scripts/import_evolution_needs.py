@@ -2,7 +2,7 @@
 """
 import_evolution_needs.py — every single-target evolution the game gates on something no candy or item count covers, from the
 game master, written as the EVOLUTION_NEEDS GENERATED BLOCK in pokemon-mechanics.js:
-    EVOLUTION_NEEDS["feebas"] = "needs a 20 km buddy walk"          (key: species, or species|form)
+    EVOLUTION_NEEDS["feebas"] = "needs a 20 km buddy walk"          (key: species, or species|form; a regional template with no form field is read from its template id)
 
 Classes (strongest first): a lure (Magnetic / Mossy / Glacial / Rainy), a buddy walk (kmBuddyDistanceRequirement, with or
 without its task), a special task (questDisplay), a time of day only (onlyDaytime / onlyNighttime / onlyDuskPeriod), the phone held upside down (Inkay), a full moon only.
@@ -46,6 +46,19 @@ def need_of(b):
     return None
 
 
+REGIONAL = ("HISUIAN", "GALARIAN", "ALOLA", "PALDEA")
+
+
+def regional_suffix(entry, ps):
+    """A regional template that carries no `form` field (Hisuian Sliggoo: V0705_POKEMON_SLIGGOO_HISUIAN, pokemonId SLIGGOO) is still
+    its own form: without this it took the plain species' key and its Rainy Lure need was read as the plain Sliggoo's."""
+    tid = entry.get("templateId", "")
+    for r in REGIONAL:
+        if tid.endswith("_POKEMON_%s_%s" % (ps["pokemonId"], r)):
+            return r.lower()
+    return None
+
+
 def needs_of(gm):
     out, skip = {}, set()
     for entry in gm:
@@ -61,6 +74,8 @@ def needs_of(gm):
         suffix = None
         if form and not form.endswith("_NORMAL"):
             suffix = form[len(ps["pokemonId"]) + 1:].lower() if form.startswith(ps["pokemonId"] + "_") else form.lower()
+        else:
+            suffix = regional_suffix(entry, ps)
         key = pretty_name(ps["pokemonId"]).lower() + ("|" + suffix if suffix else "")
         if key in out or key in skip:
             continue
