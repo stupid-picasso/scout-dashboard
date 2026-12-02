@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.421 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.422 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3283,6 +3283,27 @@
           <div class="su59">{{ pvpUpNone }}</div>
         </sc-if>
       </div>
+    </sc-if>
+    <sc-if value="{{ hasSlotGaps }}" hint-placeholder-val="{{ false }}">
+      <details data-slot-gaps style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
+        <summary style="cursor:pointer;list-style:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:28px"><span style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">{{ slotGapTitle }} &#9662;</span><span style="font:700 12px var(--font-display);color:var(--ink-400);flex:none">{{ slotGapCount }}</span></summary>
+        <div class="su42" style="margin-top:4px">The top species in each open league that you do not have a keeper for yet.</div>
+        <sc-for list="{{ slotGaps }}" as="sg" hint-placeholder-count="2">
+          <div>
+            <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin:16px 0 4px">{{ sg.label }}</div>
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <sc-for list="{{ sg.rows }}" as="br" hint-placeholder-count="4">
+                <div onClick="{{ br.onClick }}" class="om-tap" style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer">
+                  <span style="position:relative;width:40px;height:40px;border-radius:50%;background:var(--surface-card);flex:none"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--ink-400)">{{ br.initial }}</span><img ref="{{ br.spriteRef }}" alt="" class="su28"></span>
+                  <span class="su16"><span style="display:flex;align-items:baseline;gap:8px"><span class="su29">{{ br.name }}</span><span style="font:700 12px var(--font-display);color:{{ br.color }}">{{ br.status }}</span></span><span style="display:block;font:12px/1.35 var(--font-body);color:var(--ink-500)">{{ br.detail }}</span></span>
+                  <span style="font:700 12px var(--font-display);color:var(--ink-400);flex:none">{{ br.tier }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <sc-if value="{{ sg.note }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.35 var(--font-body);color:var(--ink-500)">{{ sg.note }}</div></sc-if>
+          </div>
+        </sc-for>
+      </details>
     </sc-if>
     <sc-if value="{{ pvpTeam }}" hint-placeholder-val="{{ false }}">
       <div style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
@@ -18981,6 +19002,31 @@ class Component extends DCLogic {
     });
   }
 
+  // "Slots with no keeper": the open leagues' top species with no keeper yet, read straight from cupBuildRows (no matching logic of its own), so the PvP screen
+  // shows the same GET / APPRAISE / WEAK / EVOLVE steps the cup lists do. READY, POWER UP and DECENT rows are not gaps and are dropped. Master and Little
+  // only have PvPoke's top-80 table, so those leagues say so.
+  slotGapRows() {
+    const deps = this.memoDeps();
+    if (this._slotCache && this.sameDeps(this._slotCache.deps, deps)) return this._slotCache.groups;
+    const m = this.mechanics, gaps = { GET: 1, APPRAISE: 1, WEAK: 1, EVOLVE: 1 };
+    const groups = [];
+    if (m && m.leagueOf) ['little', 'great', 'ultra', 'master'].forEach(lk => {
+      const lg = m.leagueOf(lk), table = m.pvpTableFor ? m.pvpTableFor(lk) : null;
+      if (!lg || !table) return;
+      const cp = lg.gmCp, top = this.leagueTopSpecies(cp, 10, null, false, lk) || [];
+      const rows = this.cupBuildRows(lk, null, lk, cp, false).filter(r => gaps[r.status]).map(r => ({
+        name: r.name, tier: r.tier, status: r.status, color: r.color, detail: r.detail,
+        spriteRef: r.dex != null ? this.makeSpriteRefByDex(r.dex, null) : null, initial: r.dex != null ? '' : String(r.name).charAt(0),
+        onClick: () => { if (r.p) this.openDetail(r.p); }
+      }));
+      const size = Object.keys(table).length;
+      const note = top.length < 10 ? 'Only ' + top.length + ' species are ranked for ' + lg.name + '.' : (size <= 80 ? 'Based on PvPoke\u2019s top ' + size + ' ' + lg.label + ' species.' : '');
+      if (rows.length) groups.push({ league: lk, label: lg.name, rows, note });
+    });
+    this._slotCache = { deps, groups };
+    return groups;
+  }
+
   // Current and next GBL week: rules, top species and a squad from the user's
   // own roster, both filtered by each cup's real rules.
   gblWeeks(now) {
@@ -20472,6 +20518,7 @@ class Component extends DCLogic {
       upList.sort((x, y) => (x.sortTier - y.sortTier) || (y.sortRank - x.sortRank) || (x.sortDust - y.sortDust));
     }
     const pvpUp = upList.slice(0, 20);
+    const slotGaps = this.slotGapRows();
     const seasonOpts = league === 'season' ? this.seasonOptions() : [];
     const seasonPills = seasonOpts.length > 1 ? seasonOpts.map(o => ({
       label: o.name, bg: seasonDef && o.name === seasonDef.name ? 'var(--brand-primary-strong)' : 'var(--surface-card)', fg: seasonDef && o.name === seasonDef.name ? 'var(--ink-900)' : 'var(--ink-500)',
@@ -21694,6 +21741,7 @@ class Component extends DCLogic {
       league,
       leagueList,
       pvpList,
+      slotGaps, hasSlotGaps: slotGaps.length > 0, slotGapTitle: 'Slots with no keeper', slotGapCount: slotGaps.reduce((n, g) => n + g.rows.length, 0) + ' open',
       pvpUp, hasPvpUp: pvpUp.length > 0, hasBand: !!band, hasReady: true, hasMegaPicks: megaMode, megaPicks,
       megaNone: megaMode && !megaPicks.length ? 'None of your Mega-capable Pokemon is ranked for this cup yet.' : '',
       pvpReadyTitle: band ? 'READY NOW \u00b7 ' + bandLine : 'RANKED',
