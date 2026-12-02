@@ -2445,7 +2445,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.426 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.428 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17639,8 +17639,11 @@ class Component extends DCLogic {
   // what it needs, no lure or task. Null when there is none.
   evoGenderItemWait(info, p) {
     const stock = this.state.evolutionItems || {}, g = String(p && p.gender || '').toLowerCase().charAt(0);
-    if (!info || !g) return null;
-    const hit = info.opts.find(o => o.gender && o.gender.charAt(0) === g && !o.req && o.itemKey && stock[o.itemKey] != null && stock[o.itemKey] < (o.itemCost || 1));
+    if (!info) return null;
+    // Any branch this copy could take (gendered for its gender, or not gendered at all) whose item the bag is logged short of: the item can still
+    // be found (King's Rock, a Sinnoh Stone), so the copy stays open rather than taking the branch the bag happens to cover. A gendered branch
+    // needs the gender known. Every item the table tracks is obtainable.
+    const hit = info.opts.find(o => (o.gender ? !!g && o.gender.charAt(0) === g : true) && !o.req && o.itemKey && stock[o.itemKey] != null && stock[o.itemKey] < (o.itemCost || 1));
     return hit ? hit.name : null;
   }
 
@@ -17695,7 +17698,7 @@ class Component extends DCLogic {
       const k = this.evoBranchKey(p), mode = k && this.evoBranchTable()[k] ? this.evoBranchMode(k) : null;
       if (!mode || mode === 'random' || this.evoPickOf(p, true)) return null;
       if (mode === 'ivs') return 'appraise first, IVs decide the branch';
-      if (mode === 'choose' && typeof this.evoGenderItemWait === 'function' && this.evoGenderItemWait(this.evoBranchOptions(p), p)) return 'pick a branch, or wait for a stone';
+      if (mode === 'choose' && typeof this.evoGenderItemWait === 'function' && this.evoGenderItemWait(this.evoBranchOptions(p), p)) { const w = this.evoGenderItemWait(this.evoBranchOptions(p), p), o = this.evoBranchOptions(p).opts.find(x => x.name === w); return o && o.gender ? 'pick a branch, or wait for a stone' : 'pick a branch, or wait for the item'; }
       return mode === 'gender' || (!String(p.gender || '').toLowerCase().charAt(0) && this.evoBranchSource()[k].some(r => r.gender)) ? 'gender unknown' : 'pick a branch';
     }
     const key = this.evoBranchKey(p);
@@ -17785,6 +17788,16 @@ class Component extends DCLogic {
     while (!seen.has(name)) {
       seen.add(name);
       const rec = this.evoRecordFor({ name, form });
+      // An open branching stage (Kirlia: Gardevoir or Gallade; Gloom; Poliwhirl) still has a bill: the cheapest branch it can take. Stopping
+      // here priced Ralts at 25 when the line costs 125. A branch whose cost is unknown makes the whole total unknown.
+      if (rec && rec.open) {
+        const tbl = this.evoBranchTable()[this.evoBranchKey({ name, form })];
+        const costs = tbl ? Object.values(tbl).map(t => (t.candy != null ? t.candy : null)) : [];
+        const own = rec.candy != null ? rec.candy : (costs.length && costs.every(c => c != null) ? Math.min(...costs) : null);
+        if (own == null) return null;
+        total += own;
+        break;
+      }
       if (!rec || !rec.to) break;
       if (rec.candy == null) return null;
       total += pure && rec.candyPurified != null ? rec.candyPurified : rec.candy;
@@ -18076,8 +18089,9 @@ class Component extends DCLogic {
       if (!this.evolvesToName(p) || !this.littleCupEligible(p)) return;
       const g = this.goodLeagues(p).find(x => x.lk === 'little');
       if (!g) return;
-      const list = idx.get('little|' + g.to + '|' + this.isShadow(p)) || [];
-      if (!list.some(e => String(e.q.idx) !== String(p.idx))) held.add(p.idx);
+      // The same slot key leagueIndexOf files it under, form suffix included (an Alolan Vulpix is not a plain one's slot).
+      const list = (idx.get('little|' + g.to + '|' + this.isShadow(p) + (g.form ? '|' + g.form : '')) || []).filter(e => String(e.q.idx) !== String(p.idx));
+      if (!list.length) held.add(p.idx);
     });
     return held;
   }
@@ -18165,6 +18179,12 @@ class Component extends DCLogic {
     });
     // Greedily fund the highest-scoring member first, deducting its own stage's candy cost from the shared pool before moving to
     // the next: this is the actual "which one should my candy go to" decision.
+    // An event-held copy is waiting, not gone: its candy and item are spoken for before any ready copy is funded.
+    this._evolveHeldRows.forEach(h => {
+      const g = pool[familyRoot(h.p.name)], need = h.evo.need, ik = h.evo.itemKey, inum = h.evo.itemNeed || 1;
+      if (g && g.remaining != null && need != null) g.remaining = Math.max(0, g.remaining - need);
+      if (ik && h.evo.itemHave != null) { if (!(ik in itemLeft)) itemLeft[ik] = h.evo.itemHave; itemLeft[ik] -= inum; }
+    });
     Object.keys(groups).reduce((all, k) => all.concat(groups[k]), []).sort((a, b) => b.score - a.score).forEach(r => {
       const g = pool[r.groupKey], need = r.evo.need, ik = r.evo.itemKey, inum = r.evo.itemNeed || 1;
       if (r.evo.open) { r.fundable = null; r.candyAfter = g.remaining; return; }   // no target yet: it claims nothing
@@ -18249,7 +18269,7 @@ class Component extends DCLogic {
     return Math.min(40, lv + 2);
   }
 
-  dustPlan(budgetOverride, skipCsv) {
+  dustPlan(budgetOverride, skipCsv, candyUsed) {
     const m = this.mechanics;
     if (!m || !m.powerUpCostBetween) return { rows: [], spend: 0, reserve: 0, budget: 0 };
     const reserve = Number(this.state.dustReserve) || 0;
@@ -18263,7 +18283,7 @@ class Component extends DCLogic {
     // A copy that is ready and funded to evolve is judged on the form it becomes (Dratini 15/15/15 is a Dragonite), and the row says
     // 'evolve first'. Regional forms keep their own stats (the table resolves the species, not the form).
     const evolvesNow = {};
-    queue.forEach(r => { if (r && r.p && r.fundable === true && r.evo && r.evo.to && !r.evo.open && r.evo.ready !== false && !String(r.p.form || '').replace(/^normal$/i, '')) evolvesNow[r.p.idx] = r.evo.to; });
+    queue.forEach(r => { if (r && r.p && r.fundable === true && !r.littleHold && !r.noBeat && r.evo && r.evo.to && !r.evo.open && r.evo.ready !== false && !String(r.p.form || '').replace(/^normal$/i, '')) evolvesNow[r.p.idx] = r.evo.to; });
     this.effectiveRosterForMatch().forEach(p => {
       if (done.has(p.idx) || skip.has(String(p.idx))) return;
       const level = Number.isFinite(p.lvlMin) ? p.lvlMin : null;
@@ -18294,11 +18314,14 @@ class Component extends DCLogic {
     // Keyed by candy family, the same key evolveQueue pools by: Charmander's evolve claim and Charmeleon's power-up spend ONE pool.
     const speciesKey = p => (m.candyFamilyKey ? m.candyFamilyKey(p.name) : String(p.name || '').toLowerCase().trim());
     const evoByKey = {}, famNeed = {};
+    // Candy the PvP lane already promised, by family (dustAllocator): the raid lane starts from what is left, not from the full stock.
+    const usedBy = candyUsed && typeof candyUsed === 'object' ? candyUsed : {};
+    const stockOf = p => { const c = this.candyStockFor(p).candy; return c == null ? null : Math.max(0, c - (Number(usedBy[speciesKey(p)]) || 0)); };
     // The queue is best score first: the family's claim starts at its best row, never overwritten by a later, lower-scored one. Every
     // other funded row of the family claims its candy too (3 Charmander + a Charmeleon is 3 x 25 + 100), and so does every event-held
     // copy: it is waiting, not gone.
     const claim = r => { const k = speciesKey(r.p); if (r.evo && r.evo.need != null) famNeed[k] = (famNeed[k] || 0) + Number(r.evo.need); };
-    queue.forEach(r => { const k = speciesKey(r.p); if (!evoByKey[k]) { evoByKey[k] = r; claim(r); } else if (r.fundable === true) claim(r); });
+    queue.forEach(r => { const k = speciesKey(r.p); if (!evoByKey[k]) { evoByKey[k] = r; if (r.fundable !== false) claim(r); } else if (r.fundable === true) claim(r); });
     (Array.isArray(this._evolveHeldRows) ? this._evolveHeldRows : []).forEach(r => { const k = speciesKey(r.p); if (!evoByKey[k]) evoByKey[k] = r; claim(r); });
     const puByKey = {};
     rows.forEach(r => { if (!puByKey[speciesKey(r.p)]) puByKey[speciesKey(r.p)] = r; });
@@ -18308,7 +18331,7 @@ class Component extends DCLogic {
       const puRow = puByKey[k];
       if (!puRow || famNeed[k] == null) return;
       if (famNeed[k] !== evoRow.evo.need) evoRow = { ...evoRow, evo: { ...evoRow.evo, need: famNeed[k] } };   // the whole family's claim, for the AI prompt too
-      const stock = this.candyStockFor(evoRow.p).candy;
+      const stock = stockOf(evoRow.p);
       const puCandy = puRow.now.candy || 0;
       if (stock != null && stock < famNeed[k] + puCandy) {
         contested.push({ key: k, evoRow, puRow, stock, puCandy });
@@ -18325,7 +18348,7 @@ class Component extends DCLogic {
       // the evolution, same as before. Contested + AI said "powerup": the
       // evolve claim yields so the power-up plan can spend the candy.
       if (isContested && decision === 'powerup') return;
-      candyLeft[k] = this.candyStockFor(r.p).candy;
+      candyLeft[k] = stockOf(r.p);
       if (candyLeft[k] != null && famNeed[k] != null) candyLeft[k] = Math.max(0, candyLeft[k] - famNeed[k]);
     });
     // Greedily fill the budget, so the list is a plan rather than a ranking.
@@ -18334,7 +18357,7 @@ class Component extends DCLogic {
     rows.forEach(r => {
       if (spend + r.now.dust > budget) return;
       const k = speciesKey(r.p);
-      if (!(k in candyLeft)) candyLeft[k] = this.candyStockFor(r.p).candy;
+      if (!(k in candyLeft)) candyLeft[k] = stockOf(r.p);
       const candyCost = r.now.candy || 0;
       if (candyCost > 0 && candyLeft[k] != null && candyCost > candyLeft[k]) return;
       spend += r.now.dust;
@@ -18381,21 +18404,34 @@ class Component extends DCLogic {
       if (best) cands.push(best);
     });
     cands.sort((x, y) => (x.a.tierRank - y.a.tierRank) || (y.a.rank - x.a.rank) || (x.cost.dust - y.cost.dust));
-    const candyLeft = {};
+    // One candy pool per family (candyFamilyKey, the key evolveQueue and dustPlan use), less what evolving already claims: Charmeleon's
+    // and Charizard's power-ups and the Charmander evolve all draw on ONE stock. An evolve claim the AI gave up for a power-up is not held.
+    const fam = p => (m.candyFamilyKey ? m.candyFamilyKey(p.name) : String(p.name || '').toLowerCase().trim());
+    const claims = {}, firstSeen = {};
+    const claimRow = r => { if (r && r.p && r.evo && r.evo.need != null) claims[fam(r.p)] = (claims[fam(r.p)] || 0) + Number(r.evo.need); };
+    const queue = typeof this.evolveQueue === 'function' ? this.evolveQueue() : null;
+    (Array.isArray(queue) ? queue : []).forEach(r => { if (!r || !r.p) return; const k = fam(r.p); if (!firstSeen[k]) { firstSeen[k] = true; if (r.fundable !== false) claimRow(r); } else if (r.fundable === true) claimRow(r); });
+    (Array.isArray(this._evolveHeldRows) ? this._evolveHeldRows : []).forEach(claimRow);
+    const aiPick = this.state.candyAiDecisions || {};
+    const candyLeft = {}, usedByFam = {};
     const rows = [], blocked = [];
     let spend = 0, xl = 0, need = 0;
     cands.forEach(r => {
       need += r.cost.dust;
-      const k = String(r.p.name || '').toLowerCase();
-      if (!(k in candyLeft)) candyLeft[k] = this.candyStockFor(r.p).candy;
+      const k = fam(r.p);
+      if (!(k in candyLeft)) {
+        const st = this.candyStockFor(r.p).candy, yielded = aiPick[k] && aiPick[k].choice === 'powerup';
+        candyLeft[k] = st != null && claims[k] && !yielded ? Math.max(0, st - claims[k]) : st;
+      }
       const candy = r.cost.candy || 0;
       if (spend + r.cost.dust > budget) { blocked.push({ ...r, why: 'dust' }); return; }
       if (candy > 0 && candyLeft[k] != null && candy > candyLeft[k]) { blocked.push({ ...r, why: 'candy' }); return; }
       spend += r.cost.dust; xl += r.cost.xlCandy || 0;
       if (candy > 0 && candyLeft[k] != null) candyLeft[k] -= candy;
+      if (candy > 0) usedByFam[k] = (usedByFam[k] || 0) + candy;
       rows.push(r);
     });
-    const raid = this.dustPlan(budget - spend, rows.map(r => r.p.idx).join(','));
+    const raid = this.dustPlan(budget - spend, rows.map(r => r.p.idx).join(','), usedByFam);
     return { budget, balance, reserve, pvp: { rows, blocked, spend, xl, need, short: Math.max(0, need - budget) }, raid };
   }
 
