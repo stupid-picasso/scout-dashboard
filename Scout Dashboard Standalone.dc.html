@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.417 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.419 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3927,6 +3927,7 @@
               <div style="font:700 12px var(--font-display);letter-spacing:.05em;color:{{ detail.evo.statusColor }}">{{ detail.evo.statusLabel }}</div>
             </div>
             <div style="font:12px var(--font-display);color:var(--ink-500);margin-bottom:12px">{{ detail.evo.candyLine }}</div>
+            <sc-if value="{{ detail.evo.gmaxNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-display);color:var(--grass-700);margin:-6px 0 12px">{{ detail.evo.gmaxNote }}</div></sc-if>
             <button onClick="{{ detail.evo.onEvolve }}" class="om-press go-pill go-evo" style="display:block;width:100%;cursor:pointer;text-align:center;padding:12px 24px;border:none;border-radius:var(--r-pill);background:{{ detail.accentColor }};color:{{ detail.accentInk }};font:700 13px var(--font-display);letter-spacing:.03em">{{ detail.evo.buttonLabel }}</button>
           </div>
         </sc-if>
@@ -9162,6 +9163,7 @@ class Component extends DCLogic {
     const masterBest = this.masterBestFor(p);
     if (masterBest) out.push('Master League tier ' + masterBest.tier + (masterBest.name !== p.name ? ' as ' + masterBest.name : ''));
     if (this.hasRaidRole(p, c.typeBest)) out.push('Raid attacker role');
+    if (this.gmaxBestFor && this.gmaxBestFor(p, c)) out.push('Best G-Max copy');
     const maxTop = this.maxTopFor(p, c);
     if (maxTop) out.push(maxTop);
     const rising = this.risingReason(p);
@@ -16769,12 +16771,43 @@ class Component extends DCLogic {
         if (!this.isMaxCapable(q) || this.needsAppraisal(q)) return;
         const base = this.baseStatsOf(q), ivs = this.ivsOf(q), lv = this.evalLevelOf(q), info = this.maxInfoFor(q);
         if (!base || !ivs || lv.level == null || !info || !info.moveType) return;
-        const r = m.maxRating(base, ivs, lv.level, { moveType: info.moveType, ownTypes: this.typesOf(q), gmax: info.gmax, isShadow: this.isShadow(q), incoming: 1, attackLevel: 3 });
+        const r = m.maxRating(base, ivs, lv.level, { moveType: info.moveType, ownTypes: this.typesOf(q), gmax: info.gmax, isShadow: this.isShadow(q), incoming: 1, attackLevel: 3, guardLevel: info.guard, spiritLevel: info.spirit });
         if (r) (byType[info.moveType + '|' + (info.gmax ? 1 : 0)] = byType[info.moveType + '|' + (info.gmax ? 1 : 0)] || []).push({ q, score: r.score, type: info.moveType, gmax: info.gmax });
       });
       Object.keys(byType).forEach(k => byType[k].sort((a, b) => b.score - a.score).slice(0, 2).forEach(x => c.maxTop.set(String(x.q.idx), 'Max attacker: top 2 for ' + x.type + (x.gmax ? ' G-Max' : '') + ' Max Attacks')));
     }
     return c.maxTop.get(String(p.idx)) || '';
+  }
+
+  // The best Gigantamax copy of each G-Max species: only copies that ARE Gigantamax (p.gigantamax, a scan or the owner's own mark) can
+  // win, so a species-capable plain copy gets no lock. Then the higher Max Move levels (Attack + Guard + Spirit), then IV, then the lower
+  // idx so the pick is stable. A hard keep reason; every other copy falls under the usual rules. Computed once per keep context.
+  gmaxBestFor(p, c) {
+    const m = this.mechanics;
+    if (!c || !p || !p.gigantamax || !m || !m.gmaxFor || !m.maxBaseName || !m.gmaxFor(p.name)) return false;
+    if (!c.gmaxBest) {
+      c.gmaxBest = new Map();
+      const score = q => [0, (Number(q.maxAttackLevel) || 0) + (Number(q.maxGuardLevel) || 0) + (Number(q.maxSpiritLevel) || 0), Number.isFinite(q.ivAvg) ? q.ivAvg : -1];
+      c.roster.forEach(q => {
+        if (!q.gigantamax || !m.gmaxFor(q.name)) return;
+        const k = m.maxBaseName(q.name), cur = c.gmaxBest.get(k);
+        if (!cur) { c.gmaxBest.set(k, q); return; }
+        const a = score(q), b = score(cur);
+        const d = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+        if (d > 0 || (d === 0 && Number(q.idx) < Number(cur.idx))) c.gmaxBest.set(k, q);
+      });
+    }
+    const w = c.gmaxBest.get(m.maxBaseName(p.name));
+    return !!w && String(w.idx) === String(p.idx);
+  }
+
+  // "Can Gigantamax" note for the evolve row and detail: the form it evolves into, or the form it is now, has a G-Max Move.
+  gmaxEvolveNote(p, toName) {
+    const m = this.mechanics;
+    if (!m || !m.gmaxFor) return null;
+    const to = toName ? m.gmaxFor(toName) : null, now = m.gmaxFor(p && p.name);
+    if (to) return toName + ' can Gigantamax (' + to.move + ')';
+    return now ? 'can Gigantamax (' + now.move + ')' : null;
   }
 
   // A party of three for the boss chosen on the Raid tab, from type matchups only (no boss HP or Max Meter figures exist, so no win chance
@@ -16966,7 +16999,7 @@ class Component extends DCLogic {
       if (!info || !info.moveType) return;
       const ownTypes = this.typesOf(p);
       const incoming = defenderTypes.reduce((a, bt) => a + m.typeMultiplier(bt, ownTypes), 0) / defenderTypes.length;
-      const r = m.maxRating(base, ivs, lv.level, { moveType: info.moveType, ownTypes, defenderTypes, weatherTypes, attackLevel: info.level, gmax: info.gmax, incoming, isShadow: this.isShadow(p) });
+      const r = m.maxRating(base, ivs, lv.level, { moveType: info.moveType, ownTypes, defenderTypes, weatherTypes, attackLevel: info.level, gmax: info.gmax, incoming, isShadow: this.isShadow(p), guardLevel: info.guard, spiritLevel: info.spirit });
       if (!r) return;
       rows.push({ p, info, r, level: lv.level, eff: m.typeMultiplier(info.moveType, defenderTypes), incoming });
     });
@@ -22238,6 +22271,7 @@ class Component extends DCLogic {
           candyLine: (evoInfo.need != null ? evoInfo.need + ' candy needed' : 'candy cost unknown')
             + (evoInfo.have != null ? ' \u00b7 you have ' + evoInfo.have : '')
             + (evoInfo.item ? ' \u00b7 needs ' + evoInfo.item + (evoInfo.itemHave != null ? ' (have ' + evoInfo.itemHave + ')' : ' (count unknown)') : ''),
+          gmaxNote: this.gmaxEvolveNote(p, evoInfo.to) || '',
           buttonLabel: 'EVOLVE TO ' + String(evoInfo.to || '?').toUpperCase(),
           onEvolve: () => { this.markEvolveDone(p); this.closeDetail(); }
         } : { hasEvo: false }
@@ -23254,7 +23288,7 @@ class Component extends DCLogic {
         candyPct: (row.evo.need && row.evo.have != null)
           ? Math.min(100, Math.round(row.evo.have / row.evo.need * 100)) + '%'
           : (row.evo.ready ? '100%' : '0%'),
-        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo)].filter(Boolean).join(' \u00b7 ') || null,
+        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo), this.gmaxEvolveNote(row.p, row.evo.to)].filter(Boolean).join(' \u00b7 ') || null,
         dupNoteColor: (chainNoteFor(row.evo) || row.capNote) ? 'var(--type-electric)' : 'var(--grass-700)',
         risk: row.risk,
         riskNote: 'Strong Little Cup pick \u2014 evolving puts it over the ' + this.mechanics.leagueOf('little').cap + ' CP cap.',

@@ -5649,6 +5649,7 @@ function maxDaysToEarn(short) { return short > 0 ? Math.ceil(short / MAX_PARTICL
 // Pokemon's real attack stat, move level; G-Max when the Pokemon is Gigantamax). bulk = how long it
 // lasts, from HP x DEF against the boss's own types. score = damage x bulk^0.25: the same kind of
 // proxy as raidRating, and just as approximate (no Max Energy timing, dodging or party effects).
+const MAX_SUPPORT_WEIGHT = 0.015;
 function maxRating(base, ivs, level, opts) {
   opts = opts || {};
   const cpm = CPM[level != null ? level : 40];
@@ -5660,7 +5661,11 @@ function maxRating(base, ivs, level, opts) {
   const power = maxAttackPower(opts.attackLevel || 1, !!opts.gmax);
   const damage = moveDamage({ type: opts.moveType, power }, atk, opts.ownTypes, opts.defenderTypes, opts.defenceStat, opts.weatherTypes);
   const incoming = opts.incoming > 0 ? opts.incoming : 1;
-  const score = damage * Math.pow((hp * def) / incoming, 0.25);
+  // Max Guard and Max Spirit levels (0 = locked, 1..3) count modestly: 1.5% of the score per level, at most +9%. Equal levels leave a
+  // ranking unchanged, and with none given (0 / 0) the score is exactly the old one.
+  const lv = v => Math.max(0, Math.min(3, Math.floor(Number(v)) || 0));
+  const support = 1 + MAX_SUPPORT_WEIGHT * (lv(opts.guardLevel) + lv(opts.spiritLevel));
+  const score = damage * Math.pow((hp * def) / incoming, 0.25) * support;
   return { damage, hp, def, power, score };
 }
 
@@ -6279,7 +6284,7 @@ if (typeof window !== 'undefined') {
   window.PokemonMechanics = { CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
-    MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
+    MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
     MOVEPOOL_TABLE, movepoolFor,
     PURIFY_COST_TABLE, purifyCostFor,
