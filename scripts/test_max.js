@@ -19,7 +19,7 @@ check('attack never below level 1', m.maxUpgradeCost('attack', 0, 2), { mp: 600,
 check('entry cost', [1, 2, 3, 4, 5, 6].map(m.maxEntryCost), [250, 400, 400, 800, 800, 800]);
 check('days to earn', [m.maxDaysToEarn(0), m.maxDaysToEarn(800), m.maxDaysToEarn(801), m.maxDaysToEarn(1800)], [0, 1, 2, 3]);
 check('species list', [m.isMaxSeedSpecies('Machop'), m.isMaxSeedSpecies('Haunter'), m.isMaxSeedSpecies('Duraludon'), m.isMaxSeedSpecies('Magikarp')], [true, true, true, false]);
-check('17 g-max species (Serebii, Nov 2026)', Object.keys(m.MAX_GMAX).length, 17);
+check('19 g-max species (Serebii + Pokemon GO Hub, Dec 2026)', Object.keys(m.MAX_GMAX).length, 19);
 check('g-max Duraludon', m.gmaxFor('G-Max Duraludon'), { move: 'G-Max Depletion', type: 'Dragon' });
 check('meter', [m.MAX_METER.cap, m.MAX_METER.turns], [100, 3]);
 t.exit(t.pass + ' passed, ' + t.fail + ' failed');
