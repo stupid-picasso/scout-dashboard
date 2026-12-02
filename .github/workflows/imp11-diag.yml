@@ -1,0 +1,38 @@
+name: IMP-11 diagnostic
+# Throw-away: repeats the 800-row import on webkit (and chromium as a control) and records what the page looks like when the wait times out.
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {browser: webkit, n: 25, k: 1}
+          - {browser: webkit, n: 25, k: 2}
+          - {browser: webkit, n: 25, k: 3}
+          - {browser: webkit, n: 25, k: 4}
+          - {browser: chromium, n: 10, k: 5}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install tooling and browsers
+        run: |
+          npm install
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Repeat the import
+        env:
+          QA_BROWSER: ${{ matrix.browser }}
+        run: node scripts/qa/diag_imp11.js ${{ matrix.n }} diag-imp11.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-imp11-${{ matrix.k }}
+          path: |
+            diag-imp11*.json
+            diag-imp11*.png
