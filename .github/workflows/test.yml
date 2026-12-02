@@ -50,6 +50,7 @@ jobs:
           node scripts/test_pvp_round4.js
           node scripts/test_round5_slots.js
           node scripts/test_round6_pvp.js
+          node scripts/test_round7_pvp.js
           node scripts/test_keep_audit2.js
           node scripts/test_robustness.js
           node scripts/test_evolve_needs.js

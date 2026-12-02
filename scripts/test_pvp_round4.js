@@ -104,7 +104,9 @@ const noMoves = o => ({ ...o, quickMove: 'Nothing', chargeMove: 'Nothing', charg
   // a Shadow row asks for a Shadow copy in "What to build"
   const rows = makeCtx({ effectiveRosterForMatch: () => [withRanks('Ninetales', [15, 15, 15], { great: { rankPct: 98, evolvesTo: 'Ninetales' } })], leagueTopSpecies: () => nt ? [nt] : [{ name: 'Ninetales (Shadow)', id: 'ninetales_shadow', dex: 38, tier: 'S', score: 92.6 }], freshRank: () => null, evoInfoFor: () => null,
     evalLevelOf: () => ({ level: null }), gradeBaseFor: () => null, cupAllows: () => true }).cupBuildRows('great', null, null, 1500, false);
-  t.eq('D3 an owned normal Ninetales is not a Shadow Ninetales', rows.map(r => r.status), ['GET']);
+  // Round 7: a normal copy counts on the Shadow row (its own tier is S) and the row says so; it is still the 'Ninetales (Shadow)' row, never the Shadow itself.
+  t.eq('D3 an owned normal Ninetales counts on the Shadow row, flagged as the normal version', rows.map(r => [r.name, r.status === 'GET' ? 'GET' : 'owned', /normal version counts here/.test(r.detail)]), [['Ninetales (Shadow)', 'owned', true]]);
+  t.ok('D3 that status is not GET', rows[0] && rows[0].status !== 'GET', rows[0] && rows[0].status);
 }
 
 // ---- D4 / D5: isPvpWorthy -------------------------------------------------------------------------------------------

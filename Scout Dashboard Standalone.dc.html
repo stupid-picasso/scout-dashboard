@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.428 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.429 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10035,12 +10035,15 @@ class Component extends DCLogic {
       const sim = !evolves && (!tableKey || tableKey === leagueKey) ? this.pvpSimMu(p, leagueKey) : null;
       // The id carries the form: a Stunfisk and a Galarian Stunfisk are different species here (different typing, tier and matchups).
       const formKey = String(p.form || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-      pool.push({ p, a, mu: sim || mu, sim: !!sim, evolves, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
+      // One slot per species: the same PvPoke row (every Florges colour, a winter Altaria) and the same regional form, Shadow or not. Alolan / Galarian / Hisuian / Paldean stay separate species.
+      const regional = (/^(alola|galarian|hisuian|paldea)/.exec(m.formBaseKey ? m.formBaseKey(p.form) : formKey) || [''])[0];
+      const rowKey = (typeof m.pvpRowKeyFor === 'function' && (m.pvpRowKeyFor(formName, tableKey || leagueKey, p.form) || m.pvpRowKeyFor(formName, tableKey || leagueKey))) || String(formName).toLowerCase();
+      pool.push({ p, a, mu: sim || mu, sim: !!sim, evolves, sp: String(rowKey).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + regional, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
     });
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
     pool.sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
     const bySpecies = new Map();
-    pool.forEach(c => { if (!bySpecies.has(c.id)) bySpecies.set(c.id, c); });
+    pool.forEach(c => { if (!bySpecies.has(c.sp)) bySpecies.set(c.sp, c); });
     // A Pokemon missing its recommended moves is rated on moves it does not have, so Pokemon that already have them come first.
     const cands = [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0))).slice(0, 16);
     if (cands.length < 3) return null;
@@ -10069,13 +10072,16 @@ class Component extends DCLogic {
     const want = String(species || '').toLowerCase();
     // The species label can carry a form ("Morpeko Full Belly", "Darmanitan Galarian"); the roster keeps the name and the form apart.
     // A copy with no form recorded counts as the label's form; a copy with a different one does not.
-    const named = p => {
-      const nm = String(p.name || '').toLowerCase();
+    // The squad plays an evolving copy as its evolved form (a Swablu judged as Altaria), so a copy answers to either name.
+    const evolvedName = p => { const f = typeof this.pvpFormName === 'function' ? this.pvpFormName(p, leagueKey) : null; return typeof f === 'string' && f ? f : p.name; };
+    const namedAs = (p, label) => {
+      const nm = String(label || '').toLowerCase();
       if (nm === want) return true;
       if (!nm || want.indexOf(nm + ' ') !== 0) return false;
       const form = String(p.form || '').toLowerCase().replace(/_/g, ' ').trim();
       return !form || form === 'normal' || want.slice(nm.length + 1).indexOf(form) >= 0;
     };
+    const named = p => namedAs(p, p.name) || namedAs(p, evolvedName(p));
     const owned = this.effectiveRosterForMatch().filter(named);
     if (!owned.length) return 'You do not own one.';
     const inTeam = team && team.members.find(c => named(c.p));
@@ -10089,7 +10095,9 @@ class Component extends DCLogic {
       if (a.tierRank > this.keepRules().maxGoodTierRank) return { n: 3, t: 'Tier ' + (a.tier || '?') + ' here; the squad uses S, A or B.' };
       if (a.rank < this.keepRules().pvpReady.rank) return { n: 4, t: 'IV rank ' + a.rank.toFixed(1) + '%; the squad needs ' + this.keepRules().pvpReady.rank + '% or better.' };
       if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return { n: 4.5, t: 'IV rank ' + a.rank.toFixed(1) + '% but the spread is among the worst 10% for this league.' };
-      const mu = m && m.pvpMatchupsFor ? (m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, p.form) || (p.form ? m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, undefined) : null)) : null;
+      // Same lookup order as pvpTeamFor: the played (evolved) form first, then the copy's own species.
+      const fnm = evolvedName(p), muFor = (nm, frm) => m.pvpMatchupsFor(nm, this.isShadow(p), tableKey || leagueKey, frm);
+      const mu = m && m.pvpMatchupsFor ? ((p.form ? muFor(fnm, p.form) : null) || muFor(fnm, undefined) || (fnm !== p.name ? (muFor(p.name, p.form) || (p.form ? muFor(p.name, undefined) : null)) : null)) : null;
       if (!mu) return { n: 5, t: 'No matchup data for it yet.' };
       return { n: 9, p, a, mu };
     };
@@ -17792,7 +17800,7 @@ class Component extends DCLogic {
           // Master tags use the evolved form (a Beldum is judged as Metagross), the same Excellent grade as the other leagues, and the
           // Master spread gate (Attack IV 14+ and the best 10% of spreads, see MASTER_SPREAD_GATE in pokemon-mechanics.js).
           const mf = this.masterFormFor(p);
-          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true });
+          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase() });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
@@ -17804,7 +17812,7 @@ class Component extends DCLogic {
       });
       rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank));
       const per = {}, members = [], needsTm = [];
-      rows.forEach(r => { const k = r.p.dex + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
+      rows.forEach(r => { const k = (r.sp || r.p.dex) + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
       // needsTm: members still missing their recommended moves (they stay in the tag; the tag text says a TM is needed).
       return { ...d, members, needsTm };
     });
@@ -20046,9 +20054,13 @@ class Component extends DCLogic {
       byName.get(mm[1]).forEach(p => {
         const ivs = this.needsAppraisal(p) ? null : this.ivsOf(p);
         if (!ivs) { if (!best) best = { p, rank: null, level: null }; return; }
-        const lvl = m.maxLevelUnderCap(form.base, ivs, m.leagueOf(leagueKey).cap);
+        // The Settings level cap applies (a missing atCap runs the call as is).
+        const cap = fn => { const r = typeof this.atCap === 'function' ? this.atCap(p, fn) : null; return r == null ? fn() : r; };
+        const lvl = cap(() => m.maxLevelUnderCap(form.base, ivs, m.leagueOf(leagueKey).cap));
         if (lvl == null) return;  // even level 1 would exceed the cap as a Mega
-        const rank = m.rankPctForLeague(form.base, ivs, leagueKey, this.isShadow(p));
+        // Master: the same spread gate the Master tags use (Attack IV 14+ and the best 10% of spreads); a copy that fails it is not a Mega pick.
+        if (leagueKey === 'master' && typeof m.masterSpreadOk === 'function' && cap(() => m.masterSpreadOk(form.base, ivs, this.isShadow(p))) === false) return;
+        const rank = cap(() => m.rankPctForLeague(form.base, ivs, leagueKey, this.isShadow(p)));
         if (!best || (rank != null && (best.rank == null || rank > best.rank))) best = { p, rank, level: lvl };
       });
       if (!best) return;
@@ -20098,6 +20110,8 @@ class Component extends DCLogic {
       // A copy is this row when its species + form is the id, or (form not stored, e.g. Thundurus) when PvPoke resolves it to this very row.
       const isRow = (name, form) => {
         if (idOf(name, form) === rid) return true;
+        // A cosmetic / costume form (Florges red, Mimikyu busted, Snorlax wildarea_2024) has no row of its own: it is this row when PvPoke resolves it to this very one.
+        if (typeof m.pvpRowKeyFor === 'function') { const rk = m.pvpRowKeyFor(name, tableKey || league, form); if (rk && this.squashPvpId(rk) === rid) return true; }
         const f = String(form || '').trim().toLowerCase();
         if ((f && f !== 'normal') || rid.indexOf(this.squashPvpId(name)) !== 0) return false;
         const x = tierNow(name, form);
@@ -20109,7 +20123,9 @@ class Component extends DCLogic {
         const f = this.masterFormFor(p);
         return f && f.name && idOf(f.name, p.form) === rid ? f : null;
       };
-      const copies = roster.filter(p => (isRow(this.pvpFormName(p, league) || p.name, p.form) || !!mfOf(p)) && !!this.isShadow(p) === wantShadow && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
+      // A copy of the other variant (a normal Ninetales on the Shadow row, a Shadow Altaria on the Altaria row) counts when its own tier here is S, A or B.
+      const otherOk = p => { const nm = this.pvpFormName(p, league) || p.name; const x = m.pvpTierFor ? m.pvpTierFor(nm, !wantShadow, tableKey || league, p.form) : null; return !!x && (x.tier === 'S' || x.tier === 'A' || x.tier === 'B'); };
+      const copies = roster.filter(p => (isRow(this.pvpFormName(p, league) || p.name, p.form) || !!mfOf(p)) && (!!this.isShadow(p) === wantShadow || otherOk(p)) && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
       const rankFor = p => { const f = mfOf(p); return f && Number.isFinite(f.rank) ? f.rank : rankOf(p); };
       copies.sort((a, b) => ((!this.needsAppraisal(b)) - (!this.needsAppraisal(a))) || ((mfOf(b) ? +!!mfOf(b).spreadOk : 0) - (mfOf(a) ? +!!mfOf(a).spreadOk : 0)) || ((rankFor(b) || 0) - (rankFor(a) || 0)));
       const best = copies[0] || null;
@@ -20127,7 +20143,15 @@ class Component extends DCLogic {
         return { ...row, status: 'GET', color: 'var(--ink-500)', detail: 'Not in your box' + (sb ? '. Look for IVs near ' + sb.ivs.join('/') + ' (level ' + sb.level + ').' : '.') };
       }
       const bestMf = mfOf(best), rank = rankFor(best);
-      if (this.needsAppraisal(best)) return { ...row, status: 'APPRAISE', color: 'var(--ios-yellow)', detail: 'Your ' + best.name + ' has estimated IVs only. Appraise it to know if it is worth building.' };
+      // The copy is the other variant of this row (a normal copy on the Shadow row or the reverse): say so, with the Shadow score gap when the table has both.
+      let variantNote = '';
+      if (!!this.isShadow(best) !== wantShadow) {
+        const vn = this.pvpFormName(best, league) || best.name, nx = m.pvpTierFor ? m.pvpTierFor(vn, false, tableKey || league, best.form) : null, sx = m.pvpTierFor ? m.pvpTierFor(vn, true, tableKey || league, best.form) : null;
+        const gap = nx && sx && Number.isFinite(nx.score) && Number.isFinite(sx.score) ? sx.score - nx.score : 0;
+        variantNote = ' Your ' + (wantShadow ? 'normal version' : 'Shadow') + ' counts here' + (Math.abs(gap) >= 0.05 ? ' (Shadow ' + (gap > 0 ? '+' : '\u2212') + Math.abs(gap).toFixed(1) + ')' : '') + '.';
+      }
+      const fin = o => (variantNote ? { ...o, detail: o.detail + variantNote } : o);
+      if (this.needsAppraisal(best)) return fin({ ...row, status: 'APPRAISE', color: 'var(--ios-yellow)', detail: 'Your ' + best.name + ' has estimated IVs only. Appraise it to know if it is worth building.' });
       // READY and DECENT need the same strict spread check the tags use (percent and top-% of spreads); a high percent can hide a middling spread.
       // Only an explicit false counts as a failure (a missing or stubbed check lets the row through as before).
       const spreadFails = () => {
@@ -20135,22 +20159,22 @@ class Component extends DCLogic {
         if (bestMf) return !bestMf.spreadOk;
         return typeof this.gradeMeets === 'function' && this.gradeMeets(best, league, league === 'little' ? null : t.tier, 'excellent', true) === false;
       };
-      const weakSpread = () => ({ ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank but the spread is not a top spread. Hunt a better one.' });
+      const weakSpread = () => fin({ ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank but the spread is not a top spread. Hunt a better one.' });
       const evo = this.evoInfoFor(best);
       if (!isRow(best.name, best.form)) {
         if (spreadFails()) return weakSpread();
-        return { ...row, status: 'EVOLVE', color: 'var(--ios-blue)', detail: 'Evolve your ' + best.name + (evo && evo.need != null ? ' (' + evo.need + ' candy)' : '') + (rank != null ? ', ' + rank.toFixed(0) + '% rank as ' + t.name : '') + '.' };
+        return fin({ ...row, status: 'EVOLVE', color: 'var(--ios-blue)', detail: 'Evolve your ' + best.name + (evo && evo.need != null ? ' (' + evo.need + ' candy)' : '') + (rank != null ? ', ' + rank.toFixed(0) + '% rank as ' + t.name : '') + '.' });
       }
-      if (rank != null && rank < 80) return { ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank. Hunt a better spread.' };
+      if (rank != null && rank < 80) return fin({ ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank. Hunt a better spread.' });
       if (spreadFails()) return weakSpread();
-      if (rank != null && rank < 90) return { ...row, status: 'DECENT', color: 'var(--type-electric)', detail: rank.toFixed(0) + '% rank. Playable; a 90%+ spread would be better.' };
+      if (rank != null && rank < 90) return fin({ ...row, status: 'DECENT', color: 'var(--type-electric)', detail: rank.toFixed(0) + '% rank. Playable; a 90%+ spread would be better.' });
       const lv = this.evalLevelOf(best).level, base = this.gradeBaseFor(best, league), ivs = this.ivsOf(best);
       const target = base && ivs ? m.maxLevelUnderCap(base, ivs, cap) : null;
       if (lv != null && target != null && target > lv) {
         const c = m.powerUpCostBetween(lv, target, { lucky: !!best.lucky, shadow: this.isShadow(best), purified: this.isPurified(best) });
-        return { ...row, status: 'POWER UP', color: 'var(--ios-blue)', detail: rank.toFixed(0) + '% rank. Power up Lv ' + lv + ' to ' + target + (c && c.dust ? ' (' + c.dust.toLocaleString() + ' dust)' : '') + '.' };
+        return fin({ ...row, status: 'POWER UP', color: 'var(--ios-blue)', detail: rank.toFixed(0) + '% rank. Power up Lv ' + lv + ' to ' + target + (c && c.dust ? ' (' + c.dust.toLocaleString() + ' dust)' : '') + '.' });
       }
-      return { ...row, status: 'READY', color: 'var(--grass-700)', detail: rank != null ? rank.toFixed(0) + '% rank, already at the cap level.' : 'At the cap level.' };
+      return fin({ ...row, status: 'READY', color: 'var(--grass-700)', detail: rank != null ? rank.toFixed(0) + '% rank, already at the cap level.' : 'At the cap level.' });
     });
   }
 
