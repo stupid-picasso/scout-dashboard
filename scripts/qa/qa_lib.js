@@ -11,6 +11,20 @@ const IS_WEBKIT = (process.env.QA_BROWSER || 'chromium') === 'webkit';
 const results = [];
 let current = null;
 
+// The QA clock. Fixtures (scripts/fixtures/ui_feed.json, push_feed.json, ui_promo.json) hold calendar weeks and promo windows, and a fixture whose last week
+// has ended made UIQ-16/27 fail on every PR (2026-12-01T21:00Z). So every QA run lives on a fixed day: node's Date and the page's Date start at QA_PIN and then run in
+// real time. Only Date is shifted (timers, performance.now and the browser's own clock are untouched), so waits and "N days ago" data agree. QA_REAL_CLOCK=1 turns it off.
+const QA_PIN = Date.parse(process.env.QA_PIN || '2026-12-01T12:00:00Z');
+const QA_OFFSET = process.env.QA_REAL_CLOCK ? 0 : QA_PIN - Date.now();
+if (QA_OFFSET && !global.__qaClockPinned) {
+  global.__qaClockPinned = true;
+  const RealDate = Date;
+  global.Date = class QaDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(RealDate.now() + QA_OFFSET); else super(...a); }
+    static now() { return RealDate.now() + QA_OFFSET; }
+  };
+}
+
 class Skip extends Error {}
 const expect = (cond, msg) => { if (!cond) throw new Error(msg || 'assertion failed'); };
 const skip = msg => { throw new Skip(msg); };
@@ -408,6 +422,7 @@ async function session(opts = {}) {
   const b = await launch();
   const base = IS_WEBKIT && !opts.url ? await webBase() : '';
   const ctx = await b.newContext({ viewport: { width: opts.width || 430, height: opts.height || 932 }, hasTouch: opts.touch !== false, deviceScaleFactor: 2, colorScheme: opts.colorScheme || 'dark', ...(base || opts.blockServiceWorkers ? { serviceWorkers: 'block' } : {}) });
+  if (QA_OFFSET) await ctx.addInitScript(off => { const RD = Date; window.Date = class QaDate extends RD { constructor(...a) { if (a.length === 0) super(RD.now() + off); else super(...a); } static now() { return RD.now() + off; } }; }, QA_OFFSET);   // the page's Date starts at the same pinned day
   await ctx.addInitScript('window.__qaFindLogic = ' + findLogic + ';');
   await ctx.addInitScript(() => { window.__noImportGate = true; });
   if (!opts.firstRun) await ctx.addInitScript(() => { window.__noFirstRun = true; });   // the first-run page covers the app; Task 3's FIRSTRUN tests turn it on with session({ firstRun: true })
