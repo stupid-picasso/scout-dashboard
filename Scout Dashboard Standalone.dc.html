@@ -3471,7 +3471,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.424 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.426 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8739,7 +8739,7 @@ class Component extends DCLogic {
     const to = this.pvpFormName(p, lk);
     const dex = String(to).toLowerCase() === String(p.name).toLowerCase() ? p.dex : (m.resolveDexByName ? m.resolveDexByName(to) : null);
     if (dex == null) return null;
-    return (p.form && m.BASE_STATS_BY_FORM[dex + '_' + String(p.form).toLowerCase()]) || m.BASE_STATS[dex] || null;
+    return (p.form && m.BASE_STATS_BY_FORM[dex + '_' + ((m.formBaseKey && m.formBaseKey(p.form)) || String(p.form).toLowerCase())]) || m.BASE_STATS[dex] || null;
   }
 
   // { rank, topPct } of this copy for the league, judged as the form its rank is for; cached per stat line.
@@ -9056,7 +9056,7 @@ class Component extends DCLogic {
     let top = null;
     chain.forEach(name => {
       const dex = name === p.name ? p.dex : (m.resolveDexByName ? m.resolveDexByName(name) : null);
-      const base = dex == null ? null : ((p.form && m.BASE_STATS_BY_FORM[dex + '_' + String(p.form).toLowerCase()]) || m.BASE_STATS[dex]);
+      const base = dex == null ? null : ((p.form && m.BASE_STATS_BY_FORM[dex + '_' + ((m.formBaseKey && m.formBaseKey(p.form)) || String(p.form).toLowerCase())]) || m.BASE_STATS[dex]);
       const t = base ? m.pvpTierFor(name, this.isShadow(p), 'master', p.form) : null;
       if (!t || !(m.TIER_RANK[t.tier] <= this.keepRules().maxGoodTierRank)) return;
       const r = m.rankPctForLeague(base, [p.atkIV, p.defIV, p.staIV], 'master', this.isShadow(p));
@@ -9926,7 +9926,7 @@ class Component extends DCLogic {
     const missing = wanted.filter(n => !have.has(n));
     const fresh = this.freshRank ? this.freshRank(p, leagueKey) : null;
     return { league: leagueKey, rank: fresh != null ? fresh : lg.rankPct, stored: lg.rankPct, stale: fresh != null && Math.abs(fresh - lg.rankPct) > 0.5, tier: tier ? tier.tier : null, tierScore: tier ? tier.score : null, tierRank,
-      wanted, missing, missingElite: missing.filter(n => this.needsEliteTM(formName, p.form, n)), movesOk: ms ? missing.length === 0 : null,
+      wanted, missing, missingElite: missing.filter(n => this.needsEliteTM(formName, p.form, n)), missingNoTm: typeof this.moveNotLearnable === 'function' ? missing.filter(n => this.moveNotLearnable(formName, p.form, n)) : [], movesOk: ms ? missing.length === 0 : null,
       // IVs still a guess from CP/HP (not measured from the appraisal screen)
       confirmed: !this.needsAppraisal(p) };
   }
@@ -10022,10 +10022,14 @@ class Component extends DCLogic {
       if (eligible && !eligible(p)) return;
       const a = this.pvpAssess(p, leagueKey, tableKey);
       if (!a || a.tierRank > R.maxGoodTierRank || a.rank < R.pvpReady.rank || !this.inBand(p, leagueKey)) return;
+      // Clear junk spreads stay out: a 90% rank can hide a spread in the worst few percent (Mimikyu 15/1/2 is top 100%). Only the worst 10% of spreads are dropped, so middling spreads still count; a missing check passes.
+      if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return;
       // The form the copy is played as: a Froakie whose league rank is judged on Greninja is a Greninja here, and competes with the Greninjas.
       const formName = this.pvpFormName(p, leagueKey) || p.name;
       const evolves = String(formName).toLowerCase() !== String(p.name).toLowerCase();
-      const mu = m.pvpMatchupsFor(formName, this.isShadow(p), tableKey || leagueKey, evolves ? undefined : p.form) || (evolves ? m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, p.form) : null);
+      // The copy's own form is looked up first (an Alolan Vulpix becomes Alolan Ninetales, not Kanto Ninetales), then the form-less row, then (evolving) the copy's own species.
+      const muFor = (nm, frm) => m.pvpMatchupsFor(nm, this.isShadow(p), tableKey || leagueKey, frm);
+      const mu = (p.form ? muFor(formName, p.form) : null) || muFor(formName, undefined) || (evolves ? muFor(p.name, p.form) : null);
       if (!mu) return;
       // Open leagues: judge the matchups by simulating this Pokemon's own IVs and moves; cups keep PvPoke's table. An unevolved copy is not simulated as itself.
       const sim = !evolves && (!tableKey || tableKey === leagueKey) ? this.pvpSimMu(p, leagueKey) : null;
@@ -10084,7 +10088,8 @@ class Component extends DCLogic {
       if (!this.inBand(p, leagueKey)) return { n: 2.5, t: 'CP ' + p.cp + ' is under the ' + this.leagueBand(leagueKey).floor + ' CP floor for this league. Power it up (or evolve it) first.' };
       if (a.tierRank > this.keepRules().maxGoodTierRank) return { n: 3, t: 'Tier ' + (a.tier || '?') + ' here; the squad uses S, A or B.' };
       if (a.rank < this.keepRules().pvpReady.rank) return { n: 4, t: 'IV rank ' + a.rank.toFixed(1) + '%; the squad needs ' + this.keepRules().pvpReady.rank + '% or better.' };
-      const mu = m && m.pvpMatchupsFor ? m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, p.form) : null;
+      if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return { n: 4.5, t: 'IV rank ' + a.rank.toFixed(1) + '% but the spread is among the worst 10% for this league.' };
+      const mu = m && m.pvpMatchupsFor ? (m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, p.form) || (p.form ? m.pvpMatchupsFor(p.name, this.isShadow(p), tableKey || leagueKey, undefined) : null)) : null;
       if (!mu) return { n: 5, t: 'No matchup data for it yet.' };
       return { n: 9, p, a, mu };
     };
@@ -10118,6 +10123,15 @@ class Component extends DCLogic {
     return m.ivBreakpoints(base, ivs, best.league, this.isShadow(p), fast, this.typesOf(p));
   }
 
+  // True only when the movepool data is there and lists the move nowhere (not a TM move, not an Elite TM one): a TM will not teach it.
+  moveNotLearnable(speciesName, form, moveName) {
+    const m = this.mechanics;
+    const pool = m && m.movepoolFor ? m.movepoolFor(speciesName, form) : null;
+    if (!pool || typeof pool !== 'object') return false;
+    const k = String(moveName || '').toLowerCase().replace(/_/g, ' ').replace(/\+$/, '').trim();
+    return ['fast', 'charge', 'fastLegacy', 'chargeLegacy'].every(l => Array.isArray(pool[l]) && pool[l].indexOf(k) < 0) && !!(pool.fast || pool.charge);
+  }
+
   // True when this species learns the move only from an Elite TM (it sits in the legacy pool and not in the regular one).
   needsEliteTM(speciesName, form, moveName) { return this._rmemo('et', speciesName, form + '|' + moveName, () => this._needsEliteTMRaw(speciesName, form, moveName)); }
 
@@ -10144,7 +10158,7 @@ class Component extends DCLogic {
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     // Little Cup needs a Little tier too (PvPoke ranks only its top 80 there): a Pidgey 0/15/15 has none.
     const lt = this.mechanics && this.mechanics.pvpTierFor ? this.mechanics.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
-    const littleOk = !!lt && (this.mechanics.TIER_RANK[lt.tier] <= R.readyTierRank) && Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'good');
+    const littleOk = !!lt && (this.mechanics.TIER_RANK[lt.tier] <= R.readyTierRank) && Number.isFinite(lc) && lc >= R.pvpReady.rank && this.gradeMeets(p, 'little', null, 'excellent', true);
     if (littleOk) return true;
     // Master counts too: a Dialga 15/15/15 is a Master copy (same spread gate as the ML tags) even when it never fits Great or Ultra.
     const mb = this.masterBestFor ? this.masterBestFor(p) : null;
@@ -17757,7 +17771,7 @@ class Component extends DCLogic {
     let best = null;
     this.evoChainNames(p).forEach(name => {
       const dex = String(name).toLowerCase() === String(p.name).toLowerCase() ? p.dex : (m.resolveDexByName ? m.resolveDexByName(name) : null);
-      const base = dex != null ? ((p.form && m.BASE_STATS_BY_FORM[dex + '_' + String(p.form).toLowerCase()]) || m.BASE_STATS[dex]) : null;
+      const base = dex != null ? ((p.form && m.BASE_STATS_BY_FORM[dex + '_' + ((m.formBaseKey && m.formBaseKey(p.form)) || String(p.form).toLowerCase())]) || m.BASE_STATS[dex]) : null;
       const t = base ? m.pvpTierFor(name, shadow, 'master', p.form) : null;
       if (!t) return;
       const rank = this.atCap(p, () => m.rankPctForLeague(base, ivs, 'master', shadow)), tr = m.TIER_RANK[t.tier];
@@ -19978,6 +19992,8 @@ class Component extends DCLogic {
     const leagueKey = m.leagueKeyForCp(ck) || 'master';
     const byName = new Map();
     this.effectiveRosterForMatch().forEach(p => {
+      // A regional copy (Alolan Raichu) is another Pokemon than the one the Mega table names: no Mega pick for it.
+      if (/\b(alola|alolan|galar|galarian|hisui|hisuian|paldea|paldean)\b/i.test(String(p.form || '').replace(/[_-]+/g, ' '))) return;
       const k = String(p.name || '').toLowerCase();
       const cur = byName.get(k) || [];
       cur.push(p); byName.set(k, cur);
@@ -20015,7 +20031,12 @@ class Component extends DCLogic {
   }
 
   // The squad keeps its order (a copy that already has the recommended moves outranks a better tier), so the cost of fixing the gap is spelled out instead.
-  tmNeedNote(a) { return a && a.movesOk === false ? ' \u00b7 needs ' + (a.missingElite && a.missingElite.length ? 'an Elite TM' : 'a TM') : ''; }
+  tmNeedNote(a) {
+    if (!a || a.movesOk !== false) return '';
+    // Every missing move is one the movepool says no TM teaches: the copy needs the move another way, so do not say TM.
+    if (a.missingNoTm && a.missing && a.missingNoTm.length && a.missingNoTm.length === a.missing.length) return ' \u00b7 needs a move';
+    return ' \u00b7 needs ' + (a.missingElite && a.missingElite.length ? 'an Elite TM' : 'a TM');
+  }
 
   // A PvPoke id or a display name reduced to lowercase letters and digits, so 'Ho-Oh', 'ho_oh' and 'Ho Oh' compare equal.
   squashPvpId(v) { return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -20046,8 +20067,15 @@ class Component extends DCLogic {
         const x = tierNow(name, form);
         return !!x && x.tier === t.tier && x.score === t.score;
       };
-      const copies = roster.filter(p => isRow(this.pvpFormName(p, league) || p.name, p.form) && !!this.isShadow(p) === wantShadow && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
-      copies.sort((a, b) => ((!this.needsAppraisal(b)) - (!this.needsAppraisal(a))) || ((rankOf(b) || 0) - (rankOf(a) || 0)));
+      // Master: a copy is judged as the best form in its evolution chain (a Beldum is a Metagross) with the Master spread gate, the way the ML tags do.
+      const mfOf = p => {
+        if (league !== 'master' || typeof this.masterFormFor !== 'function') return null;
+        const f = this.masterFormFor(p);
+        return f && f.name && idOf(f.name, p.form) === rid ? f : null;
+      };
+      const copies = roster.filter(p => (isRow(this.pvpFormName(p, league) || p.name, p.form) || !!mfOf(p)) && !!this.isShadow(p) === wantShadow && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
+      const rankFor = p => { const f = mfOf(p); return f && Number.isFinite(f.rank) ? f.rank : rankOf(p); };
+      copies.sort((a, b) => ((!this.needsAppraisal(b)) - (!this.needsAppraisal(a))) || ((mfOf(b) ? +!!mfOf(b).spreadOk : 0) - (mfOf(a) ? +!!mfOf(a).spreadOk : 0)) || ((rankFor(b) || 0) - (rankFor(a) || 0)));
       const best = copies[0] || null;
       const row = { name: t.name, tier: t.tier, dex: t.dex, p: best };
       if (!best) {
@@ -20062,13 +20090,23 @@ class Component extends DCLogic {
         const sb = base && m.bestSpreadUnderCap ? m.bestSpreadUnderCap(base, cap, wantShadow) : null;
         return { ...row, status: 'GET', color: 'var(--ink-500)', detail: 'Not in your box' + (sb ? '. Look for IVs near ' + sb.ivs.join('/') + ' (level ' + sb.level + ').' : '.') };
       }
-      const rank = rankOf(best);
+      const bestMf = mfOf(best), rank = rankFor(best);
       if (this.needsAppraisal(best)) return { ...row, status: 'APPRAISE', color: 'var(--ios-yellow)', detail: 'Your ' + best.name + ' has estimated IVs only. Appraise it to know if it is worth building.' };
+      // READY and DECENT need the same strict spread check the tags use (percent and top-% of spreads); a high percent can hide a middling spread.
+      // Only an explicit false counts as a failure (a missing or stubbed check lets the row through as before).
+      const spreadFails = () => {
+        if (rank == null || rank < 80) return false;
+        if (bestMf) return !bestMf.spreadOk;
+        return typeof this.gradeMeets === 'function' && this.gradeMeets(best, league, league === 'little' ? null : t.tier, 'excellent', true) === false;
+      };
+      const weakSpread = () => ({ ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank but the spread is not a top spread. Hunt a better one.' });
       const evo = this.evoInfoFor(best);
       if (!isRow(best.name, best.form)) {
+        if (spreadFails()) return weakSpread();
         return { ...row, status: 'EVOLVE', color: 'var(--ios-blue)', detail: 'Evolve your ' + best.name + (evo && evo.need != null ? ' (' + evo.need + ' candy)' : '') + (rank != null ? ', ' + rank.toFixed(0) + '% rank as ' + t.name : '') + '.' };
       }
       if (rank != null && rank < 80) return { ...row, status: 'WEAK', color: 'var(--type-fighting)', detail: 'Your best is ' + rank.toFixed(0) + '% rank. Hunt a better spread.' };
+      if (spreadFails()) return weakSpread();
       if (rank != null && rank < 90) return { ...row, status: 'DECENT', color: 'var(--type-electric)', detail: rank.toFixed(0) + '% rank. Playable; a 90%+ spread would be better.' };
       const lv = this.evalLevelOf(best).level, base = this.gradeBaseFor(best, league), ivs = this.ivsOf(best);
       const target = base && ivs ? m.maxLevelUnderCap(base, ivs, cap) : null;
