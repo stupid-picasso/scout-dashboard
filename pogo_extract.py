@@ -2761,25 +2761,30 @@ def _drop_cross_row(tracks, cols=GRID_COLS):
     return [t for i, t in enumerate(tracks) if i not in drop], len(drop)
 
 
-def assemble_grid(readings, window=60):
+def assemble_grid(readings, window=60, indexes=None):
     """One ordered list of tiles from the frames' readings. Neighbouring frames show the same tiles, so each frame is lined up with the end of
     the list by its NAMES (a misread CP does not stop it), the tiles it repeats are not added again, and every tile keeps all of its readings:
     its name and CP are the ones read most often. A frame that cannot be lined up starts a new segment (a real gap in the recording).
-    Returns (readings, stats): one reading per segment, {"n": tiles, "head": the last header seen}."""
+    Returns (readings, stats): one reading per segment, {"n": tiles, "head": the last header seen}.
+    indexes (optional, one recording position per reading): stats["breaks"] then lists (position of the last frame of a segment, position of
+    the first frame of the next) for every break; without it the stats keep their old shape."""
     segs, cur, head = [], [], None   # cur: tracks {"names": [], "cps": []}
     aligned = unaligned = 0
+    breaks, last_pos = [], None
 
     def start(f):
         return [{"names": [t["name"]], "cps": [t["cp"]]} for t in f]
 
-    for r in readings:
+    for ri, r in enumerate(readings):
         if r is None or not r["n"]:
             continue
         f = r["n"]
+        pos = indexes[ri] if indexes is not None else None
         if r.get("head"):
             head = r["head"]
         if not cur:
             cur = start(f)
+            last_pos = pos
             continue
         best = None
         for s0 in range(max(0, len(cur) - window), len(cur)):
@@ -2796,6 +2801,8 @@ def assemble_grid(readings, window=60):
             segs.append((cur, head))
             cur = start(f)
             unaligned += 1
+            breaks.append((last_pos, pos))
+            last_pos = pos
             continue
         _, s0, ov = best
         for i in range(ov):
@@ -2803,6 +2810,7 @@ def assemble_grid(readings, window=60):
             cur[s0 + i]["cps"].append(f[i]["cp"])
         cur.extend(start(f[ov:]))
         aligned += 1
+        last_pos = pos
     if cur:
         segs.append((cur, head))
 
@@ -2825,7 +2833,58 @@ def assemble_grid(readings, window=60):
     stats = {"tiles": sum(len(o["n"]) for o in out), "segments": len(out), "aligned": aligned, "unaligned": unaligned}
     if cross:
         stats["cross_row_dropped"] = cross   # only present when something was dropped, so the stats of a clean read keep their shape
+    if indexes is not None:
+        stats["breaks"] = breaks
     return out, stats
+
+
+GRID_FILL_PER_BREAK = 6   # moving frames read at each break, at most
+
+
+def pick_fill_frames(all_frames, a, b, limit=GRID_FILL_PER_BREAK):
+    """Positions strictly between a and b in the recording whose frames are read to fill a break: all of them when there are `limit` or fewer,
+    otherwise the span is cut into `limit` equal parts and the sharpest frame of each part is taken (so they are spread evenly across the swipe
+    and none is a blurred one when a sharper neighbour exists). In recording order."""
+    span = list(range(a + 1, b))
+    if len(span) <= limit:
+        return span
+    out = []
+    for k in range(limit):
+        part = span[k * len(span) // limit:(k + 1) * len(span) // limit]
+        out.append(max(part, key=lambda i: (_sharpness(all_frames[i], 32), i)))
+    return out
+
+
+def assemble_with_gap_fill(readings, settled_idx, all_frames, reader=None):
+    """assemble_grid over the settled readings, then one extra read of moving frames at every break (rows that scrolled past between two stops
+    are on no settled frame). The fill readings go in at their recording position and the list is lined up again; the new result is kept only
+    when it closes a break or adds tiles. Returns (readings, stats); stats["gap_fill"] is present only when there was a break."""
+    out, st = assemble_grid(readings, indexes=settled_idx)
+    if not st["breaks"]:
+        return out, st
+    reader = reader or run_grid_ocr
+    pos = []
+    for a, b in st["breaks"]:
+        for i in pick_fill_frames(all_frames, a, b):
+            if i not in pos:
+                pos.append(i)
+    fill = {"breaks": len(st["breaks"]), "frames_read": len(pos), "breaks_closed": 0}
+    try:
+        got = reader([all_frames[i] for i in pos]) if pos else []
+    except Exception as ex:
+        print(f"[Grid] gap fill read failed ({ex}); keeping the first assembly")
+        got = []
+    if len(got) == len(pos) and any(g is not None for g in got):
+        voted, _ = vote_grid_readings(list(readings) + list(got))
+        merged = sorted(zip(list(settled_idx) + pos, list(readings) + voted[len(readings):]), key=lambda pr: pr[0])
+        out2, st2 = assemble_grid([r for _, r in merged], indexes=[p for p, _ in merged])
+        closed = len(st["breaks"]) - len(st2["breaks"])
+        if closed > 0 or st2["tiles"] > st["tiles"]:
+            out, st = out2, st2
+            fill["breaks_closed"] = max(0, closed)
+    st["gap_fill"] = fill
+    print(f"[Grid] gap fill: {fill['breaks']} breaks, {fill['frames_read']} frames read, {fill['breaks_closed']} closed")
+    return out, st
 
 
 def select_grid_frames(frames):
@@ -3011,7 +3070,7 @@ def apply_verified_readings(readings, indexes, verified):
     return out, changed, skipped
 
 
-def verify_rare_tiles(frames, readings, reader=None):
+def verify_rare_tiles(frames, readings, reader=None, bulk_reader=None):
     """A second look by the stronger models at the frames with the most rare tiles; then the votes are counted again."""
     reader = reader or (lambda paths: run_grid_ocr(paths, per=GRID_VERIFY_PER_CALL, tier="verify"))
     idx = frames_to_verify(readings)
@@ -3023,6 +3082,13 @@ def verify_rare_tiles(frames, readings, reader=None):
     except Exception as ex:
         print(f"[Grid] verify pass failed ({ex}); keeping the first reading")
         return readings, 0
+    if verified and all(v is None for v in verified):   # the verify tier is dead (503/429 on every model): the second look goes to the bulk tier
+        print("[Grid] the stronger models read nothing; re-reading those frames on the bulk tier")
+        try:
+            verified = (bulk_reader or run_grid_ocr)([frames[i] for i in idx])
+        except Exception as ex:
+            print(f"[Grid] bulk re-read failed ({ex}); keeping the first reading")
+            return readings, 0
     out, changed, skipped = apply_verified_readings(readings, idx, verified)
     print(f"[Grid] verify pass: {changed} tile(s) changed, {skipped} frame(s) not read by the stronger models")
     out, voted = vote_grid_readings(out)
@@ -3051,10 +3117,16 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
         if not frames:
             print("[Main] No frames extracted — nothing to do.")
             sys.exit(1)
+        all_frames = frames
         settled = pick_settled_frames(frames)
+        settled_idx = None
         if settled:
+            pos_of = {f: i for i, f in enumerate(all_frames)}
+            settled_idx = [pos_of[f] for f in settled]
             print(f"[Grid] the recording stops after each swipe: {len(settled)} settled frames of {len(frames)}")
             frames = settled if len(settled) <= GRID_MAX_FRAMES else thin_frames(settled, GRID_MAX_FRAMES)
+            if len(frames) != len(settled):
+                settled_idx = [pos_of[f] for f in frames]
         else:
             print("[Grid] too few stops for a stop-and-go recording: using the frames of the whole scroll")
             frames = select_grid_frames(frames)
@@ -3063,7 +3135,11 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
         print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
         readings, second = verify_rare_tiles(frames, readings)   # inside the with: it reads the frame files again
         print(f"[Grid] {second} tile(s) corrected by the second look")
-        readings, st = assemble_grid(readings)
+        if settled_idx is not None:
+            readings, st = assemble_with_gap_fill(readings, settled_idx, all_frames)   # inside the with: it reads the frame files
+        else:
+            print("[Grid] gap fill skipped: the frames are not a stop-and-go recording (no stop positions)")
+            readings, st = assemble_grid(readings)
         print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
     read = sum(1 for r in readings if r is not None)
     if not read:
