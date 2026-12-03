@@ -86,7 +86,7 @@ def main():
             forms.setdefault(sp, []).append({"form": (m.group(1) or "").lower(), "base": [st["baseAttack"], st["baseDefense"], st["baseStamina"]], "types": types})
     out["forms"] = forms
     # Base-form species data straight from the game master: stats, typing, buddy km and the
-    # stardust to unlock a second charged move. Applied over BASE_STATS and used as the
+    # stardust and candy to unlock a second charged move. Applied over BASE_STATS and used as the
     # fallback for speciesInfo(), so a species PvPoke's file lacks (Ditto, Gen 9...) is not blank.
     sp_rows = {}
     for x in gm:
@@ -96,8 +96,9 @@ def main():
             continue
         st = ps["stats"]
         types = "/".join(t.replace("POKEMON_TYPE_", "").title() for t in (ps.get("type"), ps.get("type2")) if t)
-        sp_rows[str(int(mm.group(1)))] = "%d,%d,%d|%s|%s|%s" % (st["baseAttack"], st["baseDefense"], st["baseStamina"], types,
-                                                                  int(ps.get("kmBuddyDistance", 0)), (ps.get("thirdMove") or {}).get("stardustToUnlock", ""))
+        sp_rows[str(int(mm.group(1)))] = "%d,%d,%d|%s|%s|%s|%s" % (st["baseAttack"], st["baseDefense"], st["baseStamina"], types,
+                                                                     int(ps.get("kmBuddyDistance", 0)), (ps.get("thirdMove") or {}).get("stardustToUnlock", ""),
+                                                                     (ps.get("thirdMove") or {}).get("candyToUnlock", ""))
     # Candy is shared by a whole evolution family (Pichu, Pikachu and Raichu all spend Pichu candy).
     # The game master names it: pokemonSettings.familyId. dex -> family key, lowercase, no prefix.
     fam = {}

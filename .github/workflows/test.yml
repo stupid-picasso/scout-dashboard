@@ -47,6 +47,7 @@ jobs:
           node scripts/test_round5_evolve.js
           node scripts/test_round6_evolve.js
           node scripts/test_teach_before_evolve.js
+          node scripts/test_second_move_candy.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_pvp_round4.js
@@ -116,6 +117,7 @@ jobs:
           python3 scripts/test_workflow_data.py
           python3 scripts/test_ci_push.py
           python3 scripts/test_gm_lib.py
+          python3 scripts/test_import_candy.py
           python3 scripts/test_reader_contract.py
           python3 scripts/test_extract_round4.py
 
