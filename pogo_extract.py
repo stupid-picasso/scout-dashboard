@@ -321,6 +321,32 @@ def _probe_colour(video_path):
         return []
 
 
+# Scene-cut detection is meant for hard cuts. A screen recording of someone scrolling a list has almost none, so the scene filter returns
+# anything from 0 to a handful of frames, however long the video is (a 464 MB recording gave 2 frames and 4 Pokemon, because the fixed-fps
+# fallback only fired at exactly 0). The scene pass is trusted only when it found at least one frame per SCENE_SECONDS_PER_FRAME seconds of
+# video, and never fewer than SCENE_MIN_FRAMES; otherwise fixed-fps sampling runs (its frames still go through the near-duplicate dedup).
+SCENE_MIN_FRAMES = 10
+SCENE_SECONDS_PER_FRAME = 4
+
+
+def _probe_duration(video_path):
+    """Return the video's length in seconds, or None if it cannot be probed."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", str(video_path)],
+            capture_output=True, text=True, timeout=30)
+        d = float(out.stdout.strip().split()[0])
+        return d if d > 0 else None
+    except Exception:
+        return None
+
+
+def _scene_frames_needed(duration):
+    """Fewest scene-detect frames a video of this length must give for the scene pass to be trusted."""
+    return max(SCENE_MIN_FRAMES, int((duration or 0) / SCENE_SECONDS_PER_FRAME))
+
+
 def _frame_peak_luma(path):
     """Brightest pixel in a frame, 0-255."""
     try:
@@ -386,13 +412,21 @@ def extract_frames(video_path, output_dir, fps=6, scene_detect=False, scene_thre
     if scene_detect:
         frames = _extract(f"select=gt(scene\\,{scene_threshold}),{scale}", vfr=True)
         print(f"[Extract] Scene-detect extracted {len(frames)} frames")
-        if frames:
+        duration = _probe_duration(video_path)
+        needed = _scene_frames_needed(duration)
+        if frames and len(frames) >= needed:
             _warn_if_crushed(frames)
             deduped = dedupe_similar_frames(frames, dedupe_threshold, dedupe_size)
             print(f"[Extract] {len(deduped)} frames remain after near-duplicate dedup")
             return deduped
-        print(f"[Extract] Scene-detect found 0 frames (threshold={scene_threshold}) "
-              f"\u2014 falling back to fixed fps={fps} sampling")
+        if frames:
+            print(f"[Extract] Scene-detect found only {len(frames)} frames"
+                  + (f" for a {duration:.0f}-second video" if duration else "")
+                  + f" (needs at least {needed}, threshold={scene_threshold}) "
+                  f"\u2014 falling back to fixed fps={fps} sampling")
+        else:
+            print(f"[Extract] Scene-detect found 0 frames (threshold={scene_threshold}) "
+                  f"\u2014 falling back to fixed fps={fps} sampling")
 
     frames = _extract(f"fps={fps},{scale}")
     print(f"[Extract] Extracted {len(frames)} frames"
