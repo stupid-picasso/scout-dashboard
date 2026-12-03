@@ -2318,6 +2318,7 @@
               </div>
               <div style="font:12px var(--font-display);color:var(--type-electric)">{{ p.sub }}</div>
               <div class="su13">{{ p.why }}</div>
+              <sc-if value="{{ p.teach }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-body);color:var(--grass-700)">{{ p.teach }}</div></sc-if>
             </div>
           </sc-for>
         </div>
@@ -2375,6 +2376,7 @@
                 <div style="font:12px var(--font-display);color:var(--accent-text)">{{ p.moveLine }}</div>
                 <div class="su8">{{ p.rankLine }}</div>
                 <div class="su13">{{ p.why }}</div>
+                <sc-if value="{{ p.teach }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-body);color:var(--grass-700)">{{ p.teach }}</div></sc-if>
               </div>
             </sc-for>
           </div>
@@ -2445,7 +2447,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.431 &middot; built 2026-12-02{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.432 &middot; built 2026-12-03{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2902,6 +2904,7 @@
             </div>
             <div style="font:12px var(--font-display);color:var(--ink-500);margin-bottom:12px">{{ detail.evo.candyLine }}</div>
             <sc-if value="{{ detail.evo.gmaxNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-display);color:var(--grass-700);margin:-6px 0 12px">{{ detail.evo.gmaxNote }}</div></sc-if>
+            <sc-if value="{{ detail.evo.teachNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-display);color:var(--grass-700);margin:-6px 0 12px">{{ detail.evo.teachNote }}</div></sc-if>
             <button onClick="{{ detail.evo.onEvolve }}" class="om-press go-pill go-evo" style="display:block;width:100%;cursor:pointer;text-align:center;padding:12px 24px;border:none;border-radius:var(--r-pill);background:{{ detail.accentColor }};color:{{ detail.accentInk }};font:700 13px var(--font-display);letter-spacing:.03em">{{ detail.evo.buttonLabel }}</button>
           </div>
         </sc-if>
@@ -15870,6 +15873,43 @@ class Component extends DCLogic {
     return now ? 'can Gigantamax (' + now.move + ')' : null;
   }
 
+  // "Unlock the second charged move before you evolve": the stardust to unlock it is lower for an early stage than for what it evolves into
+  // (Riolu 10,000, Lucario 75,000). Only shown when EVERY possible evolution costs more, the move is not unlocked yet, and the Pokemon is not
+  // Shadow or Purified (their costs are not in the data). The overlap is the evolved form's PvPoke-recommended charged moves that sit in this
+  // stage's own regular pool; it never promises the evolved form's best move. Candy is not in the data, so it says "plus candy" with no number.
+  secondMoveBeforeEvoNote(p, toName) {
+    try {
+      const m = this.mechanics;
+      if (!m || !m.speciesInfo || !p || p.chargeMove2 || this.isShadow(p) || this.isPurified(p)) return null;
+      const now = (m.speciesInfo(p.name, p.form) || {}).thirdMoveCost;
+      if (!(now > 0)) return null;
+      let targets = [];
+      const key = typeof this.evoBranchKey === 'function' && typeof this.evoBranchTable === 'function' ? this.evoBranchKey(p) : null;
+      const tbl = key ? this.evoBranchTable()[key] : null;
+      if (tbl) targets = Object.keys(tbl);
+      else { const one = toName || (typeof this.evolvesToName === 'function' ? this.evolvesToName(p) : null); if (one) targets = [one]; }
+      if (!targets.length) return null;
+      const costs = targets.map(t => (m.speciesInfo(t, p.form) || {}).thirdMoveCost);
+      if (costs.some(c => !(c > 0))) return null;
+      const low = Math.min(...costs), saving = low - now;
+      if (!(saving > 0)) return null;
+      const fmt = n => Number(n).toLocaleString('en-US');
+      const pick = toName && targets.indexOf(toName) >= 0 ? toName : targets.length === 1 ? targets[0] : null;
+      const as = pick && costs[targets.indexOf(pick)] === low ? ' as ' + pick : ' after evolving';
+      const title = w => String(w).replace(/\b[a-z]/g, c => c.toUpperCase());
+      let overlap = '';
+      if (pick && m.movepoolFor && m.pvpMovesetFor) {
+        const pool = m.movepoolFor(p.name, p.form), rec = [];
+        ['great', 'ultra', 'master'].forEach(lk => { const mv = m.pvpMovesetFor(pick, false, lk, p.form); if (mv && mv.charged) mv.charged.forEach(c => { if (rec.indexOf(c) < 0) rec.push(c); }); });
+        if (pool && rec.length) {
+          const reg = rec.filter(c => (pool.charge || []).indexOf(c) >= 0), elite = rec.filter(c => reg.indexOf(c) < 0 && (pool.chargeLegacy || []).indexOf(c) >= 0);
+          overlap = ' ' + p.name + "'s regular pool overlaps " + pick + "'s recommended moves: " + (reg.length ? reg.map(title).join(', ') : 'none') + '.' + (elite.length ? ' Elite TM only: ' + elite.map(title).join(', ') + '.' : '');
+        }
+      }
+      return 'Unlock the second charged move before you evolve: ' + fmt(now) + ' stardust now, ' + fmt(low) + as + ' (saves ' + fmt(saving) + ', plus candy).' + overlap + ' A Charged TM after evolving can still change it.';
+    } catch (e) { return null; }
+  }
+
   // A party of three for the boss chosen on the Raid tab, from type matchups only (no boss HP or Max Meter figures exist, so no win chance
   // is claimed): the two Max attackers that hit it hardest, and a tank (the one that takes the least from the boss's own types, weighted by
   // HP x DEF, with a small credit for an unlocked Max Guard). Verdict: both attackers super effective = Strong, on average neutral = Even,
@@ -20837,6 +20877,7 @@ class Component extends DCLogic {
         initial: (p.name || '?').charAt(0),
         sub: 'evolves to ' + (this.evolvesToName(p) || '?'),
         why: this.whyLine(p, 'evolve'),
+        teach: (typeof this.secondMoveBeforeEvoNote === 'function' ? this.secondMoveBeforeEvoNote(p, this.evolvesToName(p)) : null) || '',
         cp: p.cp,
         onClick: () => this.openDetail(p),
         markDone: () => this.toggleDone(p.idx)
@@ -20863,6 +20904,7 @@ class Component extends DCLogic {
         moveLine: this.formatMoveName(p.quickMove || '?') + ' / ' + this.formatMoveName(p.chargeMove || '?'),
         rankLine: Number.isFinite(this.bestRank(p)) ? this.bestRank(p).toFixed(0) + '% rank' : '',
         why: this.whyLine(p, 'secondMove'),
+        teach: (typeof this.secondMoveBeforeEvoNote === 'function' ? this.secondMoveBeforeEvoNote(p, this.evolvesToName(p)) : null) || '',
         onClick: () => this.openDetail(p),
         markDone: (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.toggleDone(p.idx); }
       })),
@@ -21505,6 +21547,7 @@ class Component extends DCLogic {
             + (evoInfo.have != null ? ' \u00b7 you have ' + evoInfo.have : '')
             + (evoInfo.item ? ' \u00b7 needs ' + evoInfo.item + (evoInfo.itemHave != null ? ' (have ' + evoInfo.itemHave + ')' : ' (count unknown)') : ''),
           gmaxNote: this.gmaxEvolveNote(p, evoInfo.to) || '',
+          teachNote: (typeof this.secondMoveBeforeEvoNote === 'function' ? this.secondMoveBeforeEvoNote(p, evoInfo.to) : null) || '',
           buttonLabel: 'EVOLVE TO ' + String(evoInfo.to || '?').toUpperCase(),
           onEvolve: () => { this.markEvolveDone(p); this.closeDetail(); }
         } : { hasEvo: false }
@@ -22522,7 +22565,7 @@ class Component extends DCLogic {
         candyPct: (row.evo.need && row.evo.have != null)
           ? Math.min(100, Math.round(row.evo.have / row.evo.need * 100)) + '%'
           : (row.evo.ready ? '100%' : '0%'),
-        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.littleHold ? 'Only Little Cup keeper. Catch or keep a second copy first.' : null, row.noBeat, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo), this.gmaxEvolveNote(row.p, row.evo.to)].filter(Boolean).join(' \u00b7 ') || null,
+        dupNote: [row.gated ? 'The game gates this one (' + row.evo.req + '); the app cannot tell when that is met, so it is not counted as ready.' + (row.copies > 1 ? ' ' + row.copies + ' copies.' : '') : null, row.why ? 'Why: ' + row.why : null, row.capNote, this.evolveDupNote(row), row.itemNote, row.littleHold ? 'Only Little Cup keeper. Catch or keep a second copy first.' : null, row.noBeat, row.evo.open ? 'Not counted as ready: ' + row.evo.open : null, chainNoteFor(row.evo), this.gmaxEvolveNote(row.p, row.evo.to), typeof this.secondMoveBeforeEvoNote === 'function' ? this.secondMoveBeforeEvoNote(row.p, row.evo.to) : null].filter(Boolean).join(' \u00b7 ') || null,
         dupNoteColor: (chainNoteFor(row.evo) || row.capNote) ? 'var(--type-electric)' : 'var(--grass-700)',
         risk: row.risk,
         riskNote: 'Strong Little Cup pick \u2014 evolving puts it over the ' + this.mechanics.leagueOf('little').cap + ' CP cap.',
