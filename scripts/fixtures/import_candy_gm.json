@@ -1,0 +1,424 @@
+[
+ {
+  "templateId": "MEGA_EVO_SETTINGS",
+  "data": {
+   "templateId": "MEGA_EVO_SETTINGS",
+   "megaEvoSettings": {
+    "evolutionLengthMs": "28800000",
+    "numMegaLevels": 4
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_0",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_0",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "604800000",
+     "bypassCostInitial": 20
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_1",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_1",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "432000000",
+     "bypassCostInitial": 20
+    },
+    "progression": {
+     "pointsRequired": 1
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_2",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_2",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "432000000",
+     "bypassCostInitial": 10
+    },
+    "progression": {
+     "pointsRequired": 7
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_3",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_3",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "259200000",
+     "bypassCostInitial": 10
+    },
+    "progression": {
+     "pointsRequired": 30
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_0_V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_0_V0006_POKEMON_CHARIZARD",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "604800000",
+     "bypassCostInitial": 20
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_1_V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_1_V0006_POKEMON_CHARIZARD",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "432000000",
+     "bypassCostInitial": 20
+    },
+    "progression": {
+     "pointsRequired": 1
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_2_V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_2_V0006_POKEMON_CHARIZARD",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "432000000",
+     "bypassCostInitial": 10
+    },
+    "progression": {
+     "pointsRequired": 7
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_3_V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_3_V0006_POKEMON_CHARIZARD",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "259200000",
+     "bypassCostInitial": 10
+    },
+    "progression": {
+     "pointsRequired": 30
+    }
+   }
+  }
+ },
+ {
+  "templateId": "MEGA_EVOLUTION_LEVEL_4_V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "MEGA_EVOLUTION_LEVEL_4_V0006_POKEMON_CHARIZARD",
+   "megaEvoLevelSettings": {
+    "cooldown": {
+     "durationMs": "259200000",
+     "bypassCostInitial": 10
+    },
+    "progression": {
+     "pointsRequired": 60
+    },
+    "megaEnergyCostToUnlock": 600
+   }
+  }
+ },
+ {
+  "templateId": "V0013_MOVE_WRAP_FAST",
+  "data": {
+   "templateId": "V0013_MOVE_WRAP_FAST",
+   "moveSettings": {
+    "movementId": "WRAP_FAST",
+    "pokemonType": "POKEMON_TYPE_NORMAL",
+    "power": 3,
+    "durationMs": 500,
+    "energyDelta": 4
+   }
+  }
+ },
+ {
+  "templateId": "V0090_MOVE_SLUDGE_BOMB",
+  "data": {
+   "templateId": "V0090_MOVE_SLUDGE_BOMB",
+   "moveSettings": {
+    "movementId": "SLUDGE_BOMB",
+    "pokemonType": "POKEMON_TYPE_POISON",
+    "power": 80,
+    "durationMs": 2300,
+    "energyDelta": -50
+   }
+  }
+ },
+ {
+  "templateId": "V0482_MOVE_DYNAMAX_CANNON",
+  "data": {
+   "templateId": "V0482_MOVE_DYNAMAX_CANNON",
+   "moveSettings": {
+    "movementId": 482,
+    "pokemonType": "POKEMON_TYPE_DRAGON",
+    "power": 250,
+    "durationMs": 2500,
+    "energyDelta": -100
+   }
+  }
+ },
+ {
+  "templateId": "V0001_MOVE_DUP",
+  "data": {
+   "templateId": "V0001_MOVE_DUP",
+   "moveSettings": {
+    "movementId": "TACKLE_FAST",
+    "pokemonType": "POKEMON_TYPE_NORMAL",
+    "power": 5,
+    "durationMs": 500,
+    "energyDelta": 5
+   }
+  }
+ },
+ {
+  "templateId": "V0002_MOVE_DUP2",
+  "data": {
+   "templateId": "V0002_MOVE_DUP2",
+   "moveSettings": {
+    "movementId": "TACKLE_FAST",
+    "pokemonType": "POKEMON_TYPE_NORMAL",
+    "power": 8,
+    "durationMs": 800,
+    "energyDelta": 6
+   }
+  }
+ },
+ {
+  "templateId": "V0003_MOVE_BROKEN",
+  "data": {
+   "templateId": "V0003_MOVE_BROKEN",
+   "moveSettings": {
+    "movementId": "BROKEN",
+    "pokemonType": "POKEMON_TYPE_NORMAL",
+    "durationMs": 1000,
+    "energyDelta": 0
+   }
+  }
+ },
+ {
+  "templateId": "V0003_POKEMON_VENUSAUR",
+  "data": {
+   "templateId": "V0003_POKEMON_VENUSAUR",
+   "pokemonSettings": {
+    "pokemonId": "VENUSAUR",
+    "stats": {
+     "baseAttack": 198,
+     "baseDefense": 189,
+     "baseStamina": 190
+    },
+    "type": "POKEMON_TYPE_GRASS",
+    "type2": "POKEMON_TYPE_POISON",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_BULBASAUR",
+    "pokedexHeightM": 2.01,
+    "pokedexWeightKg": 100,
+    "quickMoves": [
+     "VINE_WHIP_FAST"
+    ],
+    "cinematicMoves": [
+     "FRENZY_PLANT"
+    ],
+    "evolutionBranch": [
+     {
+      "temporaryEvolution": "TEMP_EVOLUTION_MEGA",
+      "temporaryEvolutionEnergyCost": 200,
+      "temporaryEvolutionEnergyCostSubsequent": 40
+     }
+    ],
+    "tempEvoOverrides": [
+     {
+      "tempEvoId": "TEMP_EVOLUTION_MEGA",
+      "stats": {
+       "baseAttack": 241,
+       "baseDefense": 246,
+       "baseStamina": 190
+      },
+      "typeOverride1": "POKEMON_TYPE_GRASS",
+      "typeOverride2": "POKEMON_TYPE_POISON"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0006_POKEMON_CHARIZARD",
+  "data": {
+   "templateId": "V0006_POKEMON_CHARIZARD",
+   "pokemonSettings": {
+    "pokemonId": "CHARIZARD",
+    "stats": {
+     "baseAttack": 223,
+     "baseDefense": 173,
+     "baseStamina": 186
+    },
+    "type": "POKEMON_TYPE_FIRE",
+    "type2": "POKEMON_TYPE_FLYING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_CHARMANDER",
+    "pokedexHeightM": 1.7,
+    "pokedexWeightKg": 90.5,
+    "quickMoves": [
+     "FIRE_SPIN_FAST"
+    ],
+    "cinematicMoves": [
+     "BLAST_BURN"
+    ],
+    "evolutionBranch": [
+     {
+      "temporaryEvolution": "TEMP_EVOLUTION_MEGA_X",
+      "temporaryEvolutionEnergyCost": 200,
+      "temporaryEvolutionEnergyCostSubsequent": 40
+     },
+     {
+      "temporaryEvolution": "TEMP_EVOLUTION_MEGA_Y",
+      "temporaryEvolutionEnergyCost": 200,
+      "temporaryEvolutionEnergyCostSubsequent": 40
+     }
+    ],
+    "tempEvoOverrides": [
+     {
+      "tempEvoId": "TEMP_EVOLUTION_MEGA_X",
+      "stats": {
+       "baseAttack": 273,
+       "baseDefense": 213,
+       "baseStamina": 186
+      },
+      "typeOverride1": "POKEMON_TYPE_FIRE",
+      "typeOverride2": "POKEMON_TYPE_DRAGON"
+     },
+     {
+      "tempEvoId": "TEMP_EVOLUTION_MEGA_Y",
+      "stats": {
+       "baseAttack": 319,
+       "baseDefense": 212,
+       "baseStamina": 186
+      },
+      "typeOverride1": "POKEMON_TYPE_FIRE",
+      "typeOverride2": "POKEMON_TYPE_FLYING"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0447_POKEMON_RIOLU",
+  "data": {
+   "templateId": "V0447_POKEMON_RIOLU",
+   "pokemonSettings": {
+    "pokemonId": "RIOLU",
+    "stats": {
+     "baseAttack": 100,
+     "baseDefense": 90,
+     "baseStamina": 120
+    },
+    "type": "POKEMON_TYPE_FIGHTING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_RIOLU",
+    "thirdMove": {
+     "stardustToUnlock": 10000,
+     "candyToUnlock": 25
+    }
+   }
+  }
+ },
+ {
+  "templateId": "V0448_POKEMON_LUCARIO",
+  "data": {
+   "templateId": "V0448_POKEMON_LUCARIO",
+   "pokemonSettings": {
+    "pokemonId": "LUCARIO",
+    "stats": {
+     "baseAttack": 100,
+     "baseDefense": 90,
+     "baseStamina": 120
+    },
+    "type": "POKEMON_TYPE_FIGHTING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_RIOLU",
+    "thirdMove": {
+     "stardustToUnlock": 75000,
+     "candyToUnlock": 75
+    }
+   }
+  }
+ },
+ {
+  "templateId": "V0470_POKEMON_LEAFEON",
+  "data": {
+   "templateId": "V0470_POKEMON_LEAFEON",
+   "pokemonSettings": {
+    "pokemonId": "LEAFEON",
+    "stats": {
+     "baseAttack": 100,
+     "baseDefense": 90,
+     "baseStamina": 120
+    },
+    "type": "POKEMON_TYPE_FIGHTING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_EEVEE",
+    "thirdMove": {
+     "stardustToUnlock": 75000,
+     "candyToUnlock": 50
+    }
+   }
+  }
+ },
+ {
+  "templateId": "V0235_POKEMON_SMEARGLE",
+  "data": {
+   "templateId": "V0235_POKEMON_SMEARGLE",
+   "pokemonSettings": {
+    "pokemonId": "SMEARGLE",
+    "stats": {
+     "baseAttack": 100,
+     "baseDefense": 90,
+     "baseStamina": 120
+    },
+    "type": "POKEMON_TYPE_FIGHTING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_SMEARGLE",
+    "thirdMove": {
+     "candyToUnlock": 9999999
+    }
+   }
+  }
+ },
+ {
+  "templateId": "V0132_POKEMON_DITTO",
+  "data": {
+   "templateId": "V0132_POKEMON_DITTO",
+   "pokemonSettings": {
+    "pokemonId": "DITTO",
+    "stats": {
+     "baseAttack": 100,
+     "baseDefense": 90,
+     "baseStamina": 120
+    },
+    "type": "POKEMON_TYPE_FIGHTING",
+    "kmBuddyDistance": 3,
+    "familyId": "FAMILY_DITTO"
+   }
+  }
+ }
+]

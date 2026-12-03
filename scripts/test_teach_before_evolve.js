@@ -49,7 +49,7 @@ const guarded = (name, fn) => { try { fn(); } catch (e) { t.ok(name + ' ran with
 
 guarded('T1', () => {
   const n = note(mon('Riolu'), 'Lucario');
-  t.eq('T1 Riolu tip text', n, "Unlock the second charged move before you evolve: 10,000 stardust now, 75,000 as Lucario (saves 65,000, plus candy). Riolu's regular pool overlaps Lucario's recommended moves: none. A Charged TM after evolving can still change it.");
+  t.eq('T1 Riolu tip text', n, "Unlock the second charged move before you evolve: 10,000 stardust and 25 candy now, 75,000 stardust and 75 candy as Lucario (saves 65,000 stardust and 50 candy). Riolu's regular pool overlaps Lucario's recommended moves: none. A Charged TM after evolving can still change it.");
   t.eq('T1 the same text with no target passed (the evolve target is looked up)', note(mon('Riolu')), n);
 });
 
@@ -57,9 +57,9 @@ guarded('T2', () => {
   const ty = mon('Tyrogue');
   const n = note(ty, null);
   t.ok('T2 Tyrogue: 10,000 vs 75,000 for all three, saves 65,000, no overlap claimed for an undecided branch',
-    typeof n === 'string' && n.includes('10,000 stardust now, 75,000 after evolving (saves 65,000, plus candy).') && !n.includes('overlaps'), n);
+    typeof n === 'string' && n.includes('10,000 stardust and 25 candy now, 75,000 stardust and 75 candy after evolving (saves 65,000 stardust and 50 candy).') && !n.includes('overlaps'), n);
   const lee = note(ty, 'Hitmonlee');
-  t.ok('T2 a decided pick is named and its overlap reported (Brick Break is in the pool and recommended)', typeof lee === 'string' && lee.includes('75,000 as Hitmonlee') && lee.includes('recommended moves: Brick Break.'), lee);
+  t.ok('T2 a decided pick is named and its overlap reported (Brick Break is in the pool and recommended)', typeof lee === 'string' && lee.includes('75,000 stardust and 75 candy as Hitmonlee') && lee.includes('recommended moves: Brick Break.'), lee);
   // the other targets would have to cost more too: every branch is checked, not just the pick
   const real = m.speciesInfo;
   w.mechanics = { ...m, speciesInfo: (nm, f) => (nm === 'Hitmontop' ? { thirdMoveCost: 10000 } : real(nm, f)) };
@@ -69,11 +69,11 @@ guarded('T2', () => {
 
 guarded('T3', () => {
   const st = note(mon('Stantler'), 'Wyrdeer');
-  t.ok('T3 Stantler -> Wyrdeer saves 25,000 and overlaps Stomp and Wild Charge', typeof st === 'string' && st.includes('50,000 stardust now, 75,000 as Wyrdeer (saves 25,000, plus candy).') && st.includes("recommended moves: Stomp, Wild Charge.") , st);
+  t.ok('T3 Stantler -> Wyrdeer saves 25,000 and overlaps Stomp and Wild Charge', typeof st === 'string' && st.includes('50,000 stardust and 50 candy now, 75,000 stardust and 75 candy as Wyrdeer (saves 25,000 stardust and 25 candy).') && st.includes("recommended moves: Stomp, Wild Charge.") , st);
   const mu = note(mon('Munchlax'), 'Snorlax');
   t.ok('T3 Munchlax -> Snorlax overlaps Body Slam only (Earthquake is not in its pool)', typeof mu === 'string' && mu.includes('saves 65,000') && mu.includes('recommended moves: Body Slam.'), mu);
   const sn = note(mon('Sneasel', { form: 'Hisuian' }), 'Sneasler');
-  t.ok('T3 Hisuian Sneasel -> Sneasler saves 25,000', typeof sn === 'string' && sn.includes('50,000 stardust now, 75,000 as Sneasler (saves 25,000'), sn);
+  t.ok('T3 Hisuian Sneasel -> Sneasler saves 25,000', typeof sn === 'string' && sn.includes('50,000 stardust and 50 candy now, 75,000 stardust and 75 candy as Sneasler (saves 25,000 stardust and 25 candy)'), sn);
   t.eq('T3 plain Sneasel -> Weavile is flat: no tip', note(mon('Sneasel'), 'Weavile'), null);
 });
 
@@ -89,10 +89,10 @@ guarded('T4', () => {
 guarded('T5', () => {
   const cases = [['Riolu', '', 'Lucario'], ['Elekid', '', 'Electabuzz'], ['Togepi', '', 'Togetic'], ['Azurill', '', 'Marill'], ['Qwilfish', 'Hisuian', 'Overqwil'], ['Mime Jr.', '', 'Mr. Mime']];
   cases.forEach(([nm, form, to]) => {
-    const a = m.speciesInfo(nm, form).thirdMoveCost, b = m.speciesInfo(to, form).thirdMoveCost;
+    const a = m.speciesInfo(nm, form).thirdMoveCost, b = m.speciesInfo(to, form).thirdMoveCost, ca = m.speciesInfo(nm, form).thirdMoveCandy, cb = m.speciesInfo(to, form).thirdMoveCandy;
     const n = note(mon(nm, { form }), to);
     const fmt = x => x.toLocaleString('en-US');
-    t.ok('T5 ' + nm + ' -> ' + to + ': saves ' + (b - a), b > a && typeof n === 'string' && n.includes(fmt(a) + ' stardust now, ' + fmt(b) + ' as ' + to + ' (saves ' + fmt(b - a) + ', plus candy)'), n);
+    t.ok('T5 ' + nm + ' -> ' + to + ': saves ' + (b - a), b > a && typeof n === 'string' && n.includes(fmt(a) + ' stardust and ' + ca + ' candy now, ' + fmt(b) + ' stardust and ' + cb + ' candy as ' + to + ' (saves ' + fmt(b - a) + ' stardust and ' + (cb - ca) + ' candy)'), n);
   });
 });
 

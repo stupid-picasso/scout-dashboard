@@ -3473,7 +3473,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.432 &middot; built 2026-12-03{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.433 &middot; built 2026-12-03{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -16902,12 +16902,12 @@ class Component extends DCLogic {
   // "Unlock the second charged move before you evolve": the stardust to unlock it is lower for an early stage than for what it evolves into
   // (Riolu 10,000, Lucario 75,000). Only shown when EVERY possible evolution costs more, the move is not unlocked yet, and the Pokemon is not
   // Shadow or Purified (their costs are not in the data). The overlap is the evolved form's PvPoke-recommended charged moves that sit in this
-  // stage's own regular pool; it never promises the evolved form's best move. Candy is not in the data, so it says "plus candy" with no number.
+  // stage's own regular pool; it never promises the evolved form's best move. Candy comes from the game master (thirdMoveCandy); when it is unknown for either side it says "plus candy" with no number.
   secondMoveBeforeEvoNote(p, toName) {
     try {
       const m = this.mechanics;
       if (!m || !m.speciesInfo || !p || p.chargeMove2 || this.isShadow(p) || this.isPurified(p)) return null;
-      const now = (m.speciesInfo(p.name, p.form) || {}).thirdMoveCost;
+      const nowInfo = m.speciesInfo(p.name, p.form) || {}, now = nowInfo.thirdMoveCost;
       if (!(now > 0)) return null;
       let targets = [];
       const key = typeof this.evoBranchKey === 'function' && typeof this.evoBranchTable === 'function' ? this.evoBranchKey(p) : null;
@@ -16915,7 +16915,7 @@ class Component extends DCLogic {
       if (tbl) targets = Object.keys(tbl);
       else { const one = toName || (typeof this.evolvesToName === 'function' ? this.evolvesToName(p) : null); if (one) targets = [one]; }
       if (!targets.length) return null;
-      const costs = targets.map(t => (m.speciesInfo(t, p.form) || {}).thirdMoveCost);
+      const infos = targets.map(t => m.speciesInfo(t, p.form) || {}), costs = infos.map(i => i.thirdMoveCost);
       if (costs.some(c => !(c > 0))) return null;
       const low = Math.min(...costs), saving = low - now;
       if (!(saving > 0)) return null;
@@ -16932,7 +16932,13 @@ class Component extends DCLogic {
           overlap = ' ' + p.name + "'s regular pool overlaps " + pick + "'s recommended moves: " + (reg.length ? reg.map(title).join(', ') : 'none') + '.' + (elite.length ? ' Elite TM only: ' + elite.map(title).join(', ') + '.' : '');
         }
       }
-      return 'Unlock the second charged move before you evolve: ' + fmt(now) + ' stardust now, ' + fmt(low) + as + ' (saves ' + fmt(saving) + ', plus candy).' + overlap + ' A Charged TM after evolving can still change it.';
+      // Candy: shown only when it is known for this stage and for the cheapest evolved form; otherwise the old "plus candy" wording.
+      const lowIdx = costs.indexOf(low), candyNow = nowInfo.thirdMoveCandy, candyLow = infos[lowIdx].thirdMoveCandy;
+      const candyKnown = candyNow > 0 && candyLow > 0 && candyLow >= candyNow;
+      const body = candyKnown
+        ? fmt(now) + ' stardust and ' + fmt(candyNow) + ' candy now, ' + fmt(low) + ' stardust and ' + fmt(candyLow) + ' candy' + as + ' (saves ' + fmt(saving) + ' stardust and ' + fmt(candyLow - candyNow) + ' candy).'
+        : fmt(now) + ' stardust now, ' + fmt(low) + as + ' (saves ' + fmt(saving) + ', plus candy).';
+      return 'Unlock the second charged move before you evolve: ' + body + overlap + ' A Charged TM after evolving can still change it.';
     } catch (e) { return null; }
   }
 
