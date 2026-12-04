@@ -1,0 +1,1144 @@
+{
+ "note": "Real IV-video reads (IV runs 55-57, 2026-12-04) checked against the detail rows of runs 74-80. bad = CP/HP no IVs can give; truth_cp = the detail row CP where the detail run gives one; good = reads that agree with a detail row; names = misspelled species with the real one.",
+ "bad": [
+  {
+   "read": {
+    "name": "Turtwig",
+    "cp": 64,
+    "hp": 95,
+    "atkIV": 9,
+    "defIV": 14,
+    "staIV": 14
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Psyduck",
+    "cp": 79,
+    "hp": 102,
+    "atkIV": 8,
+    "defIV": 13,
+    "staIV": 13
+   },
+   "truth_cp": 797
+  },
+  {
+   "read": {
+    "name": "Goomy",
+    "cp": 69,
+    "hp": 91,
+    "atkIV": 11,
+    "defIV": 14,
+    "staIV": 6
+   },
+   "truth_cp": 695
+  },
+  {
+   "read": {
+    "name": "Shellder",
+    "cp": 26,
+    "hp": 48,
+    "atkIV": 3,
+    "defIV": 3,
+    "staIV": 13
+   },
+   "truth_cp": 263
+  },
+  {
+   "read": {
+    "name": "Exeggutor",
+    "cp": 1303,
+    "hp": 182,
+    "atkIV": 13,
+    "defIV": 13,
+    "staIV": 14
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Shellder",
+    "cp": 75,
+    "hp": 77,
+    "atkIV": 6,
+    "defIV": 15,
+    "staIV": 8
+   },
+   "truth_cp": 754
+  },
+  {
+   "read": {
+    "name": "Maschiff",
+    "cp": 77,
+    "hp": 99,
+    "atkIV": 10,
+    "defIV": 11,
+    "staIV": 12
+   },
+   "truth_cp": 779
+  },
+  {
+   "read": {
+    "name": "Lucario",
+    "cp": 99,
+    "hp": 87,
+    "atkIV": 6,
+    "defIV": 15,
+    "staIV": 4
+   },
+   "truth_cp": 998
+  },
+  {
+   "read": {
+    "name": "Regidrago",
+    "cp": 631,
+    "hp": 247,
+    "atkIV": 11,
+    "defIV": 10,
+    "staIV": 15
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Stufful",
+    "cp": 79,
+    "hp": 116,
+    "atkIV": 1,
+    "defIV": 9,
+    "staIV": 10
+   },
+   "truth_cp": 795
+  },
+  {
+   "read": {
+    "name": "Zacian",
+    "cp": 215,
+    "hp": 123,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Sableye",
+    "cp": 81,
+    "hp": 87,
+    "atkIV": 10,
+    "defIV": 13,
+    "staIV": 10
+   },
+   "truth_cp": 818
+  },
+  {
+   "read": {
+    "name": "Mareep",
+    "cp": 10,
+    "hp": 43,
+    "atkIV": 3,
+    "defIV": 7,
+    "staIV": 7
+   },
+   "truth_cp": 108
+  },
+  {
+   "read": {
+    "name": "Zubat",
+    "cp": 50,
+    "hp": 89,
+    "atkIV": 11,
+    "defIV": 9,
+    "staIV": 5
+   },
+   "truth_cp": 500
+  },
+  {
+   "read": {
+    "name": "Seedot",
+    "cp": 13,
+    "hp": 49,
+    "atkIV": 14,
+    "defIV": 12,
+    "staIV": 12
+   },
+   "truth_cp": 130
+  },
+  {
+   "read": {
+    "name": "Wurmple",
+    "cp": 43,
+    "hp": 97,
+    "atkIV": 15,
+    "defIV": 12,
+    "staIV": 12
+   },
+   "truth_cp": 432
+  },
+  {
+   "read": {
+    "name": "Morelull",
+    "cp": 20,
+    "hp": 49,
+    "atkIV": 4,
+    "defIV": 13,
+    "staIV": 13
+   },
+   "truth_cp": 207
+  },
+  {
+   "read": {
+    "name": "Litwick",
+    "cp": 11,
+    "hp": 40,
+    "atkIV": 6,
+    "defIV": 9,
+    "staIV": 6
+   },
+   "truth_cp": 110
+  },
+  {
+   "read": {
+    "name": "Varoom",
+    "cp": 64,
+    "hp": 84,
+    "atkIV": 12,
+    "defIV": 15,
+    "staIV": 9
+   },
+   "truth_cp": 648
+  },
+  {
+   "read": {
+    "name": "Gastly",
+    "cp": 19,
+    "hp": 57,
+    "atkIV": 10,
+    "defIV": 13,
+    "staIV": 10
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Grookey",
+    "cp": 65,
+    "hp": 87,
+    "atkIV": 12,
+    "defIV": 15,
+    "staIV": 6
+   },
+   "truth_cp": 655
+  },
+  {
+   "read": {
+    "name": "Sableye",
+    "cp": 55,
+    "hp": 78,
+    "atkIV": 7,
+    "defIV": 5,
+    "staIV": 15
+   },
+   "truth_cp": 552
+  },
+  {
+   "read": {
+    "name": "Throh",
+    "cp": 17,
+    "hp": 179,
+    "atkIV": 8,
+    "defIV": 13,
+    "staIV": 15
+   },
+   "truth_cp": 1719
+  },
+  {
+   "read": {
+    "name": "Pawniard",
+    "cp": 85,
+    "hp": 85,
+    "atkIV": 8,
+    "defIV": 5,
+    "staIV": 7
+   },
+   "truth_cp": 855
+  },
+  {
+   "read": {
+    "name": "Pawniard",
+    "cp": 114,
+    "hp": 99,
+    "atkIV": 12,
+    "defIV": 15,
+    "staIV": 10
+   },
+   "truth_cp": 1146
+  },
+  {
+   "read": {
+    "name": "Houndour",
+    "cp": 20,
+    "hp": 49,
+    "atkIV": 6,
+    "defIV": 4,
+    "staIV": 14
+   },
+   "truth_cp": 207
+  },
+  {
+   "read": {
+    "name": "Noivern",
+    "cp": 1900,
+    "hp": 110,
+    "atkIV": 7,
+    "defIV": 11,
+    "staIV": 8
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Tangela",
+    "cp": 81,
+    "hp": 83,
+    "atkIV": 12,
+    "defIV": 14,
+    "staIV": 11
+   },
+   "truth_cp": 819
+  },
+  {
+   "read": {
+    "name": "Panpour",
+    "cp": 6,
+    "hp": 97,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15
+   },
+   "truth_cp": 609
+  },
+  {
+   "read": {
+    "name": "Anorith",
+    "cp": 51,
+    "hp": 67,
+    "atkIV": 7,
+    "defIV": 8,
+    "staIV": 12
+   },
+   "truth_cp": 519
+  },
+  {
+   "read": {
+    "name": "Wooper",
+    "cp": 37,
+    "hp": 98,
+    "atkIV": 7,
+    "defIV": 6,
+    "staIV": 6
+   },
+   "truth_cp": 376
+  },
+  {
+   "read": {
+    "name": "Moltres",
+    "cp": 933,
+    "hp": 132,
+    "atkIV": 10,
+    "defIV": 14,
+    "staIV": 14
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Charizard",
+    "cp": 231,
+    "hp": 103,
+    "atkIV": 15,
+    "defIV": 13,
+    "staIV": 15
+   },
+   "truth_cp": null
+  },
+  {
+   "read": {
+    "name": "Electrode",
+    "cp": 109,
+    "hp": 100,
+    "atkIV": 7,
+    "defIV": 14,
+    "staIV": 15
+   },
+   "truth_cp": 1098
+  },
+  {
+   "read": {
+    "name": "Scrafty",
+    "cp": 135,
+    "hp": 111,
+    "atkIV": 8,
+    "defIV": 9,
+    "staIV": 15
+   },
+   "truth_cp": 1353
+  },
+  {
+   "read": {
+    "name": "Throh",
+    "cp": 202,
+    "hp": 188,
+    "atkIV": 13,
+    "defIV": 10,
+    "staIV": 6
+   },
+   "truth_cp": 2020
+  },
+  {
+   "read": {
+    "name": "Charizard",
+    "cp": 147,
+    "hp": 113,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15
+   },
+   "truth_cp": 1479
+  }
+ ],
+ "good": [
+  {
+   "name": "Yamper",
+   "cp": 411,
+   "hp": 102,
+   "atkIV": 3,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Minior",
+   "cp": 1345,
+   "hp": 101,
+   "atkIV": 15,
+   "defIV": 13,
+   "staIV": 10
+  },
+  {
+   "name": "Minccino",
+   "cp": 104,
+   "hp": 46,
+   "atkIV": 2,
+   "defIV": 15,
+   "staIV": 15
+  },
+  {
+   "name": "Feebas",
+   "cp": 116,
+   "hp": 50,
+   "atkIV": 12,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Golett",
+   "cp": 613,
+   "hp": 97,
+   "atkIV": 6,
+   "defIV": 12,
+   "staIV": 10
+  },
+  {
+   "name": "Bidoof",
+   "cp": 75,
+   "hp": 42,
+   "atkIV": 15,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Scorbunny",
+   "cp": 616,
+   "hp": 90,
+   "atkIV": 14,
+   "defIV": 13,
+   "staIV": 15
+  },
+  {
+   "name": "Bulbasaur",
+   "cp": 626,
+   "hp": 85,
+   "atkIV": 15,
+   "defIV": 11,
+   "staIV": 15
+  },
+  {
+   "name": "Sneasel",
+   "cp": 851,
+   "hp": 81,
+   "atkIV": 11,
+   "defIV": 14,
+   "staIV": 12
+  },
+  {
+   "name": "Omanyte",
+   "cp": 640,
+   "hp": 65,
+   "atkIV": 11,
+   "defIV": 12,
+   "staIV": 15
+  },
+  {
+   "name": "Groudon",
+   "cp": 2298,
+   "hp": 129,
+   "atkIV": 14,
+   "defIV": 10,
+   "staIV": 11
+  },
+  {
+   "name": "Cryogonal",
+   "cp": 1591,
+   "hp": 121,
+   "atkIV": 15,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Sewaddle",
+   "cp": 159,
+   "hp": 45,
+   "atkIV": 15,
+   "defIV": 12,
+   "staIV": 15
+  },
+  {
+   "name": "Gible",
+   "cp": 465,
+   "hp": 84,
+   "atkIV": 13,
+   "defIV": 15,
+   "staIV": 12
+  },
+  {
+   "name": "Drilbur",
+   "cp": 557,
+   "hp": 87,
+   "atkIV": 10,
+   "defIV": 10,
+   "staIV": 15
+  },
+  {
+   "name": "Paras",
+   "cp": 225,
+   "hp": 46,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 12
+  },
+  {
+   "name": "Cranidos",
+   "cp": 1025,
+   "hp": 107,
+   "atkIV": 13,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Tandemaus",
+   "cp": 374,
+   "hp": 78,
+   "atkIV": 15,
+   "defIV": 11,
+   "staIV": 15
+  },
+  {
+   "name": "Grookey",
+   "cp": 447,
+   "hp": 76,
+   "atkIV": 12,
+   "defIV": 14,
+   "staIV": 11
+  },
+  {
+   "name": "Darumaka",
+   "cp": 800,
+   "hp": 109,
+   "atkIV": 15,
+   "defIV": 15,
+   "staIV": 15
+  },
+  {
+   "name": "Purrloin",
+   "cp": 10,
+   "hp": 12,
+   "atkIV": 12,
+   "defIV": 13,
+   "staIV": 12
+  },
+  {
+   "name": "Dugtrio",
+   "cp": 795,
+   "hp": 65,
+   "atkIV": 13,
+   "defIV": 11,
+   "staIV": 15
+  },
+  {
+   "name": "Stunky",
+   "cp": 259,
+   "hp": 69,
+   "atkIV": 1,
+   "defIV": 12,
+   "staIV": 14
+  },
+  {
+   "name": "Magikarp",
+   "cp": 52,
+   "hp": 36,
+   "atkIV": 11,
+   "defIV": 14,
+   "staIV": 15
+  },
+  {
+   "name": "Coalossal",
+   "cp": 1293,
+   "hp": 149,
+   "atkIV": 15,
+   "defIV": 4,
+   "staIV": 9
+  },
+  {
+   "name": "Ralts",
+   "cp": 158,
+   "hp": 52,
+   "atkIV": 4,
+   "defIV": 11,
+   "staIV": 15
+  },
+  {
+   "name": "Passimian",
+   "cp": 1554,
+   "hp": 135,
+   "atkIV": 13,
+   "defIV": 4,
+   "staIV": 7
+  },
+  {
+   "name": "Kabuto",
+   "cp": 55,
+   "hp": 19,
+   "atkIV": 4,
+   "defIV": 12,
+   "staIV": 14
+  },
+  {
+   "name": "Flab\u00e9b\u00e9",
+   "cp": 630,
+   "hp": 89,
+   "atkIV": 1,
+   "defIV": 14,
+   "staIV": 9
+  },
+  {
+   "name": "Turtwig",
+   "cp": 648,
+   "hp": 95,
+   "atkIV": 11,
+   "defIV": 13,
+   "staIV": 15
+  },
+  {
+   "name": "Yamask",
+   "cp": 542,
+   "hp": 78,
+   "atkIV": 12,
+   "defIV": 13,
+   "staIV": 15
+  },
+  {
+   "name": "Bulbasaur",
+   "cp": 948,
+   "hp": 104,
+   "atkIV": 11,
+   "defIV": 12,
+   "staIV": 11
+  },
+  {
+   "name": "Cryogonal",
+   "cp": 525,
+   "hp": 68,
+   "atkIV": 14,
+   "defIV": 11,
+   "staIV": 5
+  },
+  {
+   "name": "Cryogonal",
+   "cp": 582,
+   "hp": 75,
+   "atkIV": 6,
+   "defIV": 4,
+   "staIV": 11
+  },
+  {
+   "name": "Cresselia",
+   "cp": 1581,
+   "hp": 164,
+   "atkIV": 10,
+   "defIV": 14,
+   "staIV": 15
+  },
+  {
+   "name": "Darkrai",
+   "cp": 2070,
+   "hp": 110,
+   "atkIV": 10,
+   "defIV": 11,
+   "staIV": 13
+  },
+  {
+   "name": "Cresselia",
+   "cp": 1597,
+   "hp": 164,
+   "atkIV": 12,
+   "defIV": 13,
+   "staIV": 15
+  },
+  {
+   "name": "Eternatus",
+   "cp": 1865,
+   "hp": 145,
+   "atkIV": 11,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Darkrai",
+   "cp": 2072,
+   "hp": 108,
+   "atkIV": 12,
+   "defIV": 12,
+   "staIV": 10
+  },
+  {
+   "name": "Vanillite",
+   "cp": 202,
+   "hp": 47,
+   "atkIV": 1,
+   "defIV": 11,
+   "staIV": 14
+  },
+  {
+   "name": "Psyduck",
+   "cp": 797,
+   "hp": 102,
+   "atkIV": 13,
+   "defIV": 13,
+   "staIV": 13
+  },
+  {
+   "name": "Blissey",
+   "cp": 1155,
+   "hp": 263,
+   "atkIV": 14,
+   "defIV": 10,
+   "staIV": 13
+  },
+  {
+   "name": "Crobat",
+   "cp": 2040,
+   "hp": 153,
+   "atkIV": 4,
+   "defIV": 14,
+   "staIV": 15
+  },
+  {
+   "name": "Arbok",
+   "cp": 563,
+   "hp": 72,
+   "atkIV": 6,
+   "defIV": 15,
+   "staIV": 9
+  },
+  {
+   "name": "Lickitung",
+   "cp": 526,
+   "hp": 111,
+   "atkIV": 2,
+   "defIV": 11,
+   "staIV": 9
+  },
+  {
+   "name": "Oricorio",
+   "cp": 1832,
+   "hp": 134,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 9
+  },
+  {
+   "name": "Litten",
+   "cp": 536,
+   "hp": 81,
+   "atkIV": 10,
+   "defIV": 15,
+   "staIV": 12
+  },
+  {
+   "name": "Murkrow",
+   "cp": 1260,
+   "hp": 119,
+   "atkIV": 14,
+   "defIV": 13,
+   "staIV": 11
+  },
+  {
+   "name": "Natu",
+   "cp": 485,
+   "hp": 71,
+   "atkIV": 10,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Corsola",
+   "cp": 827,
+   "hp": 101,
+   "atkIV": 12,
+   "defIV": 11,
+   "staIV": 15
+  },
+  {
+   "name": "Rolycoly",
+   "cp": 493,
+   "hp": 84,
+   "atkIV": 11,
+   "defIV": 13,
+   "staIV": 14
+  },
+  {
+   "name": "Chinchou",
+   "cp": 339,
+   "hp": 90,
+   "atkIV": 1,
+   "defIV": 15,
+   "staIV": 15
+  },
+  {
+   "name": "Chinchou",
+   "cp": 401,
+   "hp": 91,
+   "atkIV": 13,
+   "defIV": 15,
+   "staIV": 8
+  },
+  {
+   "name": "Minior",
+   "cp": 1585,
+   "hp": 110,
+   "atkIV": 11,
+   "defIV": 15,
+   "staIV": 10
+  },
+  {
+   "name": "Heatmor",
+   "cp": 1334,
+   "hp": 124,
+   "atkIV": 8,
+   "defIV": 10,
+   "staIV": 5
+  },
+  {
+   "name": "Turtonator",
+   "cp": 1484,
+   "hp": 111,
+   "atkIV": 4,
+   "defIV": 5,
+   "staIV": 8
+  },
+  {
+   "name": "Tinkaton",
+   "cp": 2250,
+   "hp": 168,
+   "atkIV": 13,
+   "defIV": 14,
+   "staIV": 13
+  },
+  {
+   "name": "Aggron",
+   "cp": 2816,
+   "hp": 142,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 14
+  },
+  {
+   "name": "Clodsire",
+   "cp": 1933,
+   "hp": 230,
+   "atkIV": 14,
+   "defIV": 14,
+   "staIV": 15
+  },
+  {
+   "name": "Deino",
+   "cp": 431,
+   "hp": 79,
+   "atkIV": 10,
+   "defIV": 14,
+   "staIV": 12
+  },
+  {
+   "name": "Tyrunt",
+   "cp": 1119,
+   "hp": 113,
+   "atkIV": 5,
+   "defIV": 9,
+   "staIV": 15
+  },
+  {
+   "name": "Goodra",
+   "cp": 3692,
+   "hp": 180,
+   "atkIV": 14,
+   "defIV": 13,
+   "staIV": 14
+  },
+  {
+   "name": "Ferrothorn",
+   "cp": 2310,
+   "hp": 152,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 14
+  },
+  {
+   "name": "Noivern",
+   "cp": 2883,
+   "hp": 171,
+   "atkIV": 15,
+   "defIV": 13,
+   "staIV": 14
+  },
+  {
+   "name": "Charmander",
+   "cp": 415,
+   "hp": 68,
+   "atkIV": 14,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Axew",
+   "cp": 424,
+   "hp": 64,
+   "atkIV": 14,
+   "defIV": 13,
+   "staIV": 15
+  },
+  {
+   "name": "Aggron",
+   "cp": 2944,
+   "hp": 145,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 14
+  },
+  {
+   "name": "Duraludon",
+   "cp": 1285,
+   "hp": 96,
+   "atkIV": 10,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Aggron",
+   "cp": 2837,
+   "hp": 143,
+   "atkIV": 13,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Hydreigon",
+   "cp": 3827,
+   "hp": 182,
+   "atkIV": 14,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Aggron",
+   "cp": 2808,
+   "hp": 141,
+   "atkIV": 15,
+   "defIV": 14,
+   "staIV": 13
+  },
+  {
+   "name": "Conkeldurr",
+   "cp": 3276,
+   "hp": 193,
+   "atkIV": 15,
+   "defIV": 15,
+   "staIV": 13
+  },
+  {
+   "name": "Shieldon",
+   "cp": 365,
+   "hp": 58,
+   "atkIV": 13,
+   "defIV": 13,
+   "staIV": 11
+  },
+  {
+   "name": "Tinkaton",
+   "cp": 2219,
+   "hp": 167,
+   "atkIV": 13,
+   "defIV": 15,
+   "staIV": 14
+  },
+  {
+   "name": "Goomy",
+   "cp": 695,
+   "hp": 91,
+   "atkIV": 11,
+   "defIV": 14,
+   "staIV": 4
+  },
+  {
+   "name": "Hydreigon",
+   "cp": 3632,
+   "hp": 178,
+   "atkIV": 14,
+   "defIV": 14,
+   "staIV": 13
+  },
+  {
+   "name": "Noivern",
+   "cp": 2786,
+   "hp": 169,
+   "atkIV": 15,
+   "defIV": 15,
+   "staIV": 15
+  },
+  {
+   "name": "Porygon",
+   "cp": 1064,
+   "hp": 107,
+   "atkIV": 5,
+   "defIV": 14,
+   "staIV": 2
+  },
+  {
+   "name": "Beldum",
+   "cp": 138,
+   "hp": 42,
+   "atkIV": 5,
+   "defIV": 6,
+   "staIV": 13
+  },
+  {
+   "name": "Aggron",
+   "cp": 2834,
+   "hp": 144,
+   "atkIV": 13,
+   "defIV": 13,
+   "staIV": 15
+  }
+ ],
+ "names": [
+  {
+   "read": {
+    "name": "Stuffful",
+    "cp": 795,
+    "hp": 116,
+    "atkIV": 1,
+    "defIV": 15,
+    "staIV": 10
+   },
+   "species": "Stufful"
+  },
+  {
+   "read": {
+    "name": "Tapu Bulu",
+    "cp": 1910,
+    "hp": 111,
+    "atkIV": 12,
+    "defIV": 10,
+    "staIV": 15
+   },
+   "species": "Tapu-bulu"
+  },
+  {
+   "read": {
+    "name": "Tapu Koko",
+    "cp": 1750,
+    "hp": 108,
+    "atkIV": 11,
+    "defIV": 13,
+    "staIV": 10
+   },
+   "species": "Tapu-koko"
+  },
+  {
+   "read": {
+    "name": "Dudunsparce",
+    "cp": 939,
+    "hp": 133,
+    "atkIV": 1,
+    "defIV": 15,
+    "staIV": 10
+   },
+   "species": "Dudunsparce"
+  },
+  {
+   "read": {
+    "name": "Fetchling",
+    "cp": 654,
+    "hp": 102,
+    "atkIV": 14,
+    "defIV": 14,
+    "staIV": 15
+   },
+   "species": "Fletchling"
+  },
+  {
+   "read": {
+    "name": "Farfetch'd",
+    "cp": 879,
+    "hp": 89,
+    "atkIV": 13,
+    "defIV": 11,
+    "staIV": 13
+   },
+   "species": "Farfetchd"
+  },
+  {
+   "read": {
+    "name": "Mr. Mime",
+    "cp": 850,
+    "hp": 77,
+    "atkIV": 11,
+    "defIV": 11,
+    "staIV": 12
+   },
+   "species": "Mr Mime"
+  },
+  {
+   "read": {
+    "name": "Zygarde",
+    "cp": 1022,
+    "hp": 80,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15
+   },
+   "species": "Zygarde-50"
+  }
+ ]
+}

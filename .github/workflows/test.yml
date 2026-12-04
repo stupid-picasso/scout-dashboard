@@ -106,6 +106,7 @@ jobs:
           python3 scripts/test_grid_assemble.py
           python3 scripts/test_grid_gapfill.py
           python3 scripts/test_scene_fallback.py
+          python3 scripts/test_iv_read_check.py
           python3 scripts/test_build_stamp.py
           python3 scripts/test_postprocess.py
           python3 scripts/test_evolution_branches.py
