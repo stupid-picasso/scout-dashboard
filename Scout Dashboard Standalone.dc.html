@@ -3473,7 +3473,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.434 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.436 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -14972,6 +14972,8 @@ class Component extends DCLogic {
           ivServerBusy: false, ivServerError: '',
           ivServerSummary: summary.applied + ' pinned \u00b7 ' + summary.collided + ' need a pick \u00b7 ' + summary.unmatched + ' unmatched'
             + (summary.unsure ? ' \u00b7 ' + summary.unsure + ' IV unsure (pick below)' : '')
+            + (summary.approx ? ' \u00b7 ' + summary.approx + ' matched on a near CP/HP' : '')
+            + (summary.autoPicked ? ' \u00b7 ' + summary.autoPicked + ' unclear bars settled by CP/HP' : '')
             + (summary.contradiction ? ' \u00b7 ' + summary.contradiction + ' contradicted CP/HP' : ''),
           videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary }
         });
@@ -15938,16 +15940,40 @@ class Component extends DCLogic {
   // Match each appraisal reading to an existing record by name(+dex) + exact
   // CP + exact HP. One match → solve & apply. Several → flag for a manual pick
   // (option B). None → report so the user knows to import the detail screen first.
+  // A read whose CP/HP did not come out exactly right (a CP that lost its last digit: 64 for 648; an HP off by one) matches no roster row on
+  // name + CP + HP. When exactly ONE unclaimed roster row of the same species fits that way, it is that Pokemon: [row], else [].
+  approxAppraisalMatch(item, records, claimed) {
+    if (!item || item.cp == null || item.hp == null) return [];
+    const nameLower = String(item.name || '').toLowerCase(), sc = String(item.cp);
+    const near = (records || []).filter(p => p.cp != null && p.hp != null && !(claimed && claimed.has(p.idx))
+      && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === nameLower)
+      && ((p.cp === item.cp && Math.abs(p.hp - item.hp) <= 1)
+        || (p.hp === item.hp && String(p.cp).length === sc.length + 1 && String(p.cp).startsWith(sc))));
+    return near.length === 1 ? near : [];
+  }
+
   mergeAppraisalImport(rawItems) {
     const items = (rawItems || []).filter(it => it && it.name && it.cp != null && it.hp != null);
     const overrides = { ...this.state.ivOverrides };
     const records = this.effectiveRosterForMatch();
-    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0;
+    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0, approx = 0, autoPicked = 0;
     const review = [];
-    items.forEach((item, i) => {
+    const exactOf = item => records.filter(p => p.cp === item.cp && p.hp === item.hp
+      && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === item.name.toLowerCase()));
+    const claimed = new Set();   // roster rows an exact read already owns: a loose match never takes one
+    items.forEach(item => { const e = exactOf(item); if (e.length === 1) claimed.add(e[0].idx); });
+    items.forEach((item0, i) => {
+      let item = item0;
       const nameLower = item.name.toLowerCase();
-      const matches = records.filter(p => p.cp === item.cp && p.hp === item.hp
-        && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === nameLower));
+      let matches = exactOf(item), approxNote = '';
+      if (!matches.length && typeof this.approxAppraisalMatch === 'function') {
+        const loose = this.approxAppraisalMatch(item, records, claimed);
+        if (loose.length === 1) {
+          matches = loose; claimed.add(loose[0].idx); approx++;
+          approxNote = ' \u00b7 read CP ' + item.cp + ' / ' + item.hp + ' HP, matched to ' + loose[0].cp + ' / ' + loose[0].hp;
+          item = { ...item, cp: loose[0].cp, hp: loose[0].hp };   // the roster's own CP/HP is what the spread must fit
+        }
+      }
       const rid = 'a' + i;
       const stars = this.appraisalHintFromItem(item).stars;
       const barLabel = (Array.isArray(item.maxed) && item.maxed.length)
@@ -15970,6 +15996,17 @@ class Component extends DCLogic {
       // unmeasured (still protected) and let the owner pick a spread.
       if ((item.ivSource === 'bar-measure' || item.ivSource === 'owner-confirmed') && this.appraisalIvUnsure(item)) {
         const choices = this.unsureSpreadChoices(matches[0], item);
+        if (choices.length === 1) {
+          // CP/HP and the star badge leave exactly one of the spreads the bars allowed: that one is the answer, no pick needed.
+          const sp = choices[0].spread;
+          const one = { ...item, atkIV: sp[0], defIV: sp[1], staIV: sp[2], ivCandidateSets: [[sp[0]], [sp[1]], [sp[2]]], ivConflict: false, barConfidence: 'high' };
+          const res1 = this.applyMeasuredIv(matches[0], one, overrides);
+          if (!res1.contradiction) {
+            applied++; autoPicked++;
+            review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res1.review, iv: res1.review.iv + ' \u00b7 the only spread CP/HP allows' + approxNote });
+            return;
+          }
+        }
         if (!choices.length) {
           contradiction++;
           review.push({ _rid: rid, _status: 'contradiction', name: item.name, read: readLabel, matchName: matches[0].name, cp: item.cp, hp: item.hp, iv: null, ivCount: 0 });
@@ -15983,7 +16020,7 @@ class Component extends DCLogic {
       if (item.ivSource === 'bar-measure' || item.ivSource === 'owner-confirmed') {
         const res = this.applyMeasuredIv(matches[0], item, overrides);
         if (res.contradiction) { contradiction++; review.push({ _rid: rid, _status: 'contradiction', name: item.name, read: readLabel, ...res.review }); }
-        else { applied++; review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res.review }); }
+        else { applied++; review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res.review, ...(approxNote ? { iv: res.review.iv + approxNote } : {}) }); }
         return;
       }
       const hint = this.appraisalHintFromItem(item);
@@ -16000,7 +16037,8 @@ class Component extends DCLogic {
     const measuredCount = Object.keys(overrides).filter(k => overrides[k] && overrides[k].ivMeasured).length;
     console.log('[Scout] appraisal import: ' + applied + ' applied, ' + measuredCount + ' measured pins now held locally');
     // updated/inserted/total keys keep bumpImportProgress happy.
-    return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review };
+    return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
+      ...(approx ? { approx } : {}), ...(autoPicked ? { autoPicked } : {}) };   // only when there is something to say: the summary of an import with none reads as before
   }
 
   // Resolve a flagged collision: apply the held appraisal reading to the record
