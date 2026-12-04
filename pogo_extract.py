@@ -643,6 +643,10 @@ def canonical_name(name):
         return name, False
     import difflib
     best = difflib.get_close_matches(low, list(_NAME_LOWER), n=1, cutoff=0.82)
+    # A species whose table entry carries a form suffix ("Dudunsparce-two-segment") is a known species under its plain name:
+    # it must not be "corrected" to a look-alike (Dunsparce). "Zygarde" -> "Zygarde-50" stays, that is the same species.
+    if best and any(k.startswith(low + "-") for k in _NAME_LOWER) and not best[0].startswith(low + "-"):
+        return name, False
     if best:
         return _NAME_LOWER[best[0]], True
     return name, False
@@ -1839,6 +1843,143 @@ def _measure_all(frames):
     return [measure_appraisal_bars_any(p) for p in frames]
 
 
+_CP_TABLES = None
+
+
+def _load_cp_tables():
+    """(CPM, BASE_STATS, BASE_STATS_BY_FORM) read from pokemon-mechanics.js, the one place these tables live ({}, {}, {} when unreadable).
+    CPM maps level -> multiplier, BASE_STATS dex -> [atk, def, sta], BASE_STATS_BY_FORM dex -> [[atk, def, sta], ...] for the forms."""
+    global _CP_TABLES
+    if _CP_TABLES is None:
+        _CP_TABLES = ({}, {}, {})
+        try:
+            js = (Path(__file__).resolve().parent / "pokemon-mechanics.js").read_text(encoding="utf-8")
+
+            def block(name):
+                a = js.index("const " + name + " = {")
+                return js[a:js.index("};", a)]
+            cpm = {float(k): float(v) for k, v in re.findall(r"(\d+(?:\.\d+)?)\s*:\s*(\d*\.\d+)", block("CPM"))}
+            base = {int(d): [int(x) for x in (a, b, c)]
+                    for d, a, b, c in re.findall(r"(\d+):\[(\d+),(\d+),(\d+)\]", block("BASE_STATS"))}
+            forms = {}
+            for d, a, b, c in re.findall(r'"(\d+)_[^"]+":\[(\d+),(\d+),(\d+)\]', block("BASE_STATS_BY_FORM")):
+                forms.setdefault(int(d), []).append([int(a), int(b), int(c)])
+            _CP_TABLES = (cpm, base, forms)
+        except (OSError, ValueError) as e:
+            print(f"[Check] WARNING: no CP tables for the CP/HP check ({e})")
+    return _CP_TABLES
+
+
+def _cp_hp_options(name, spreads):
+    """Every (cp, hp) a Pokemon of this species can show with one of these IV spreads at any level, over every form's base stats.
+    None when the species or the tables are unknown (the check then says nothing)."""
+    cpm, base, forms = _load_cp_tables()
+    _, dex_by_name = _load_size_tables()
+    dex = dex_by_name.get(str(name or "").strip().lower())
+    if not cpm or dex is None or dex not in base:
+        return None
+    bases = [base[dex]] + [b for b in forms.get(dex, []) if b != base[dex]]
+    out = set()
+    for b in bases:
+        for atk, dfn, sta in spreads:
+            for m in cpm.values():
+                a, d, s = b[0] + atk, b[1] + dfn, b[2] + sta
+                out.add((max(10, int(a * (d ** 0.5) * (s ** 0.5) * m * m / 10)), max(10, int(s * m))))
+    return out
+
+
+def _read_spreads(it):
+    """The IV spreads a reading allows: the measured one, or every combination of the per-stat alternates of an unsure read (capped)."""
+    sets = it.get("ivCandidateSets")
+    if isinstance(sets, list) and len(sets) == 3 and all(isinstance(x, list) and x for x in sets):
+        combos = [(a, b, c) for a in sets[0] for b in sets[1] for c in sets[2]]
+        if len(combos) <= 64:
+            return combos
+    return [(it["atkIV"], it["defIV"], it["staIV"])]
+
+
+def _cp_hp_possible(name, cp, hp):
+    """Can a Pokemon of this species show this CP with this HP for ANY IVs? CP rises with every IV, so at each level whose HP
+    can be `hp` the possible CPs lie between the all-zero and the all-15 spread. None when the species or the tables are unknown."""
+    cpm, base, forms = _load_cp_tables()
+    _, dex_by_name = _load_size_tables()
+    dex = dex_by_name.get(str(name or "").strip().lower())
+    if not cpm or dex is None or dex not in base or cp is None or hp is None:
+        return None
+    for b in [base[dex]] + [f for f in forms.get(dex, []) if f != base[dex]]:
+        for m in cpm.values():
+            if not any(max(10, int((b[2] + s) * m)) == hp for s in range(16)):
+                continue
+            lo = max(10, int(b[0] * (b[1] ** 0.5) * (b[2] ** 0.5) * m * m / 10))
+            hi = max(10, int((b[0] + 15) * ((b[1] + 15) ** 0.5) * ((b[2] + 15) ** 0.5) * m * m / 10))
+            if lo <= cp <= hi:
+                return True
+    return False
+
+
+def check_read(it):
+    """How does an appraisal sighting's CP/HP read sit with the game's own arithmetic? Returns one of:
+    'bad_read'    no IVs at all could give this CP with this HP: the CP or HP was misread (a truncated CP such as 64 for 648)
+    'iv_conflict' the CP/HP is possible but not for the IVs measured off the bars: one of the two is wrong, which one is not knowable here
+    'ok'          the measured IVs can give this CP and HP
+    'unknown'     species or tables missing, or CP/HP not read"""
+    ok = _cp_hp_possible(it.get("name"), it.get("cp"), it.get("hp"))
+    if ok is None:
+        return "unknown"
+    if not ok:
+        return "bad_read"
+    if it.get("atkIV") is None or it.get("defIV") is None or it.get("staIV") is None:
+        return "ok"
+    opts = _cp_hp_options(it.get("name"), _read_spreads(it))
+    if opts is not None and (it["cp"], it["hp"]) not in opts:
+        return "iv_conflict"
+    return "ok"
+
+
+def finalize_reads(items, reader=None, other_frames=None):
+    """Names snapped to real species, then every sighting's CP/HP checked.
+    A CP/HP that no IVs could give is read again from the sighting's other frames (up to two) and the three readings voted; the vote is taken
+    only when it is possible (cpFixed). Otherwise the item keeps its read and carries cpSuspect, never a guess. A read that fits the game
+    but not the IVs measured off the bars carries ivSuspect (the app's solver treats it as a contradiction instead of pinning it).
+    `reader(paths)` returns one {name, cp, hp} per path (default: the Gemini identifier); `other_frames(item)` its extra frame paths."""
+    reader = reader or _identify_frames
+    clean_video_items(items)
+    counts = {"ok": 0, "fixed": 0, "suspect": 0, "iv_conflict": 0, "unknown": 0}
+    for it in items:
+        status = check_read(it)
+        if status == "bad_read":
+            extra = other_frames(it) if other_frames else it.get("_groupPaths") or []
+            extra = [p for p in extra if p != it.get("_framePath")][:2]
+            reads = [r for r in (reader(extra) if extra else []) if r]
+            seen = [(it.get("cp"), it.get("hp"))] + [(r.get("cp"), r.get("hp")) for r in reads if r.get("cp") is not None and r.get("hp") is not None]
+            picks = []
+            for cp, hp in seen[1:] + seen[:1]:          # a fresh reading is preferred to the one already known to be impossible
+                if _cp_hp_possible(it.get("name"), cp, hp) and (cp, hp) not in picks:
+                    picks.append((cp, hp))
+            voted = None
+            if picks:
+                voted = max(picks, key=lambda c: (seen.count(c), -picks.index(c)))
+            if voted:
+                print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible -> re-read cp{voted[0]} hp{voted[1]}")
+                it["cp"], it["hp"] = voted
+                it["cpFixed"] = True
+                counts["fixed"] += 1
+                status = check_read(it)
+            else:
+                it["cpSuspect"] = True
+                counts["suspect"] += 1
+                print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible and no other frame gave a possible read - kept, marked cpSuspect")
+                continue
+        if status == "iv_conflict":
+            it["ivSuspect"] = True
+            counts["iv_conflict"] += 1
+        elif status != "bad_read":
+            counts[status] += 1
+    print(f"[Check] CP/HP: {counts['ok']} fit, {counts['fixed']} repaired by a re-read, {counts['suspect']} impossible (kept, flagged), "
+          f"{counts['iv_conflict']} fit the game but not the measured IVs, {counts['unknown']} not checkable")
+    return items
+
+
 def run_appraisal_pipeline(frames):
     """Measure IVs off every frame's appraisal bars, collapse consecutive frames
     showing the same Pokemon, then ask Gemini only for the name/CP/HP on each
@@ -1911,6 +2052,7 @@ def run_appraisal_pipeline(frames):
         it["barMethod"] = m.get("method", "colour")
         it["ivCandidateSets"] = m["candidates"]
         it["_framePath"] = path
+        it["_groupPaths"] = [g[1] for g in grp]
         items.append(it)
         alt = "" if all(len(c) == 1 for c in m["candidates"]) else \
             " alts " + "|".join(",".join(str(v) for v in c) for c in m["candidates"])
@@ -1918,6 +2060,9 @@ def run_appraisal_pipeline(frames):
               f"\u2192 {m['atk']}/{m['def']}/{m['sta']} "
               f"(drift {m['maxDrift']}, {m.get('method', 'colour')}, {m['confidence']}){alt}")
 
+    finalize_reads(items)
+    for it in items:
+        it.pop("_groupPaths", None)
     return _resolve_duplicate_sightings(items)
 
 
