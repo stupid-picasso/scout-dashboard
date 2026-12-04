@@ -2447,7 +2447,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.436 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.437 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -13950,7 +13950,7 @@ class Component extends DCLogic {
             + (summary.autoPicked ? ' \u00b7 ' + summary.autoPicked + ' unclear bars settled by CP/HP' : '')
             + (summary.contradiction ? ' \u00b7 ' + summary.contradiction + ' contradicted CP/HP' : ''),
           videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary }
-        });
+        }, () => { if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function') this.addIvOnlyPokemon(summary._ivOnly); });
       })
       .catch(err => {
         this.setState({ ivServerBusy: false, ivServerSummary: '', ivServerError: (err && err.message) || 'Import failed.' });
@@ -14914,6 +14914,29 @@ class Component extends DCLogic {
   // Match each appraisal reading to an existing record by name(+dex) + exact
   // CP + exact HP. One match → solve & apply. Several → flag for a manual pick
   // (option B). None → report so the user knows to import the detail screen first.
+  // An IV read that matches no roster row is a Pokemon the IV video proves you own, when its species is known and its CP/HP is possible for
+  // that species (some level and IVs give it). The detail extraction never produced it; it can be added with what the IV video read.
+  ivOnlyCandidate(item) {
+    const m = this.mechanics;
+    if (!item || !item.name || item.cp == null || item.hp == null || !m || typeof m.resolveDexByName !== 'function' || typeof m.solveIVs !== 'function') return false;
+    const dex = item.dex != null ? item.dex : m.resolveDexByName(item.name);
+    if (dex == null) return false;
+    return this.baseStatCandidates({ name: item.name, dex, form: '' }).some(c => (m.solveIVs(c.base, item.cp, item.hp) || []).length > 0);
+  }
+
+  // Adds the IV-proven Pokemon to the roster (name, CP, HP: no moves, candy or size, the IV video does not show them), then pins the measured IVs
+  // on the new rows through the normal appraisal merge, so a spread that contradicts CP/HP is reported there and never pinned.
+  addIvOnlyPokemon(items) {
+    const m = this.mechanics;
+    const rows = (items || []).map(it => ({ name: it.name, dex: it.dex != null ? it.dex : m.resolveDexByName(it.name), cp: it.cp, hp: it.hp }));
+    if (!rows.length) return;
+    const res = this.mergeVideoImport(rows);
+    this.setState({}, () => {   // the new rows are in the roster once this lands
+      const sum = this.mergeAppraisalImport(items);
+      this.setState({ ivServerSummary: (this.state.ivServerSummary ? this.state.ivServerSummary + ' \u00b7 ' : '') + res.inserted + ' added from the IV video (no moves or candy read), ' + sum.applied + ' of them with IVs' });
+    });
+  }
+
   // A read whose CP/HP did not come out exactly right (a CP that lost its last digit: 64 for 648; an HP off by one) matches no roster row on
   // name + CP + HP. When exactly ONE unclaimed roster row of the same species fits that way, it is that Pokemon: [row], else [].
   approxAppraisalMatch(item, records, claimed) {
@@ -14935,6 +14958,7 @@ class Component extends DCLogic {
     const exactOf = item => records.filter(p => p.cp === item.cp && p.hp === item.hp
       && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === item.name.toLowerCase()));
     const claimed = new Set();   // roster rows an exact read already owns: a loose match never takes one
+    const ivOnly = [];
     items.forEach(item => { const e = exactOf(item); if (e.length === 1) claimed.add(e[0].idx); });
     items.forEach((item0, i) => {
       let item = item0;
@@ -14958,6 +14982,7 @@ class Component extends DCLogic {
       if (!matches.length) {
         unmatched++;
         review.push({ _rid: rid, _status: 'unmatched', name: item.name, read: readLabel });
+        if (typeof this.ivOnlyCandidate === 'function' && this.ivOnlyCandidate(item)) ivOnly.push(item0);
         return;
       }
       if (matches.length > 1) {
@@ -15012,7 +15037,7 @@ class Component extends DCLogic {
     console.log('[Scout] appraisal import: ' + applied + ' applied, ' + measuredCount + ' measured pins now held locally');
     // updated/inserted/total keys keep bumpImportProgress happy.
     return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
-      ...(approx ? { approx } : {}), ...(autoPicked ? { autoPicked } : {}) };   // only when there is something to say: the summary of an import with none reads as before
+      ...(approx ? { approx } : {}), ...(autoPicked ? { autoPicked } : {}), ...(ivOnly.length ? { _ivOnly: ivOnly } : {}) };   // only when there is something to say: the summary of an import with none reads as before
   }
 
   // Resolve a flagged collision: apply the held appraisal reading to the record
