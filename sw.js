@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout-v490';
+const CACHE_NAME = 'scout-v492';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST.
 const SHELL_ASSETS = [
