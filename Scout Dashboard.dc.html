@@ -2447,7 +2447,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.433 &middot; built 2026-12-03{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.434 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6277,7 +6277,9 @@ class Component extends DCLogic {
       el.style.height = '0px'; el.style.opacity = '0'; el.style.marginBottom = '-12px';
       el.style.paddingTop = '0px'; el.style.paddingBottom = '0px'; el.style.transform = 'translateX(14px)';
     }));
-    setTimeout(commit, 340);
+    // The list reuses this element for the next card, so the collapse styles must not outlive the card they were set for.
+    const reset = () => { ['height', 'overflow', 'transition', 'background', 'opacity', 'marginBottom', 'paddingTop', 'paddingBottom', 'transform'].forEach(k => { el.style[k] = ''; }); };
+    setTimeout(() => { commit(); requestAnimationFrame(() => requestAnimationFrame(reset)); }, 340);
   }
 
   openImportSheet() { this.setState({ importSheetOpen: true }); }
