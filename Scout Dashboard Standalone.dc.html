@@ -3473,7 +3473,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.437 &middot; built 2026-12-04{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.438 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -14973,6 +14973,7 @@ class Component extends DCLogic {
           ivServerSummary: summary.applied + ' pinned \u00b7 ' + summary.collided + ' need a pick \u00b7 ' + summary.unmatched + ' unmatched'
             + (summary.unsure ? ' \u00b7 ' + summary.unsure + ' IV unsure (pick below)' : '')
             + (summary.approx ? ' \u00b7 ' + summary.approx + ' matched on a near CP/HP' : '')
+            + (summary.folded ? ' \u00b7 ' + summary.folded + ' CP filled in from the IV read' : '')
             + (summary.autoPicked ? ' \u00b7 ' + summary.autoPicked + ' unclear bars settled by CP/HP' : '')
             + (summary.contradiction ? ' \u00b7 ' + summary.contradiction + ' contradicted CP/HP' : ''),
           videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary }
@@ -15975,17 +15976,58 @@ class Component extends DCLogic {
     return near.length === 1 ? near : [];
   }
 
+  // A read that carries measured IVs and equals a roster row on species + HP + IVs, but not on CP, is a second sighting of that Pokemon (the CP
+  // misread by a digit), never another one: it is neither added as a new row nor given to a CP-less row. The row's pinned IVs count (overrides).
+  ivDuplicatesRow(item, records, overrides) {
+    if (!item || item.hp == null || item.atkIV == null || item.defIV == null || item.staIV == null) return false;
+    const nameLower = String(item.name || '').toLowerCase();
+    return (records || []).some(p => {
+      if (p.hp !== item.hp) return false;
+      if (!((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === nameLower)) return false;
+      const o = { ...p, ...((overrides || {})[p.idx] || {}) };
+      return o.atkIV === item.atkIV && o.defIV === item.defIV && o.staIV === item.staIV;
+    });
+  }
+
+  // The CP a read gives a CP-less row must be one this species reaches with the measured IVs and HP at some level; a read the extractor flagged
+  // (cpSuspect / ivSuspect) or read with low bar confidence is not trusted for that.
+  cpFoldSound(item) {
+    if (!item || item.cpSuspect || item.ivSuspect || item.barConfidence === 'low') return false;
+    if (item.atkIV == null || item.defIV == null || item.staIV == null) return true;
+    const m = this.mechanics;
+    if (!m || typeof m.solveIVs !== 'function') return false;
+    const dex = item.dex != null ? item.dex : m.resolveDexByName(item.name);
+    return this.baseStatCandidates({ name: item.name, dex, form: '' }).some(c => (m.solveIVs(c.base, item.cp, item.hp) || [])
+      .some(sp => sp.atkIV === item.atkIV && sp.defIV === item.defIV && sp.staIV === item.staIV));
+  }
+
+  // A detail-run row has no CP (name, HP, moves, weight), so an IV read of that Pokemon matches no row on name + CP + HP and would be added a
+  // second time. When exactly ONE unclaimed CP-less roster row of the species has this read's HP, the read is that Pokemon: [row], else [].
+  cpLessMatch(item, records, claimed) {
+    if (!item || item.cp == null || item.hp == null) return [];
+    const nameLower = String(item.name || '').toLowerCase();
+    const near = (records || []).filter(p => p.cp == null && p.hp === item.hp && !(claimed && claimed.has(p.idx))
+      && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === nameLower));
+    return near.length === 1 ? near : [];
+  }
+
   mergeAppraisalImport(rawItems) {
     const items = (rawItems || []).filter(it => it && it.name && it.cp != null && it.hp != null);
     const overrides = { ...this.state.ivOverrides };
     const records = this.effectiveRosterForMatch();
-    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0, approx = 0, autoPicked = 0;
+    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0, approx = 0, autoPicked = 0, folded = 0;
     const review = [];
+    const foldedRid = {};   // review id -> the row it filled
+    const foldedIdx = [];   // CP-less rows an IV read gave their CP to
     const exactOf = item => records.filter(p => p.cp === item.cp && p.hp === item.hp
       && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === item.name.toLowerCase()));
     const claimed = new Set();   // roster rows an exact read already owns: a loose match never takes one
     const ivOnly = [];
-    items.forEach(item => { const e = exactOf(item); if (e.length === 1) claimed.add(e[0].idx); });
+    const ivView = { ...overrides };   // the IVs the rows hold or are about to hold (an exact read pins them later in this loop): what a duplicate sighting is judged against
+    items.forEach(item => {
+      const e = exactOf(item);
+      if (e.length === 1) { claimed.add(e[0].idx); if (item.atkIV != null && item.defIV != null && item.staIV != null) ivView[e[0].idx] = { ...ivView[e[0].idx], atkIV: item.atkIV, defIV: item.defIV, staIV: item.staIV }; }
+    });
     items.forEach((item0, i) => {
       let item = item0;
       const nameLower = item.name.toLowerCase();
@@ -15998,6 +16040,17 @@ class Component extends DCLogic {
           item = { ...item, cp: loose[0].cp, hp: loose[0].hp };   // the roster's own CP/HP is what the spread must fit
         }
       }
+      const dupSight = !matches.length && typeof this.ivDuplicatesRow === 'function' && this.ivDuplicatesRow(item, records, ivView);
+      if (!matches.length && !dupSight && typeof this.cpLessMatch === 'function' && typeof this.cpFoldSound === 'function' && typeof this.ivOnlyCandidate === 'function'
+        && this.ivOnlyCandidate(item) && this.cpFoldSound(item)) {
+        const bare = this.cpLessMatch(item, records, claimed);
+        if (bare.length === 1) {
+          matches = [{ ...bare[0], cp: item.cp }]; claimed.add(bare[0].idx); folded++; foldedIdx.push(bare[0].idx); foldedRid['a' + i] = bare[0].idx;
+          ivView[bare[0].idx] = { ...ivView[bare[0].idx], atkIV: item.atkIV, defIV: item.defIV, staIV: item.staIV };
+          overrides[bare[0].idx] = { ...overrides[bare[0].idx], cp: item.cp };   // baked onto the row: it keeps its moves and size and gains the CP
+          approxNote = ' \u00b7 CP filled in from the IV read';
+        }
+      }
       const rid = 'a' + i;
       const stars = this.appraisalHintFromItem(item).stars;
       const barLabel = (Array.isArray(item.maxed) && item.maxed.length)
@@ -16008,7 +16061,7 @@ class Component extends DCLogic {
       if (!matches.length) {
         unmatched++;
         review.push({ _rid: rid, _status: 'unmatched', name: item.name, read: readLabel });
-        if (typeof this.ivOnlyCandidate === 'function' && this.ivOnlyCandidate(item)) ivOnly.push(item0);
+        if (!dupSight && typeof this.ivOnlyCandidate === 'function' && this.ivOnlyCandidate(item)) ivOnly.push(item0);   // a second sighting of a row is not another Pokemon
         return;
       }
       if (matches.length > 1) {
@@ -16053,6 +16106,16 @@ class Component extends DCLogic {
       if (res.contradiction) { contradiction++; review.push({ _rid: rid, _status: 'contradiction', name: item.name, read: readLabel, ...res.review }); }
       else { applied++; review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res.review }); }
     });
+    // An IV-only read that, once every read of this import is placed, equals a row's species + HP + IVs is that row seen again, not a new Pokemon.
+    if (ivOnly.length && typeof this.ivDuplicatesRow === 'function') {
+      const view = { ...ivView }; Object.keys(overrides).forEach(k => { view[k] = { ...view[k], ...overrides[k] }; });
+      for (let k = ivOnly.length - 1; k >= 0; k--) if (this.ivDuplicatesRow(ivOnly[k], records, view)) ivOnly.splice(k, 1);
+    }
+    // A read that contradicted CP/HP is not trusted for the CP either: the row stays CP-less.
+    foldedIdx.forEach(ix => {
+      const bad = review.some(r => r._status === 'contradiction' && foldedRid[r._rid] === ix);
+      if (bad) { const o = { ...overrides[ix] }; delete o.cp; if (Object.keys(o).length) overrides[ix] = o; else delete overrides[ix]; folded--; }
+    });
     // setState is asynchronous: push from its callback, or the stale spreads go up and the listener hands them straight back.
     // Overrides alone are a side table keyed by POSITIONAL idx: CSV export reads
     // the records, so a pinned IV never reached the export, and a re-import
@@ -16063,7 +16126,7 @@ class Component extends DCLogic {
     console.log('[Scout] appraisal import: ' + applied + ' applied, ' + measuredCount + ' measured pins now held locally');
     // updated/inserted/total keys keep bumpImportProgress happy.
     return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
-      ...(approx ? { approx } : {}), ...(autoPicked ? { autoPicked } : {}), ...(ivOnly.length ? { _ivOnly: ivOnly } : {}) };   // only when there is something to say: the summary of an import with none reads as before
+      ...(approx ? { approx } : {}), ...(folded > 0 ? { folded } : {}), ...(autoPicked ? { autoPicked } : {}), ...(ivOnly.length ? { _ivOnly: ivOnly } : {}) };   // only when there is something to say: the summary of an import with none reads as before
   }
 
   // Resolve a flagged collision: apply the held appraisal reading to the record
