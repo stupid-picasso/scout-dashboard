@@ -84,6 +84,8 @@ jobs:
           node scripts/test_powerup_table.js
           node scripts/test_cp_recovery.js
           node scripts/test_cp_covered_keep.js
+          node scripts/test_shadow_status_infer.js
+          node scripts/test_shadow_status_control.js
           node scripts/test_firestore_rules.js
           node scripts/test_no_dangerous_sinks.js
           node scripts/test_tracked_tree.js
