@@ -15087,6 +15087,8 @@ class Component extends DCLogic {
       if (!enough && !pattern) { out.status = 'covered'; out.note = 'The CP is hidden and there is not enough on the screen to work it out.'; return out; }
       const r = m.cpCandidatesFor(bases, { ...obs, pattern });
       out.status = 'covered'; out.cps = r.cps;
+      // A CP that was read as well: does it fit the HP, the Power Up cost and the IVs on its own (without the digits seen, which may be misread)?
+      if (hasCp && enough) { try { out.readFits = m.cpCandidatesFor(bases, { ...obs, cp: Number(item.cp) }).fits === true; } catch (e) { /* no verdict */ } }
       out.note = r.cps.length === 1 ? 'The CP was hidden behind the Pokemon; the only CP that fits the visible digits' + (pattern ? ' ' + pattern : '') + ', the HP and the Power Up cost is ' + r.cps[0] + '.'
         : r.cps.length ? 'The CP was hidden behind the Pokemon. ' + r.cps.length + ' CPs fit the visible digits' + (pattern ? ' ' + pattern : '') + ', the HP and the Power Up cost.'
         : 'The CP was hidden and no CP fits what the screen shows: check the HP and Power Up cost, or type the CP.';
@@ -15105,7 +15107,8 @@ class Component extends DCLogic {
   }
 
   // Decide the CP of one scanned item (recording or screenshot read) and say whether a person should check it. Order: a unique Pokemon of the
-  // same name and HP already in the roster (its CP is known); else the only CP that fits the visible digits, HP and Power Up cost (tagged to
+  // same name and HP already in the roster (its CP is known); else a CP that was read and fits the HP and Power Up cost (kept, tagged to check, even when the
+  // visible digits disagree); else the only CP that fits the visible digits, HP and Power Up cost (tagged to
   // check); else no CP, the candidates kept, tagged. A CP that was read but cannot be right keeps its value and is tagged. Returns the item.
   recoverItemCp(item, roster) {
     const a = this.cpAssess(item);
@@ -15117,6 +15120,7 @@ class Component extends DCLogic {
       const fitsDigits = cp => { const t = String(cp); if (!pat) return !a.cps.length || a.cps.indexOf(cp) >= 0; if (t.length !== pat.length) return false; for (let i = 0; i < t.length; i++) if (pat[i] !== '?' && pat[i] !== t[i]) return false; return true; };
       const rows = item.hp != null ? (roster || []).filter(p => String(p.name || '').toLowerCase() === nm && Number.isFinite(p.cp) && Number(p.hp) === Number(item.hp) && fitsDigits(p.cp)) : [];
       if (rows.length === 1) { item.cp = rows[0].cp; item.cpNote = 'CP taken from your roster: the only ' + item.name + ' with ' + item.hp + ' HP' + (pat ? ' that fits the digits seen' : '') + '.'; item.cpFrom = 'roster'; }
+      else if (a.readFits === true && Number.isFinite(Number(item.cp)) && item.cp !== null && item.cp !== '') { item.cp = Number(item.cp); item.cpCheck = true; item.cpNote = 'The read CP fits the HP and the Power Up cost, but the digits seen did not agree: check it against the game and confirm.'; item.cpFrom = 'read-fits'; }
       else if (a.cps.length === 1) { item.cp = a.cps[0]; item.cpCheck = true; item.cpNote = a.note; item.cpFrom = 'solved'; }
       else { item.cp = null; item.cpCheck = true; item.cpCandidates = a.cps.slice(0, 24); item.cpNote = a.note; item.cpFrom = 'hidden'; }
     } else if (a.status === 'doubt') {
