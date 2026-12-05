@@ -2927,6 +2927,14 @@
           </sc-for>
         </div>
         </div>
+        <div class="om-rise" style="--i:3">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:var(--surface-card);border-radius:14px;padding:8px 12px">
+          <span style="flex:1;min-width:0;font:600 12px var(--font-display);letter-spacing:.05em;color:{{ detail.statusControl.tone }}">{{ detail.statusControl.title }}</span>
+          <sc-for list="{{ detail.statusControl.buttons }}" as="tb" hint-placeholder-count="0">
+            <div onClick="{{ tb.onClick }}" class="om-press" style="cursor:pointer;border-radius:var(--r-pill);padding:8px 12px;font:700 12px var(--font-display);letter-spacing:.04em;background:{{ tb.bg }};color:{{ tb.fg }}">{{ tb.label }}</div>
+          </sc-for>
+        </div>
+        </div>
         <div class="om-rise" style="--i:4">
         <sc-if value="{{ detail.purify }}" hint-placeholder-val="{{ false }}">
           <div style="background:var(--surface-card);border-radius:14px;padding:16px;margin-bottom:12px">
@@ -6313,6 +6321,7 @@ class Component extends DCLogic {
       const o = this.monWithOverrides(pr.o) || {}, c = {};
       ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed'].forEach(k => { if (o[k]) c[k] = o[k]; });
       if (o.shiny && !o.shinyState) { c.shiny = true; c.shinyState = null; }
+      if (o.shadowPurifiedOwner) { c.shadowPurified = o.shadowPurified; c.shadowPurifiedOwner = true; }
       if (o.catchDate) c.catchDate = o.catchDate;   // the old record's date is the original one
       ['maxAttackLevel', 'maxGuardLevel', 'maxSpiritLevel'].forEach(k => { const v = o[k], w = (ov[n] || {})[k]; if (Number.isFinite(v) && !(Number.isFinite(w) && w >= v)) c[k] = v; });   // Max levels carry over, never lowering one the new record already has
       ov[n] = { ...ov[n], ...c };
@@ -11272,7 +11281,9 @@ class Component extends DCLogic {
       const cpItem = { name: rec.pokemon_name, dex: rec.dex_number, matchedForm: rec.form, cp: rec.cp, cpCovered: rec.cp_covered === true, cpVisible: rec.cp_visible, hp: rec.hp,
         powerUpStardust: rec.power_up_stardust, powerUpCandy: rec.power_up_candy, powerUpIsXl: rec.power_up_is_xl, lucky: rec.lucky, shadow: rec.shadow, shadowPurified: rec.purified ? '2' : rec.shadow ? '1' : '0',
         atkIV: rec.attack_iv, defIV: rec.defense_iv, staIV: rec.stamina_iv };
+      try { if (typeof this.inferShadowStatus === 'function' && cpItem.cp != null) this.inferShadowStatus(cpItem); } catch (e) { /* keep the flag that was read */ }
       try { this.recoverItemCp(cpItem, this.effectiveRosterForMatch()); } catch (e) { /* keep the read */ }
+      if (cpItem.statusFixed) rec = { ...rec, shadow: cpItem.shadow === true, purified: cpItem.shadowPurified === '2' };
       if (cpItem.cpFrom === 'roster' || cpItem.cpFrom === 'solved') rec = { ...rec, cp: cpItem.cp };
       // Still try to match an existing roster row (keeps IV-solving working), but
       // no longer require one — an unmatched read becomes a new record.
@@ -14103,6 +14114,72 @@ class Component extends DCLogic {
     return item;
   }
 
+  // ---- Shadow / Purified from the Power Up cost -----------------------------------------------------------------------------------
+  // The reader's shadow flag is sometimes wrong. A shadow Pokemon pays 20% more Power Up stardust, a purified one 10% less, so with the wrong
+  // flag the cost points at the wrong level and the CP/HP/IV check fails. For each status (normal, shadow, purified) the levels the cost allows
+  // are intersected with the levels the CP and HP allow (any form of the species; with measured IVs, the level of that exact spread). When
+  // exactly ONE status fits, that is the status: item.shadow, item.shadowPurified ('0' normal, '1' shadow, '2' purified) are set and
+  // item.statusFixed = { from, to } records the change. Several fit, or none: the flag that was read stays. Never touches a status the owner set.
+  shadowStatusOf(item) {
+    if (!item) return 'normal';
+    return item.shadowPurified === '2' || item.shadowPurified === 2 || item.purified === true ? 'purified' : (item.shadow === true || item.shadowPurified === '1' || item.shadowPurified === 1) ? 'shadow' : 'normal';
+  }
+
+  statusCode(to) { return to === 'purified' ? '2' : to === 'shadow' ? '1' : '0'; }
+
+  // -> the status that fits ('normal' | 'shadow' | 'purified') or null when it is not exactly one
+  fittingShadowStatus(item) {
+    const m = this.mechanics;
+    if (!m || !m.levelsForPowerUpDust || !m.solveIVs || !item || item.shadowPurifiedOwner === true) return null;
+    const num = v => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+    const cp = num(item.cp), hp = num(item.hp);
+    const dust = num(item.powerUpStardust != null ? item.powerUpStardust : item.powerUpDust);
+    if (cp == null || hp == null || dust == null) return null;
+    const dex = item.dex != null ? item.dex : (m.resolveDexByName && item.name ? m.resolveDexByName(item.name) : null);
+    const bases = dex ? this.baseStatCandidates({ dex, matchedForm: item.matchedForm || item.form }) : [];
+    if (!bases.length) return null;
+    const iv = [item.atkIV, item.defIV, item.staIV].map(num);
+    const measured = iv.every(v => v != null);
+    const fits = [];
+    ['normal', 'shadow', 'purified'].forEach(st => {
+      const lv = m.levelsForPowerUpDust(dust, { lucky: !!item.lucky, shadow: st === 'shadow', purified: st === 'purified' });
+      if (!lv || !lv.length) return;
+      const ok = bases.some(b => (m.solveIVs(b.base, cp, hp, null, lv) || []).some(s => !measured || (s.atkIV === iv[0] && s.defIV === iv[1] && s.staIV === iv[2])));
+      if (ok) fits.push(st);
+    });
+    return fits.length === 1 ? fits[0] : null;
+  }
+
+  inferShadowStatus(item) {
+    if (!item || item.shadowPurifiedOwner === true) return item;
+    const to = this.fittingShadowStatus(item), from = this.shadowStatusOf(item);
+    if (!to || to === from) return item;
+    item.shadow = to === 'shadow';
+    item.shadowPurified = this.statusCode(to);
+    item.statusFixed = { from, to };
+    return item;
+  }
+
+  // A Pokemon whose status the owner set by hand keeps it: the roster rows of that name and HP (and CP, when known) with the owner marker.
+  applyOwnerStatus(item, roster) {
+    if (!item || !item.name) return item;
+    const nm = String(item.name).toLowerCase(), hasCp = item.cp != null && item.cp !== '' && Number.isFinite(Number(item.cp)), hasHp = item.hp != null && item.hp !== '' && Number.isFinite(Number(item.hp));
+    const rows = (roster || []).filter(p => p && p.shadowPurifiedOwner === true && String(p.name || '').toLowerCase() === nm && (!hasHp || p.hp == null || Number(p.hp) === Number(item.hp)) && (!hasCp || p.cp == null || Number(p.cp) === Number(item.cp)));
+    if (!rows.length) return item;
+    const codes = new Set(rows.map(p => String(p.shadowPurified == null ? '0' : p.shadowPurified)));
+    if (codes.size !== 1) return item;
+    const code = [...codes][0];
+    item.shadowPurified = code; item.shadow = code === '1'; item.shadowPurifiedOwner = true;
+    return item;
+  }
+
+  // The owner marks the status by hand: no cost, no change to IVs, level or moves. Imports leave a marked status alone.
+  setShadowStatus(p, code) {
+    if (!p || p.idx == null || ['0', '1', '2'].indexOf(code) < 0) return;
+    this.haptic('light');
+    this.patchMon(p.idx, { shadowPurified: code, shadowPurifiedOwner: true }, { push: 'now' });
+  }
+
   // The tag shown on a Pokemon whose CP still needs a look.
   cpTagFor(p) { return p && p.cpCheck ? 'CHECK CP' : ''; }
 
@@ -14187,6 +14264,7 @@ class Component extends DCLogic {
     const touchedIdx = [];
     const sheetRows = [], revertMap = {};
     const dupes = [];
+    const statusFixes = [];
     const today = new Date().toISOString().split('T')[0];
     // Two frames of the SAME Pokemon merge silently by design. Two different
     // Pokemon of one species at the same CP are indistinguishable here, so a
@@ -14216,6 +14294,7 @@ class Component extends DCLogic {
         // changed so the receipt can show it rather than just a count.
         const before = { ...match, ...(overrides[match.idx] || {}) };
         const changes = this.diffRecord(item, before, ivPatch, ivNote);
+        if (item.statusFixed && !before.shadowPurifiedOwner) { changes.push(this.statusFixNote(item)); statusFixes.push({ name: item.name, cp: item.cp, from: item.statusFixed.from, to: item.statusFixed.to }); }
         if (changes.length) changeLog.push({ name: match.name, changes: changes.join('  \u00b7  ') });
         overrides[match.idx] = this.updatePatch(item, itemForm, match, before, overrides, ivPatch, today);
         updated++;
@@ -14229,14 +14308,21 @@ class Component extends DCLogic {
         inserted++;
         touchedIdx.push(newRec.idx);
         revertMap[newRec.idx] = { kind: 'insert' };
-        sheetRows.push({ idx: newRec.idx, name: newRec.name + (newRec.form ? ' (' + newRec.form + ')' : ''), cp: item.cp, kind: 'new', text: 'New in your roster' + (item.cpCheck ? ' \u00b7 CP needs a check' + (item.cp != null ? ' (' + item.cp + ' is the only CP that fits)' : ' (hidden behind the Pokemon)') : '') });
+        if (item.statusFixed) { statusFixes.push({ name: item.name, cp: item.cp, from: item.statusFixed.from, to: item.statusFixed.to }); changeLog.push({ name: item.name, changes: this.statusFixNote(item) }); }
+        sheetRows.push({ idx: newRec.idx, name: newRec.name + (newRec.form ? ' (' + newRec.form + ')' : ''), cp: item.cp, kind: 'new', text: 'New in your roster' + (item.statusFixed ? ' \u00b7 ' + this.statusFixNote(item) : '') + (item.cpCheck ? ' \u00b7 CP needs a check' + (item.cp != null ? ' (' + item.cp + ' is the only CP that fits)' : ' (hidden behind the Pokemon)') : '') });
       }
       this.mergeCandy(candyInv, item);
       if (item.type && !(mechanics && mechanics.hasRegionalForms && mechanics.hasRegionalForms(item.name, item.dex))) types[nameLower] = item.type;
     });
     this.commitImport({ ivOverrides: overrides, addedPokemon: added, candyInventory: candyInv, typeTable: types, removedIds, recentChanged: { ids: touchedIdx, at: Date.now(), shown: false }, lastImport: { at: Date.now(), rows: sheetRows, revert: revertMap }, importSheetOpen: false }, seenStardust);
     const frag = this._fragmentStats || { mergedIn: 0, discarded: 0 };
-    return { held: heldNow, updated, inserted, total: items.length, dupes, solved, fragmentsMerged: frag.mergedIn, fragmentsDropped: frag.discarded, changeLog };
+    return { held: heldNow, updated, inserted, total: items.length, dupes, solved, fragmentsMerged: frag.mergedIn, fragmentsDropped: frag.discarded, changeLog,
+      ...(statusFixes.length ? { statusFixed: statusFixes.length, statusFixedRows: statusFixes } : {}) };
+  }
+
+  statusFixNote(item) {
+    const f = item.statusFixed || {}, nice = s => s === 'purified' ? 'Purified' : s === 'shadow' ? 'Shadow' : 'Normal';
+    return 'Status ' + nice(f.from) + ' \u2192 ' + nice(f.to) + ' (from the Power Up cost)';
   }
 
   // normalizeReads (merge side): the reads of one import -> the items to merge. Logs Mega and Max Particles evidence, joins fragments,
@@ -14247,7 +14333,14 @@ class Component extends DCLogic {
     try { (rawItems || []).forEach(o => this.noteMaxParticles(o)); } catch (e) {}
     let items = this.coalesceFragments(rawItems || []);
     // A CP hidden behind the Pokemon, or one that cannot fit its HP and Power Up cost, is worked out or tagged CHECK CP (see recoverItemCp).
-    { const rosterNow = this.effectiveRosterForMatch(); items.forEach(it => { if (it && it.name) { if (it.powerUpDust == null && it.powerUpStardust != null) it.powerUpDust = it.powerUpStardust; try { this.recoverItemCp(it, rosterNow); } catch (e) { /* leave the read as it is */ } } }); }
+    // The Shadow / Purified flag is checked first against the Power Up cost (inferShadowStatus), so the CP check below uses the right flag.
+    { const rosterNow = this.effectiveRosterForMatch(); items.forEach(it => { if (it && it.name) {
+      if (it.powerUpDust == null && it.powerUpStardust != null) it.powerUpDust = it.powerUpStardust;
+      const hadCp = it.cp != null && it.cp !== '' && Number.isFinite(Number(it.cp));
+      try { if (typeof this.applyOwnerStatus === 'function') this.applyOwnerStatus(it, rosterNow); if (hadCp && typeof this.inferShadowStatus === 'function') this.inferShadowStatus(it); } catch (e) { /* keep the flag that was read */ }
+      try { this.recoverItemCp(it, rosterNow); } catch (e) { /* leave the read as it is */ }
+      try { if (!hadCp && it.cpFrom === 'roster' && typeof this.inferShadowStatus === 'function') this.inferShadowStatus(it); } catch (e) { /* keep the flag that was read */ }
+    } }); }
     // The import gate: reads that cannot be right wait in Bulk update > Import check until you accept or discard them.
     let heldNow = 0;
     if (!this._gateBypass && !(typeof window !== 'undefined' && window.__noImportGate)) {   // __noImportGate: the QA harness feeds synthetic reads
@@ -14313,7 +14406,7 @@ class Component extends DCLogic {
             const levels = mechanics.levelsForPowerUpDust(item.powerUpDust, {
               lucky: !!item.lucky,
               shadow: !!item.shadow,
-              purified: item.shadowPurified === '1' && !item.shadow
+              purified: (item.shadowPurified === '1' && !item.shadow) || item.shadowPurified === '2'
             });
             if (levels && levels.length) levelFilter = levels;
           }
@@ -14439,7 +14532,7 @@ class Component extends DCLogic {
       // A single-type read must not wipe a regional form the record already has.
       ...(item.matchedForm && (itemForm || !before.form) ? { form: itemForm || null } : {}),
       ...(item.type ? { type: item.type } : {}),
-      ...(item.shadow ? { shadowPurified: '1' } : {}),
+      ...(before && before.shadowPurifiedOwner ? {} : item.statusFixed ? { shadowPurified: this.statusCode(item.statusFixed.to) } : (item.shadow ? { shadowPurified: '1' } : {})),
       ...(item.sizeClass ? { sizeClass: item.sizeClass } : {}),
       ...this.shinyPatch(item, before),
       ...(item.gender ? { gender: item.gender } : {}),
@@ -14471,7 +14564,8 @@ class Component extends DCLogic {
       evolveCandy: item.evolveCandy != null ? item.evolveCandy : null,
       canEvolve: item.evolveButton === true || item.evolveButton === false ? item.evolveButton : null,
       catchDate: null, scanDate: today,
-      lucky: !!item.lucky, shadowPurified: item.shadow ? '1' : '0', favorite: !!item.favorite, shiny: !!item.shiny, shinyState: item.shiny && !item.shinyIcon ? 'suspected' : null, dust: null,
+      lucky: !!item.lucky, shadowPurified: item.statusFixed ? this.statusCode(item.statusFixed.to) : (item.shadow ? '1' : '0'), favorite: !!item.favorite, shiny: !!item.shiny, shinyState: item.shiny && !item.shinyIcon ? 'suspected' : null, dust: null,
+      ...(item.shadowPurifiedOwner ? { shadowPurifiedOwner: true } : {}),
       ...(item.costume === true ? { costumeSuspected: true } : {}), ...(item.background === true ? { backgroundSuspected: true } : {}),
       ...this.maxPatch(item),
       ...(item.cpCheck ? { cpCheck: true, cpCandidates: item.cpCandidates || null, cpNote: item.cpNote || '' } : {}),
@@ -21380,6 +21474,11 @@ class Component extends DCLogic {
           if (p.shinyState === 'suspected') return { title: 'Shiny? Read FROM COLOR \u2014 CONFIRM IT', tone: 'var(--type-electric)', buttons: [{ label: 'CONFIRM SHINY', primary: true, onClick: () => this.setShinyConfirmed(p, true) }, { label: 'NOT SHINY', primary: false, onClick: () => this.setShinyConfirmed(p, false) }] };
           return { title: 'Shiny confirmed', tone: 'var(--grass-700)', buttons: [{ label: 'UNMARK', primary: false, onClick: () => this.setShinyConfirmed(p, false) }] };
         })(),
+        statusControl: (() => {
+          const cur = this.isPurified(p) ? '2' : this.isShadow(p) ? '1' : '0';
+          const btn = (code, label) => ({ label, onClick: () => this.setShadowStatus(p, code), bg: cur === code ? 'var(--ink-900)' : 'var(--surface-muted)', fg: cur === code ? 'var(--surface-card)' : 'var(--ink-700)' });
+          return { title: 'SHADOW STATUS' + (p.shadowPurifiedOwner ? ' \u00b7 SET BY YOU' : ''), tone: cur === '1' ? 'var(--type-electric)' : cur === '2' ? 'var(--grass-700)' : 'var(--ink-400)', buttons: [btn('0', 'NORMAL'), btn('1', 'SHADOW'), btn('2', 'PURIFIED')] };
+        })(),
         purify: (() => {
           if (!this.isShadow(p)) return null;
           const m = this.mechanics;
@@ -22583,6 +22682,12 @@ class Component extends DCLogic {
           })()
           + (lost ? ' \u00b7 ' + lost + ' unreadable entr' + (lost === 1 ? 'y' : 'ies') + ' skipped' : '')
           + (solved ? ' \u00b7 ' + solved + ' IVs solved from CP/HP' : '')
+          + (() => {
+            const sm = vi.summary || {}, rows = sm.statusFixedRows || [];
+            if (!sm.statusFixed) return '';
+            const n = to => rows.filter(r => r.to === to).length, parts = [['purified', 'Purified'], ['normal', 'Normal'], ['shadow', 'Shadow']].filter(x => n(x[0])).map(x => n(x[0]) + ' \u2192 ' + x[1]);
+            return ' \u00b7 status fixed from Power Up cost: ' + sm.statusFixed + ' (' + parts.join(', ') + ')';
+          })()
           + (noIv ? ' \u00b7 ' + noIv + ' without IVs' : '')
           + (dupes ? ' \u00b7 ' + dupes + ' possible duplicate' + (dupes === 1 ? '' : 's') : '')
           + (vi.fragmentsMerged ? ' \u00b7 ' + vi.fragmentsMerged + ' partial frame' + (vi.fragmentsMerged === 1 ? '' : 's') + ' folded in' : '')
