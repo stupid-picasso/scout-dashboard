@@ -3473,7 +3473,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.439 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.440 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5127,6 +5127,56 @@
         </div>
       </div>
     </sc-if>
+    <sc-if value="{{ hasDupReceipt }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-bottom:24px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;justify-content:space-between">
+        <div style="font:600 15px var(--font-body);color:var(--ink-900)">{{ dupReceiptLine }}</div>
+        <button type="button" onClick="{{ onUndoDup }}" class="om-press" style="padding:0 20px;min-height:44px;border-radius:999px;background:var(--surface-muted);color:var(--ink-900);font:700 13px var(--font-display)">UNDO</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ hasDupPairs }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-bottom:24px">
+        <div class="su86">
+          <div style="font:700 13px var(--font-display);color:var(--ink-900);letter-spacing:.04em">SAME POKEMON TWICE</div>
+          <div style="font:700 12px var(--font-display);color:var(--ink-400)">{{ dupPairCount }} TO REVIEW</div>
+        </div>
+        <div class="su88">An older import added the same Pokemon twice: one row has the CP and IVs, the other the moves and size. Merging keeps the row with the moves and size and gives it the CP and IVs. Nothing else is touched, and you can undo it.</div>
+        <div data-bulk-row="dup-ab" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px">
+          <sc-for list="{{ dupPairRows }}" as="dp" hint-placeholder-count="2">
+            <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-200)">
+              <div style="flex:1;min-width:0">
+                <div style="font:700 15px var(--font-body);color:var(--ink-900)">{{ dp.name }} <span class="su21">{{ dp.hp }}</span></div>
+                <div class="su14">{{ dp.readText }}</div>
+                <div class="su8">{{ dp.otherText }}</div>
+              </div>
+              <button type="button" onClick="{{ dp.onSkip }}" class="om-press" aria-label="{{ dp.skipAria }}" style="font:500 15px var(--font-body);color:var(--accent-text);padding:8px 4px">Skip</button>
+            </div>
+          </sc-for>
+          <button type="button" onClick="{{ onMergeDupPairs }}" class="om-press" style="margin-top:12px;padding:0 20px;min-height:44px;border-radius:999px;background:var(--ios-blue);color:#fff;font:700 15px var(--font-body)">{{ dupPairLabel }}</button>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ hasDupReadings }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-bottom:24px">
+        <div class="su86">
+          <div style="font:700 13px var(--font-display);color:var(--ink-900);letter-spacing:.04em">DUPLICATE READINGS</div>
+          <div style="font:700 12px var(--font-display);color:var(--ink-400)">{{ dupReadingCount }} TO REVIEW</div>
+        </div>
+        <div class="su88">A row with only a CP and IVs that repeats another Pokemon&rsquo;s name, HP and IVs but with a CP those IVs cannot reach is a misread second sighting of it. Removing it keeps the other row.</div>
+        <div data-bulk-row="dup-rd" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px">
+          <sc-for list="{{ dupReadingRows }}" as="dr" hint-placeholder-count="2">
+            <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-200)">
+              <div style="flex:1;min-width:0">
+                <div style="font:700 15px var(--font-body);color:var(--ink-900)">{{ dr.name }} <span class="su21">{{ dr.hp }}</span></div>
+                <div class="su14">{{ dr.readText }}</div>
+                <div class="su8">{{ dr.otherText }}</div>
+              </div>
+              <button type="button" onClick="{{ dr.onSkip }}" class="om-press" aria-label="{{ dr.skipAria }}" style="font:500 15px var(--font-body);color:var(--accent-text);padding:8px 4px">Skip</button>
+            </div>
+          </sc-for>
+          <button type="button" onClick="{{ onRemoveDupReadings }}" class="om-press" style="margin-top:12px;padding:0 20px;min-height:44px;border-radius:999px;background:var(--ios-blue);color:#fff;font:700 15px var(--font-body)">{{ dupReadingLabel }}</button>
+        </div>
+      </div>
+    </sc-if>
     <sc-for list="{{ bulkChecks }}" as="chk" hint-placeholder-count="1">
       <div style="margin-bottom:24px">
         <div class="su86">
@@ -5568,6 +5618,7 @@ class Component extends DCLogic {
     detailPoke: null,
     visibleCount: 30,
     bulkSkip: [],
+    dupSkip: [], dupReceipt: null,
     protectSizes: 'extreme',
     candyLock: false,
     recentChanged: null,
@@ -5773,6 +5824,7 @@ class Component extends DCLogic {
       if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: light)'); const on = () => { if ((this.state.themePref || 'auto') === 'auto') this.applyTheme('auto'); }; if (mq.addEventListener) mq.addEventListener('change', on); }
     } catch (e) {}
     try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: ih }); } catch (e) {}
+    try { const dr = JSON.parse(localStorage.getItem('scout.dupReceipt.v1') || 'null'); if (dr && Array.isArray(dr.items) && dr.items.length) this.setState({ dupReceipt: dr }); } catch (e) {}
     try { const ko = JSON.parse(localStorage.getItem('scout.keeperOverrides.v1') || 'null'); if (ko && typeof ko === 'object') this.setState({ keeperOverrides: ko }); } catch (e) {}
     try { const kg = localStorage.getItem('scout.keepGrade'); if (kg === 'good' || kg === 'excellent' || kg === 'top') this.setState({ keepGrade: kg }); } catch (e) {}
     try { const ts = JSON.parse(localStorage.getItem('scout.tags.v1') || 'null'); if (ts && typeof ts === 'object') this.setState({ tagSnap: ts }); } catch (e) {}
@@ -7939,11 +7991,256 @@ class Component extends DCLogic {
   // identities because it is read on every render.
   bulkBadge() {
     const st = this.state, c = this._bulkBadge;
-    if (c && c.r === st.roster && c.a === st.addedPokemon && c.o === st.ivOverrides && c.k === st.bulkSkip && c.h === st.importHold && c.m === !!this.mechanics) return c.v;
+    if (c && c.r === st.roster && c.a === st.addedPokemon && c.o === st.ivOverrides && c.k === st.bulkSkip && c.h === st.importHold && c.m === !!this.mechanics && c.x === st.removedIds && c.d === st.dupSkip) return c.v;
     let v = '';
-    try { const n = this.bulkFormPending().length + this.bulkTypePending().length + this.bulkNamePending().length + this.costumeEvolvePending().length + (st.importHold || []).length; v = n > 0 ? String(n > 99 ? '99+' : n) : ''; } catch (e) {}
-    this._bulkBadge = { r: st.roster, a: st.addedPokemon, o: st.ivOverrides, k: st.bulkSkip, h: st.importHold, m: !!this.mechanics, v };
+    try { const n = this.bulkFormPending().length + this.bulkTypePending().length + this.bulkNamePending().length + this.costumeEvolvePending().length + (st.importHold || []).length + (typeof this.dupCleanupCount === 'function' ? this.dupCleanupCount() : 0); v = n > 0 ? String(n > 99 ? '99+' : n) : ''; } catch (e) {}
+    this._bulkBadge = { r: st.roster, a: st.addedPokemon, o: st.ivOverrides, k: st.bulkSkip, h: st.importHold, m: !!this.mechanics, x: st.removedIds, d: st.dupSkip, v };
     return v;
+  }
+
+  // ---- One-time clean-up of possible duplicates (Bulk) -------------------------------------------------------------------------
+  // Older imports left some Pokemon in the roster twice: an IV/appraisal import adds a row with a CP and IVs but no size or moves, and a detail
+  // run adds a row with moves and size but no CP (hidden behind the Pokemon). Nothing is changed here without a tap: the finder only lists
+  // what it is sure of, the merge keeps the row with the detail, and the receipt undoes it.
+  //   pairs     { keep, drop, kind: 'ab' | 'bc' }  A = CP + IVs, no size/moves; B = no CP, size + moves; C = CP and the same size as B.
+  //             Same species, form and HP; each side has exactly one partner; A's CP is one the species reaches (B's own candidates when it
+  //             has them, else the CP/HP solve, and A's IVs must reach it); no favourite/shiny/lucky/costume; nothing both rows hold may differ.
+  //   readings  { drop, keep }  a row with no size or moves whose species, form, HP and IVs equal another row's but whose CP those IVs cannot
+  //             reach at that HP: a misread of the other row's CP, not another Pokemon.
+  // rows: the effective records (overrides applied, removed ones left out). -> { pairs, readings, lonely }
+  dupCleanupFind(rows) {
+    const out = { pairs: [], readings: [], lonely: 0 };
+    const m = this.mechanics;
+    if (!Array.isArray(rows) || !m || typeof m.solveIVs !== 'function') return out;
+    const num = v => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? n : null; };
+    const low = v => String(v == null ? '' : v).trim().toLowerCase();
+    const formOf = p => { const f = low(p.form); return f === 'normal' ? '' : f; };
+    const empty = v => v == null || v === '' || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every(k => empty(v[k])));
+    const MOVES = ['quickMove', 'chargeMove', 'chargeMove2'];
+    const hasDetail = p => num(p.weight) != null || num(p.height) != null || MOVES.some(k => !!p[k]);
+    const ivs = p => [p.atkIV, p.defIV, p.staIV];
+    const ivKnown = p => ivs(p).every(Number.isFinite);
+    const flagged = p => !!(p.favorite || p.shiny || p.lucky || p.costume || p.costumeSuspected);
+    const bases = p => {
+      const dex = p.dex != null ? p.dex : (typeof m.resolveDexByName === 'function' ? m.resolveDexByName(p.name) : null);
+      if (dex == null) return [];
+      if (typeof this.baseStatCandidates === 'function') return this.baseStatCandidates({ dex, matchedForm: p.form || null }).map(c => c.base);
+      const b = m.BASE_STATS && m.BASE_STATS[dex]; return b ? [b] : [];
+    };
+    // Can this row's species reach this CP at its HP (with its measured IVs, when it has them and withIvs is set)?
+    const reaches = (p, cp, withIvs) => {
+      try { return bases(p).some(b => (m.solveIVs(b, cp, p.hp) || []).some(sp => !withIvs || (sp.atkIV === p.atkIV && sp.defIV === p.defIV && sp.staIV === p.staIV))); } catch (e) { return false; }
+    };
+    // Something both rows hold that differs: they are not the same Pokemon (or the owner set it on one of them).
+    // a is the row with no size or moves when that is known (an IV read never says Shadow/Purified: its '0' is a default, not a statement).
+    const conflict = (a, b, aBare) => {
+      if (a.dex != null && b.dex != null && Number(a.dex) !== Number(b.dex)) return true;
+      if (low(a.gender) && low(b.gender) && low(a.gender) !== low(b.gender)) return true;
+      if (String(a.shadowPurified || '0') !== String(b.shadowPurified || '0') && !(aBare && String(a.shadowPurified || '0') === '0')) return true;
+      if (low(a.type) && low(b.type) && low(a.type) !== low(b.type)) return true;
+      const ia = ivs(a), ib = ivs(b);
+      if (ia.some((v, i) => Number.isFinite(v) && Number.isFinite(ib[i]) && v !== ib[i])) return true;
+      const wa = num(a.weight), wb = num(b.weight), ha = num(a.height), hb = num(b.height);
+      if ((wa != null && wb != null && Math.abs(wa - wb) > 0.005) || (ha != null && hb != null && Math.abs(ha - hb) > 0.005)) return true;
+      if (['lucky', 'costume', 'costumeSuspected'].some(k => a[k] && b[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k]))) return true;   // favourite and shiny are carried; lucky and costume only when they do not contradict
+      return MOVES.some(k => a[k] && b[k] && low(a[k]) !== low(b[k]));
+    };
+    const SCORE_KEYS = ['quickMove', 'chargeMove', 'chargeMove2', 'weight', 'height', 'type', 'sizeClass', 'evolveCandy', 'canEvolve', 'gender', 'catchDate', 'candy', 'xlCandy'];
+    const score = p => SCORE_KEYS.filter(k => !empty(p[k])).length;
+    const NO_CARRY = new Set(['idx', 'name', 'dex', 'hp', 'form', '_row', 'scanDate', 'cpCheck', 'cpCandidates', 'cpNote', 'shiny', 'shinyState']);
+    // What the row that goes holds that the row that stays lacks (its CP and IV pin, ivSource and the rest).
+    const carry = (keep, drop) => {
+      const patch = {};
+      Object.keys(drop).forEach(k => { if (!NO_CARRY.has(k) && empty(keep[k]) && !empty(drop[k])) patch[k] = drop[k]; });
+      // Shiny: the kept row is shiny if either was, with the stronger state (confirmed over suspected).
+      const sure = p => !!p.shiny && p.shinyState !== 'suspected';
+      if (drop.shiny && !keep.shiny) { patch.shiny = true; patch.shinyState = drop.shinyState || null; }
+      else if (drop.shiny && keep.shiny && sure(drop) && !sure(keep)) patch.shinyState = null;
+      return patch;
+    };
+    const label = p => p.name + (formOf(p) ? ' (' + p.form + ')' : '');
+    const ivText = p => (ivKnown(p) ? ivs(p).join('/') : 'not known');
+    const detailText = p => [[p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).join(' / '), num(p.weight) != null ? p.weight : '', num(p.height) != null ? p.height : ''].filter(x => x !== '' && x != null).map(x => (typeof x === 'number' ? String(x) : x)).join(' · ') || 'size and moves on file';
+
+    const groups = new Map();
+    rows.forEach(p => {
+      if (!p || !p.name || p.hp == null || !Number.isFinite(Number(p.hp))) return;
+      const k = low(p.name) + '|' + formOf(p) + '|' + Number(p.hp);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    });
+    const used = new Set();   // rows already in a pair or a reading
+
+    // 1. Duplicate readings. Done first: a misread row is not a Pokemon, so it is no partner for anything below. Two kinds of evidence:
+    //    with IVs: the row's IVs cannot reach its CP at its HP, and another row has the same IVs and HP with a CP they do reach;
+    //    without IVs (an IV read that contradicted the CP is never pinned): its CP is one digit from that of exactly one fuller row of the same HP.
+    const near = (x, y) => {
+      const a = String(x), b = String(y);
+      if (a === b) return false;
+      if (a.length === b.length) { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n === 1; }
+      return Math.abs(a.length - b.length) === 1 && (a.length < b.length ? b : a).indexOf(a.length < b.length ? a : b) === 0;   // a dropped last digit
+    };
+    const full = p => ivKnown(p) || hasDetail(p);
+    const drops = new Map(), weak = new Set();
+    groups.forEach(g => {
+      g.forEach(d => {
+        if (d.cp == null || hasDetail(d) || flagged(d)) return;
+        if (ivKnown(d)) {
+          if (reaches(d, d.cp, true)) return;
+          const es = g.filter(e => e !== d && e.cp != null && e.cp !== d.cp && ivKnown(e) && String(ivs(e)) === String(ivs(d)) && !conflict(d, e, true) && reaches(e, e.cp, true));
+          if (!es.length) return;
+          es.sort((x, y) => score(y) - score(x) || Math.abs(x.cp - d.cp) - Math.abs(y.cp - d.cp));
+          drops.set(d, es[0]);
+        } else if (!ivs(d).some(Number.isFinite)) {
+          const es = g.filter(e => e !== d && e.cp != null && full(e) && near(d.cp, e.cp) && !conflict(d, e, true) && reaches(e, e.cp, ivKnown(e)));
+          if (es.length === 1) { drops.set(d, es[0]); weak.add(d); }
+        }
+      });
+    });
+    drops.forEach((e, d) => { out.readings.push({ key: 'r:' + d.idx + '>' + e.idx, kind: 'reading', drop: d.idx, keep: e.idx, patch: {}, name: label(d), hp: d.hp,
+      readText: 'CP ' + d.cp + ' \u00b7 IV ' + ivText(d) + ' \u00b7 no size or moves',
+      otherText: weak.has(d) ? 'One digit from CP ' + e.cp + ' of the same name and HP: a misread of that Pokemon' : 'Duplicate reading of CP ' + e.cp + ' \u00b7 IV ' + ivText(e) + ' (CP ' + d.cp + ' is not reachable with those IVs and ' + d.hp + ' HP)' }); used.add(d); });
+    const dropped = new Set(drops.keys());
+
+    // 2. A CP-bearing row with the same weight AND height as a CP-less row of the same species and HP is the same Pokemon (certain twin).
+    const twins = new Map();
+    groups.forEach(g => {
+      const bs = g.filter(p => p.cp == null && num(p.weight) != null && num(p.height) != null);
+      const cs = g.filter(p => p.cp != null && num(p.weight) != null && num(p.height) != null && !dropped.has(p));
+      bs.forEach(b => {
+        const hit = cs.filter(c => num(c.weight) === num(b.weight) && num(c.height) === num(b.height) && !conflict(c, b));
+        if (hit.length === 1) twins.set(b, hit[0]);
+      });
+    });
+    twins.forEach((c, b) => {
+      if ([...twins.values()].filter(x => x === c).length !== 1) return;   // two CP-less rows want one CP row
+      const keepC = score(c) > score(b);
+      const keep = keepC ? c : b, drop = keepC ? b : c, cp = c.cp;
+      const patch = { ...carry(keep, drop), cp };
+      if (keepC) delete patch.cp;
+      out.pairs.push({ key: 'p:' + keep.idx + '<' + drop.idx, kind: 'bc', keep: keep.idx, drop: drop.idx, patch, name: label(b), hp: b.hp,
+        readText: 'CP ' + c.cp + ' · IV ' + ivText(c), otherText: detailText(b) + ' (same weight and height)' });
+      used.add(b); used.add(c);
+    });
+
+    // 3. A (CP + IVs, no size/moves) with B (no CP, size/moves): exactly one partner each way, and A's CP is one B can have.
+    groups.forEach(g => {
+      const free = g.filter(p => !used.has(p) && !dropped.has(p));
+      const as = free.filter(p => p.cp != null && !hasDetail(p));
+      const cpless = free.filter(p => p.cp == null);
+      const bs = cpless.filter(p => hasDetail(p));
+      bs.forEach(b => {
+        const mine = as.filter(a => !conflict(a, b, true));
+        if (as.length !== 1 || mine.length !== 1 || cpless.length !== 1) return;   // unique both ways (a CP-less row without detail also counts as a partner)
+        const a = mine[0];
+        if (g.some(e => e !== a && e.cp != null && near(a.cp, e.cp))) return;   // one digit from another row's CP: more likely a misread of that Pokemon than the CP of this one
+        const cands = Array.isArray(b.cpCandidates) && b.cpCandidates.length ? b.cpCandidates.map(Number) : null;
+        if (!(cands ? cands.indexOf(a.cp) >= 0 : reaches(a, a.cp, false))) return;
+        if (ivKnown(a) && !reaches(a, a.cp, true)) return;
+        out.pairs.push({ key: 'p:' + b.idx + '<' + a.idx, kind: 'ab', keep: b.idx, drop: a.idx, patch: { ...carry(b, a), cp: a.cp }, name: label(b), hp: b.hp,
+          readText: 'CP ' + a.cp + ' · IV ' + ivText(a), otherText: detailText(b) });
+        used.add(a); used.add(b);
+      });
+    });
+    out.lonely = rows.filter(p => p && p.cp == null && !used.has(p)).length;
+    const byName = (x, y) => String(x.name).localeCompare(String(y.name)) || (x.hp - y.hp);
+    out.pairs.sort(byName); out.readings.sort(byName);
+    return out;
+  }
+
+  // The finder's answer for the roster as it is now, cached on the data identities (it is read by the Bulk badge on every render).
+  dupCleanupPlan() {
+    const st = this.state, c = this._dupPlan;
+    if (c && c.r === st.roster && c.a === st.addedPokemon && c.o === st.ivOverrides && c.x === st.removedIds && c.m === !!this.mechanics) return c.v;
+    let v = { pairs: [], readings: [], lonely: 0 };
+    try {
+      const removed = new Set(st.removedIds || []), ov = st.ivOverrides || {};
+      const rows = [...(st.roster || []), ...(st.addedPokemon || [])].filter(p => p && !removed.has(p.idx)).map(p => (ov[p.idx] ? { ...p, ...ov[p.idx] } : p));
+      v = this.dupCleanupFind(rows);
+    } catch (e) { /* no suggestions rather than a broken tab */ }
+    this._dupPlan = { r: st.roster, a: st.addedPokemon, o: st.ivOverrides, x: st.removedIds, m: !!this.mechanics, v };
+    return v;
+  }
+
+  // Suggestions the owner has not skipped: { pairs, readings }.
+  dupCleanupOpen() {
+    const plan = this.dupCleanupPlan(), skip = new Set(this.state.dupSkip || []);
+    return { pairs: plan.pairs.filter(x => !skip.has(x.key)), readings: plan.readings.filter(x => !skip.has(x.key)) };
+  }
+
+  dupCleanupCount() { const o = this.dupCleanupOpen(); return o.pairs.length + o.readings.length; }
+
+  dupCleanupSkip(key) { this.setState({ dupSkip: [...(this.state.dupSkip || []), key] }); }
+
+  // One confirmation, then the card closes (bulkAnimateOut) and the merge is committed.
+  dupCleanupAsk(kind) {
+    const list = this.dupCleanupOpen()[kind === 'readings' ? 'readings' : 'pairs'];
+    if (!list.length) return;
+    const n = list.length, readings = kind === 'readings';
+    this.askConfirm({
+      title: (readings ? 'Remove ' : 'Merge ') + n + (readings ? ' duplicate reading' : ' pair') + (n === 1 ? '' : 's') + '?',
+      message: readings
+        ? 'Each is a second reading of a Pokemon you already have (same species, HP and IVs, a CP its IVs cannot reach). The row is removed and the other one stays. You can undo this right after.'
+        : 'Each pair is one Pokemon held twice. The row with the moves and size stays and takes the CP and IVs of the other, which is removed. You can undo this right after.',
+      actions: [
+        { label: (readings ? 'REMOVE ' : 'MERGE ') + n, style: 'primary', run: () => { this.closeConfirm(); this.bulkAnimateOut('dup-' + (readings ? 'rd' : 'ab'), () => this.dupCleanupApply(kind)); } },
+        { label: 'NOT NOW', style: 'neutral', run: () => this.closeConfirm() }
+      ]
+    });
+  }
+
+  // Applies every open suggestion of one list: the dropped rows are retired like a transferred one, the kept row gets what it lacked. The
+  // receipt (dupReceipt) holds what is needed to put it all back.
+  dupCleanupApply(kind) {
+    const list = this.dupCleanupOpen()[kind === 'readings' ? 'readings' : 'pairs'];
+    if (!list.length) return;
+    const ov = { ...(this.state.ivOverrides || {}) }, rm = new Set(this.state.removedIds || []), items = [];
+    list.forEach(x => {
+      const had = !!ov[x.keep], patch = x.patch || {}, prev = {};
+      Object.keys(patch).forEach(k => { prev[k] = ov[x.keep] && k in ov[x.keep] ? ov[x.keep][k] : undefined; });
+      if (Object.keys(patch).length) ov[x.keep] = { ...(ov[x.keep] || {}), ...patch };
+      const wasRemoved = rm.has(x.drop);
+      rm.add(x.drop);
+      items.push({ keep: x.keep, drop: x.drop, patch, prev, had, wasRemoved });
+    });
+    const receipt = { at: Date.now(), kind: kind === 'readings' ? 'readings' : 'pairs', n: items.length, items };
+    this.setState({ ivOverrides: ov, removedIds: [...rm], dupReceipt: receipt }, () => {
+      try { localStorage.setItem('scout.dupReceipt.v1', JSON.stringify(receipt)); } catch (e) {}
+      try { this.pushNow(); } catch (e) {}
+    });
+  }
+
+  // Puts the last clean-up back: the dropped rows return, and the kept rows lose what the merge gave them (unless it was edited since).
+  dupCleanupUndo() {
+    const r = this.state.dupReceipt;
+    if (!r || !Array.isArray(r.items)) return;
+    const ov = { ...(this.state.ivOverrides || {}) }, back = new Set();
+    r.items.forEach(it => {
+      if (!it.wasRemoved) back.add(it.drop);
+      const cur = ov[it.keep];
+      if (!cur) return;
+      const next = { ...cur };
+      Object.keys(it.patch || {}).forEach(k => { if (JSON.stringify(next[k]) === JSON.stringify(it.patch[k])) { const was = (it.prev || {})[k]; if (was === undefined) delete next[k]; else next[k] = was; } });
+      if (Object.keys(next).length || it.had) ov[it.keep] = next; else delete ov[it.keep];
+    });
+    const removedIds = (this.state.removedIds || []).filter(i => !back.has(i));
+    this.setState({ ivOverrides: ov, removedIds, dupReceipt: null }, () => {
+      try { localStorage.removeItem('scout.dupReceipt.v1'); } catch (e) {}
+      try { this.pushNow(); } catch (e) {}
+    });
+  }
+
+  // The Bulk tab's block for this clean-up: two lists (each one card, one button) and the receipt line with Undo.
+  dupCleanupVals() {
+    const open = this.dupCleanupOpen(), rec = this.state.dupReceipt;
+    const rows = list => list.map(x => ({ key: x.key, name: x.name, hp: 'HP ' + x.hp, readText: x.readText, otherText: x.otherText, onSkip: () => this.dupCleanupSkip(x.key), skipAria: 'Skip ' + x.name }));
+    return {
+      hasDupPairs: open.pairs.length > 0, dupPairCount: open.pairs.length, dupPairRows: rows(open.pairs),
+      dupPairLabel: 'Merge ' + open.pairs.length, onMergeDupPairs: () => this.dupCleanupAsk('pairs'),
+      hasDupReadings: open.readings.length > 0, dupReadingCount: open.readings.length, dupReadingRows: rows(open.readings),
+      dupReadingLabel: 'Remove ' + open.readings.length, onRemoveDupReadings: () => this.dupCleanupAsk('readings'),
+      hasDupReceipt: !!(rec && rec.n), dupReceiptLine: rec && rec.n ? (rec.kind === 'readings' ? 'Removed ' : 'Merged ') + rec.n + (rec.kind === 'readings' ? ' duplicate reading' : ' pair') + (rec.n === 1 ? '' : 's') + '.' : '', onUndoDup: () => this.dupCleanupUndo()
+    };
   }
 
   bulkChecks() {
@@ -17414,7 +17711,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed']);
   }
 
   memoDeps() {
@@ -23126,6 +23423,7 @@ class Component extends DCLogic {
       ...(tab === 'tools' ? this.toolsVals() : {}),
       bulkChecks: tab === 'bulk' ? this.bulkChecks() : [],
       staleRankLine: tab === 'today' ? (n => n > 0 ? n + ' Pokemon have a stored rank that disagrees with their IVs. Screens now show the rank worked out from the IVs; Recalculate saves it.' : '')(this.staleRankCount()) : '',
+      ...(tab === 'bulk' && typeof this.dupCleanupVals === 'function' ? this.dupCleanupVals() : { hasDupPairs: false, dupPairCount: 0, dupPairRows: [], dupPairLabel: '', onMergeDupPairs: () => {}, hasDupReadings: false, dupReadingCount: 0, dupReadingRows: [], dupReadingLabel: '', onRemoveDupReadings: () => {}, hasDupReceipt: false, dupReceiptLine: '', onUndoDup: () => {} }),
       hasImportHold: (this.state.importHold || []).length > 0, importHoldCount: (this.state.importHold || []).length, importHoldRows: tab === 'bulk' ? this.importHoldRows() : [],
       tabList,
       moreTabs,

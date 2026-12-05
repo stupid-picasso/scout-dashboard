@@ -87,6 +87,7 @@ jobs:
           node scripts/test_shadow_status_infer.js
           node scripts/test_shadow_status_control.js
           node scripts/test_cpless_row_fill.js
+          node scripts/test_dup_cleanup.js
           node scripts/test_firestore_rules.js
           node scripts/test_no_dangerous_sinks.js
           node scripts/test_tracked_tree.js
