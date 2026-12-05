@@ -2447,7 +2447,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.438 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.439 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -14273,6 +14273,10 @@ class Component extends DCLogic {
     // Stardust is a single account-wide balance, not per-Pokemon. Take the
     // highest reading across frames — a mid-scroll frame can clip a digit.
     let seenStardust = null;
+    // A roster row that never had a CP (hidden behind the Pokemon) is the same Pokemon as an incoming row with a CP when name, HP, weight
+    // and height all agree. cpFillMap: item index -> that row, only where exactly one CP-less row fits and no other CP claims it.
+    const cpFillMap = typeof this.cpLessFillPlan === 'function' ? this.cpLessFillPlan(items, roster, added, removedSet) : new Map();
+    const cpFilled = [];
     items.forEach((item, i) => {
       if (item.stardust != null && Number.isFinite(item.stardust)) {
         if (seenStardust == null || item.stardust > seenStardust) seenStardust = item.stardust;
@@ -14284,7 +14288,8 @@ class Component extends DCLogic {
       }
       seenThisImport.set(dupeKey, true);
       const itemForm = item.matchedForm && item.matchedForm !== 'normal' ? String(item.matchedForm).toLowerCase() : '';
-      const pool = this.matchRecord(item, itemForm, roster, added, removedSet), match = pool[0];
+      const fillRow = cpFillMap.get(i);
+      const pool = fillRow ? [fillRow] : this.matchRecord(item, itemForm, roster, added, removedSet), match = pool[0];
       const solvedFrom = this.solveIvs(item);
       if (solvedFrom != null) solved++;
       const { ivPatch, ivNote } = this.ivPatchFor(item, solvedFrom, match, pool.length > 1, overrides);
@@ -14294,6 +14299,7 @@ class Component extends DCLogic {
         // changed so the receipt can show it rather than just a count.
         const before = { ...match, ...(overrides[match.idx] || {}) };
         const changes = this.diffRecord(item, before, ivPatch, ivNote);
+        if (fillRow) { changes.unshift('CP filled in: ' + item.cp + ' (matched on HP, weight and height)'); if (!cpFilled.some(r => r.idx === match.idx)) cpFilled.push({ idx: match.idx, name: match.name, cp: item.cp }); }
         if (item.statusFixed && !before.shadowPurifiedOwner) { changes.push(this.statusFixNote(item)); statusFixes.push({ name: item.name, cp: item.cp, from: item.statusFixed.from, to: item.statusFixed.to }); }
         if (changes.length) changeLog.push({ name: match.name, changes: changes.join('  \u00b7  ') });
         overrides[match.idx] = this.updatePatch(item, itemForm, match, before, overrides, ivPatch, today);
@@ -14317,7 +14323,44 @@ class Component extends DCLogic {
     this.commitImport({ ivOverrides: overrides, addedPokemon: added, candyInventory: candyInv, typeTable: types, removedIds, recentChanged: { ids: touchedIdx, at: Date.now(), shown: false }, lastImport: { at: Date.now(), rows: sheetRows, revert: revertMap }, importSheetOpen: false }, seenStardust);
     const frag = this._fragmentStats || { mergedIn: 0, discarded: 0 };
     return { held: heldNow, updated, inserted, total: items.length, dupes, solved, fragmentsMerged: frag.mergedIn, fragmentsDropped: frag.discarded, changeLog,
-      ...(statusFixes.length ? { statusFixed: statusFixes.length, statusFixedRows: statusFixes } : {}) };
+      ...(statusFixes.length ? { statusFixed: statusFixes.length, statusFixedRows: statusFixes } : {}),
+      ...(cpFilled.length ? { cpFilled: cpFilled.length, cpFilledRows: cpFilled } : {}) };
+  }
+
+  // A weight or height as a number ('139.93kg' / 139.93 -> 139.93), null when empty or unreadable.
+  sizeNum(v) {
+    if (v == null || v === '') return null;
+    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  // reconcile (merge side): which incoming rows are the CP-less roster row they look like. Only for an item with no ordinary match, a CP,
+  // an HP, a weight and a height. The row must have cp null and the same dex/name, HP, weight and height; exactly one such row, and no
+  // other CP wanting the same row (frames of one Pokemon, same CP, count as one claimant). -> Map(item index -> roster row)
+  cpLessFillPlan(items, roster, added, removedSet) {
+    const plan = new Map();
+    try {
+      const sizeNum = typeof this.sizeNum === 'function' ? v => this.sizeNum(v) : v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? n : null; };
+      const rows = [...roster, ...added].filter(p => p && p.cp == null && p.hp != null && sizeNum(p.weight) != null && sizeNum(p.height) != null && !this.isRemoved(p, removedSet));
+      if (!rows.length) return plan;
+      const cands = new Map(), claims = new Map();
+      items.forEach((item, i) => {
+        if (item.cp == null || item.hp == null) return;
+        const w = sizeNum(item.weight), h = sizeNum(item.height);
+        if (w == null || h == null) return;
+        const itemForm = item.matchedForm && item.matchedForm !== 'normal' ? String(item.matchedForm).toLowerCase() : '';
+        if (this.matchRecord(item, itemForm, roster, added, removedSet).length) return;
+        const nm = item.name.toLowerCase();
+        const hit = rows.filter(p => String(p.name).toLowerCase() === nm && (item.dex == null || p.dex == null || Number(item.dex) === Number(p.dex))
+          && Number(p.hp) === Number(item.hp) && sizeNum(p.weight) === w && sizeNum(p.height) === h);
+        if (hit.length !== 1) return;
+        cands.set(i, hit[0]);
+        if (!claims.has(hit[0])) claims.set(hit[0], new Set());
+        claims.get(hit[0]).add(item.cp);
+      });
+      cands.forEach((row, i) => { if (claims.get(row).size === 1) plan.set(i, row); });
+    } catch (e) { /* matching is best effort: fall back to inserting */ }
+    return plan;
   }
 
   statusFixNote(item) {
@@ -22688,6 +22731,7 @@ class Component extends DCLogic {
             const n = to => rows.filter(r => r.to === to).length, parts = [['purified', 'Purified'], ['normal', 'Normal'], ['shadow', 'Shadow']].filter(x => n(x[0])).map(x => n(x[0]) + ' \u2192 ' + x[1]);
             return ' \u00b7 status fixed from Power Up cost: ' + sm.statusFixed + ' (' + parts.join(', ') + ')';
           })()
+          + (() => { const n = (vi.summary || {}).cpFilled; return n ? ' \u00b7 filled ' + n + ' CP-less row' + (n === 1 ? '' : 's') : ''; })()
           + (noIv ? ' \u00b7 ' + noIv + ' without IVs' : '')
           + (dupes ? ' \u00b7 ' + dupes + ' possible duplicate' + (dupes === 1 ? '' : 's') : '')
           + (vi.fragmentsMerged ? ' \u00b7 ' + vi.fragmentsMerged + ' partial frame' + (vi.fragmentsMerged === 1 ? '' : 's') + ' folded in' : '')
