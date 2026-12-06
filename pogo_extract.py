@@ -3066,6 +3066,212 @@ def assemble_with_gap_fill(readings, settled_idx, all_frames, reader=None):
     return out, st
 
 
+# ---- Scroll tracking (grid path): measure how far the list moved between frames, then read the frames that cover every row ----------
+# The user swipes about a screen per swipe, so the stops overlap by less than a tile row and the tiles at the seam are cut off on both
+# screens. The offset of every frame along the list is measured from the pixels (cross-correlation of the rows, chained), a frame is then
+# chosen for every stretch of the list so that each position is inside the clean window (grid body minus half a tile row at top and
+# bottom) of at least one chosen frame, and consecutive chosen frames overlap by a tile row so assemble_grid can line them up.
+GRID_TRACK_FPS = 30
+GRID_TRACK_WIDTH = 200       # px; the pixel constants below are for this width
+GRID_ROW_PITCH = 72          # px between tile rows at 200 px width
+GRID_BODY_TOP, GRID_BODY_BOT = 0.18, 0.92   # the grid body as a fraction of the frame height
+GRID_TRACK_MIN_NCC = 0.35    # a frame whose rows correlate less than this with the last tracked frame is not trusted
+GRID_TRACK_MAX_BAD_RUN = 12  # consecutive untracked frames (0.4 s at 30 fps) after which the chain is considered lost
+GRID_TRACK_MIN_GOOD = 0.8    # fraction of frames that must be tracked
+GRID_PLAN_STEP_ROWS = 2.5
+GRID_PLAN_TOL = 20           # px
+GRID_PLAN_MAX_SPEED = 30     # px per tracked frame; faster frames are motion blurred
+
+
+def track_scroll_offsets(gray_frames, top=GRID_BODY_TOP, bot=GRID_BODY_BOT, min_ncc=GRID_TRACK_MIN_NCC):
+    """Vertical scroll offset of every frame relative to the first (px, content moving up = positive), from a sequence of 2-D grayscale arrays
+    of the same size (an iterable, read once). Each frame is matched with the last frame that matched (rows of the grid body, summed over the
+    columns, FFT cross-correlation normalised by the overlap, then a correlation check); a frame that does not match (blurred, a transition)
+    gets no offset. Returns {"ok", "offsets" (None for an untracked frame), "speeds" (px per frame, None when untracked), "ncc", "height",
+    "body", "reason"}; ok is False (and the caller keeps the old pipeline) when the chain is lost or too few frames matched.
+    Returns None when there are fewer than 2 frames or numpy is not installed."""
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+    offsets, speeds, nccs = [], [], []
+    ref = None   # (frame index, rows, fft)
+    ref_off, bad_run, lost, n = 0.0, 0, False, 0
+    N = H = maxs = r0 = height = None
+    for g in gray_frames:
+        a = np.asarray(g, dtype=np.float32)
+        if a.ndim != 2:
+            return None
+        if N is None:
+            height = a.shape[0]
+            r0, r1 = int(height * top), int(height * bot)
+            H = r1 - r0
+            N = 1 << int(np.ceil(np.log2(max(2, 2 * H))))
+            maxs = int(H * 0.9)
+        rows = a[r0:r0 + H]
+        rows = rows - rows.mean()
+        fa = np.fft.rfft(rows, N, axis=0)
+        i = n
+        n += 1
+        if ref is None:
+            offsets.append(0.0); speeds.append(0.0); nccs.append(1.0)
+            ref = (i, rows, fa)
+            continue
+        c = np.fft.irfft((ref[2] * np.conj(fa)).sum(axis=1), N)   # c[s]: ref[y + s] against this[y]
+        ss = np.arange(-maxs, maxs + 1)
+        ov = H - np.abs(ss)
+        valid = ov >= 30
+        score = np.full(ss.shape, -np.inf)
+        score[valid] = c[ss[valid] % N] / ov[valid]
+        s = int(ss[int(np.argmax(score))])
+        if s >= 0:
+            x, y = ref[1][s:], rows[:H - s]
+        else:
+            x, y = ref[1][:H + s], rows[-s:]
+        dx, dy = float(np.sqrt((x * x).sum())), float(np.sqrt((y * y).sum()))
+        ncc = float((x * y).sum() / (dx * dy)) if dx > 1e-6 and dy > 1e-6 else 0.0
+        if ncc >= min_ncc:
+            ref_off += s
+            offsets.append(ref_off); speeds.append(abs(s) / (i - ref[0])); nccs.append(ncc)
+            ref = (i, rows, fa)
+            bad_run = 0
+        else:
+            offsets.append(None); speeds.append(None); nccs.append(ncc)
+            bad_run += 1
+            if bad_run > GRID_TRACK_MAX_BAD_RUN:
+                lost = True
+    if n < 2:
+        return None
+    good = sum(1 for o in offsets if o is not None)
+    reason = ""
+    if lost:
+        reason = "lost track of the scroll for more than %d frames in a row" % GRID_TRACK_MAX_BAD_RUN
+    elif good < GRID_TRACK_MIN_GOOD * n:
+        reason = "only %d of %d frames could be tracked" % (good, n)
+    return {"ok": not reason, "offsets": offsets, "speeds": speeds, "ncc": nccs, "height": height, "body": H, "reason": reason}
+
+
+def plan_grid_frames(offsets, speeds, body, pitch=GRID_ROW_PITCH, fps=GRID_TRACK_FPS, step_rows=GRID_PLAN_STEP_ROWS,
+                     tol=GRID_PLAN_TOL, max_speed=GRID_PLAN_MAX_SPEED):
+    """Which frames to read. offsets/speeds: per frame from track_scroll_offsets (None = untracked); body: height of the grid body (px);
+    pitch: px between tile rows. Walks the list from the top: the next frame is the lowest-speed one near `step_rows` rows further on (+-tol px),
+    never further than body - pitch (so the two screens share at least a tile row and the clean windows touch). A frame is a candidate when its
+    speed is <= max_speed. Positions no candidate can cover cleanly are returned as gaps (px along the list).
+    Returns {"frames": [index], "times": [seconds], "gaps": [(start_px, end_px)], "uncovered_rows", "required_px", "covered_px"}."""
+    half = pitch / 2.0
+    win = body - pitch      # largest step between chosen frames: the clean windows touch and the screens share >= 1 row
+    step = step_rows * pitch
+    pts = [(o, s if s is not None else 0.0, i) for i, (o, s) in enumerate(zip(offsets, speeds)) if o is not None]
+    out = {"frames": [], "times": [], "gaps": [], "uncovered_rows": 0.0, "required_px": 0.0, "covered_px": 0.0}
+    if not pts or win <= 0:
+        return out
+    lo = min(p[0] for p in pts) + half
+    hi = max(p[0] for p in pts) + body - half
+    cand = sorted((p for p in pts if p[1] <= max_speed), key=lambda p: (p[0], p[1], p[2]))
+    gaps, chosen = [], []
+
+    def lowest(items, target):
+        return min(items, key=lambda p: (round(p[1], 1), abs(p[0] - target), p[2]))
+
+    if cand:
+        o0 = cand[0][0]
+        first = lowest([p for p in cand if p[0] <= o0 + tol], o0)
+        if first[0] + half > lo + 1e-6:
+            gaps.append((lo, first[0] + half))
+        chosen.append(first)
+        while True:
+            prev = chosen[-1]
+            if prev[0] + body - half >= hi - 1e-6:
+                break
+            feas = [p for p in cand if prev[0] + 1 < p[0] <= prev[0] + win]
+            nxt = None
+            if feas:
+                target = prev[0] + step
+                near = [p for p in feas if abs(p[0] - target) <= tol]
+                far = [p for p in feas if p[0] >= target - tol]
+                if near:
+                    nxt = lowest(near, target)
+                elif far:
+                    nxt = lowest(far, target)
+                else:
+                    nxt = max(feas, key=lambda p: (p[0], -p[1]))
+            if nxt is None:
+                later = [p for p in cand if p[0] > prev[0] + win]
+                if not later:
+                    gaps.append((prev[0] + body - half, hi))
+                    break
+                o1 = later[0][0]
+                nxt = lowest([p for p in later if p[0] <= o1 + tol], o1)
+                gaps.append((prev[0] + body - half, nxt[0] + half))
+            chosen.append(nxt)
+    else:
+        gaps.append((lo, hi))
+    gaps = [(a, b) for a, b in gaps if b - a > 1e-6]
+    out["frames"] = [p[2] for p in chosen]
+    out["times"] = [p[2] / float(fps) for p in chosen]
+    out["gaps"] = gaps
+    out["required_px"] = max(0.0, hi - lo)
+    out["covered_px"] = max(0.0, out["required_px"] - sum(b - a for a, b in gaps))
+    out["uncovered_rows"] = round(sum(b - a for a, b in gaps) / pitch, 2)
+    return out
+
+
+def extract_planned_frames(video, outdir, indexes, fps=GRID_TRACK_FPS):
+    """The frames `indexes` of the fps-sampled recording (the same sampling the tracking pass used) at the grid's usual full-size scale, in
+    one ffmpeg pass. Returns their paths in the order of `indexes`, or None when ffmpeg did not produce exactly those frames."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    order = sorted(set(indexes))
+    scale = "scale=1080:-1:out_range=full"
+    if any(t in HDR_TRANSFERS for t in _probe_colour(video)):
+        scale = f"{TONEMAP_CHAIN_1080},{scale}"
+    sel = "+".join("eq(n\\,%d)" % i for i in order)
+    script = outdir / "select.txt"
+    script.write_text(f"fps={fps},select='{sel}',{scale}")
+    cmd = ["ffmpeg", "-y", "-i", str(video), "-filter_script:v", str(script), "-vsync", "vfr", str(outdir / "frame_%04d.png")]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    files = sorted(outdir.glob("frame_*.png"))
+    if r.returncode != 0 or len(files) != len(order):
+        print(f"[Grid] could not extract the planned frames ({len(files)} of {len(order)}): {_ffmpeg_reason(r.stderr)}")
+        return None
+    by_idx = dict(zip(order, files))
+    return [by_idx[i] for i in indexes]
+
+
+def track_grid_video(video, tmpdir):
+    """Tracking pass of the grid import: 30 fps, 200 px wide grayscale frames in a temp dir, then track_scroll_offsets over them.
+    Returns (tracking, plan), or None when tracking is not usable (the caller keeps the old pipeline)."""
+    try:
+        import numpy as np
+    except ImportError:
+        print("[Grid] numpy is not installed: scroll tracking skipped")
+        return None
+    gdir = Path(tmpdir) / "track"
+    gdir.mkdir(parents=True, exist_ok=True)
+    cmd = ["ffmpeg", "-y", "-i", str(video), "-vf", f"fps={GRID_TRACK_FPS},scale={GRID_TRACK_WIDTH}:-2,format=gray", str(gdir / "g_%05d.png")]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    files = sorted(gdir.glob("g_*.png"))
+    if r.returncode != 0 or len(files) < 2:
+        print(f"[Grid] tracking pass failed: {_ffmpeg_reason(r.stderr)}")
+        return None
+
+    def gen():
+        for f in files:
+            with Image.open(f) as im:
+                yield np.asarray(im.convert("L"), dtype=np.float32)
+
+    tr = track_scroll_offsets(gen())
+    if not tr or not tr["ok"]:
+        print(f"[Grid] scroll tracking not usable ({tr['reason'] if tr else 'no result'}): using the stop-based selection")
+        return None
+    plan = plan_grid_frames(tr["offsets"], tr["speeds"], tr["body"])
+    if not plan["frames"]:
+        return None
+    for f in files:
+        f.unlink()
+    return tr, plan
+
+
 def select_grid_frames(frames):
     """The frames of a grid recording to read: near-identical (paused) ones collapse, but if that leaves under a quarter of a long
     recording the thumbnails cannot tell the scroll positions apart, so every frame is kept; then at most GRID_MAX_FRAMES, evenly spaced."""
@@ -3292,6 +3498,26 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
     if keys:
         preflight_gemini(keys)
     with tempfile.TemporaryDirectory() as tmpdir:
+        tracked = None
+        try:
+            tracked = track_grid_video(video, tmpdir)
+        except Exception as ex:   # the tracked path is an addition: any trouble means the old path runs unchanged
+            print(f"[Grid] scroll tracking failed ({ex}); using the stop-based selection")
+        planned = None
+        if tracked:
+            planned = extract_planned_frames(video, Path(tmpdir) / "planned", tracked[1]["frames"])
+        if planned:
+            plan = tracked[1]
+            print(f"[Grid] tracked scroll: {len(planned)} frames planned, uncovered {plan['uncovered_rows']} rows"
+                  + (f" at {[(round(a), round(b)) for a, b in plan['gaps']]} px" if plan["gaps"] else ""))
+            readings = run_grid_ocr(planned)
+            readings, corrected = vote_grid_readings(readings)
+            print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
+            readings, second = verify_rare_tiles(planned, readings)
+            print(f"[Grid] {second} tile(s) corrected by the second look")
+            readings, st = assemble_grid(readings, indexes=plan["frames"])
+            print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
+            return _finish_grid_import(readings, out_path, video)
         frames = extract_frames(video, tmpdir, fps, scene_detect, scene_threshold, dedupe_threshold=0)   # 0: no dedup here, select_grid_frames does it
         if not frames:
             print("[Main] No frames extracted — nothing to do.")
@@ -3320,6 +3546,10 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
             print("[Grid] gap fill skipped: the frames are not a stop-and-go recording (no stop positions)")
             readings, st = assemble_grid(readings)
         print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
+    _finish_grid_import(readings, out_path, video)
+
+
+def _finish_grid_import(readings, out_path, video):
     read = sum(1 for r in readings if r is not None)
     if not read:
         print("[Main] ERROR: not one frame could be read (models overloaded or out of quota). Nothing written; re-run later.")
