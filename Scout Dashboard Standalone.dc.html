@@ -2853,14 +2853,22 @@
               <div data-grid-section="{{ sec.key }}" style="border-top:1px solid var(--line-200);padding-top:12px;display:flex;flex-direction:column;gap:4px">
                 <div class="su54">{{ sec.title }}</div>
                 <div class="su12">{{ sec.note }}</div>
-                <sc-for list="{{ sec.rows }}" as="row" hint-placeholder-count="3">
+                <sc-for list="{{ sec.textRows }}" as="row" hint-placeholder-count="3">
                   <div style="font:13px var(--font-body);color:var(--ink-700);line-height:1.5">{{ row }}</div>
+                </sc-for>
+                <sc-for list="{{ sec.items }}" as="it" hint-placeholder-count="2">
+                  <div data-grid-extra style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:13px var(--font-body);color:var(--ink-700);line-height:1.5">
+                    <div style="flex:1;min-width:120px">{{ it.text }}</div>
+                    <sc-if value="{{ it.noSearch }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-500)">Search by hand</div></sc-if>
+                    <sc-if value="{{ it.hasSearch }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ it.onSearch }}" aria-label="{{ it.searchAria }}" class="om-press ui-btn-tint" style="min-height:44px;min-width:44px">{{ it.searchLabel }}</button></sc-if>
+                    <sc-if value="{{ it.canRemove }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ it.onRemove }}" aria-label="{{ it.removeAria }}" class="om-press ui-btn-tint" style="min-height:44px;min-width:44px">Remove</button></sc-if>
+                  </div>
                 </sc-for>
               </div>
             </sc-for>
             <div data-grid-section="strings" style="border-top:1px solid var(--line-200);padding-top:12px;display:flex;flex-direction:column;gap:8px">
               <div class="su54">Search strings</div>
-              <div style="font:12px var(--font-body);color:var(--ink-500);line-height:1.5">Paste one into the game's search box. These find the Pokemon under In the game, Probably powered up and Same name and CP. A comma means or.</div>
+              <div style="font:12px var(--font-body);color:var(--ink-500);line-height:1.5">Paste one into the game's search box. These find the Pokemon under In the game, Same species, different CP and Same name and CP. A comma means or.</div>
               <sc-if value="{{ grid.noStrings }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700)">Nothing to look for.</div></sc-if>
               <sc-for list="{{ grid.sheet.strings }}" as="b" hint-placeholder-count="2">
                 <div class="su6">
@@ -3473,7 +3481,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.440 &middot; built 2026-12-05{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.441 &middot; built 2026-12-06{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7673,6 +7681,7 @@ class Component extends DCLogic {
   // The sheet as plain data (the template and the tests read the same thing).
   gridSheet(res) {
     if (!res) return null;
+    const roster = arguments[1];   // optional 2nd argument: the roster, for the Remove on the extra rows (the signature stays one-argument because the tests find the method by it)
     const c = res.count, cap = (a, f) => a.slice(0, 30).map(f).concat(a.length > 30 ? ['and ' + (a.length - 30) + ' more'] : []);
     const cpOf = x => x.name + ' CP ' + x.cp;
     let line;
@@ -7687,15 +7696,51 @@ class Component extends DCLogic {
     const sections = [
       { key: 'missing', title: 'In the game, not in the app', note: 'Import these again.', rows: cap(res.missingInApp, cpOf) },
       { key: 'misreads', title: 'Probably misread', note: 'Same species, CP differs by a digit or two. Likely a misread tile. Check by hand.', rows: cap(res.misreads || [], p => p.name + ': CP ' + p.app + ' in the app, ' + p.game + ' read in the game') },
-      { key: 'pairs', title: 'Probably powered up', note: 'Same species, new CP. Import again to update.', rows: cap(res.pairs, p => p.name + ': CP ' + p.app + ' in the app, ' + p.game + ' in the game') },
+      { key: 'pairs', title: 'Same species, different CP', note: 'The grid cannot tell a power-up from a misread tile. Check in the game; import again to update.', rows: cap(res.pairs, p => p.name + ': CP ' + p.app + ' in the app, ' + p.game + ' in the game') },
       { key: 'extra', title: 'In the app, not in the game', note: c.short > 0 ? 'Not confirmed: tiles that were not read show here too.' : 'Traded, released or changed since the import.', rows: cap(res.extraInApp, cpOf) },
       { key: 'unconfirmed', title: 'Unconfirmed', note: 'Read only from the top row of a frame after a jump, which can be cut off. Not searched. Check by hand or scroll slower.', rows: cap(res.unconfirmed || [], cpOf) },
       { key: 'ambiguous', title: 'Same name and CP', note: 'Twins cannot be told apart. The counts differ.', rows: cap(res.ambiguous, x => cpOf(x) + ': ' + x.game + ' in the game, ' + x.app + ' in the app') },
       { key: 'names', title: 'Check by hand', note: 'Nickname or unreadable tile. Not matched, not guessed.', rows: cap(res.nameCheck, t => 'Tile ' + t.pos + ': ' + (t.name || 'no name') + (t.cp != null ? ' CP ' + t.cp : ' no CP') + (t.near ? ' (the app has ' + t.near + ' at this CP)' : '')) }
     ];
+    // The extra rows are actionable: each carries the in-game search for exactly that Pokemon and the roster row a Remove would take
+    // (roster is optional: without it there is no Remove). Twins (same name and CP): the row with the fewest details goes, else the newest.
+    const nzf = typeof this.costumeNorm === 'function' ? (v => this.costumeNorm(v)) : (v => String(v || '').trim().toLowerCase());
+    const incomplete = (c.short != null && c.short > 0) || !!res.gaps || !!res.failed || (res.unconfirmed || []).length > 0;
+    const detail = p => (Number.isFinite(parseFloat(p.weight)) ? 1 : 0) + (Number.isFinite(parseFloat(p.height)) ? 1 : 0) + [p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).length;
+    const xs = sections.find(x => x.key === 'extra');
+    if (xs && xs.rows.length) {
+      const shown = res.extraInApp.slice(0, 30);
+      xs.items = shown.map(x => {
+        const same = Array.isArray(roster) ? roster.filter(p => p && nzf(p.name) === nzf(x.name) && p.cp === x.cp) : [];
+        let pick = null;
+        same.forEach(p => { if (!pick || detail(p) < detail(pick) || (detail(p) === detail(pick) && !(Number(p.idx) < Number(pick.idx)))) pick = p; });
+        const gs = typeof this.gridStrings === 'function' ? this.gridStrings([{ name: x.name, cp: x.cp }], res.game) : null;
+        const search = gs ? (gs.batches[0] ? gs.batches[0].text : '') : (/^[a-z]+$/.test(String(x.name).trim().toLowerCase()) ? String(x.name).trim().toLowerCase() + ' & cp' + x.cp : '');
+        return { name: x.name, cp: x.cp, text: cpOf(x) + (same.length > 1 ? ' (' + same.length + ' in the app)' : ''), search, idx: pick ? pick.idx : null, twins: same.length, incomplete };
+      });
+    }
     const st = this.gridStrings(res.find, res.game);
     sections.push({ key: 'manual', title: 'Search by hand', note: 'These names cannot be typed into a search string.', rows: cap(st.manual, cpOf) });
     return { line, notes, sections: sections.filter(s => s.rows.length), strings: st.batches, toFind: res.find.length };
+  }
+
+  // Remove from the check sheet: asks first, then removes ONE roster row (undoable) and takes it off the sheet too.
+  askRemoveGridExtra(it) {
+    const roster = this.effectiveRosterForMatch(), row = roster.find(p => p.idx === it.idx);
+    if (!row) return;
+    const msg = it.name + ' CP ' + it.cp + ' will be removed from your list.'
+      + (it.twins > 1 ? ' You have ' + it.twins + ' of them. Only one is removed, the one with the fewest details.' : '')
+      + (it.incomplete ? ' The scan was incomplete, so this Pokemon may just be unread. Search it in the game before removing.' : '');
+    this.askConfirm({ title: 'Remove this entry?', message: msg, actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.closeConfirm(); this.removeGridExtra(it); } }] });
+  }
+  removeGridExtra(it) {
+    if (!this.effectiveRosterForMatch().some(p => p.idx === it.idx)) return;
+    this.offerUndo('Removed ' + it.name, ['removedIds', 'gridRes']);
+    this.removePokemon(it.idx);
+    const g = this.state.gridRes;
+    if (!g) return;
+    const left = it.twins > 1 ? g.extraInApp : g.extraInApp.filter(x => !(x.name === it.name && x.cp === it.cp));
+    this.setState({ gridRes: { ...g, extraInApp: left, count: { ...g.count, app: Math.max(0, g.count.app - 1) } } });
   }
 
   gridPrompt() {
@@ -23844,7 +23889,12 @@ class Component extends DCLogic {
       grid: (() => {
         const st = this.state;
         if (!st.gridBusy && !st.gridError && !st.gridRes) return null;
-        const sheet = this.gridSheet(st.gridRes);
+        const sheet = this.gridSheet(st.gridRes, this.effectiveRosterForMatch());
+        if (sheet) sheet.sections.forEach(sec => {
+          sec.textRows = sec.items ? sec.rows.slice(sec.items.length) : sec.rows;
+          sec.items = (sec.items || []).map(it => ({ ...it, hasSearch: !!it.search, noSearch: !it.search, canRemove: it.idx != null, searchLabel: st.copiedKey === 'gridx' + it.name + it.cp ? 'Copied' : 'Search', searchAria: 'Copy search for ' + it.name + ' CP ' + it.cp, removeAria: 'Remove ' + it.name + ' CP ' + it.cp,
+            onSearch: () => this.copyText(it.search, 'gridx' + it.name + it.cp), onRemove: () => this.askRemoveGridExtra(it) }));
+        });
         if (sheet) sheet.strings = sheet.strings.map((b, i) => ({ ...b, label: st.copiedKey === 'grid' + i ? 'Copied' : 'Copy', aria: 'Copy search string ' + (i + 1) + ' of ' + sheet.strings.length, onCopy: () => this.copyText(b.text, 'grid' + i) }));
         return { msg: st.gridBusy ? st.gridMsg : '', error: st.gridError || '', sheet, noStrings: !!(sheet && !sheet.strings.length),
           onClose: () => this.setState({ gridRes: null, gridError: '', gridMsg: '' }) };
