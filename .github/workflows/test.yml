@@ -98,6 +98,7 @@ jobs:
           node scripts/test_dup_cleanup.js
           node scripts/test_grid_extra_remove.js
           node scripts/test_firestore_rules.js
+          node scripts/test_save_guard.js
           node scripts/test_no_dangerous_sinks.js
           node scripts/test_tracked_tree.js
           node scripts/test_sri.js
