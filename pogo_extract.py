@@ -1936,10 +1936,58 @@ def check_read(it):
     return "ok"
 
 
+def _near_cps(read, cand):
+    """Is `cand` the read CP with one digit changed, or the read CP as a prefix (one or two digits missing at the end: a truncated read)? A one-digit change needs a read of three digits or more."""
+    r, c = str(read), str(cand)
+    if r == c:
+        return False
+    if len(c) > len(r):
+        return len(c) - len(r) <= 2 and c.startswith(r)
+    return len(r) >= 3 and len(c) == len(r) and sum(x != y for x, y in zip(r, c)) == 1
+
+
+def _repair_cp(it):
+    """The one CP this sighting can have when its read CP is impossible, or None. Candidates are the (cp, hp) pairs the measured IVs give at some
+    level; those with the read HP and a CP one digit away from the read (or the read as a prefix) count first. With no such pair, the CPs alone
+    count (HP kept: it may be the one misread). Only a single candidate CP is used."""
+    if it.get("cp") is None or it.get("hp") is None:
+        return None
+    opts = _cp_hp_options(it.get("name"), _read_spreads(it)) if _has_ivs(it) else None
+    if not opts:
+        return None
+    for pool in ([o for o in opts if o[1] == it["hp"]], list(opts)):
+        cps = {c for c, _ in pool if _near_cps(it["cp"], c)}
+        if len(cps) == 1:
+            return cps.pop()
+        if cps:
+            return None
+    return None
+
+
+def _repair_hp(it):
+    """The one HP that this CP and the measured IVs allow when it differs from the read HP by one, or None."""
+    opts = _cp_hp_options(it.get("name"), _read_spreads(it)) if _has_ivs(it) else None
+    hps = {h for c, h in (opts or ()) if c == it.get("cp")}
+    if len(hps) == 1:
+        hp = hps.pop()
+        if it.get("hp") is not None and abs(hp - it["hp"]) == 1:
+            return hp
+    return None
+
+
+def _has_ivs(it):
+    """Only a read that came off the bars (it carries the candidate spreads the bar measurement allowed) is trusted to repair a CP/HP:
+    bare IVs with no such record are not evidence enough to change a number."""
+    sets = it.get("ivCandidateSets")
+    return (isinstance(sets, list) and len(sets) == 3 and all(isinstance(x, list) and x for x in sets)
+            and all(isinstance(it.get(k), int) for k in ("atkIV", "defIV", "staIV")))
+
+
 def finalize_reads(items, reader=None, other_frames=None):
     """Names snapped to real species, then every sighting's CP/HP checked.
     A CP/HP that no IVs could give is read again from the sighting's other frames (up to two) and the three readings voted; the vote is taken
-    only when it is possible (cpFixed). Otherwise the item keeps its read and carries cpSuspect, never a guess. A read that fits the game
+    only when it is possible (cpFixed). Failing that, the one CP the measured IVs allow within a digit of the read (or the read as a truncated prefix) is used
+    (cpFixed, the read kept as cpRead); a HP one off from the only HP the CP and IVs allow is corrected (hpFixed, hpRead). Otherwise the item keeps its read and carries cpSuspect, never a guess. A read that fits the game
     but not the IVs measured off the bars carries ivSuspect (the app's solver treats it as a contradiction instead of pinning it).
     `reader(paths)` returns one {name, cp, hp} per path (default: the Gemini identifier); `other_frames(item)` its extra frame paths."""
     reader = reader or _identify_frames
@@ -1965,11 +2013,23 @@ def finalize_reads(items, reader=None, other_frames=None):
                 it["cpFixed"] = True
                 counts["fixed"] += 1
                 status = check_read(it)
+            elif (fixed_cp := _repair_cp(it)) is not None:
+                print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible; the measured IVs allow only cp{fixed_cp} nearby -> repaired")
+                it["cpRead"], it["cp"] = it["cp"], fixed_cp
+                it["cpFixed"] = True
+                counts["fixed"] += 1
+                status = check_read(it)
             else:
                 it["cpSuspect"] = True
                 counts["suspect"] += 1
                 print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible and no other frame gave a possible read - kept, marked cpSuspect")
                 continue
+        if status == "iv_conflict" and (fixed_hp := _repair_hp(it)) is not None:
+            print(f"[Check] {it['name']}: hp{it.get('hp')} is one off for cp{it.get('cp')} and the measured IVs -> hp{fixed_hp}")
+            it["hpRead"], it["hp"] = it["hp"], fixed_hp
+            it["hpFixed"] = True
+            counts["fixed"] += 1
+            status = check_read(it)
         if status == "iv_conflict":
             it["ivSuspect"] = True
             counts["iv_conflict"] += 1
