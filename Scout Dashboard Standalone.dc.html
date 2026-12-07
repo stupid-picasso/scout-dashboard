@@ -2790,6 +2790,19 @@
             <sc-if value="{{ twins.line }}" hint-placeholder-val="{{ false }}">
               <div style="font:12px var(--font-display);color:var(--accent-text)">{{ twins.line }}</div>
             </sc-if>
+            <div onClick="{{ leftovers.toggle }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">LEFTOVERS</div>
+            <sc-if value="{{ leftovers.open }}" hint-placeholder-val="{{ false }}">
+              <div class="su94">{{ leftovers.line }}</div>
+              <div style="font:12px var(--font-body);color:var(--ink-500);line-height:1.5">{{ leftovers.hint }}</div>
+              <sc-for list="{{ leftovers.batches }}" as="b" hint-placeholder-count="0">
+                <div class="su6">
+                  <div data-leftover-string style="flex:1;min-width:0;font:12px var(--font-display);color:var(--ink-900);line-height:1.45;overflow-wrap:anywhere;user-select:all">{{ b.label }}<br>{{ b.text }}</div>
+                  <button type="button" onClick="{{ b.onCopy }}" aria-label="{{ b.aria }}" class="om-press ui-btn-tint" style="min-height:44px;min-width:44px">{{ b.copyLabel }}</button>
+                </div>
+              </sc-for>
+              <sc-if value="{{ leftovers.hasBatches }}" hint-placeholder-val="{{ false }}"><div onClick="{{ leftovers.copyAll }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">{{ leftovers.allLabel }}</div></sc-if>
+              <sc-if value="{{ leftovers.manual }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700)">{{ leftovers.manual }}</div></sc-if>
+            </sc-if>
           </div>
         </details>
         <details class="ui-disc">
@@ -3512,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.454 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.455 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17343,6 +17356,50 @@ class Component extends DCLogic {
       find: () => this.twinFind(), merge: () => this.twinMerge() };
   }
 
+  // Leftovers: roster rows with no appraisal IV, by value (CP 1000+, then PvP/keep, then the rest), as batches of in-game search strings from gridStrings.
+  leftoverPlan(roster) {
+    const m = this.mechanics, has = f => !!m && typeof m[f] === 'function', band = ['CP 1000+', 'PvP/keep', 'rest'];
+    const rows = (roster || []).filter(p => p && !((typeof this.ivsOf === 'function' ? this.ivsOf(p) : null) && !p.ivManual && p.ivMeasured)).map(p => ({ ...p }));
+    const tier = typeof this.keepRules === 'function' ? this.keepRules().readyTierRank : 1;
+    rows.forEach(p => {
+      const keep = (has('speciesClassFor') && /^[LM]$/.test(m.speciesClassFor(p.dex))) || (has('megaFormsFor') && m.megaFormsFor(p.name).length > 0)
+        || (has('pvpTierFor') && !!m.TIER_RANK && ['great', 'ultra'].some(lk => { const t = m.pvpTierFor(p.name, typeof this.isShadow === 'function' && !!this.isShadow(p), lk, p.form); return !!t && m.TIER_RANK[t.tier] <= tier && (typeof this.leagueUsable !== 'function' || this.leagueUsable(p, lk)); }));
+      p._lb = p.cp >= 1000 ? 0 : keep ? 1 : 2;
+    });
+    const out = [], manual = [], counts = [0, 0, 0], low = p => String(p.name).trim().toLowerCase();
+    band.forEach((_, b) => {
+      const list = rows.filter(p => p._lb === b), cps = list.filter(p => Number.isFinite(p.cp)), blank = list.filter(p => !Number.isFinite(p.cp));
+      counts[b] = list.length;
+      const st = typeof this.gridStrings === 'function' ? this.gridStrings(cps.map(p => ({ name: p.name, cp: p.cp })), roster) : { batches: [], manual: [] };
+      st.batches.forEach(x => {
+        const [ns, cs] = x.text.split(' & '), N = new Set(ns.split(',')), C = new Set(cs.split(',').map(c => +c.slice(2)));
+        out.push({ band: b, text: x.text, n: cps.filter(p => N.has(low(p)) && C.has(p.cp)).length, only: false });
+      });
+      st.manual.forEach(x => manual.push(x.name + ' CP ' + x.cp));
+      const names = [...new Set(blank.map(low))].filter(n => /^[a-z]+$/.test(n));
+      blank.forEach(p => { if (!/^[a-z]+$/.test(low(p))) manual.push(p.name + ' no CP'); });
+      for (let i = 0; i < names.length;) {
+        let j = i + 1;
+        while (j < names.length && names.slice(i, j + 1).join(',').length <= 90) j++;
+        const set = new Set(names.slice(i, j));
+        out.push({ band: b, text: names.slice(i, j).join(','), n: blank.filter(p => set.has(low(p))).length, only: true });
+        i = j;
+      }
+    });
+    out.forEach((x, i) => { x.label = 'Batch ' + (i + 1) + ' of ' + out.length + ' · ' + x.n + (x.n === 1 ? ' row' : ' rows') + ' · ' + band[x.band] + (x.only ? ' · name only (may include appraised ones)' : ''); });
+    return { total: rows.length, batches: out, manual, line: band.map((l, i) => l + ': ' + counts[i]).join(' · ') };
+  }
+
+  leftoverVals() {
+    const open = !!this.state.leftOpen, none = { open: false, line: '', hint: '', manual: '', batches: [], hasBatches: false, copyAll: () => {}, allLabel: 'COPY ALL', toggle: () => {} };
+    if (typeof this.leftoverPlan !== 'function') return none;
+    const pl = open ? this.leftoverPlan(this.effectiveRosterForMatch()) : { batches: [], manual: [], line: '', total: 0 }, cp = this.state.copiedKey;
+    return { open, line: pl.total + ' without a measured IV. ' + pl.line, manual: pl.manual.length ? 'Search by hand: ' + pl.manual.join(', ') : '', hasBatches: pl.batches.length > 0,
+      hint: 'Paste a string in the game search box, appraise each result in the appraisal view in one continuous recording. Then run the IV extraction and the IV import (rows match by the usual matcher + FIND TWINS).',
+      batches: pl.batches.map((b, i) => ({ label: b.label, text: b.text, aria: 'Copy leftovers search string ' + (i + 1), copyLabel: cp === 'left' + i ? 'COPIED' : 'COPY', onCopy: () => this.copyText(b.text, 'left' + i) })),
+      allLabel: cp === 'leftall' ? 'COPIED' : 'COPY ALL', copyAll: () => this.copyText(pl.batches.map(b => b.label + '\n' + b.text).join('\n'), 'leftall'), toggle: () => this.setState({ leftOpen: !open }) };
+  }
+
   // A read whose CP/HP did not come out exactly right (a CP that lost its last digit: 64 for 648; an HP off by one) matches no roster row on
   // name + CP + HP. When exactly ONE unclaimed roster row of the same species fits that way, it is that Pokemon: [row], else [].
   approxAppraisalMatch(item, records, claimed) {
@@ -24860,6 +24917,7 @@ class Component extends DCLogic {
         return { open, text, toggle: () => this.setState({ rcOpen: !open }),
           copyLabel: this.state.copiedKey === 'ivrecon' ? 'COPIED' : 'COPY', onCopy: () => this.copyText(text, 'ivrecon') };
       })(),
+      leftovers: typeof this.leftoverVals === 'function' ? this.leftoverVals() : { open: false, line: '', hint: '', manual: '', batches: [], hasBatches: false, copyAll: () => {}, allLabel: 'COPY ALL', toggle: () => {} },
       twins: typeof this.twinVals === 'function' ? this.twinVals() : { open: false, text: '', line: '', canMerge: false, mergeLabel: '', find: () => {}, merge: () => {} },
       hasVideoImport: !!this.state.videoImport,
       videoImportSteps: videoImportSteps,

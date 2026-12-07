@@ -54,6 +54,7 @@ jobs:
           node scripts/test_recon_report.js
           node scripts/test_twin_merge.js
           node scripts/test_twin_prefix.js
+          node scripts/test_leftovers.js
           node scripts/test_appraisal_cpless_fold.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
