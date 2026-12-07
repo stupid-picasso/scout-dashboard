@@ -1960,6 +1960,7 @@
                     <sc-for list="{{ lg.squadMoves }}" as="sm" hint-placeholder-count="3"><div class="su55">{{ sm.text }}</div></sc-for>
                   </div>
                   <sc-if value="{{ lg.squadTypeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ lg.squadTypeLine }}</div></sc-if>
+                  <sc-if value="{{ lg.squadMoveLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ lg.squadMoveLine }}</div></sc-if>
                   <sc-if value="{{ lg.squadMovesWarn }}" hint-placeholder-val="{{ false }}"><div style="font:600 12px/1.45 var(--font-body);color:var(--type-fighting);margin-top:6px">{{ lg.squadMovesWarn }}</div></sc-if>
                   <sc-if value="{{ lg.squadNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ios-yellow);margin-top:6px">Check {{ lg.squadNote }}</div></sc-if>
                 </sc-if>
@@ -3511,7 +3512,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.452 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.453 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4423,6 +4424,7 @@
         </div>
         <div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ metaTeam.summary }}</div>
         <sc-if value="{{ metaTeam.typeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700)">{{ metaTeam.typeLine }}</div></sc-if>
+        <sc-if value="{{ metaTeam.moveLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700)">{{ metaTeam.moveLine }}</div></sc-if>
         <div onClick="{{ metaTeam.onSave }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;margin-top:12px">SAVE THIS TEAM</div>
       </div>
     </sc-if>
@@ -4448,6 +4450,7 @@
         </div>
         <sc-if value="{{ pvpTeam.sharedList }}" hint-placeholder-val="{{ false }}"><details class="ui-more" style="margin-bottom:4px"><summary>{{ pvpTeam.sharedSummary }}</summary><div>{{ pvpTeam.sharedList }}</div></details></sc-if><sc-if value="{{ pvpTeam.sharedNone }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.sharedLine }}</div></sc-if>
         <sc-if value="{{ pvpTeam.typeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.typeLine }}</div></sc-if>
+        <sc-if value="{{ pvpTeam.moveLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.moveLine }}</div></sc-if>
         <div style="font:12px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.coverLine }}</div>
         <sc-if value="{{ pvpTeam.stillLine }}" hint-placeholder-val="{{ false }}">
           <div style="font:12px var(--font-body);color:var(--type-electric)">{{ pvpTeam.stillLine }}</div>
@@ -9521,6 +9524,9 @@ class Component extends DCLogic {
       sharedTypeTwo: 4,        // one attacking type that hits two members for more than 1x
       sharedTypeAll: 8,        // ... hits all three
       doubleWeakFactor: 1.5,   // ... and one of them takes it at 2.56x: that type's penalty is multiplied by this
+      coverTopN: 15,           // move-type coverage: the cup's best N species (tier S, by score) are the targets, weighted 1.0 down to about 0.5 by rank
+      coverStep: 0.75,         // ... a shared move type (2+ members' charged moves) costs this per weighted target that resists it and that no other move of the squad hits super effectively
+      coverCap: 3,             // ... in total
       metaMinRank: 80          // the Meta team still shows a weak spread, but not a copy under this league rank (it is a different Pokemon to look for)
     });
   }
@@ -9550,6 +9556,48 @@ class Component extends DCLogic {
         + (same ? g.hits.map(h => h.name).join(' + ') + ' (' + fmt(g.hits[0].mult) + ')' : g.hits.map(h => h.name + ' (' + fmt(h.mult) + ')').join(' + ')) };
     });
     return { groups: out, penalty, line: out.length ? out.map(g => g.label).join('; ') : 'No type hits two of them.' };
+  }
+
+  // The cup's top meta picks: the tier S rows of its PvPoke table (open league or cup), best score first, each with its typing and a rank weight. [{ id, name, types, w }].
+  metaPicksFor(tableKey) {
+    const m = this.mechanics, Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : { coverTopN: 15 };
+    const tab = m && m.pvpTableFor ? m.pvpTableFor(tableKey) : null;
+    if (!tab || !m.speciesInfo) return [];
+    this._picksMemo = this._picksMemo || {};
+    if (this._picksMemo[tableKey]) return this._picksMemo[tableKey];
+    const N = Q.coverTopN || 15;
+    const rows = Object.keys(tab).map(id => { const r = tab[id], base = r.tier != null; return { id, score: base ? r.score : r.shadowScore, tier: base ? r.tier : r.shadowTier }; })
+      .filter(r => r.tier === 'S').sort((a, b) => (b.score - a.score) || (a.id < b.id ? -1 : 1));
+    const out = [];
+    for (let i = 0; i < rows.length && out.length < N; i++) {
+      const info = m.speciesInfo(rows[i].id, '');
+      if (info && info.types && info.types.length) out.push({ id: rows[i].id, name: rows[i].id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), types: info.types, w: Math.round((1 - 0.5 * out.length / N) * 100) / 100 });
+    }
+    return (this._picksMemo[tableKey] = out);
+  }
+
+  // Do the squad's move types reach the cup's top picks? entries = [{ name, fast: 'Ghost', charged: ['Fairy', 'Fire'] }] (move types). A type is "shared" when two or more members have it as a
+  // charged move; a top pick is hit poorly by it when it resists the type (under 1x) and no charged move of the squad (any member) hits it super effectively (best multiplier above 1x; a fast move only chips, so it does not answer a resist).
+  // { groups: [{ type, picks, types }], penalty, line }; '' when the cup has no ranking, 'Move types cover the meta.' when nothing is flagged.
+  squadMoveCoverage(entries, tableKey) {
+    const m = this.mechanics;
+    const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : { coverStep: 0.75, coverCap: 3 };
+    const picks = typeof this.metaPicksFor === 'function' ? this.metaPicksFor(tableKey) : [];
+    if (!m || !m.TYPE_CHART || !m.typeMultiplier || !entries || !entries.length || !picks.length) return { groups: [], penalty: 0, line: '' };
+    const cnt = {};
+    entries.forEach(e => new Set(e.charged || []).forEach(t => { if (t) cnt[t] = (cnt[t] || 0) + 1; }));
+    const all = [...new Set(entries.reduce((a, e) => a.concat(e.charged || []), []))].filter(Boolean);
+    const groups = [];
+    let pen = 0;
+    Object.keys(cnt).filter(t => cnt[t] >= 2).forEach(t => {
+      const bad = picks.filter(k => m.typeMultiplier(t, k.types) < 1 - 1e-9 && !all.some(a => m.typeMultiplier(a, k.types) > 1 + 1e-9));
+      if (!bad.length) return;
+      pen += Q.coverStep * bad.reduce((a, k) => a + k.w, 0);
+      const row = m.TYPE_CHART[t] || {};
+      groups.push({ type: t, picks: bad, types: [...new Set(bad.reduce((a, k) => a.concat(k.types.filter(d => row[d] != null && row[d] < 1)), []))] });
+    });
+    const line = groups.length ? groups.map(g => g.type + ' moves hit poorly into ' + g.types.join(', ') + ' (' + g.picks.slice(0, 3).map(k => k.name).join(', ') + ')').join('; ') : 'Move types cover the meta.';
+    return { groups, penalty: Math.min(pen, Q.coverCap), line };
   }
 
   gradeLabel(rank, tier) {
@@ -10850,6 +10898,12 @@ class Component extends DCLogic {
     let best = null;
     // A page without the quality helpers (older tests stub this) keeps the plain average and a type line of nothing.
     const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : null;
+    // Move-type coverage (squadMoveCoverage): each candidate's fast and charged move types, from the moves the rating assumes. A page without the helpers keeps penalty 0.
+    const mvTypes = c => {
+      if (!c.mvt) { const ty = n => (m.pvpMoveTypeFor ? m.pvpMoveTypeFor(n) : null); const w = c.a.wanted || []; c.mvt = { fast: ty(w[0]), charged: w.slice(1).map(ty).filter(Boolean) }; }
+      return c.mvt;
+    };
+    const coverOf = ms => typeof this.squadMoveCoverage === 'function' && m.pvpMoveTypeFor ? this.squadMoveCoverage(ms.map(c => ({ name: c.p.name, fast: mvTypes(c).fast, charged: mvTypes(c).charged })), tableKey || leagueKey) : { groups: [], penalty: 0, line: '' };
     const typeShareOf = ms => typeof this.squadTypeShare === 'function' ? this.squadTypeShare(ms.map(c => ({ name: c.p.name, types: c.tys }))) : { groups: [], penalty: 0, line: '' };
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
       const members = [cands[i], cands[j], cands[k]];
@@ -10864,13 +10918,14 @@ class Component extends DCLogic {
       // (teamQualityRules().gradePenalty) and per attacking type that hits two or all three members (squadTypeShare). Rounded to 0.01 so float noise never decides.
       const ts = typeShareOf(members);
       const gradePen = Q && !meta ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
-      const score = Math.round((avg - gradePen - ts.penalty) * 100) / 100;
-      const cand = { members, threats, shared, covered, avg, ready, score, teamScore: score, typeShare: ts };
+      const mc = coverOf(members);
+      const score = Math.round((avg - gradePen - ts.penalty - mc.penalty) * 100) / 100;
+      const cand = { members, threats, shared, covered, avg, ready, score, teamScore: score, typeShare: ts, moveCover: mc };
       if (!best || ready > best.ready || (ready === best.ready && (score > best.score
         || (score === best.score && (shared.length < best.shared.length
           || (shared.length === best.shared.length && covered.length > best.covered.length)))))) best = cand;
     }
-    if (best) best.typeLine = best.typeShare.line;
+    if (best) { best.typeLine = best.typeShare.line; best.moveLine = best.moveCover.line; }
     if (best && meta) best.members.forEach(c => { c.gaps = this.metaGapsFor(c, leagueKey, tableKey, opts.cup); });
     return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...(meta ? { meta: true } : {}), ...(wantMega ? { mega: true } : {}), ...best } : null;
   }
@@ -21766,7 +21821,7 @@ class Component extends DCLogic {
           top: top || [], hasTop: !!(top && top.length),
           topCards, hasTopCards: topCards.length > 0, selLine: selTop ? selTop.name + ' \u00b7 ' + selTop.moves + (wi === 0 && canSquad ? '\n' + this.squadWhy(league, cup ? p => this.cupAllows(cup, p) : null, tableKey, selTop.name.replace(/ \(Shadow\)$/, '').replace(/ (Mega|Primal).*$/, ''), squad) : '') : '', hasSel: !!selTop,
           squadNote: (/\(check .*\)$/.exec(squad ? squad.members.map(c => c.p.name).join('') + (cup && squad.members.some(c => this.cupUnknown(cup, c.p).length) ? ' (check ' + [...new Set(squad.members.flatMap(c => this.cupUnknown(cup, c.p)))].join(' and ') + ')' : '') : '') || [''])[0].replace(/^\(|\)$/g, ''),
-          squadTypeLine: squad && squad.typeLine ? squad.typeLine : '',
+          squadTypeLine: squad && squad.typeLine ? squad.typeLine : '', squadMoveLine: squad && squad.moveLine ? squad.moveLine : '',
           squadMoves, squadMovesWarn: squadLack ? squadLack + ' of 3 do not have the recommended moves. The rating assumes them, so expect these to play weaker until you teach them.' : '',
           squadCards, hasSquadCards: squadCards.length > 0, squadSlots: squad ? [] : [1, 2, 3], hasSquadEmpty: !squad && canSquad,
           megaCards, hasMegaCards: megaCards.length > 0,
@@ -23128,6 +23183,7 @@ class Component extends DCLogic {
       members: teamRaw.members.map(squadMember),
       onSave: () => this.saveTeam(teamRaw),
       typeLine: teamRaw.typeLine || '',
+      moveLine: teamRaw.moveLine || '',
       sharedSummary: 'Shared weaknesses: ' + teamRaw.shared.length + (teamRaw.shared.length === 1 ? ' opponent' : ' opponents'),
       sharedList: teamRaw.shared.length ? teamRaw.shared.map(prettyId).join(', ') : '',
       sharedNone: teamRaw.shared.length ? null : true,
@@ -23151,6 +23207,7 @@ class Component extends DCLogic {
       })),
       summary: (sameIdx ? 'Same three as the team you can field today. ' : '') + (nGap ? nGap + ' of 3 lack something.' : 'None of them lacks anything.'),
       typeLine: metaRaw.typeLine || '',
+      moveLine: metaRaw.moveLine || '',
       onSave: () => this.saveTeam(metaRaw)
     } : null;
     const megaModeLine = !megaEdition ? '' : (!megaOn

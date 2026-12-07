@@ -5868,6 +5868,13 @@ function pvpFastMoveFor(id) {
   return r ? { type: r[0], power: r[1], turns: r[2], energyGain: r[3] } : null;
 }
 
+// A fast or charged move's type from its PvPoke name ("play rough", "night shade plus"), or null.
+function pvpMoveTypeFor(name) {
+  const k = String(name || '').toLowerCase().trim().replace(/\+$/, '_plus').replace(/[\s-]+/g, '_');
+  const r = PVP_FAST_MOVES[k] || PVP_CHARGED_MOVES[k] || PVP_CHARGED_MOVES[k.replace(/_plus$/, '')];
+  return r ? r[0] : null;
+}
+
 // The opponents PvP breakpoints are measured against: the league's top-ranked
 // species with their default spread's stats, typing and fast move.
 function pvpMetaFor(leagueKey) {
@@ -6325,7 +6332,7 @@ if (typeof window !== 'undefined') {
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
     MOVEPOOL_TABLE, movepoolFor,
     PURIFY_COST_TABLE, purifyCostFor,
-    PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
+    PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
     setPvpMaxLevel, getPvpMaxLevel, withPvpMaxLevel, bestSpreadUnderCap,
     speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
