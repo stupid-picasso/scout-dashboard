@@ -1266,7 +1266,7 @@ module.exports = async function suiteB() {
     const st0 = await s.state();
     const mk = (idx, name, dex, iv, cp, lvl) => ({ idx, name, dex, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: lvl, lvlMax: lvl, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: new Date().toISOString().slice(0, 10) });
     const L = fn => s.logic((l, f) => { return new Function('l', 'return (' + f + ')')(l); return null; }, fn);
-    const list = [mk('ev1', 'Froakie', 656, [3, 15, 12], 400, 20), mk('ev2', 'Greninja', 658, [6, 13, 11], 1495, 20.5), mk('ev3', 'Froakie', 656, [15, 15, 15], 1122, 50)];
+    const list = [mk('ev1', 'Froakie', 656, [3, 15, 12], 400, 20), mk('ev2', 'Greninja', 658, [6, 13, 11], 1495, 20.5), mk('ev3', 'Froakie', 656, [15, 15, 15], 425, 15)];
     const probe = "(() => { const ros = l.effectiveRosterForMatch(), ctx = l.keepContext(ros); const by = id => ros.find(p => p.idx === id); const cand = l.transferCandidates().map(c => c.p.idx + ':' + c.why.slice(0, 70));"
       + " return { fr: l.keepFull(by('ev1'), ctx).all.filter(x => /^Best/.test(x)), gr: l.keepFull(by('ev2'), ctx).all.filter(x => /^Best/.test(x)), cand, rb: (r => r && { q: r.q.idx, to: r.evolveTo, lk: r.lk })(l.replacedBy(by('ev2'), ctx)), hundoForm: l.pvpFormName(by('ev3'), 'great'), hundoRank: Math.round(l.pvpAssess(by('ev3'), 'great').rank * 10) / 10 }; })()";
     await s.set({ addedPokemon: list, roster: [], ivOverrides: {}, cutTarget: 900, transferHold: [], candyInventory: {}, tab: 'home' }); await s.recalc();
@@ -1799,7 +1799,7 @@ module.exports = async function suiteB() {
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, importHold: [], tab: 'home' });
   });
   await T('PVPFRESH-01', 'PvP', 'League ranks are worked out from the IVs, so a stale stored rank cannot show on the PvP page, the detail sheet or in the chat; the Today note counts stale ones', async () => {
-    const mk = (idx, iv, cp, stored) => ({ idx, name: 'Floette', dex: 670, cp, hp: 80, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: stored, evolvesTo: 'Florges' }, ultra: { rankPct: stored, evolvesTo: 'Florges' }, little: { rankPct: 0 }, scanDate: '2026-11-01' });
+    const mk = (idx, iv, cp, stored) => ({ idx, name: 'Floette', dex: 670, cp, hp: 80, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 12, lvlMax: 12, ivMeasured: true, great: { rankPct: stored, evolvesTo: 'Florges' }, ultra: { rankPct: stored, evolvesTo: 'Florges' }, little: { rankPct: 0 }, scanDate: '2026-11-01' });
     const st0 = await s.state();
     await s.set({ addedPokemon: [mk('pf1', [6, 11, 8], 574, 97.9), mk('pf2', [4, 11, 14], 1109, 95.7)], roster: [], ivOverrides: {}, tab: 'today' }); await s.page.waitForTimeout(700);
     const r = await s.logic((l) => { const ros = l.effectiveRosterForMatch(); const a = ros.find(p => p.idx === 'pf1'), b = ros.find(p => p.idx === 'pf2'); const x = l.pvpAssess(a, 'ultra'), y = l.pvpAssess(b, 'ultra'); return { a: x && { rank: Math.round(x.rank * 10) / 10, stale: x.stale, stored: x.stored }, b: y && { rank: Math.round(y.rank * 10) / 10, stale: y.stale }, best: Math.round(l.bestRank(a) * 10) / 10, stale: l.staleRankCount() }; return null; });

@@ -3481,7 +3481,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.441 &middot; built 2026-12-06{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.442 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9026,6 +9026,29 @@ class Component extends DCLogic {
       });
     }));
     return out;
+  }
+
+  // The power-up plan for one copy in a league band: { form, sameForm, target, cpAt, lv } (the form its rank is for, the level that fills the
+  // cap and the CP that gives, the level it is at now), or null when there is nothing sensible to say: no stats, an evolved form (or a stage on
+  // the way) already over the cap at this level, an evolved row whose current level is at or past the target, or a same-form copy that would not gain CP.
+  powerUpPlanFor(p, leagueKey, band, cupRule) {
+    const mm = this.mechanics;
+    if (!mm || !mm.maxLevelUnderCap || !mm.cpFor || !band) return null;
+    const form = this.pvpFormName(p, leagueKey), sameForm = String(form).toLowerCase() === String(p.name).toLowerCase();
+    const dex = sameForm ? p.dex : (mm.resolveDexByName ? mm.resolveDexByName(form) : null);
+    const evoBase = typeof this.evoFormBase === 'function' ? this.evoFormBase(p, form) : (dex != null ? mm.BASE_STATS[dex] : null);
+    const base = sameForm ? this.baseStatsOf(p) : evoBase;
+    const ivs = this.ivsOf(p);
+    if (!base || !ivs) return null;
+    // An evolved form (or a stage on the way) already over the cap at this level cannot be played here; levels never go down.
+    if (!sameForm && typeof this.evolvedFormFits === 'function' && !this.evolvedFormFits(p, form, leagueKey, band.cap)) return null;
+    let target = mm.maxLevelUnderCap(base, ivs, band.cap);
+    const lvCap = cupRule && cupRule.level && cupRule.level.maxLevel;
+    if (lvCap && target > lvCap) target = lvCap;
+    const cpAt = target != null ? mm.cpFor(base, ivs, target) : null;
+    const lv = this.evalLevelOf(p).level;
+    if (target == null || cpAt == null || (sameForm && cpAt <= p.cp) || (!sameForm && lv != null && lv >= target)) return null;
+    return { form, sameForm, target, cpAt, lv };
   }
 
   // A species PvPoke has recently moved UP into S/A/B in a league, for which this copy has a decent spread (rank 80%+).
@@ -16106,10 +16129,14 @@ class Component extends DCLogic {
     return chain;
   }
 
-  evoChainNamesRaw(p) {
+  evoChainNamesRaw(p) { return this.evoWalkOf(p).names; }
+
+  // The evolution walk behind evoChainNamesRaw: { names, parent } where parent maps a lower-case form to the lower-case form it evolves from.
+  evoWalkOf(p) {
     const m = this.mechanics;
     const branch = this.evoBranchMap();
     const names = [p.name];
+    const parent = {};
     const seen = new Set([String(p.name || '').toLowerCase()]);
     const queue = [String(p.name || '')];
     for (let guard = 0; queue.length && guard < 24; guard++) {
@@ -16121,10 +16148,43 @@ class Component extends DCLogic {
       next.forEach(to => {
         const k = String(to).toLowerCase();
         if (seen.has(k)) return;
-        seen.add(k); names.push(to); queue.push(to);
+        seen.add(k); names.push(to); queue.push(to); parent[k] = cur.toLowerCase();
       });
     }
-    return names;
+    return { names, parent };
+  }
+
+  // Base stats of a form in this Pokemon's line (an Alolan Vulpix's Ninetales is the Alolan one), or null.
+  evoFormBase(p, name) {
+    const m = this.mechanics;
+    if (!m || !m.BASE_STATS) return null;
+    const dex = String(name).toLowerCase() === String(p.name).toLowerCase() ? p.dex : (m.resolveDexByName ? m.resolveDexByName(name) : null);
+    if (dex == null) return null;
+    return (p.form && m.BASE_STATS_BY_FORM && m.BASE_STATS_BY_FORM[dex + '_' + ((m.formBaseKey && m.formBaseKey(p.form)) || String(p.form).toLowerCase())]) || m.BASE_STATS[dex] || null;
+  }
+
+  // Can this Pokemon become `formName` and still be inside the league's CP cap at the level it is at now? A Pokemon cannot lose levels and
+  // CP only rises with level, so a form (or a stage on the way to it) whose CP at the current level is already over the cap is out of that
+  // league. `capOverride` is a cup's own cap. True for its own form, for Master (no cap), and when the level or IVs are unknown.
+  evolvedFormFits(p, formName, leagueKey, capOverride) {
+    const m = this.mechanics;
+    if (!p || !formName || String(formName).toLowerCase() === String(p.name).toLowerCase()) return true;
+    const lg = m && m.leagueOf ? m.leagueOf(leagueKey) : null;
+    const cap = Number.isFinite(capOverride) ? capOverride : (lg && Number.isFinite(lg.cap) ? lg.cap : null);
+    if (cap == null || !m || !m.cpFor) return true;
+    const lv = Number.isFinite(p.lvlMin) ? p.lvlMin : (typeof this.evalLevelOf === 'function' ? this.evalLevelOf(p).level : null);
+    const ivs = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null;
+    if (!Number.isFinite(lv) || !ivs || !ivs.every(Number.isFinite)) return true;
+    // The stages from this Pokemon up to the form; a form that is not in the walk (a chosen branch) is checked on its own.
+    const parent = this.evoWalkOf(p).parent;
+    const path = [];
+    let cur = String(formName).toLowerCase();
+    for (let g = 0; cur && cur !== String(p.name).toLowerCase() && g < 24; g++) { path.push(cur); cur = parent[cur]; }
+    return path.every(stage => {
+      const base = this.evoFormBase(p, stage);
+      const cp = base ? m.cpFor(base, ivs, lv) : null;
+      return cp == null || cp <= cap;
+    });
   }
 
   // League ranks are judged on the form the Pokemon would actually be played as. A 1/14/14 Jigglypuff is a
@@ -16139,26 +16199,39 @@ class Component extends DCLogic {
     const pickedTo = blocked ? null : this.evoPickOf(p);
     // Once a branch is chosen the Pokemon will be played as THAT form, so only it is ranked (not its current form).
     const chain = pickedTo ? [pickedTo] : this.evoChainNames(p);
-    const shadow = this.isShadow(p);
-    const key = [p.dex, p.form || '', p.atkIV, p.defIV, p.staIV, shadow ? 1 : 0, this.state.pvpMaxLevel || 50, chain.join('>')].join('|');
+    // Per league, the forms that still fit under its cap at the level this Pokemon is at now (a Mankey at L29 cannot be Annihilape in Great League).
+    const fits = (name, lg) => typeof this.evolvedFormFits !== 'function' || this.evolvedFormFits(p, name, lg);
+    const chains = {};
+    ['great', 'ultra'].forEach(lg => { chains[lg] = chain.filter(n => fits(n, lg)); if (pickedTo && !chains[lg].length) chains[lg] = [p.name]; });
+    const shadow = this.isShadow(p), ivs3 = [p.atkIV, p.defIV, p.staIV];
+    const key = [p.dex, p.form || '', p.atkIV, p.defIV, p.staIV, shadow ? 1 : 0, this.state.pvpMaxLevel || 50, chain.join('>'), chains.great.join('>'), chains.ultra.join('>')].join('|');
     this._evoRankCache = this._evoRankCache || new Map();
     let best = this._evoRankCache.get(key);
     if (!best) {
       best = {};
       ['great', 'ultra'].forEach(lg => {
         let top = null;
-        chain.forEach(name => {
+        chains[lg].forEach(name => {
           const dex = name === p.name ? p.dex : (m.resolveDexByName ? m.resolveDexByName(name) : null);
           if (dex == null) return;
           const base = (p.form && m.BASE_STATS_BY_FORM[dex + '_' + String(p.form).toLowerCase()]) || m.BASE_STATS[dex];
           if (!base) return;
-          const r = m.rankPctForLeague(base, [p.atkIV, p.defIV, p.staIV], lg, shadow);
+          const r = m.rankPctForLeague(base, ivs3, lg, shadow);
           if (!Number.isFinite(r)) return;
           const t = m.pvpTierFor ? m.pvpTierFor(name, shadow, lg, p.form) : null;
           const ranked = !!(t && m.TIER_RANK[t.tier] <= this.keepRules().maxGoodTierRank);
           if (!top || (ranked && !top.ranked) || (ranked === top.ranked && r > top.rankPct)) top = { rankPct: r, evolvesTo: name, ranked };
         });
         if (top) best[lg] = top;
+        // The best-ranked form this league dropped for being over the cap, so the evolve queue can still warn about it.
+        let lost = null;
+        chain.forEach(name => {
+          if (chains[lg].indexOf(name) >= 0) return;
+          const base = typeof this.evoFormBase === 'function' ? this.evoFormBase(p, name) : null;
+          const r = base ? m.rankPctForLeague(base, ivs3, lg, shadow) : null;
+          if (Number.isFinite(r) && (!lost || r > lost.rankPct)) lost = { form: name, rankPct: r };
+        });
+        if (lost) { best[lg] = best[lg] || {}; best[lg].lost = lost; }
       });
       if (this._evoRankCache.size > 6000) this._evoRankCache.clear();
       this._evoRankCache.set(key, best);
@@ -16167,14 +16240,18 @@ class Component extends DCLogic {
     ['great', 'ultra'].forEach(lg => {
       const b = best[lg];
       if (!b) return;
+      if (b.lost) out[lg] = { ...(out[lg] || p[lg] || {}), overCapForm: b.lost.form, overCapRank: b.lost.rankPct };
+      if (b.evolvesTo == null) return;
       const cur = p[lg] && Number.isFinite(p[lg].rankPct) ? p[lg].rankPct : null;
       // A missing or lower stored rank is replaced. A stored rank that is higher (a trusted export) is kept.
-      const wrongBranch = pickedTo && String((p[lg] && p[lg].evolvesTo) || '').toLowerCase() !== pickedTo.toLowerCase();
+      const wrongBranch = pickedTo && String((p[lg] && p[lg].evolvesTo) || '').toLowerCase() !== String(chains[lg][0] || pickedTo).toLowerCase();
+      // A stored rank for a form that is over this league's cap at the current level is stale, whatever its number.
+      const overCap = !!(p[lg] && p[lg].evolvesTo) && !fits(p[lg].evolvesTo, lg);
       // A rank that names the Pokemon's own species (what a recalculation and the screenshot importers write) is a placeholder, not a
       // judgement about the evolution: a hundo Froakie is a 100% Froakie but a 95% Greninja, and Greninja is what it would be played as.
       const placeholder = chain.length > 1 && (!p[lg] || !p[lg].evolvesTo || String(p[lg].evolvesTo).toLowerCase() === String(p.name).toLowerCase());
-      if (blocked || cur == null || wrongBranch || placeholder || b.rankPct > cur || (b.ranked && !(p[lg] && p[lg].evolvesTo && String(p[lg].evolvesTo).toLowerCase() === String(b.evolvesTo).toLowerCase()) && cur < 90)) {
-        out[lg] = { ...(p[lg] || {}), rankPct: b.rankPct, evolvesTo: b.evolvesTo };
+      if (blocked || cur == null || wrongBranch || overCap || placeholder || b.rankPct > cur || (b.ranked && !(p[lg] && p[lg].evolvesTo && String(p[lg].evolvesTo).toLowerCase() === String(b.evolvesTo).toLowerCase()) && cur < 90)) {
+        out[lg] = { ...(out[lg] || p[lg] || {}), rankPct: b.rankPct, evolvesTo: b.evolvesTo };
       }
     });
     return out;
@@ -19616,6 +19693,16 @@ class Component extends DCLogic {
         if (lost.some(x => x.lk === bestLk)) overCap = { cp: l.cp, cap: l.cap };
       }
     }
+    // A form the rank source dropped for this league (over its cap at the current level) still earns a warning: evolving would lose that rank.
+    if (!capNote && m && m.cpFor && m.leagueOf) {
+      const ivs = this.ivsOf(p), lv = Number.isFinite(p.lvlMin) && Number.isFinite(p.lvlMax) ? p.lvlMax : null;
+      ['great', 'ultra'].forEach(lk => {
+        const g = p[lk];
+        if (capNote || !g || !g.overCapForm || !(g.overCapRank >= 85) || !ivs || lv == null || typeof this.evoFormBase !== 'function') return;
+        const base = this.evoFormBase(p, g.overCapForm), cap = m.leagueOf(lk).cap, cp = base ? m.cpFor(base, ivs, lv) : null;
+        if (cp != null && cp > cap) capNote = 'Evolving now makes it CP ' + cp + ', over the ' + m.leagueOf(lk).label + ' League cap of ' + cap + ' (its ' + Math.round(g.overCapRank) + '% rank there needs a lower level).';
+      });
+    }
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     if (Number.isFinite(lc) && lc * 0.8 > value) { value = lc * 0.8; why = 'Little Cup rank ' + Math.round(lc) + '%'; }
     const best = this.leagueBestFor(p, ctx);
@@ -22335,17 +22422,9 @@ class Component extends DCLogic {
       underPool.forEach(p => {
         const a = assessFor(p);
         if (!a || a.tierRank > this.keepRules().readyTierRank || a.rank < this.keepRules().pvpReady.rank || !this.gradeMeets(p, leagueKey, a.tier, 'excellent', true) || !mm || !mm.maxLevelUnderCap || !mm.cpFor) return;
-        const form = this.pvpFormName(p, leagueKey), sameForm = String(form).toLowerCase() === String(p.name).toLowerCase();
-        const dex = sameForm ? p.dex : (mm.resolveDexByName ? mm.resolveDexByName(form) : null);
-        const base = sameForm ? this.baseStatsOf(p) : (dex != null ? mm.BASE_STATS[dex] : null);
-        const ivs = this.ivsOf(p);
-        if (!base || !ivs) return;
-        let target = mm.maxLevelUnderCap(base, ivs, band.cap);
-        const lvCap = cupRule && cupRule.level && cupRule.level.maxLevel;
-        if (lvCap && target > lvCap) target = lvCap;
-        const cpAt = target != null ? mm.cpFor(base, ivs, target) : null;
-        if (target == null || cpAt == null || (!sameForm ? false : cpAt <= p.cp)) return;
-        const lv = this.evalLevelOf(p).level;
+        const plan = this.powerUpPlanFor(p, leagueKey, band, cupRule);
+        if (!plan) return;
+        const { form, sameForm, target, cpAt, lv } = plan;
         let cost = null;
         if (lv != null && lv < target && mm.powerUpCostBetween) cost = mm.powerUpCostBetween(lv, target, { lucky: !!p.lucky, shadow: this.isShadow(p), purified: this.isPurified(p) });
         const inv = this.candyRecFor(p.name) || {};
