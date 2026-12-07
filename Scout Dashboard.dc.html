@@ -915,6 +915,7 @@
                   <div style="display:flex;flex-direction:column;gap:2px;margin-top:8px">
                     <sc-for list="{{ lg.squadMoves }}" as="sm" hint-placeholder-count="3"><div class="su55">{{ sm.text }}</div></sc-for>
                   </div>
+                  <sc-if value="{{ lg.squadTypeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ lg.squadTypeLine }}</div></sc-if>
                   <sc-if value="{{ lg.squadMovesWarn }}" hint-placeholder-val="{{ false }}"><div style="font:600 12px/1.45 var(--font-body);color:var(--type-fighting);margin-top:6px">{{ lg.squadMovesWarn }}</div></sc-if>
                   <sc-if value="{{ lg.squadNote }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ios-yellow);margin-top:6px">Check {{ lg.squadNote }}</div></sc-if>
                 </sc-if>
@@ -2455,7 +2456,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.443 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.444 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3338,11 +3339,13 @@
               </div>
               <div style="font:700 13px var(--font-body)">{{ tm.displayName }}</div>
               <div class="su8">{{ tm.line }}</div>
+              <sc-if value="{{ tm.spreadLine }}" hint-placeholder-val="{{ false }}"><div class="su8">{{ tm.spreadLine }}</div></sc-if>
               <div style="font:600 12px var(--font-display);color:var(--type-electric)">{{ tm.moveLine }}</div>
             </div>
           </sc-for>
         </div>
         <sc-if value="{{ pvpTeam.sharedList }}" hint-placeholder-val="{{ false }}"><details class="ui-more" style="margin-bottom:4px"><summary>{{ pvpTeam.sharedSummary }}</summary><div>{{ pvpTeam.sharedList }}</div></details></sc-if><sc-if value="{{ pvpTeam.sharedNone }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.sharedLine }}</div></sc-if>
+        <sc-if value="{{ pvpTeam.typeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.typeLine }}</div></sc-if>
         <div style="font:12px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.coverLine }}</div>
         <sc-if value="{{ pvpTeam.stillLine }}" hint-placeholder-val="{{ false }}">
           <div style="font:12px var(--font-body);color:var(--type-electric)">{{ pvpTeam.stillLine }}</div>
@@ -8233,6 +8236,81 @@ class Component extends DCLogic {
     return true;
   }
 
+  // ---- Copy quality: the ONE verdict on a copy's spread, shared by the Power up or evolve list and the squad ------------------------
+  // grade: 'top' | 'excellent' | 'good' | 'ok' | 'junk', built only on gradeStanding + gradeMeets (strict), so the numeric limits are the existing ones.
+  //   top / excellent / good = gradeMeets(.., that grade, strict) passes; junk = a Great / Ultra / Little spread in the worst 10% (topPct > 90);
+  //   ok = everything in between. `tier` is the species' tier in that league (the S-tier row is one notch more lenient); omitted, it is looked up.
+  // Returns null when the copy has no standing (IVs not measured, no base stats).
+  copyGradeFor(p, lk, tier) {
+    const st = typeof this.gradeStanding === 'function' ? this.gradeStanding(p, lk) : null;
+    if (!st) return null;
+    let tr = tier;
+    if (tr === undefined) { const a = lk === 'little' || typeof this.pvpAssess !== 'function' ? null : this.pvpAssess(p, lk); tr = a ? a.tier : null; }
+    const order = ['top', 'excellent', 'good'];
+    let grade = order.find(g => this.gradeMeets(p, lk, tr, g, true)) || null;
+    if (!grade) grade = lk !== 'master' && Number.isFinite(st.topPct) && st.topPct > 90 ? 'junk' : 'ok';
+    const reasons = ['league rank ' + st.rank.toFixed(1) + '%'];
+    if (Number.isFinite(st.topPct)) reasons.push('better than ' + Math.max(0, Math.min(100, Math.round(100 - st.topPct))) + '% of spreads');
+    if (grade === 'junk') reasons.push('among the worst 10% of spreads');
+    else if (grade === 'ok' || grade === 'good') {
+      const lim = this.gradeLimits(lk === 'little' ? null : tr).excellent;
+      if (st.rank < lim - 1e-9) reasons.push('Excellent needs a league rank of ' + lim + '%');
+      else reasons.push('Excellent needs a spread in the best ' + (lk === 'little' ? 5 : ({ great: 10, ultra: 15 }[lk] || 100)) + '% of spreads');
+    }
+    return { grade, rank: st.rank, topPct: Number.isFinite(st.topPct) ? st.topPct : null, reasons };
+  }
+
+  // True when the copy's grade is at least `min` (the power-up list asks for 'excellent'; same answer as gradeMeets(.., 'excellent', true)).
+  copyGradeMeets(p, lk, tier, min) {
+    const rank = { junk: 0, ok: 1, good: 2, excellent: 3, top: 4 };
+    const g = this.copyGradeFor(p, lk, tier);
+    return !!g && rank[g.grade] >= rank[min || 'excellent'];
+  }
+
+  // "Spread: ok (better than 22% of spreads)" for the squad card; '' when the grade is unknown.
+  copyGradeText(g) {
+    if (!g || !Number.isFinite(g.topPct)) return g ? 'Spread: ' + g.grade : '';
+    return 'Spread: ' + g.grade + ' (better than ' + Math.max(0, Math.min(100, Math.round(100 - g.topPct))) + '% of spreads)';
+  }
+
+  // Team-building weights, in PvPoke score points (a tier S species scores about 90-93, so 1 point is a close call and 5+ is a real gap).
+  // They only break ties between squads that are level on moves ready, shared counters and answered threats (see pvpTeamFor).
+  teamQualityRules() {
+    return Object.freeze({
+      gradePenalty: Object.freeze({ top: 0, excellent: 0, good: 0, ok: 1.5, junk: 3 }),   // per member, divided by 3 into the team score
+      sharedTypeTwo: 1,        // one attacking type that hits two members for more than 1x
+      sharedTypeAll: 2,        // ... hits all three
+      doubleWeakFactor: 1.5    // ... and one of them takes it at 2.56x
+    });
+  }
+
+  // Which attacking types hit two or more members of a squad for more than 1x. entries = [{ name, types: ['Ground', 'Poison'] }].
+  // Uses the app's own TYPE_CHART. { groups: [{ types, names, label }], penalty, line }.
+  squadTypeShare(entries) {
+    const m = this.mechanics;
+    const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : { sharedTypeTwo: 1, sharedTypeAll: 2, doubleWeakFactor: 1.5 };
+    if (!m || !m.TYPE_CHART || !m.typeMultiplier || !entries || !entries.length) return { groups: [], penalty: 0, line: '' };
+    const groups = [];
+    let penalty = 0;
+    Object.keys(m.TYPE_CHART).forEach(atk => {
+      const hits = entries.map(e => ({ name: e.name, mult: e.types && e.types.length ? m.typeMultiplier(atk, e.types) : 1 })).filter(h => h.mult > 1 + 1e-9);
+      if (hits.length < 2) return;
+      const dbl = hits.some(h => h.mult > 2);
+      penalty += (hits.length >= 3 ? Q.sharedTypeAll : Q.sharedTypeTwo) * (dbl ? Q.doubleWeakFactor : 1);
+      const key = hits.map(h => h.name + ':' + h.mult.toFixed(2)).join('|');
+      let g = groups.find(x => x.key === key);
+      if (!g) groups.push(g = { key, types: [], hits });
+      g.types.push(atk);
+    });
+    const fmt = x => String(Math.round(x * 100) / 100) + 'x';
+    const out = groups.map(g => {
+      const same = g.hits.every(h => Math.abs(h.mult - g.hits[0].mult) < 1e-9);
+      return { types: g.types, names: g.hits.map(h => h.name), label: g.types.join(', ') + (g.types.length > 1 ? ' hit ' : ' hits ')
+        + (same ? g.hits.map(h => h.name).join(' + ') + ' (' + fmt(g.hits[0].mult) + ')' : g.hits.map(h => h.name + ' (' + fmt(h.mult) + ')').join(' + ')) };
+    });
+    return { groups: out, penalty, line: out.length ? out.map(g => g.label).join('; ') : 'No type hits two of them.' };
+  }
+
   gradeLabel(rank, tier) {
     const lim = this.gradeLimits(tier);
     return rank >= lim.top - 1e-9 ? 'TOP' : rank >= lim.excellent - 1e-9 ? 'EXCELLENT' : rank >= lim.good - 1e-9 ? 'GOOD' : 'AVERAGE';
@@ -9490,7 +9568,15 @@ class Component extends DCLogic {
       // One slot per species: the same PvPoke row (every Florges colour, a winter Altaria) and the same regional form, Shadow or not. Alolan / Galarian / Hisuian / Paldean stay separate species.
       const regional = (/^(alola|galarian|hisuian|paldea)/.exec(m.formBaseKey ? m.formBaseKey(p.form) : formKey) || [''])[0];
       const rowKey = (typeof m.pvpRowKeyFor === 'function' && (m.pvpRowKeyFor(formName, tableKey || leagueKey, p.form) || m.pvpRowKeyFor(formName, tableKey || leagueKey))) || String(formName).toLowerCase();
-      pool.push({ p, a, mu: sim || mu, sim: !!sim, evolves, sp: String(rowKey).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + regional, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
+      // Copy quality: shown on the squad card and weighed into the team score (the copy is still eligible: the rank, tier and junk cuts above are unchanged).
+      const grade = typeof this.copyGradeFor === 'function' ? this.copyGradeFor(p, leagueKey, a.tier) : null;
+      // The types the copy is played with: the evolved form's own typing for an evolving copy, else the copy's (regional forms and Shadow included).
+      let tys = null;
+      try {
+        const info = evolves && m.speciesInfo ? m.speciesInfo(formName, p.form) : null;
+        tys = info && info.types && info.types.length ? info.types.slice() : (typeof this.typesOf === 'function' ? this.typesOf(p) : (m.speciesInfo && (i => i && i.types ? i.types.slice() : null)(m.speciesInfo(p.name, p.form))));
+      } catch (e) { tys = null; }
+      pool.push({ p, a, grade, tys, mu: sim || mu, sim: !!sim, evolves, sp: String(rowKey).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + regional, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
     });
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
     pool.sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
@@ -9500,6 +9586,9 @@ class Component extends DCLogic {
     const cands = [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0))).slice(0, 16);
     if (cands.length < 3) return null;
     let best = null;
+    // A page without the quality helpers (older tests stub this) keeps the plain average and a type line of nothing.
+    const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : null;
+    const typeShareOf = ms => typeof this.squadTypeShare === 'function' ? this.squadTypeShare(ms.map(c => ({ name: c.p.name, types: c.tys }))) : { groups: [], penalty: 0, line: '' };
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
       const members = [cands[i], cands[j], cands[k]];
       const weak = new Map();
@@ -9509,11 +9598,17 @@ class Component extends DCLogic {
       const covered = threats.filter(id => members.some(c => c.mu.matchups.some(t => t.id === id && t.rating > 500)));
       const avg = members.reduce((a, c) => a + (c.a.tierScore || 0), 0) / 3;
       const ready = members.filter(c => c.a.movesOk === true).length;   // members that already have their recommended moves
-      const cand = { members, threats, shared, covered, avg, ready };
+      // Last tie-break (after moves ready, shared counters and answered threats): the average species score, less a small penalty per member whose
+      // spread is below Good (teamQualityRules().gradePenalty) and per attacking type that hits two or all three members (squadTypeShare).
+      const ts = typeShareOf(members);
+      const gradePen = Q ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
+      const score = avg - gradePen - ts.penalty;
+      const cand = { members, threats, shared, covered, avg, ready, score, typeShare: ts };
       if (!best || ready > best.ready || (ready === best.ready && (shared.length < best.shared.length
         || (shared.length === best.shared.length && (covered.length > best.covered.length
-          || (covered.length === best.covered.length && avg > best.avg)))))) best = cand;
+          || (covered.length === best.covered.length && score > best.score)))))) best = cand;
     }
+    if (best) best.typeLine = best.typeShare.line;
     return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...best } : null;
   }
 
@@ -20078,7 +20173,7 @@ class Component extends DCLogic {
           label: t.name + ', tier ' + t.tier, onClick: () => this.setState({ leagueSel: sel === t.name ? null : { k: selKey, n: t.name } }) }));
         const selTop = (top || []).find(t => t.name === sel);
         const tidyMv = n => String(n).replace(/\b\w/g, ch => ch.toUpperCase());
-        const squadMoves = squad ? squad.members.map(c => ({ text: c.p.name + ' \u00b7 ' + (c.a.movesOk === true ? 'has the recommended moves' : c.a.movesOk === false ? 'needs ' + c.a.missing.map(tidyMv).join(', ') + this.tmNeedNote(c.a) : 'moves not checked'), ok: c.a.movesOk === true, needsTm: c.a.movesOk === false })) : [];
+        const squadMoves = squad ? squad.members.map(c => ({ text: c.p.name + ' \u00b7 ' + (c.a.movesOk === true ? 'has the recommended moves' : c.a.movesOk === false ? 'needs ' + c.a.missing.map(tidyMv).join(', ') + this.tmNeedNote(c.a) : 'moves not checked') + (typeof this.copyGradeText === 'function' && c.grade ? ' \u00b7 ' + this.copyGradeText(c.grade) : ''), ok: c.a.movesOk === true, needsTm: c.a.movesOk === false })) : [];
         const squadLack = squad ? squad.members.filter(c => c.a.movesOk !== true).length : 0;
         const squadCards = squad ? squad.members.map(c => ({ name: c.p.name, initial: c.p.dex != null ? '' : String(c.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(c.p.dex, c.p.form), onClick: () => this.openDetail(c.p) })) : [];
         const megaCards = picks.map(x => ({ name: x.name.replace(/ (Mega|Primal)\b/, ''), initial: x.dex != null ? '' : x.name.charAt(0), spriteRef: x.dex != null ? this.makeSpriteRefByDex(x.dex, null) : null,
@@ -20090,6 +20185,7 @@ class Component extends DCLogic {
           top: top || [], hasTop: !!(top && top.length),
           topCards, hasTopCards: topCards.length > 0, selLine: selTop ? selTop.name + ' \u00b7 ' + selTop.moves + (wi === 0 && canSquad ? '\n' + this.squadWhy(league, cup ? p => this.cupAllows(cup, p) : null, tableKey, selTop.name.replace(/ \(Shadow\)$/, '').replace(/ (Mega|Primal).*$/, ''), squad) : '') : '', hasSel: !!selTop,
           squadNote: (/\(check .*\)$/.exec(squad ? squad.members.map(c => c.p.name).join('') + (cup && squad.members.some(c => this.cupUnknown(cup, c.p).length) ? ' (check ' + [...new Set(squad.members.flatMap(c => this.cupUnknown(cup, c.p)))].join(' and ') + ')' : '') : '') || [''])[0].replace(/^\(|\)$/g, ''),
+          squadTypeLine: squad && squad.typeLine ? squad.typeLine : '',
           squadMoves, squadMovesWarn: squadLack ? squadLack + ' of 3 do not have the recommended moves. The rating assumes them, so expect these to play weaker until you teach them.' : '',
           squadCards, hasSquadCards: squadCards.length > 0, squadSlots: squad ? [] : [1, 2, 3], hasSquadEmpty: !squad && canSquad,
           megaCards, hasMegaCards: megaCards.length > 0,
@@ -21434,11 +21530,13 @@ class Component extends DCLogic {
         badgeColor: this.dsTypeColor(c.p),
         initial: (c.p.name || '?').charAt(0),
         line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% IV',
+        spreadLine: typeof this.copyGradeText === 'function' ? this.copyGradeText(c.grade) : '',
         moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
         needsTm: c.a.movesOk === false,
         onClick: () => this.openDetail(c.p)
       })),
       onSave: () => this.saveTeam(teamRaw),
+      typeLine: teamRaw.typeLine || '',
       sharedSummary: 'Shared weaknesses: ' + teamRaw.shared.length + (teamRaw.shared.length === 1 ? ' opponent' : ' opponents'),
       sharedList: teamRaw.shared.length ? teamRaw.shared.map(prettyId).join(', ') : '',
       sharedNone: teamRaw.shared.length ? null : true,
@@ -21484,7 +21582,7 @@ class Component extends DCLogic {
       const mm = this.mechanics;
       underPool.forEach(p => {
         const a = assessFor(p);
-        if (!a || a.tierRank > this.keepRules().readyTierRank || a.rank < this.keepRules().pvpReady.rank || !this.gradeMeets(p, leagueKey, a.tier, 'excellent', true) || !mm || !mm.maxLevelUnderCap || !mm.cpFor) return;
+        if (!a || a.tierRank > this.keepRules().readyTierRank || a.rank < this.keepRules().pvpReady.rank || !(typeof this.copyGradeMeets === 'function' ? this.copyGradeMeets(p, leagueKey, a.tier, 'excellent') : this.gradeMeets(p, leagueKey, a.tier, 'excellent', true)) || !mm || !mm.maxLevelUnderCap || !mm.cpFor) return;
         const plan = this.powerUpPlanFor(p, leagueKey, band, cupRule);
         if (!plan) return;
         const { form, sameForm, target, cpAt, lv } = plan;
