@@ -2455,7 +2455,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.442 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.443 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3291,6 +3291,7 @@
               <div style="font:600 13px var(--font-body);overflow-wrap:anywhere">{{ u.displayName }} <span style="font:700 12px var(--font-display);color:var(--ink-400)">{{ u.cp }} CP</span></div>
               <div style="font:12px/1.4 var(--font-body);color:var(--ink-700)">{{ u.planLine }}</div>
               <div style="font:600 12px var(--font-display);color:{{ u.costColor }};margin-top:2px">{{ u.costLine }}</div>
+              <sc-if value="{{ u.evoLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:2px">{{ u.evoLine }}</div></sc-if>
             </div>
             <div style="display:flex;align-items:center;gap:4px">
               <span style="flex-shrink:0;width:17px;height:17px;border-radius:6px;background:{{ u.tierColor }};color:var(--surface-page);font:700 12px var(--font-display);display:flex;align-items:center;justify-content:center">{{ u.tierLabel }}</span>
@@ -8023,6 +8024,94 @@ class Component extends DCLogic {
     const lv = this.evalLevelOf(p).level;
     if (target == null || cpAt == null || (sameForm && cpAt <= p.cp) || (!sameForm && lv != null && lv >= target)) return null;
     return { form, sameForm, target, cpAt, lv };
+  }
+
+  // The evolution steps from this copy to `form` (the form its league rank is for), one entry per stage on the path, from the same records the
+  // evolve planner uses (evoRecordFor / the branch table): { from, to, candy, item, itemNeed, req, gender }. `candy` is the Purified price for a Purified copy and
+  // null when the table has no price for the stage. A branch stage (Eevee, Tyrogue, Ralts) takes the branch the rank already named: the stage that ends in `form`.
+  evolveStepsFor(p, form) {
+    if (!p || !form || String(form).toLowerCase() === String(p.name).toLowerCase()) return [];
+    const walk = this.evoWalkOf(p), parent = walk.parent, shown = {};
+    walk.names.forEach(n => { shown[String(n).toLowerCase()] = n; });
+    const path = [];
+    let cur = String(form).toLowerCase();
+    for (let g = 0; cur && cur !== String(p.name).toLowerCase() && g < 24; g++) { path.unshift(cur); cur = parent[cur]; }
+    // A form that is not in the walk (a chosen branch) is one stage from the copy's own species.
+    const chain = cur === String(p.name).toLowerCase() ? path : [String(form).toLowerCase()];
+    const pure = typeof this.isPurified === 'function' && this.isPurified(p);
+    let from = String(p.name).toLowerCase();
+    return chain.map((to, i) => {
+      const fromName = i === 0 ? p.name : (shown[from] || from), toName = shown[to] || form;
+      const tbl = this.evoBranchTable()[this.evoBranchKey({ name: fromName, form: p.form })] || null;
+      const brKey = tbl ? Object.keys(tbl).find(k => k.toLowerCase() === to) : null;
+      const br = brKey ? tbl[brKey] : null;
+      const rec = this.evoRecordFor(i === 0 ? p : { name: fromName, form: p.form });
+      const own = rec && rec.to && String(rec.to).toLowerCase() === to ? rec : null;
+      const src = own || (br ? { candy: br.candy, candyPurified: br.candyP, item: br.item, itemKey: br.itemKey, itemCost: br.itemCost, req: br.req } : null);
+      const out = { from: fromName, to: toName, candy: null, item: null, itemNeed: 0, req: null, gender: br && br.gender ? br.gender : null };
+      if (src) {
+        out.candy = pure && src.candyPurified != null ? src.candyPurified : (src.candy != null ? src.candy : null);
+        out.item = src.item || null;
+        out.itemNeed = src.itemKey ? (Number(src.itemCost) > 1 ? Number(src.itemCost) : 1) : 0;
+        out.req = src.req || null;
+      }
+      from = to;
+      return out;
+    });
+  }
+
+  // What evolving this copy into `form` takes, for the cost line of a "Power up or evolve" row: the stages, the candy of all of them (null when a stage's
+  // price is unknown), one note per stage that has a condition beyond candy (item, task, lure, buddy walk, time of day, gender: the planner's own wording),
+  // and how hard the conditions are to meet: 0 none, 1 an item, a gender or a 200+ candy price, 2 a task, lure, walk or time the app cannot verify.
+  evolveNeedFor(p, form) {
+    const stages = this.evolveStepsFor(p, form);
+    if (!stages.length) return null;
+    const known = stages.every(s => s.candy != null);
+    const candy = known ? stages.reduce((a, s) => a + s.candy, 0) : null;
+    const notes = [];
+    let level = 0;
+    stages.forEach(s => {
+      const bits = [];
+      if (s.item) bits.push('needs ' + s.item + (s.itemNeed > 1 ? ' x' + s.itemNeed : ''));
+      if (s.req) bits.push(s.req);
+      if (s.gender) bits.push(s.gender === 'male' ? 'male only' : 'female only');
+      if (bits.length) notes.push((stages.length > 1 ? s.to + ': ' : '') + bits.join(', '));
+      if (s.req) level = 2;
+      else if ((bits.length || s.candy >= 200) && level < 1) level = 1;
+    });
+    return { stages, candy, notes, level };
+  }
+
+  // The cost of one "Power up or evolve" row: the power-up price from its current level, the evolve step(s) in front of it, and what the stock
+  // cannot cover. Evolve candy is paid from the same family pool as the power-up candy, so the two are added before they are compared with the stock.
+  // A stage whose family has no logged stock is marked unknown, not guessed. { cost, costLine, evoLine, short, evoLevel }.
+  powerUpCostFor(p, plan) {
+    const mm = this.mechanics;
+    const { form, sameForm, target, lv } = plan;
+    let cost = null;
+    if (lv != null && lv < target && mm.powerUpCostBetween) cost = mm.powerUpCostBetween(lv, target, { lucky: !!p.lucky, shadow: this.isShadow(p), purified: this.isPurified(p) });
+    const evo = sameForm ? null : this.evolveNeedFor(p, form);
+    const short = [], unknown = [];
+    const inv = this.candyRecFor(p.name) || {};
+    const need = {};
+    const add = (name, n) => { if (!(n > 0)) return; const k = this.candyKey(name); (need[k] = need[k] || { name, n: 0 }).n += n; };
+    if (cost) add(p.name, cost.candy);
+    if (evo) evo.stages.forEach(s => add(s.from, s.candy));
+    let candyShort = false;
+    Object.keys(need).forEach(k => {
+      const rec = this.candyRecFor(need[k].name) || {};
+      if (Number.isFinite(rec.candy)) { if (need[k].n > rec.candy) candyShort = true; }
+      else if (k !== this.candyKey(p.name)) unknown.push(need[k].name);
+    });
+    if (cost && Number.isFinite(this.state.stardustBalance) && cost.dust > this.state.stardustBalance) short.push('stardust');
+    if (candyShort) short.push('candy');
+    if (cost && Number.isFinite(inv.xlCandy) && cost.xlCandy > inv.xlCandy) short.push('XL candy');
+    const base = cost ? cost.dust.toLocaleString() + ' stardust · ' + cost.candy + ' candy' + (cost.xlCandy ? ' · ' + cost.xlCandy + ' XL' : '') : (lv == null ? 'Current level unknown, so the cost cannot be worked out.' : '');
+    const evoSeg = evo ? 'evolve: ' + (evo.candy != null ? evo.candy + ' candy' + (evo.stages.length > 1 ? ' (' + evo.stages.map(s => s.candy).join(' + ') + ')' : '') : 'candy unknown') : '';
+    const costLine = [base, evoSeg, short.length ? 'SHORT ON ' + short.join(' + ').toUpperCase() : ''].filter(Boolean).join(' · ');
+    const notes = evo ? evo.notes.slice() : [];
+    if (unknown.length) notes.push('candy stock not logged for ' + unknown.join(', '));
+    return { cost, costLine, evoLine: notes.join(' · '), short, evoLevel: evo ? evo.level : 0 };
   }
 
   // A species PvPoke has recently moved UP into S/A/B in a league, for which this copy has a decent spread (rank 80%+).
@@ -21399,15 +21488,20 @@ class Component extends DCLogic {
         const plan = this.powerUpPlanFor(p, leagueKey, band, cupRule);
         if (!plan) return;
         const { form, sameForm, target, cpAt, lv } = plan;
-        let cost = null;
-        if (lv != null && lv < target && mm.powerUpCostBetween) cost = mm.powerUpCostBetween(lv, target, { lucky: !!p.lucky, shadow: this.isShadow(p), purified: this.isPurified(p) });
-        const inv = this.candyRecFor(p.name) || {};
-        const short = [];
-        if (cost) {
-          if (Number.isFinite(this.state.stardustBalance) && cost.dust > this.state.stardustBalance) short.push('stardust');
-          if (Number.isFinite(inv.candy) && cost.candy > inv.candy) short.push('candy');
-          if (Number.isFinite(inv.xlCandy) && cost.xlCandy > inv.xlCandy) short.push('XL candy');
+        // The cost line, with the evolve step(s) (candy, item, task) in front of the power-up; a page without powerUpCostFor prices the power-up alone.
+        let row = typeof this.powerUpCostFor === 'function' ? this.powerUpCostFor(p, plan) : null;
+        if (!row) {
+          let cost0 = null;
+          if (lv != null && lv < target && mm.powerUpCostBetween) cost0 = mm.powerUpCostBetween(lv, target, { lucky: !!p.lucky, shadow: this.isShadow(p), purified: this.isPurified(p) });
+          const inv0 = this.candyRecFor(p.name) || {}, short0 = [];
+          if (cost0) {
+            if (Number.isFinite(this.state.stardustBalance) && cost0.dust > this.state.stardustBalance) short0.push('stardust');
+            if (Number.isFinite(inv0.candy) && cost0.candy > inv0.candy) short0.push('candy');
+            if (Number.isFinite(inv0.xlCandy) && cost0.xlCandy > inv0.xlCandy) short0.push('XL candy');
+          }
+          row = { cost: cost0, short: short0, evoLine: '', evoLevel: 0, costLine: cost0 ? cost0.dust.toLocaleString() + ' stardust \u00b7 ' + cost0.candy + ' candy' + (cost0.xlCandy ? ' \u00b7 ' + cost0.xlCandy + ' XL' : '') + (short0.length ? ' \u00b7 SHORT ON ' + short0.join(' + ').toUpperCase() : '') : (lv == null ? 'Current level unknown, so the cost cannot be worked out.' : '') };
         }
+        const { cost, short } = row;
         const nice = n => String(n).replace(/\b\w/g, c => c.toUpperCase());
         const tier = tierFor(p);
         upList.push({
@@ -21419,11 +21513,11 @@ class Component extends DCLogic {
           tierLabel: tier ? tier.tier : '\u2014', tierColor: tier ? this.tierColor(tier.tier) : 'var(--ink-300)',
           rankPctDisplay: a.rank.toFixed(1) + '%',
           planLine: (sameForm ? '' : 'Evolve to ' + nice(form) + ', then ') + 'power up to L' + target + ' \u2192 about ' + cpAt + ' CP',
-          costLine: cost ? cost.dust.toLocaleString() + ' stardust \u00b7 ' + cost.candy + ' candy' + (cost.xlCandy ? ' \u00b7 ' + cost.xlCandy + ' XL' : '') + (short.length ? ' \u00b7 SHORT ON ' + short.join(' + ').toUpperCase() : '') : (lv == null ? 'Current level unknown, so the cost cannot be worked out.' : ''),
+          costLine: row.costLine, evoLine: row.evoLine, sortSpecial: row.evoLevel,
           costColor: short.length ? 'var(--type-fighting)' : 'var(--ink-400)'
         });
       });
-      upList.sort((x, y) => (x.sortTier - y.sortTier) || (y.sortRank - x.sortRank) || (x.sortDust - y.sortDust));
+      upList.sort((x, y) => (x.sortTier - y.sortTier) || (y.sortRank - x.sortRank) || (x.sortSpecial - y.sortSpecial) || (x.sortDust - y.sortDust));
     }
     const pvpUp = upList.slice(0, 20);
     const slotGaps = this.slotGapRows();
