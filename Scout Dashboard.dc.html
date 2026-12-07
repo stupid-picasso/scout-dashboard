@@ -1735,6 +1735,16 @@
               <div class="su94" style="white-space:pre-wrap;max-height:280px;overflow:auto">{{ ivRecon.text }}</div>
               <div onClick="{{ ivRecon.onCopy }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">{{ ivRecon.copyLabel }}</div>
             </sc-if>
+            <div onClick="{{ twins.find }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">FIND TWINS</div>
+            <sc-if value="{{ twins.open }}" hint-placeholder-val="{{ false }}">
+              <div class="su94" style="white-space:pre-wrap;max-height:280px;overflow:auto">{{ twins.text }}</div>
+              <sc-if value="{{ twins.canMerge }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ twins.merge }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">{{ twins.mergeLabel }}</div>
+              </sc-if>
+            </sc-if>
+            <sc-if value="{{ twins.line }}" hint-placeholder-val="{{ false }}">
+              <div style="font:12px var(--font-display);color:var(--accent-text)">{{ twins.line }}</div>
+            </sc-if>
           </div>
         </details>
         <details class="ui-disc">
@@ -2457,7 +2467,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.448 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.451 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -15951,6 +15961,129 @@ class Component extends DCLogic {
     try { localStorage.setItem('scout.ivRecon', JSON.stringify(proven)); } catch (e) { /* storage blocked: the report still shows this session */ }
   }
 
+  // ---- Twin merge ---------------------------------------------------------------------------------------------------------------------------
+  // An IV read that matched no row is often the SAME Pokemon as a detail row with no measured IV, its CP missing or off by one digit (a
+  // substituted, transposed or dropped digit). twinPairs(roster, reads): reads are the unmatched reads of the last IV import (rcProven rows:
+  // name, cp, hp, ivs, added). A pair needs the same species and HP, a fitting CP, exactly one row for the read and exactly one read for the row,
+  // and spreads the row's CP/HP allow. -> { pairs: [{ idx, name, hp, rowCp, readCp, ivs, cpFix, weak, dupIdx }], addedNoIv, noIv: [idx], left }
+  // cpFix = the CP to give the row (only when the arithmetic proves it); weak = CP-less row, spread checked against its HP only;
+  // dupIdx = the row the IV video added for this read (the saved report says "added"; bare: no moves, candy or size), which the merge retires.
+  twinPairs(roster, reads) {
+    const out = { pairs: [], addedNoIv: [], noIv: [], left: 0 }, m = this.mechanics;
+    if (!m || typeof m.solveIVs !== 'function' || !Array.isArray(roster)) return out;
+    const lo = s => String(s == null ? '' : s).trim().toLowerCase(), KEYS = ['atk', 'def', 'sta'].map(k => k + 'IV');
+    const ivOf = o => typeof this.ivsOf === 'function' ? this.ivsOf(o) : (o && KEYS.every(k => Number.isFinite(o[k])) ? KEYS.map(k => o[k]) : null);
+    const dexOf = o => o.dex != null ? Number(o.dex) : (typeof m.resolveDexByName === 'function' ? m.resolveDexByName(o.name) : null);
+    const same = (p, r) => lo(p.name) === lo(r.name) || (p.dex != null && dexOf(r) != null && Number(p.dex) === dexOf(r));
+    const rs = (Array.isArray(reads) ? reads : []).filter(r => r && r.name && r.hp != null), rows = roster.filter(p => p && p.name);
+    const isAppr = p => !!ivOf(p) && !p.ivManual && !!p.ivMeasured;
+    const fromIv = p => (p.cp != null && rs.some(r => r.added && r.cp === p.cp && Number(r.hp) === Number(p.hp) && same(p, r)));
+    const bare = p => !(p.quickMove || p.chargeMove || p.chargeMove2 || p.evolveCandy != null || p.candy != null || p.xlCandy != null || p.weight || p.height
+      || p.favorite || p.lucky || p.shiny || p.costume || p.costumeSuspected);
+    const near = (x, y) => {   // one digit substituted, two neighbours swapped, or one digit dropped (either way)
+      const a = String(x), b = String(y);
+      if (a === b) return false;
+      if (a.length === b.length) {
+        const d = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d.push(i);
+        return d.length === 1 || (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]);
+      }
+      const [s, l] = a.length < b.length ? [a, b] : [b, a];
+      return l.length === s.length + 1 && Array.from(l).some((_, i) => l.slice(0, i) + l.slice(i + 1) === s);
+    };
+    const fits = (p, r) => same(p, r) && Number(p.hp) === Number(r.hp) && (p.cp == null || (r.cp != null && near(p.cp, r.cp)));
+    const bases = p => typeof this.baseStatCandidates === 'function' ? this.baseStatCandidates({ name: p.name, dex: dexOf(p), matchedForm: p.form || null }).map(c => c.base)
+      : (m.BASE_STATS && m.BASE_STATS[dexOf(p)] ? [m.BASE_STATS[dexOf(p)]] : []);
+    const reaches = (p, cp, ivs) => { try { return bases(p).some(b => (m.solveIVs(b, cp, Number(p.hp)) || []).some(sp => String(ivOf(sp)) === String(ivs))); } catch (e) { return false; } };
+    const hpOk = (p, ivs) => { try { return bases(p).some(b => (m.LEVELS || []).some(L => m.hpFor(b, ivs[2], L) === Number(p.hp))); } catch (e) { return false; } };
+    const cands = rows.filter(p => !isAppr(p) && !p.ivManual && !fromIv(p) && p.hp != null), dups = rows.filter(p => fromIv(p) && bare(p));
+    const hits = new Map(rs.map(r => [r, cands.filter(p => fits(p, r))]));
+    cands.forEach(p => {
+      const mine = rs.filter(r => fits(p, r));
+      if (mine.length !== 1 || hits.get(mine[0]).length !== 1) return;   // unique both ways
+      const r = mine[0], ivs = Array.isArray(r.ivs) && r.ivs.length === 3 ? r.ivs.map(Number) : null;
+      if (!ivs || !ivs.every(v => Number.isInteger(v) && v >= 0 && v <= 15)) return;
+      let cpFix = null, weak = false;
+      if (p.cp != null) { if (!reaches(p, p.cp, ivs)) { if (reaches(p, r.cp, ivs)) cpFix = r.cp; else return; } }
+      else if (r.cp != null && reaches(p, r.cp, ivs)) cpFix = r.cp;
+      else if (hpOk(p, ivs)) weak = true;
+      else return;
+      const d = dups.filter(q => q !== p && q.cp === r.cp && Number(q.hp) === Number(r.hp) && same(q, r));
+      out.pairs.push({ idx: p.idx, name: p.name + (p.form ? ' (' + p.form + ')' : ''), hp: p.hp, rowCp: p.cp, readCp: r.cp, ivs, cpFix, weak, dupIdx: d.length === 1 ? d[0].idx : null });
+    });
+    const gone = new Set(out.pairs.map(x => x.dupIdx).filter(i => i != null)), paired = new Set(out.pairs.map(x => x.idx));
+    out.noIv = rows.filter(p => !isAppr(p)).map(p => p.idx);
+    out.left = out.noIv.filter(i => !gone.has(i) && !paired.has(i)).length;
+    out.addedNoIv = rows.filter(p => fromIv(p) && !isAppr(p) && !gone.has(p.idx)).map(p => ({ idx: p.idx, name: p.name, cp: p.cp, hp: p.hp }));
+    return out;
+  }
+
+  // The reads twinPairs works from: the last IV import's unmatched reads (state, else the browser's storage), null when there is none.
+  twinReads() {
+    let list = Array.isArray(this.state.rcProvenList) ? this.state.rcProvenList : null;
+    if (!list) { try { list = JSON.parse(localStorage.getItem('scout.ivRecon')); } catch (e) { list = null; } }
+    return Array.isArray(list) ? list : null;
+  }
+
+  twinText(plan) {
+    if (!plan) return 'Run the IV import first: the twins are its unmatched reads.';
+    const cp = v => v == null ? '—' : v;
+    return ['TWINS: ' + plan.pairs.length + ' found · ' + plan.left + ' rows left without IV'].concat(plan.pairs.map(x => '- ' + x.name + ' CP ' + cp(x.rowCp) + ' / ' + x.hp + ' HP → read CP '
+      + cp(x.readCp) + ' / ' + x.hp + ' HP · IV ' + x.ivs.join('/') + (x.cpFix != null ? ' · CP set to ' + x.cpFix : x.weak ? ' · CP stays blank (the read CP does not fit)' : '')
+      + (x.dupIdx != null ? ' · duplicate row removed' : '')),
+    ['', 'ADDED, NO IV APPLIED: ' + plan.addedNoIv.length].concat(plan.addedNoIv.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP'))).join('\n');
+  }
+
+  // Preview only: nothing is applied.
+  twinFind() {
+    const reads = this.twinReads();
+    this.setState({ twinPlan: reads ? this.twinPairs(this.effectiveRosterForMatch(), reads) : null, twinOpen: true, twinLine: '' });
+  }
+
+  // The automatic snapshot first, then the pairs again on the roster as it is now.
+  twinMerge() {
+    const snap = typeof this.autoSnapshot === 'function' ? this.autoSnapshot('before twin merge', { force: true }) : null;
+    Promise.resolve(snap).catch(() => {}).then(() => this.twinApply());
+  }
+
+  // IVs go onto the real detail row (CP only when the arithmetic proves it); the row the IV video added for the same read is retired like a
+  // transferred one, only when bare. No detail row is ever removed.
+  twinApply() {
+    const reads = this.twinReads(), m = this.mechanics;
+    if (!reads || !m) return;
+    const roster = this.effectiveRosterForMatch(), plan = this.twinPairs(roster, reads), ov = { ...this.state.ivOverrides }, rm = new Set(this.state.removedIds || []);
+    const KEYS = ['atk', 'def', 'sta'].map(k => k + 'IV'), done = new Set();
+    let removed = 0;
+    plan.pairs.forEach(x => {
+      const rec = roster.find(p => p.idx === x.idx);
+      if (!rec) return;
+      const before = ov[x.idx], cp = x.cpFix != null ? x.cpFix : rec.cp;
+      if (x.cpFix != null) ov[x.idx] = { ...ov[x.idx], cp };
+      let ok = false;
+      if (cp != null) {
+        const item = { cp, hp: rec.hp };
+        KEYS.forEach((k, i) => { item[k] = x.ivs[i]; });
+        ok = !this.applyMeasuredIv({ ...rec, cp }, item, ov).contradiction;
+      } else {
+        const base = this.baseStatCandidates({ dex: rec.dex, matchedForm: rec.form || null }).map(c => c.base).find(b => m.LEVELS.some(L => m.hpFor(b, x.ivs[2], L) === Number(rec.hp)));
+        if (base) {
+          ov[x.idx] = { ...ov[x.idx], ...m.spreadFields(rec, base, x.ivs, { shadow: this.isShadow(rec), littleEligible: this.littleCupEligible(rec) }), ivRange: null, ivSolved: true, ivCandidates: 1, ivMeasured: true };
+          ok = true;
+        }
+      }
+      if (!ok) { if (before) ov[x.idx] = before; else delete ov[x.idx]; return; }
+      done.add(x.idx);
+      if (x.dupIdx != null && !rm.has(x.dupIdx)) { rm.add(x.dupIdx); removed++; }
+    });
+    const left = plan.noIv.filter(i => !rm.has(i) && !done.has(i)).length;
+    this.commitBaked(ov, { removedIds: [...rm], twinPlan: null, twinLine: 'merged ' + done.size + ', removed ' + removed + ' duplicates, ' + left + ' still without IV' });
+  }
+
+  twinVals() {
+    const plan = this.state.twinPlan, open = !!this.state.twinOpen, n = plan ? plan.pairs.length : 0;
+    return { open, text: open ? this.twinText(plan) : '', line: this.state.twinLine || '', canMerge: n > 0, mergeLabel: 'MERGE ' + n + ' TWIN' + (n === 1 ? '' : 'S'),
+      find: () => this.twinFind(), merge: () => this.twinMerge() };
+  }
+
   // A read whose CP/HP did not come out exactly right (a CP that lost its last digit: 64 for 648; an HP off by one) matches no roster row on
   // name + CP + HP. When exactly ONE unclaimed roster row of the same species fits that way, it is that Pokemon: [row], else [].
   approxAppraisalMatch(item, records, claimed) {
@@ -23466,6 +23599,7 @@ class Component extends DCLogic {
         return { open, text, toggle: () => this.setState({ rcOpen: !open }),
           copyLabel: this.state.copiedKey === 'ivrecon' ? 'COPIED' : 'COPY', onCopy: () => this.copyText(text, 'ivrecon') };
       })(),
+      twins: typeof this.twinVals === 'function' ? this.twinVals() : { open: false, text: '', line: '', canMerge: false, mergeLabel: '', find: () => {}, merge: () => {} },
       hasVideoImport: !!this.state.videoImport,
       videoImportSteps: videoImportSteps,
       videoImportError: this.state.videoImport && this.state.videoImport.stage === 'error' ? this.state.videoImport.error : '',
