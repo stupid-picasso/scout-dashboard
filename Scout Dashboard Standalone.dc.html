@@ -3483,7 +3483,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.446 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.448 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3905,6 +3905,15 @@
           </sc-if>
           <button type="button" onClick="{{ detail.maxCard.toggle }}" style="font:500 15px var(--font-body);color:var(--accent-text);padding:8px 0;margin-top:2px">{{ detail.maxCard.toggleLabel }}</button>
         </section>
+        <sc-if value="{{ detail.megaMark.has }}" hint-placeholder-val="{{ false }}">
+          <div data-mega-mark style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:16px">
+            <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-bottom:8px">MEGA EVOLVED NOW</div>
+            <div role="group" aria-label="Mega evolved now" style="display:flex;flex-wrap:wrap;gap:8px">
+              <sc-for list="{{ detail.megaMark.rows }}" as="mk" hint-placeholder-count="1"><button type="button" onClick="{{ mk.onClick }}" aria-pressed="{{ mk.pressed }}" aria-label="{{ mk.aria }}" class="om-press" style="padding:0 16px;border-radius:var(--r-pill);background:{{ mk.bg }};color:{{ mk.fg }};font:600 15px var(--font-body);min-height:44px">{{ mk.label }}</button></sc-for>
+            </div>
+            <div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:8px">{{ detail.megaMark.line }}</div>
+          </div>
+        </sc-if>
         <sc-if value="{{ detail.mega.has }}" hint-placeholder-val="{{ false }}">
           <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:16px">
             <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-bottom:8px">MEGA EVOLUTION</div>
@@ -4353,9 +4362,46 @@
         </sc-for>
       </details>
     </sc-if>
+    <sc-if value="{{ hasMegaEdition }}" hint-placeholder-val="{{ false }}">
+      <div data-mega-modes style="margin-top:20px">
+        <div role="group" aria-label="Team mode" style="display:flex;flex-wrap:wrap;gap:8px">
+          <sc-for list="{{ megaSwitch }}" as="ms" hint-placeholder-count="2">
+            <button type="button" onClick="{{ ms.onClick }}" aria-pressed="{{ ms.pressed }}" aria-label="{{ ms.aria }}" class="om-press" style="padding:0 16px;border-radius:var(--r-pill);background:{{ ms.bg }};color:{{ ms.fg }};font:600 15px var(--font-body);min-height:44px">{{ ms.label }}</button>
+          </sc-for>
+        </div>
+        <div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin-top:8px">{{ megaModeLine }}</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ metaTeam }}" hint-placeholder-val="{{ false }}">
+      <div data-meta-team style="margin-top:12px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
+        <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">{{ metaTeam.title }}</div>
+        <div class="su42">{{ metaTeam.sub }}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 12px">
+          <sc-for list="{{ metaTeam.members }}" as="tm" hint-placeholder-count="3">
+            <div onClick="{{ tm.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
+              <div style="width:40px;height:40px;border-radius:50%;background:{{ tm.badgeColor }};position:relative;overflow:hidden">
+                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--font-display);color:var(--surface-sunken)">{{ tm.initial }}</span>
+                <img ref="{{ tm.spriteRef }}" class="su1" />
+              </div>
+              <div style="font:700 13px var(--font-body)">{{ tm.displayName }}</div>
+              <div class="su8">{{ tm.line }}</div>
+              <sc-if value="{{ tm.markLine }}" hint-placeholder-val="{{ false }}"><div style="font:600 12px var(--font-display);color:var(--grass-700)">{{ tm.markLine }}</div></sc-if>
+              <sc-if value="{{ tm.clean }}" hint-placeholder-val="{{ false }}"><div style="font:600 12px var(--font-display);color:var(--grass-700)">&#10003; Ready today</div></sc-if>
+              <sc-for list="{{ tm.gaps }}" as="gp" hint-placeholder-count="0">
+                <div style="font:12px/1.4 var(--font-body);color:var(--ink-700)"><span style="font-weight:600;color:{{ gp.color }}">{{ gp.text }}</span><span style="display:block;color:var(--ink-500)">{{ gp.cost }}</span></div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ metaTeam.summary }}</div>
+        <sc-if value="{{ metaTeam.typeLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-700)">{{ metaTeam.typeLine }}</div></sc-if>
+        <div onClick="{{ metaTeam.onSave }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;margin-top:12px">SAVE THIS TEAM</div>
+      </div>
+    </sc-if>
     <sc-if value="{{ pvpTeam }}" hint-placeholder-val="{{ false }}">
       <div style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">{{ pvpTeam.title }}</div>
+        <sc-if value="{{ pvpTeam.sub }}" hint-placeholder-val="{{ false }}"><div style="font:600 13px var(--font-body);color:var(--ink-700);margin-bottom:2px">{{ pvpTeam.sub }}</div></sc-if>
         <div class="su42">From PvPoke&rsquo;s simulated matchups, using only Pokemon with measured IVs.</div><details class="ui-more"><summary>More</summary><div>90%+ IV rank and an S/A/B species.</div></details>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px">
           <sc-for list="{{ pvpTeam.members }}" as="tm" hint-placeholder-count="3">
@@ -4368,6 +4414,7 @@
               <div class="su8">{{ tm.line }}</div>
               <sc-if value="{{ tm.spreadLine }}" hint-placeholder-val="{{ false }}"><div class="su8">{{ tm.spreadLine }}</div></sc-if>
               <div style="font:600 12px var(--font-display);color:var(--type-electric)">{{ tm.moveLine }}</div>
+              <sc-if value="{{ tm.markLine }}" hint-placeholder-val="{{ false }}"><div style="font:600 12px var(--font-display);color:var(--grass-700)">{{ tm.markLine }}</div></sc-if>
             </div>
           </sc-for>
         </div>
@@ -5640,7 +5687,7 @@ class Component extends DCLogic {
     bulkTypePick: {},
     toolsMode: 'rename',
     keepGrade: 'excellent',
-    keeperOverrides: {}, importHold: [], krVisible: 12, ocrTick: 0, themePref: 'auto', themeToast: '',
+    megaMarks: {}, pvpMegaMode: false, keeperOverrides: {}, importHold: [], krVisible: 12, ocrTick: 0, themePref: 'auto', themeToast: '',
     bestIvQuery: '', bestIvSel: null, bestIvForm: 'normal', bestIvShadow: false, bestIvVisible: 60, dtQuery: '', dtSel: null, dtForm: 'normal', dtShadow: false, dtVisible: 60,
     transferHold: [],
     transferJunkOnly: false,
@@ -5838,6 +5885,8 @@ class Component extends DCLogic {
     } catch (e) {}
     try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: ih }); } catch (e) {}
     try { const dr = JSON.parse(localStorage.getItem('scout.dupReceipt.v1') || 'null'); if (dr && Array.isArray(dr.items) && dr.items.length) this.setState({ dupReceipt: dr }); } catch (e) {}
+    try { const mm = JSON.parse(localStorage.getItem('scout.megaMarks.v1') || 'null'); if (mm && typeof mm === 'object') this.setState({ megaMarks: this.liveMegaMarks(mm) }); } catch (e) {}
+    try { if (localStorage.getItem('scout.pvpMegaMode.v1') === '1') this.setState({ pvpMegaMode: true }); } catch (e) {}
     try { const ko = JSON.parse(localStorage.getItem('scout.keeperOverrides.v1') || 'null'); if (ko && typeof ko === 'object') this.setState({ keeperOverrides: ko }); } catch (e) {}
     try { const kg = localStorage.getItem('scout.keepGrade'); if (kg === 'good' || kg === 'excellent' || kg === 'top') this.setState({ keepGrade: kg }); } catch (e) {}
     try { const ts = JSON.parse(localStorage.getItem('scout.tags.v1') || 'null'); if (ts && typeof ts === 'object') this.setState({ tagSnap: ts }); } catch (e) {}
@@ -9215,6 +9264,7 @@ class Component extends DCLogic {
 
   gradeBaseFor(p, lk) {
     const m = this.mechanics;
+    if (p && p.megaBase) return p.megaBase;   // a Mega copy (megaCopyOf) is graded on the Mega form's own base stats
     const to = this.pvpFormName(p, lk);
     const dex = String(to).toLowerCase() === String(p.name).toLowerCase() ? p.dex : (m.resolveDexByName ? m.resolveDexByName(to) : null);
     if (dex == null) return null;
@@ -9308,7 +9358,8 @@ class Component extends DCLogic {
       gradePenalty: Object.freeze({ top: 0, excellent: 0, good: 0, ok: 1.5, junk: 3 }),   // per member, divided by 3 into the team score
       sharedTypeTwo: 4,        // one attacking type that hits two members for more than 1x
       sharedTypeAll: 8,        // ... hits all three
-      doubleWeakFactor: 1.5    // ... and one of them takes it at 2.56x: that type's penalty is multiplied by this
+      doubleWeakFactor: 1.5,   // ... and one of them takes it at 2.56x: that type's penalty is multiplied by this
+      metaMinRank: 80          // the Meta team still shows a weak spread, but not a copy under this league rank (it is a different Pokemon to look for)
     });
   }
 
@@ -10273,6 +10324,7 @@ class Component extends DCLogic {
   // masterRankFor does; pulled out so every new feature agrees with it.
   baseStatsOf(p) {
     if (!this.mechanics || !p || p.dex == null) return null;
+    if (p.megaBase) return p.megaBase;
     let base = null;
     if (p.form) base = this.mechanics.BASE_STATS_BY_FORM[p.dex + '_' + String(p.form).toLowerCase()];
     if (!base) base = this.mechanics.BASE_STATS[p.dex];
@@ -10303,6 +10355,7 @@ class Component extends DCLogic {
 
   typeOf(p) {
     if (!p) return '';
+    if (p.megaTypes) return p.megaTypes.join(' / ');   // a Mega copy has the Mega form's typing
     // A species with regional forms (Ninetales: Fire / Ice+Fairy) cannot be typed by name, so the
     // name-keyed table is skipped for it: the Pokemon's own scanned type, then its form's typing.
     const m = this.mechanics;
@@ -10480,11 +10533,12 @@ class Component extends DCLogic {
     const tierRank = tier ? m.TIER_RANK[tier.tier] : m.UNRANKED_TIER_RANK;
     const ms = m.pvpMovesetFor ? m.pvpMovesetFor(formName, shadow, tk, p.form) : null;
     const have = new Set([p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).map(n => this.moveKey(n).replace(/\+$/, '')));
-    const wanted = ms ? [ms.fast, ...ms.charged] : [];
+    // PvPoke's Mega rows list a stray fourth entry ("night shade plus", "psybeam plus"): a Mega copy does not need it, so it is not asked for.
+    const wanted = ms ? [ms.fast, ...ms.charged].filter(n => !(p.megaOf && / plus$/.test(n))) : [];
     const missing = wanted.filter(n => !have.has(n));
     const fresh = this.freshRank ? this.freshRank(p, leagueKey) : null;
     return { league: leagueKey, rank: fresh != null ? fresh : lg.rankPct, stored: lg.rankPct, stale: fresh != null && Math.abs(fresh - lg.rankPct) > 0.5, tier: tier ? tier.tier : null, tierScore: tier ? tier.score : null, tierRank,
-      wanted, missing, missingElite: missing.filter(n => this.needsEliteTM(formName, p.form, n)), missingNoTm: typeof this.moveNotLearnable === 'function' ? missing.filter(n => this.moveNotLearnable(formName, p.form, n)) : [], movesOk: ms ? missing.length === 0 : null,
+      wanted, missing, missingElite: missing.filter(n => this.needsEliteTM(formName, (p.megaOf || p).form, n)), missingNoTm: typeof this.moveNotLearnable === 'function' ? missing.filter(n => this.moveNotLearnable(formName, (p.megaOf || p).form, n)) : [], movesOk: ms ? missing.length === 0 : null,
       // IVs still a guess from CP/HP (not measured from the appraisal screen)
       confirmed: !this.needsAppraisal(p) };
   }
@@ -10571,32 +10625,46 @@ class Component extends DCLogic {
   // Candidates are measured IVs, tier S/A/B, 90%+ IV rank, one per species.
   // It only sees the top-5 lists, so it is a strong filter, not a full
   // simulation of every meta matchup.
-  pvpTeamFor(leagueKey, eligible, tableKey) {
+  // opts (Mega Edition cups only; omitted everywhere else, which keeps the behaviour above):
+  //   mega: Pokemon marked Mega evolved (megaMarkOf) enter the pool as their Mega form, rated on PvPoke's Mega row (megaSwapRoster); without it no Mega form is used.
+  //   meta: "Meta first, flag the gaps": the same pool but a copy may be under the CP floor, lack its moves or have a weak spread (rank 80%+, metaMinRank). Teams are ranked by
+  //     species score less the same shared-type penalty (squadTypeShare); moves ready and the spread penalty are not used, because each member lists what it lacks and
+  //     what that costs instead (metaGapsFor). Per species the copy with the fewest gaps is taken.
+  //   cup: the cup's rules, for the power-up plan of a gap.
+  pvpTeamFor(leagueKey, eligible, tableKey, opts) {
     const m = this.mechanics;
     if (!m || !m.pvpMatchupsFor || !m.leagueOf(leagueKey)) return null;
     const R = this.keepRules();
+    const Q0 = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : null;
+    const meta = !!(opts && opts.meta) && !!Q0 && typeof this.metaGapsFor === 'function';
+    const wantMega = !!(opts && opts.mega) && typeof this.megaSwapRoster === 'function';
+    const source = wantMega ? this.megaSwapRoster(this.effectiveRosterForMatch(), leagueKey, tableKey) : this.effectiveRosterForMatch();
     const pool = [];
-    this.effectiveRosterForMatch().forEach(p => {
+    source.forEach(p => {
       if (this.needsAppraisal(p)) return;
       if (eligible && !eligible(p)) return;
       const a = this.pvpAssess(p, leagueKey, tableKey);
-      if (!a || a.tierRank > R.maxGoodTierRank || a.rank < R.pvpReady.rank || !this.inBand(p, leagueKey)) return;
+      if (!a || a.tierRank > R.maxGoodTierRank) return;
+      if (meta ? a.rank < Q0.metaMinRank : (a.rank < R.pvpReady.rank || !this.inBand(p, leagueKey))) return;
       // Clear junk spreads stay out: a 90% rank can hide a spread in the worst few percent (Mimikyu 15/1/2 is top 100%). Only the worst 10% of spreads are dropped, so middling spreads still count; a missing check passes.
-      if (leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return;
+      if (!meta && leagueKey !== 'master' && typeof this.gradeStanding === 'function' && (st => !!st && Number.isFinite(st.topPct) && st.topPct > 90)(this.gradeStanding(p, leagueKey))) return;
       // The form the copy is played as: a Froakie whose league rank is judged on Greninja is a Greninja here, and competes with the Greninjas.
       const formName = this.pvpFormName(p, leagueKey) || p.name;
       const evolves = String(formName).toLowerCase() !== String(p.name).toLowerCase();
       // The copy's own form is looked up first (an Alolan Vulpix becomes Alolan Ninetales, not Kanto Ninetales), then the form-less row, then (evolving) the copy's own species.
       const muFor = (nm, frm) => m.pvpMatchupsFor(nm, this.isShadow(p), tableKey || leagueKey, frm);
-      const mu = (p.form ? muFor(formName, p.form) : null) || muFor(formName, undefined) || (evolves ? muFor(p.name, p.form) : null);
+      // A Mega copy is rated on the Mega row only (megaSwapRoster checked it exists), never on the plain species' row.
+      const mu = p.megaOf ? muFor(formName, p.form) : ((p.form ? muFor(formName, p.form) : null) || muFor(formName, undefined) || (evolves ? muFor(p.name, p.form) : null));
       if (!mu) return;
       // Open leagues: judge the matchups by simulating this Pokemon's own IVs and moves; cups keep PvPoke's table. An unevolved copy is not simulated as itself.
-      const sim = !evolves && (!tableKey || tableKey === leagueKey) ? this.pvpSimMu(p, leagueKey) : null;
+      const sim = !evolves && !p.megaOf && (!tableKey || tableKey === leagueKey) ? this.pvpSimMu(p, leagueKey) : null;
       // The id carries the form: a Stunfisk and a Galarian Stunfisk are different species here (different typing, tier and matchups).
       const formKey = String(p.form || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
       // One slot per species: the same PvPoke row (every Florges colour, a winter Altaria) and the same regional form, Shadow or not. Alolan / Galarian / Hisuian / Paldean stay separate species.
-      const regional = (/^(alola|galarian|hisuian|paldea)/.exec(m.formBaseKey ? m.formBaseKey(p.form) : formKey) || [''])[0];
-      const rowKey = (typeof m.pvpRowKeyFor === 'function' && (m.pvpRowKeyFor(formName, tableKey || leagueKey, p.form) || m.pvpRowKeyFor(formName, tableKey || leagueKey))) || String(formName).toLowerCase();
+      // A Mega copy takes the slot of its own species (the plain row), so it never plays beside another copy of the same species.
+      const slotForm = p.megaOf ? p.megaOf.form : p.form;
+      const regional = (/^(alola|galarian|hisuian|paldea)/.exec(m.formBaseKey ? m.formBaseKey(slotForm) : formKey) || [''])[0];
+      const rowKey = (typeof m.pvpRowKeyFor === 'function' && (m.pvpRowKeyFor(formName, tableKey || leagueKey, slotForm) || m.pvpRowKeyFor(formName, tableKey || leagueKey))) || String(formName).toLowerCase();
       // Copy quality: shown on the squad card and weighed into the team score (the copy is still eligible: the rank, tier and junk cuts above are unchanged).
       const grade = typeof this.copyGradeFor === 'function' ? this.copyGradeFor(p, leagueKey, a.tier) : null;
       // The types the copy is played with: the evolved form's own typing for an evolving copy, else the copy's (regional forms and Shadow included).
@@ -10608,11 +10676,14 @@ class Component extends DCLogic {
       pool.push({ p, a, grade, tys, mu: sim || mu, sim: !!sim, evolves, sp: String(rowKey).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + regional, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
     });
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
-    pool.sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
+    // A marked Mega copy takes its species' slot first (it is the Pokemon that is Mega evolved now); in the Meta team the copy with the fewest gaps comes next.
+    const gapN = c => (c.a.movesOk === false ? 1 : 0) + (this.inBand(c.p, leagueKey) ? 0 : 1) + (c.a.rank < R.pvpReady.rank || (c.grade && (c.grade.grade === 'junk' || c.grade.grade === 'ok')) ? 1 : 0);
+    pool.sort((x, y) => (wantMega ? (!!y.p.megaOf - !!x.p.megaOf) : 0) || (meta ? gapN(x) - gapN(y) : 0) || ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
     const bySpecies = new Map();
     pool.forEach(c => { if (!bySpecies.has(c.sp)) bySpecies.set(c.sp, c); });
-    // A Pokemon missing its recommended moves is rated on moves it does not have, so Pokemon that already have them come first.
-    const cands = [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0))).slice(0, 16);
+    // A Pokemon missing its recommended moves is rated on moves it does not have, so Pokemon that already have them come first (the Meta team ranks on the species score alone).
+    const cands = (meta ? [...bySpecies.values()].sort((x, y) => (y.a.tierScore || 0) - (x.a.tierScore || 0))
+      : [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0)))).slice(0, 16);
     if (cands.length < 3) return null;
     let best = null;
     // A page without the quality helpers (older tests stub this) keeps the plain average and a type line of nothing.
@@ -10626,11 +10697,11 @@ class Component extends DCLogic {
       const shared = threats.filter(id => weak.get(id) >= 2);
       const covered = threats.filter(id => members.some(c => c.mu.matchups.some(t => t.id === id && t.rating > 500)));
       const avg = members.reduce((a, c) => a + (c.a.tierScore || 0), 0) / 3;
-      const ready = members.filter(c => c.a.movesOk === true).length;   // members that already have their recommended moves
+      const ready = meta ? 0 : members.filter(c => c.a.movesOk === true).length;   // members that already have their recommended moves (the Meta team lists the missing ones instead)
       // Team score (second key, after moves ready): the average species score, less a penalty per member whose spread is below Good
       // (teamQualityRules().gradePenalty) and per attacking type that hits two or all three members (squadTypeShare). Rounded to 0.01 so float noise never decides.
       const ts = typeShareOf(members);
-      const gradePen = Q ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
+      const gradePen = Q && !meta ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
       const score = Math.round((avg - gradePen - ts.penalty) * 100) / 100;
       const cand = { members, threats, shared, covered, avg, ready, score, teamScore: score, typeShare: ts };
       if (!best || ready > best.ready || (ready === best.ready && (score > best.score
@@ -10638,7 +10709,8 @@ class Component extends DCLogic {
           || (shared.length === best.shared.length && covered.length > best.covered.length)))))) best = cand;
     }
     if (best) best.typeLine = best.typeShare.line;
-    return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...best } : null;
+    if (best && meta) best.members.forEach(c => { c.gaps = this.metaGapsFor(c, leagueKey, tableKey, opts.cup); });
+    return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...(meta ? { meta: true } : {}), ...(wantMega ? { mega: true } : {}), ...best } : null;
   }
 
   // Why a species is, or is not, in the squad pvpTeamFor picked. Mirrors that function's filters in the
@@ -12186,6 +12258,151 @@ class Component extends DCLogic {
       onRest: e => this.setMegaField(key, p.name, f.form, 'rest', e.target.value),
       evolve: f.evolve
     })) };
+  }
+
+  // ---- Mega evolved now (Mega Edition cups) ------------------------------------------------------------------------------------------
+  // A Mega Evolution (or Primal Reversion) lasts 8 hours. The person marks a Pokemon after evolving it; the mark is { at, key } in state.megaMarks
+  // (this device only: it is never synced, it is not in SYNC_SCHEMA), and it is judged lazily: megaMarkOf says "not marked" once 8 hours have passed, nothing
+  // has to run to clear it, and a reload drops the expired ones (liveMegaMarks). key is 'mega', 'mega_x', 'mega_y' or 'primal'.
+  megaMarkMs() { return 8 * 3600000; }
+
+  // The marks that are still live at `now`: not past 8 hours, not stamped in the future (a clock that was moved back).
+  liveMegaMarks(marks, now) {
+    const t = Number.isFinite(now) ? now : Date.now(), out = {};
+    Object.keys(marks || {}).forEach(k => { const e = marks[k]; if (e && Number.isFinite(e.at) && typeof e.key === 'string' && e.at + this.megaMarkMs() > t && e.at <= t + 300000) out[k] = { at: e.at, key: e.key }; });
+    return out;
+  }
+
+  // The Mega / Primal forms this copy could be in, from the game master: [{ form, key, label, base, types }]. A regional copy is another Pokemon than the one the Mega table names.
+  megaFormOptionsFor(p) {
+    const m = this.mechanics;
+    if (!m || !p || !p.name || typeof m.megaFormsFor !== 'function') return [];
+    if (/\b(alola|alolan|galar|galarian|hisui|hisuian|paldea|paldean)\b/i.test(String(p.form || '').replace(/[_-]+/g, ' '))) return [];
+    const mega = m.megaFormsFor(p.name).map(f => ({ form: f.form || '', key: f.form ? 'mega_' + f.form : 'mega', label: f.form ? 'Mega ' + String(f.form).toUpperCase() : 'Mega', base: f.base, types: f.types }));
+    const prim = (typeof m.primalFormsFor === 'function' ? m.primalFormsFor(p.name) : []).map(f => ({ form: 'primal', key: 'primal', label: 'Primal', base: f.base, types: f.types }));
+    return mega.concat(prim);
+  }
+
+  // { key, label, base, types, at, left } while this Pokemon is marked Mega evolved, else null. `left` is milliseconds.
+  megaMarkOf(p, now) {
+    const marks = this.state.megaMarks;
+    const e = marks && p ? marks[p.idx] : null;
+    if (!e) return null;
+    const t = Number.isFinite(now) ? now : Date.now();
+    if (!this.liveMegaMarks({ x: e }, t).x) return null;
+    const o = this.megaFormOptionsFor(p).find(f => f.key === e.key);
+    return o ? { ...o, at: e.at, left: e.at + this.megaMarkMs() - t } : null;
+  }
+
+  megaLeftText(ms) {
+    const mins = Math.max(1, Math.ceil(ms / 60000));
+    return mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60 ? ' ' + (mins % 60) + 'm' : '') : mins + 'm';
+  }
+
+  // The small marker on lists and cards: "Mega now, 7h 5m left", or '' when not marked.
+  megaMarkTag(p) {
+    const mk = this.megaMarkOf(p);
+    return mk ? mk.label + ' now, ' + this.megaLeftText(mk.left) + ' left' : '';
+  }
+
+  // Marks or clears one Pokemon (key null clears). Expired marks of other Pokemon are dropped on the way.
+  setMegaMark(p, key) {
+    if (!p) return;
+    const cur = this.liveMegaMarks(this.state.megaMarks);
+    if (key) cur[p.idx] = { at: Date.now(), key }; else delete cur[p.idx];
+    this.setState({ megaMarks: cur }, () => { try { localStorage.setItem('scout.megaMarks.v1', JSON.stringify(cur)); } catch (e) {} });
+    try { this.haptic('light'); } catch (e) {}
+  }
+
+  setPvpMegaMode(on) {
+    this.setState({ pvpMegaMode: !!on }, () => { try { localStorage.setItem('scout.pvpMegaMode.v1', on ? '1' : '0'); } catch (e) {} });
+  }
+
+  // The detail card block: one chip per form this species can be in, pressed while it is marked.
+  megaMarkCard(p) {
+    const opts = this.megaFormOptionsFor(p);
+    if (!opts.length) return { has: false, rows: [], line: '' };
+    const mk = this.megaMarkOf(p);
+    return {
+      has: true,
+      line: mk ? mk.label + ' for about ' + this.megaLeftText(mk.left) + ' more. The mark clears itself after 8 hours.' : 'Tap after you Mega Evolve it. Lasts 8 hours, then clears itself.',
+      rows: opts.map(o => { const on = !!mk && mk.key === o.key; return {
+        label: o.label, pressed: on, aria: (on ? 'Clear ' : 'Mark ') + o.label + (on ? ' for ' : ' on ') + (p.name || 'Pokemon'),
+        bg: on ? 'var(--brand-primary-strong)' : 'var(--surface-sunken)', fg: on ? '#fff' : 'var(--ink-700)',
+        onClick: () => this.setMegaMark(p, on ? null : o.key)
+      }; })
+    };
+  }
+
+  // A marked Pokemon as a Mega copy for the squad builder: the same record with the Mega form's base stats, typing and form key ('mega', 'mega_x', 'primal'), the league ranks
+  // worked out on those stats (same level cap as everything else) and the CP it has as a Mega at its current level (null when the level is unknown, which counts as fitting).
+  // megaOf points at the real copy. Null when the IVs are not measured.
+  megaCopyOf(p, mark) {
+    const m = this.mechanics;
+    const ivs = this.ivsOf(p);
+    if (!m || !mark || !ivs || this.needsAppraisal(p) || typeof m.rankPctForLeague !== 'function') return null;
+    const shadow = !!this.isShadow(p), lvl = this.evalLevelOf(p).level;
+    const atc = fn => { const r = typeof this.atCap === 'function' ? this.atCap(p, fn) : null; return r == null ? fn() : r; };
+    const out = { ...p, idx: p.idx + '~mega', megaOf: p, megaBase: mark.base, megaTypes: mark.types.slice(), form: mark.key,
+      megaLabel: (mark.key === 'primal' ? 'Primal ' : 'Mega ') + p.name + (mark.form && mark.key !== 'primal' ? ' ' + String(mark.form).toUpperCase() : ''),
+      cp: lvl != null && typeof m.cpFor === 'function' ? m.cpFor(mark.base, ivs, lvl) : null };
+    ['great', 'ultra', 'little', 'master'].forEach(lk => { const r = atc(() => m.rankPctForLeague(mark.base, ivs, lk, shadow)); out[lk] = Number.isFinite(r) ? { rankPct: r, evolvesTo: p.name } : undefined; });
+    return out;
+  }
+
+  // The roster with every Pokemon that is marked Mega evolved swapped for its Mega copy, for a table that has PvPoke's Mega row for it. A marked Pokemon with no Mega row there
+  // (or unmeasured IVs), or whose CP as a Mega is over the league cap, is left out: it is Mega evolved now, so the plain form is not what it plays as. `info`, when given, gets { marked, used, left, over } name lists for the page.
+  megaSwapRoster(roster, leagueKey, tableKey, now, info) {
+    const m = this.mechanics;
+    const marks = this.state.megaMarks;
+    if (!m || typeof m.pvpRowKeyFor !== 'function' || !marks || !Object.keys(marks).length) return roster;
+    const tk = tableKey || leagueKey, i = info || {};
+    i.marked = []; i.used = []; i.left = []; i.over = [];
+    const lg = m.leagueOf(leagueKey), out = [];
+    roster.forEach(p => {
+      const mark = marks[p.idx] ? this.megaMarkOf(p, now) : null;
+      if (!mark) { out.push(p); return; }
+      i.marked.push(p.name);
+      const rk = m.pvpRowKeyFor(p.name, tk, mark.key);
+      const cp = rk && /_(mega(_[xy])?|primal)$/.test(rk) ? this.megaCopyOf(p, mark) : null;
+      if (cp && lg && Number.isFinite(cp.cp) && cp.cp > lg.cap) i.over.push(cp.megaLabel + ' ' + cp.cp + ' CP');   // power-ups cannot be undone: over the cap as a Mega, it cannot play
+      else if (cp) { out.push(cp); i.used.push(cp.megaLabel); } else i.left.push(p.name);
+    });
+    return out;
+  }
+
+  // What a squad member lacks, for the Meta team: [{ kind: 'power' | 'moves' | 'spread', text, cost, short }]. It reuses the pieces the page already trusts: powerUpPlanFor and
+  // powerUpCostFor (the cost of the CP gap, with the evolve step), the moves from pvpAssess / pvpMovesetFor (and the TM kind from tmNeedNote's rules), copyGradeFor for the spread.
+  // c is a squad candidate { p, a, grade }. A member that lacks nothing gets [].
+  metaGapsFor(c, leagueKey, tableKey, cupRule) {
+    const p = c.p, a = c.a, R = this.keepRules(), out = [];
+    const nice = n => String(n).replace(/\b\w/g, ch => ch.toUpperCase());
+    const band = this.leagueBand(leagueKey);
+    if (band && !this.inBand(p, leagueKey)) {
+      const plan = this.powerUpPlanFor(p, leagueKey, band, cupRule);
+      const row = plan && typeof this.powerUpCostFor === 'function' ? this.powerUpCostFor(p, plan) : null;
+      out.push(plan
+        ? { kind: 'power', text: (plan.sameForm ? '' : 'Evolve to ' + nice(plan.form) + ', then ') + 'power up to L' + plan.target + ' (about ' + plan.cpAt + ' CP)', cost: row ? row.costLine : '', short: !!(row && row.short.length) }
+        : { kind: 'power', text: p.cp + ' CP is under the ' + band.floor + ' CP floor', cost: 'no power-up plan found', short: false });
+    }
+    if (a.movesOk === false) {
+      const res = this.state.resources || {}, have = { 'Fast TM': res.fastTM, 'Charged TM': res.chargedTM, 'Elite Fast TM': res.eliteFastTM, 'Elite Charged TM': res.eliteChargedTM };
+      const need = {}; let none = 0;
+      a.missing.forEach(n => {
+        if ((a.missingNoTm || []).indexOf(n) >= 0) { none++; return; }
+        const k = ((a.missingElite || []).indexOf(n) >= 0 ? 'Elite ' : '') + (n === a.wanted[0] ? 'Fast' : 'Charged') + ' TM';
+        need[k] = (need[k] || 0) + 1;
+      });
+      const parts = Object.keys(need).map(k => need[k] + ' ' + k + (Number.isFinite(have[k]) ? ' (have ' + have[k] + ')' : ''));
+      if (none) parts.push(none + ' move' + (none > 1 ? 's' : '') + ' no TM teaches');
+      out.push({ kind: 'moves', text: 'Needs ' + a.missing.map(nice).join(', '), cost: parts.join(' + '), short: Object.keys(need).some(k => Number.isFinite(have[k]) && have[k] < need[k]) });
+    }
+    const g = c.grade, weakRank = a.rank < R.pvpReady.rank, weakSpread = !!g && (g.grade === 'junk' || g.grade === 'ok');
+    if (weakRank || weakSpread) {
+      const spreadText = typeof this.copyGradeText === 'function' ? this.copyGradeText(g) : '';
+      out.push({ kind: 'spread', text: (weakRank ? 'IV rank ' + a.rank.toFixed(0) + '% (the squad bar is ' + R.pvpReady.rank + '%)' : '') + (weakRank && spreadText ? '. ' : '') + (weakSpread || !weakRank ? spreadText : ''), cost: 'a better copy: catch or trade for one', short: false });
+    }
+    return out;
   }
 
   // Row marker: M = this species can Mega Evolve, M\u2713 = you have the energy for it now.
@@ -21358,7 +21575,7 @@ class Component extends DCLogic {
       id: 'tm-' + Date.now(),
       name: (league === 'ultra' ? 'Ultra' : 'Great') + ' team ' + new Date().toISOString().slice(0, 10),
       league,
-      members: teamRaw.members.map(c => ({ name: c.p.name, form: c.p.form || null, idx: c.p.idx, cp: c.p.cp })),
+      members: teamRaw.members.map(c => { const r = c.p.megaOf || c.p; return { name: c.p.megaOf ? c.p.megaLabel : c.p.name, form: r.form || null, idx: r.idx, cp: r.cp }; }),
       wins: 0, losses: 0
     };
     this.setState({ savedTeams: [...(this.state.savedTeams || []), team] });
@@ -22427,7 +22644,7 @@ class Component extends DCLogic {
     const filteredRoster = pagedFiltered.map((p, i) => {
       const best = this.bestLeagueInfo(p);
       const rs = this.rowSpread(p), tl = this.typeLook(p), tcol = this.dsTypeColor(p);
-      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p)].filter(Boolean).join(' ');
+      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p)].filter(Boolean).join(' ');
       const ring = this.ringGeom(p.ivAvg, 26);
       return {
         raw: p,
@@ -22581,7 +22798,7 @@ class Component extends DCLogic {
       const evoTo = this.evolvesToName(p);
       return {
         moveNote, moveNoteColor: as && as.movesOk === true ? 'var(--grass-700)' : 'var(--type-electric)',
-        displayName: p.name + (p.form ? ' (' + p.form + ')' : ''),
+        displayName: p.name + (p.form ? ' (' + p.form + ')' : '') + (this.megaMarkOf(p) ? ' \u00b7 ' + this.megaMarkTag(p) : ''),
         spriteRef: this.makeSpriteRefByDex(p.dex, p.form),
         badgeColor: this.dsTypeColor(p),
         initial: (p.name || '?').charAt(0),
@@ -22598,21 +22815,31 @@ class Component extends DCLogic {
 
     const lgOf = k => (this.mechanics && this.mechanics.leagueOf(k)) || { label: '', name: '', cap: '' };
     const lgLabel = k => lgOf(k).label.toUpperCase(), lgName = k => lgOf(k).name.toUpperCase(), lgText = k => lgLabel(k) + ' \u2264' + lgOf(k).cap;
-    const teamRaw = this.pvpTeamFor(leagueKey, cupRule ? p => this.cupAllows(cupRule, p) : null, tableKey);
+    // Mega Edition cups only: a mode (no Megas / my marked Megas) and a second, Meta-first team that lists what each member lacks. Every other cup builds exactly the one team below.
+    const megaEdition = megaMode;
+    const megaOn = megaEdition && !!this.state.pvpMegaMode;
+    const eligibleFn = cupRule ? p => this.cupAllows(cupRule, p) : null;
+    const megaInfo = {};
+    if (megaOn) { try { this.megaSwapRoster(roster, leagueKey, tableKey, undefined, megaInfo); } catch (e) { megaInfo.marked = []; } }
+    const teamRaw = megaEdition ? this.pvpTeamFor(leagueKey, eligibleFn, tableKey, { mega: megaOn }) : this.pvpTeamFor(leagueKey, eligibleFn, tableKey);
+    const metaRaw = megaEdition ? this.pvpTeamFor(leagueKey, eligibleFn, tableKey, { mega: megaOn, meta: true, cup: cupRule }) : null;
     const prettyId = id => String(id).replace(/_shadow$/, ' (Shadow)').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    const pvpTeam = teamRaw ? {
-      title: seasonDef ? 'BEST ' + String(seasonDef.name).toUpperCase() + ' TEAM' : 'BEST ' + lgName(leagueKey) + ' TEAM',
-      members: teamRaw.members.map(c => ({
-        displayName: c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''),
-        spriteRef: this.makeSpriteRefByDex(c.p.dex, c.p.form),
-        badgeColor: this.dsTypeColor(c.p),
+    const squadMember = c => { const real = c.p.megaOf || c.p; return {
+        displayName: c.p.megaOf ? c.p.megaLabel : c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''),
+        spriteRef: this.makeSpriteRefByDex(real.dex, real.form),
+        badgeColor: this.dsTypeColor(real),
         initial: (c.p.name || '?').charAt(0),
-        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% IV',
+        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% IV' + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
         spreadLine: typeof this.copyGradeText === 'function' ? this.copyGradeText(c.grade) : '',
         moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
         needsTm: c.a.movesOk === false,
-        onClick: () => this.openDetail(c.p)
-      })),
+        markLine: this.megaMarkTag(real),
+        onClick: () => this.openDetail(real)
+      }; };
+    const pvpTeam = teamRaw ? {
+      title: seasonDef ? 'BEST ' + String(seasonDef.name).toUpperCase() + ' TEAM' : 'BEST ' + lgName(leagueKey) + ' TEAM',
+      sub: megaEdition ? 'Field today: ready moves and a good spread.' : '',
+      members: teamRaw.members.map(squadMember),
       onSave: () => this.saveTeam(teamRaw),
       typeLine: teamRaw.typeLine || '',
       sharedSummary: 'Shared weaknesses: ' + teamRaw.shared.length + (teamRaw.shared.length === 1 ? ' opponent' : ' opponents'),
@@ -22625,6 +22852,33 @@ class Component extends DCLogic {
         return un.length ? 'Still beats a member with no answer: ' + un.slice(0, 6).map(prettyId).join(', ') : '';
       })()
     } : null;
+    const nMarked = megaEdition ? roster.filter(p => this.megaMarkOf(p)).length : 0;
+    const sameIdx = metaRaw && teamRaw && metaRaw.members.every(c => teamRaw.members.some(d => d.p.idx === c.p.idx));
+    const nGap = metaRaw ? metaRaw.members.filter(c => (c.gaps || []).length).length : 0;
+    const metaTeam = metaRaw ? {
+      title: 'META PICKS \u00b7 ' + String(seasonDef.name).toUpperCase(),
+      sub: 'Best species first. What a member lacks is tagged with the cost.',
+      members: metaRaw.members.map(c => ({
+        ...squadMember(c),
+        gaps: (c.gaps || []).map(g => ({ text: g.text, cost: g.cost, color: g.short ? 'var(--type-fighting)' : 'var(--type-electric)' })),
+        clean: !(c.gaps || []).length
+      })),
+      summary: (sameIdx ? 'Same three as the team you can field today. ' : '') + (nGap ? nGap + ' of 3 lack something.' : 'None of them lacks anything.'),
+      typeLine: metaRaw.typeLine || '',
+      onSave: () => this.saveTeam(metaRaw)
+    } : null;
+    const megaModeLine = !megaEdition ? '' : (!megaOn
+      ? 'No Megas: your Pokemon are rated as they are now.'
+      : (nMarked
+        ? 'My Megas: ' + (megaInfo.used || []).length + ' of ' + nMarked + ' marked ' + (nMarked === 1 ? 'Pokemon is' : 'Pokemon are') + ' rated on PvPoke\u2019s Mega entry' + ((megaInfo.used || []).length ? ' (' + megaInfo.used.join(', ') + ')' : '') + '.'
+          + ((megaInfo.left || []).length ? ' Left out (no Mega entry in this ranking, or IVs not measured): ' + megaInfo.left.join(', ') + '.' : '')
+          + ((megaInfo.over || []).length ? ' Over the ' + lgOf(leagueKey).cap + ' CP cap as a Mega: ' + megaInfo.over.join(', ') + '.' : '')
+        : 'No Pokemon is marked Mega evolved. Mark one on its detail card (lasts 8 hours); until then this is the same as No Megas.'));
+    const megaSwitch = megaEdition ? [{ on: false, label: 'No Megas' }, { on: true, label: 'My Megas' + (nMarked ? ' (' + nMarked + ')' : '') }].map(o => ({
+      label: o.label, pressed: megaOn === o.on, aria: o.label + (megaOn === o.on ? ', selected' : ''),
+      bg: megaOn === o.on ? 'var(--brand-primary-strong)' : 'var(--surface-card)', fg: megaOn === o.on ? 'var(--ink-900)' : 'var(--ink-500)',
+      onClick: () => this.setPvpMegaMode(o.on)
+    })) : [];
 
     const leagueDefs = [
       { key: 'great', label: lgText('great') },
@@ -23459,6 +23713,7 @@ class Component extends DCLogic {
         favPressed: !!p.favorite,
         favAria: (p.favorite ? 'Remove ' : 'Mark ') + (p.name || 'Pokemon') + (p.favorite ? ' from favourites' : ' as favourite'),
         mega: this.megaCardFor(p),
+        megaMark: this.megaMarkCard(p),
         cpCard: p.cpCheck ? {
           note: (p.cpNote || 'This CP was hidden or unclear in the scan.') + ' Check it against the game and confirm it.',
           cp: p.cp != null ? 'Current CP: ' + p.cp : 'CP not set yet',
@@ -23937,7 +24192,7 @@ class Component extends DCLogic {
       pvpReadyNone: !pvpList.length ? (underPool.length ? 'No copy is inside ' + bandLine + ' yet. See the power up list below.' : 'Nothing of yours is ranked for this league yet.') : '',
       pvpShowAllLabel: showAll ? 'Show top 20' : 'Show all ' + readyPool.length, hasShowAll: readyPool.length > 20, onShowAll: () => this.setState({ pvpShowAll: !showAll }),
       seasonLine, hasSeasonLine: !!seasonLine, seasonPills, hasSeasonPills: seasonPills.length > 0,
-      pvpTeam,
+      pvpTeam, metaTeam, hasMegaEdition: megaEdition, megaSwitch, megaModeLine,
       savedTeamRows: (this.state.savedTeams || []).map(t => ({
         name: t.name,
         members: t.members.map(x => x.name).join(' \u00b7 '),
