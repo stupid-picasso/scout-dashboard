@@ -3078,7 +3078,7 @@ GRID_BODY_TOP, GRID_BODY_BOT = 0.18, 0.92   # the grid body as a fraction of the
 GRID_TRACK_MIN_NCC = 0.35    # a frame whose rows correlate less than this with the last tracked frame is not trusted
 GRID_TRACK_MAX_BAD_RUN = 12  # consecutive untracked frames (0.4 s at 30 fps) after which the chain is considered lost
 GRID_TRACK_MIN_GOOD = 0.8    # fraction of frames that must be tracked
-GRID_PLAN_STEP_ROWS = 2.5
+GRID_PLAN_STEP_ROWS = 1.5   # neighbours then share ~5-6 tiles even after a misread or a cut tile
 GRID_PLAN_TOL = 20           # px
 GRID_PLAN_MAX_SPEED = 30     # px per tracked frame; faster frames are motion blurred
 
@@ -3208,6 +3208,7 @@ def plan_grid_frames(offsets, speeds, body, pitch=GRID_ROW_PITCH, fps=GRID_TRACK
         gaps.append((lo, hi))
     gaps = [(a, b) for a, b in gaps if b - a > 1e-6]
     out["frames"] = [p[2] for p in chosen]
+    out["offsets"] = [p[0] for p in chosen]
     out["times"] = [p[2] / float(fps) for p in chosen]
     out["gaps"] = gaps
     out["required_px"] = max(0.0, hi - lo)
@@ -3270,6 +3271,162 @@ def track_grid_video(video, tmpdir):
     for f in files:
         f.unlink()
     return tr, plan
+
+
+GRID_COLS = 3
+
+
+def assemble_tracked(readings, offsets, body, pitch=GRID_ROW_PITCH, cols=GRID_COLS):
+    """One ordered list of tiles from the readings of the planned frames, placed by the MEASURED scroll offsets instead of by name matching.
+    readings: one per frame (None = unread), {"n": tiles in reading order, "head"}; offsets: the tracked offset (px) of each frame, any order is
+    fine; body: height of the grid body (px); pitch: px between tile rows. Every frame shows the whole rows inside its body, so the row of its
+    first tile follows from the offsets of the frames before it (the offset difference over the pitch); names only decide a +-1 row doubt (the
+    row phase is not known and the measured offsets are a few percent off) and vote on each cell. A misread, blank or cut tile therefore changes
+    the votes of one cell and cannot open a break. Frames are placed in scroll order; the tiles of a cell are voted over all frames that show it.
+    Cells that no frame shows stay out and split the result into segments (reported in stats["gaps"] as (first cell, last cell)).
+    Returns (readings, stats) in the shape of assemble_grid: one reading per segment {"n": tiles, "head": last header seen}."""
+    items = sorted(((o, i) for i, o in enumerate(offsets) if o is not None and i < len(readings) and readings[i] and readings[i]["n"]))
+    head = None
+    rows_h = body / float(pitch)
+
+    def consensus(votes):
+        out = {}
+        for c, v in votes.items():
+            cnt = {}
+            for n in v["names"]:
+                if n:
+                    cnt[n.lower()] = cnt.get(n.lower(), 0) + 1
+            if cnt:
+                out[c] = max(cnt, key=lambda k: cnt[k])
+        return out
+
+    def place(ref):
+        """One placing pass; `ref` (cell -> consensus name of an earlier pass) is looked at before the frames placed so far, so a tile lost
+        in territory no earlier frame had shown can still be placed against what the later frames showed."""
+        votes = {}
+        ft = prev_off = None
+        shifts = 0
+        for o, i in items:
+            r = readings[i]
+            tiles = r["n"]
+            ft = 0.0 if ft is None else ft + (o - prev_off) / float(pitch)
+            prev_off = o
+            first = int(-(-(ft - 0.05) // 1))                 # first row whose top is inside the frame
+            default = first * cols
+
+            def best_of(cell):
+                if cell in ref:
+                    return ref[cell]
+                v = votes.get(cell)
+                if not v:
+                    return None
+                cnt = {}
+                for n in v["names"]:
+                    cnt[n.lower()] = cnt.get(n.lower(), 0) + 1
+                return max(cnt, key=lambda k: cnt[k])
+
+            m = max(1, int(ft + rows_h + 1e-6) - first)   # rows fully inside the frame by the geometry
+            best = None
+            for r0 in (first, first - 1, first + 1):
+                for m2 in (m, m - 1, m + 1):
+                    if m2 < 1 or cols * m2 < len(tiles):
+                        continue
+                    L = cols * m2
+                    pen = 0.5 * abs(r0 - first) + 0.5 * abs(m2 - m)
+                    cells = [best_of(r0 * cols + j) for j in range(L)]
+                    # f[k][j]: best score placing the first k tiles in the first j cells (a cell that no tile takes is a lost tile)
+                    NEG = -1e9
+                    f = [[NEG] * (L + 1) for _ in range(len(tiles) + 1)]
+                    f[0][0] = 0.0
+                    for j in range(1, L + 1):
+                        for k in range(0, min(j, len(tiles)) + 1):
+                            v = f[k][j - 1] - 0.35 if f[k][j - 1] > NEG else NEG
+                            if k and f[k - 1][j - 1] > NEG:
+                                b = cells[j - 1]
+                                nm = tiles[k - 1]["name"]
+                                g = 0.0 if (b is None or not nm) else (1.0 if _same_name(b, nm) else -0.15)
+                                if f[k - 1][j - 1] + g > v + 1e-9:   # a tie keeps the lost tile at the end
+                                    v = f[k - 1][j - 1] + g
+                            f[k][j] = v
+                    sc = f[len(tiles)][L] - pen
+                    if best is None or sc > best[0] + 1e-9:
+                        best = (sc, r0, L, cells)
+            if best is None:   # more tiles than any layout holds: left-aligned from the geometry
+                place_at = [default + k for k in range(len(tiles))]
+            else:
+                _, r0, L, cells = best
+                if r0 != first:
+                    shifts += 1
+                # the rows the frame was read as (first row r0, m2 rows) bound where its top edge is: row r0 starts inside the frame, row r0 - 1
+                # does not, the last row ends inside it and the next one does not; keep the fractional position inside those bounds
+                lo_b = max(r0 - 1 + 0.02, r0 + (L // cols) - rows_h)
+                hi_b = min(float(r0), r0 + (L // cols) + 1 - rows_h - 0.02)
+                if lo_b <= hi_b:
+                    ft = min(max(ft, lo_b), hi_b)
+                else:
+                    ft = min(max(ft, r0 - 1 + 0.02), float(r0))
+                # backtrack the same table for the cells of `best`
+                place_at, k, j = [None] * len(tiles), len(tiles), L
+                f = [[-1e9] * (L + 1) for _ in range(len(tiles) + 1)]
+                f[0][0] = 0.0
+                for jj in range(1, L + 1):
+                    for kk in range(0, min(jj, len(tiles)) + 1):
+                        v = f[kk][jj - 1] - 0.35 if f[kk][jj - 1] > -1e9 else -1e9
+                        if kk and f[kk - 1][jj - 1] > -1e9:
+                            b = cells[jj - 1]
+                            nm = tiles[kk - 1]["name"]
+                            g = 0.0 if (b is None or not nm) else (1.0 if _same_name(b, nm) else -0.15)
+                            if f[kk - 1][jj - 1] + g > v + 1e-9:
+                                v = f[kk - 1][jj - 1] + g
+                        f[kk][jj] = v
+                while j > 0 and k > 0:
+                    b = cells[j - 1]
+                    nm = tiles[k - 1]["name"]
+                    g = 0.0 if (b is None or not nm) else (1.0 if _same_name(b, nm) else -0.15)
+                    if f[k - 1][j - 1] > -1e9 and abs(f[k][j] - (f[k - 1][j - 1] + g)) < 1e-9 and f[k][j] > f[k][j - 1] - 0.35 + 1e-9:
+                        place_at[k - 1] = r0 * cols + j - 1
+                        k -= 1
+                    j -= 1
+            for t, c in zip(tiles, place_at):
+                v = votes.setdefault(c, {"names": [], "cps": []})
+                v["names"].append(t["name"])
+                v["cps"].append(t["cp"])
+        return votes, shifts
+
+    for _, i in items:
+        if readings[i].get("head"):
+            head = readings[i]["head"]
+    votes, aligned = place({})
+    for _ in range(2):   # again against the consensus of the pass before
+        votes, aligned = place(consensus(votes))
+    if not votes:
+        return [], {"tiles": 0, "segments": 0, "aligned": 0, "unaligned": 0, "gaps": []}
+
+    def most(vals):
+        vals = [v for v in vals if v is not None and v != ""]
+        if not vals:
+            return None
+        c = {}
+        for v in vals:
+            c[v] = c.get(v, 0) + 1
+        return max(c, key=lambda v: (c[v], len(vals) - vals[::-1].index(v)))
+
+    cells = sorted(votes)
+    segs, cur, gaps = [], [], []
+    prev = None
+    for c in cells:
+        if prev is not None and c != prev + 1:
+            segs.append(cur)
+            cur = []
+            gaps.append((prev + 1, c - 1))
+        v = votes[c]
+        cur.append({"name": most(v["names"]) or "", "cp": most(v["cps"])})
+        prev = c
+    segs.append(cur)
+    out = [{"n": s, "head": head} for s in segs]
+    stats = {"tiles": sum(len(s) for s in segs), "segments": len(segs), "aligned": len(items), "unaligned": len(gaps), "gaps": gaps,
+             "first_cell": cells[0], "last_cell": cells[-1], "rows": (cells[-1] - cells[0] + 1) / float(cols), "name_shifts": aligned}
+    return out, stats
 
 
 def select_grid_frames(frames):
@@ -3515,8 +3672,10 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
             print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
             readings, second = verify_rare_tiles(planned, readings)
             print(f"[Grid] {second} tile(s) corrected by the second look")
-            readings, st = assemble_grid(readings, indexes=plan["frames"])
-            print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
+            readings, st = assemble_tracked(readings, plan["offsets"], tracked[0]["body"])
+            if st["gaps"]:
+                print(f"[Grid] cells no frame shows: {[(a // GRID_COLS + 1, b // GRID_COLS + 1) for a, b in st['gaps']]} (row ranges, 1-based from the first row read)")
+            print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames placed by their scroll offsets, {st['unaligned']} breaks)")
             return _finish_grid_import(readings, out_path, video)
         frames = extract_frames(video, tmpdir, fps, scene_detect, scene_threshold, dedupe_threshold=0)   # 0: no dedup here, select_grid_frames does it
         if not frames:
