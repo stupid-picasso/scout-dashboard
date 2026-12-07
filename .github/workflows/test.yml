@@ -51,6 +51,7 @@ jobs:
           node scripts/test_bulk_animate_out.js
           node scripts/test_appraisal_loose_match.js
           node scripts/test_iv_only_add.js
+          node scripts/test_recon_report.js
           node scripts/test_appraisal_cpless_fold.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
@@ -126,6 +127,7 @@ jobs:
           python3 scripts/test_scene_fallback.py
           python3 scripts/test_iv_read_check.py
           python3 scripts/test_iv_read_repair.py
+          python3 scripts/test_drop_log.py
           python3 scripts/test_build_stamp.py
           python3 scripts/test_postprocess.py
           python3 scripts/test_evolution_branches.py
