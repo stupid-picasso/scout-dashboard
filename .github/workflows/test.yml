@@ -117,6 +117,7 @@ jobs:
           python3 scripts/test_grid_scroll_track.py
           python3 scripts/test_grid_tracked_assemble.py
           python3 scripts/test_grid_namejoin.py
+          python3 scripts/test_grid_hybrid.py
           python3 scripts/test_scene_fallback.py
           python3 scripts/test_iv_read_check.py
           python3 scripts/test_build_stamp.py
