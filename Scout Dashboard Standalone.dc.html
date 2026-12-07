@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.455 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.456 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -15992,6 +15992,7 @@ class Component extends DCLogic {
         }, () => {
           if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function') this.addIvOnlyPokemon(summary._ivOnly);
           if (recon && typeof this.rcSave === 'function') this.rcSave(recon);
+          if (typeof this.lowSave === 'function') this.lowSave(items);
         });
       })
       .catch(err => {
@@ -17215,7 +17216,7 @@ class Component extends DCLogic {
   // and spreads the row's CP/HP allow. -> { pairs: [{ idx, name, hp, rowCp, readCp, ivs, cpFix, weak, dupIdx }], addedNoIv, noIv: [idx], left }
   // cpFix = the CP to give the row (only when the arithmetic proves it); weak = CP-less row, spread checked against its HP only;
   // dupIdx = the row the IV video added for this read (the saved report says "added"; bare: no moves, candy or size), which the merge retires.
-  twinPairs(roster, reads) {
+  twinPairs(roster, reads, lows) {
     const out = { pairs: [], addedNoIv: [], noIv: [], left: 0 }, m = this.mechanics;
     if (!m || typeof m.solveIVs !== 'function' || !Array.isArray(roster)) return out;
     const lo = s => String(s == null ? '' : s).trim().toLowerCase(), KEYS = ['atk', 'def', 'sta'].map(k => k + 'IV');
@@ -17276,6 +17277,25 @@ class Component extends DCLogic {
     out.noIv = rows.filter(p => !isAppr(p)).map(p => p.idx);
     out.left = out.noIv.filter(i => !gone.has(i) && !paired.has(i) && !rdy.has(i)).length;
     out.addedNoIv = rows.filter(p => fromIv(p) && !isAppr(p) && !gone.has(p.idx) && !rdy.has(p.idx)).map(p => ({ idx: p.idx, name: p.name, cp: p.cp, hp: p.hp }));
+    // likely (lows = the import's low-confidence reads, bars caught filling): a row with no IV at all and exactly one such read. CP/HP leave one spread (exact fit),
+    // or several and the nearest to the raw bars is 0.5+ closer in summed |bar - spread| than the next (nearest rounding). A conflict read (frames disagreed) only when one spread fits. Suspect reads and shared name/CP/HP never.
+    if (Array.isArray(lows)) {
+      out.likely = []; out.ambig = 0;
+      rows.filter(p => !ivOf(p) && !p.ivManual && p.cp != null && p.hp != null && !gone.has(p.idx) && !paired.has(p.idx) && !rdy.has(p.idx)).forEach(p => {
+        const mine = lows.filter(l => l && l.hp != null && l.cp === p.cp && Number(l.hp) === Number(p.hp) && same(p, l));
+        if (!mine.length) return;
+        const l = mine[0], raw = l.raw, fit = [];
+        if (mine.length === 1 && !l.x && Array.isArray(raw) && Array.isArray(l.ivs) && rows.filter(q => q.cp === p.cp && Number(q.hp) === Number(p.hp) && same(q, p)).length === 1) {
+          const ls = [0, 1, 2].map(i => (Array.isArray(l.sets) && Array.isArray(l.sets[i]) && l.sets[i].length ? l.sets[i] : [l.ivs[i]]).slice(0, 4).map(Number));
+          ls[0].forEach(a => ls[1].forEach(d => ls[2].forEach(s => { if (reaches(p, p.cp, [a, d, s])) fit.push([a, d, s]); })));
+          const dist = s => Math.abs(raw[0] - s[0]) + Math.abs(raw[1] - s[1]) + Math.abs(raw[2] - s[2]);
+          fit.sort((a, b) => dist(a) - dist(b));
+          const tag = fit.length === 1 ? (l.c ? 'conflict resolved by CP/HP' : 'exact fit') : !l.c && fit.length > 1 && dist(fit[1]) - dist(fit[0]) >= 0.5 - 1e-9 ? 'nearest rounding' : null;
+          if (tag) return out.likely.push({ idx: p.idx, name: p.name + (p.form ? ' (' + p.form + ')' : ''), cp: p.cp, hp: p.hp, ivs: fit[0], tag });
+        }
+        out.ambig++;
+      });
+    }
     return out;
   }
 
@@ -17286,21 +17306,39 @@ class Component extends DCLogic {
     return Array.isArray(list) ? list : null;
   }
 
+  // The low-confidence reads of an IV import (bars caught while still filling), for the LIKELY tier of FIND TWINS. x = never trusted (suspect, CP doubt); c = the frames disagreed (exact fit only).
+  lowSave(items) {
+    const ok = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
+    const lows = (Array.isArray(items) ? items : []).filter(it => it && it.name && it.barConfidence === 'low' && typeof this.ivsOf === 'function' && this.ivsOf(it))
+      .map(it => ({ name: it.name, cp: it.cp, hp: it.hp, ivs: this.ivsOf(it), raw: it.barRaw, sets: it.ivCandidateSets || null, x: it.ivSuspect || it.cpSuspect ? 1 : 0, c: it.ivConflict ? 1 : 0 })).filter(l => ok(l.raw));
+    this.setState({ twinLows: lows });
+    try { localStorage.setItem('scout.ivLow', JSON.stringify(lows)); } catch (e) { /* storage blocked: this session keeps them */ }
+  }
+
+  twinLows() {
+    let list = Array.isArray(this.state.twinLows) ? this.state.twinLows : null;
+    if (!list) { try { list = JSON.parse(localStorage.getItem('scout.ivLow')); } catch (e) { list = null; } }
+    return Array.isArray(list) ? list : null;
+  }
+
   twinText(plan) {
     if (!plan) return 'Run the IV import first: the twins are its unmatched reads.';
     const cp = v => v == null ? '—' : v;
-    const rd = plan.ready || [];
+    const rd = plan.ready || [], lk = plan.likely || null;
     return ['TWINS: ' + plan.pairs.length + ' found · ' + plan.left + ' rows left without IV'].concat(plan.pairs.map(x => '- ' + x.name + ' CP ' + cp(x.rowCp) + ' / ' + x.hp + ' HP → read CP '
       + cp(x.readCp) + ' / ' + x.hp + ' HP · IV ' + x.ivs.join('/') + (x.cpFix != null ? ' · CP set to ' + x.cpFix : x.weak ? ' · CP stays blank (the read CP does not fit)' : '')
       + (x.dupIdx != null ? ' · duplicate row removed' : '')),
     rd.length ? ['', 'READY TO APPLY (IV fits CP/HP): ' + rd.length].concat(rd.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP · IV ' + r.ivs.join('/'))) : [],
-    ['', 'ADDED, NO IV APPLIED: ' + plan.addedNoIv.length].concat(plan.addedNoIv.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP'))).join('\n');
+    ['', 'ADDED, NO IV APPLIED: ' + plan.addedNoIv.length].concat(plan.addedNoIv.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP')),
+    lk ? ['', 'LIKELY, NOT PROVEN (bars caught while filling, CP/HP fit):', 'likely: ' + lk.length + ' (exact fit ' + lk.filter(r => r.tag === 'exact fit').length + ', nearest rounding ' + lk.filter(r => r.tag === 'nearest rounding').length + ', conflict resolved by CP/HP ' + lk.filter(r => r.tag[0] === 'c').length
+      + ') \u00b7 ambiguous: ' + plan.ambig + ' stay in review'].concat(lk.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP \u2192 IV ' + r.ivs.join('/') + ' \u00b7 ' + r.tag)) : []).join('\n');
   }
 
   // Preview only: nothing is applied.
   twinFind() {
     const reads = this.twinReads();
-    this.setState({ twinPlan: reads ? this.twinPairs(this.effectiveRosterForMatch(), reads) : null, twinOpen: true, twinLine: '' });
+    const lows = typeof this.twinLows === 'function' ? this.twinLows() : null;
+    this.setState({ twinPlan: reads || lows ? this.twinPairs(this.effectiveRosterForMatch(), reads || [], lows) : null, twinOpen: true, twinLine: '' });
   }
 
   // The automatic snapshot first, then the pairs again on the roster as it is now.
@@ -17312,9 +17350,9 @@ class Component extends DCLogic {
   // IVs go onto the real detail row (CP only when the arithmetic proves it); the row the IV video added for the same read is retired like a
   // transferred one, only when bare. No detail row is ever removed.
   twinApply() {
-    const reads = this.twinReads(), m = this.mechanics;
-    if (!reads || !m) return;
-    const roster = this.effectiveRosterForMatch(), plan = this.twinPairs(roster, reads), ov = { ...this.state.ivOverrides }, rm = new Set(this.state.removedIds || []);
+    const reads = this.twinReads(), m = this.mechanics, lows = typeof this.twinLows === 'function' ? this.twinLows() : null;
+    if (!(reads || lows) || !m) return;
+    const roster = this.effectiveRosterForMatch(), plan = this.twinPairs(roster, reads || [], lows), ov = { ...this.state.ivOverrides }, rm = new Set(this.state.removedIds || []);
     const KEYS = ['atk', 'def', 'sta'].map(k => k + 'IV'), done = new Set();
     let removed = 0;
     plan.pairs.forEach(x => {
@@ -17338,20 +17376,22 @@ class Component extends DCLogic {
       done.add(x.idx);
       if (x.dupIdx != null && !rm.has(x.dupIdx)) { rm.add(x.dupIdx); removed++; }
     });
-    (plan.ready || []).forEach(x => {
+    let likely = 0;
+    (plan.ready || []).concat((plan.likely || []).map(x => ({ ...x, lk: 1 }))).forEach(x => {   // likely: pinned like the rest, tagged ivArbitrated (not a straight bar read) so a later better read replaces it
       const rec = roster.find(p => p.idx === x.idx), before = ov[x.idx];
       if (!rec) return;
       const item = { cp: rec.cp, hp: rec.hp };
       KEYS.forEach((k, i) => { item[k] = x.ivs[i]; });
       if (this.applyMeasuredIv(rec, item, ov).contradiction) { if (before) ov[x.idx] = before; else delete ov[x.idx]; return; }
+      if (x.lk) { ov[x.idx] = { ...ov[x.idx], ivArbitrated: true }; likely++; }
       done.add(x.idx);
     });
     const left = plan.noIv.filter(i => !rm.has(i) && !done.has(i)).length;
-    this.commitBaked(ov, { removedIds: [...rm], twinPlan: null, twinLine: 'merged ' + done.size + ', removed ' + removed + ' duplicates, ' + left + ' still without IV' });
+    this.commitBaked(ov, { removedIds: [...rm], twinPlan: null, twinLine: 'merged ' + done.size + ', removed ' + removed + ' duplicates, ' + left + ' still without IV' + (likely ? ' (' + likely + ' likely)' : '') });
   }
 
   twinVals() {
-    const plan = this.state.twinPlan, open = !!this.state.twinOpen, n = plan ? plan.pairs.length + (plan.ready || []).length : 0;
+    const plan = this.state.twinPlan, open = !!this.state.twinOpen, n = plan ? plan.pairs.length + (plan.ready || []).length + (plan.likely || []).length : 0;
     return { open, text: open ? this.twinText(plan) : '', line: this.state.twinLine || '', canMerge: n > 0, mergeLabel: 'MERGE ' + n + ' TWIN' + (n === 1 ? '' : 'S'),
       find: () => this.twinFind(), merge: () => this.twinMerge() };
   }
