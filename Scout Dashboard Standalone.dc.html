@@ -3512,7 +3512,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.453 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.454 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17224,7 +17224,9 @@ class Component extends DCLogic {
       const [s, l] = a.length < b.length ? [a, b] : [b, a];
       return l.length === s.length + 1 && Array.from(l).some((_, i) => l.slice(0, i) + l.slice(i + 1) === s);
     };
-    const fits = (p, r) => same(p, r) && Number(p.hp) === Number(r.hp) && (p.cp == null || (r.cp != null && near(p.cp, r.cp)));
+    const rIv = r => Array.isArray(r.ivs) && r.ivs.length === 3 ? r.ivs.map(Number) : null;
+    const cut = (a, b) => { const s = String(a), l = String(b), d = l.length - s.length; return d >= 2 && d <= 3 && l.startsWith(s); };   // a read CP that lost its last 2-3 digits
+    const fits = (p, r) => same(p, r) && Number(p.hp) === Number(r.hp) && (p.cp == null || (r.cp != null && (near(p.cp, r.cp) || (cut(r.cp, p.cp) && !!rIv(r) && reaches(p, p.cp, rIv(r))))));
     const bases = p => typeof this.baseStatCandidates === 'function' ? this.baseStatCandidates({ name: p.name, dex: dexOf(p), matchedForm: p.form || null }).map(c => c.base)
       : (m.BASE_STATS && m.BASE_STATS[dexOf(p)] ? [m.BASE_STATS[dexOf(p)]] : []);
     const reaches = (p, cp, ivs) => { try { return bases(p).some(b => (m.solveIVs(b, cp, Number(p.hp)) || []).some(sp => String(ivOf(sp)) === String(ivs))); } catch (e) { return false; } };
@@ -17245,9 +17247,22 @@ class Component extends DCLogic {
       out.pairs.push({ idx: p.idx, name: p.name + (p.form ? ' (' + p.form + ')' : ''), hp: p.hp, rowCp: p.cp, readCp: r.cp, ivs, cpFix, weak, dupIdx: d.length === 1 ? d[0].idx : null });
     });
     const gone = new Set(out.pairs.map(x => x.dupIdx).filter(i => i != null)), paired = new Set(out.pairs.map(x => x.idx));
+    // ready: a row the IV video added (no IV) whose own read carries a spread that CP and HP prove (exactly one spread choice): applied by the merge.
+    out.ready = [];
+    rows.filter(p => fromIv(p) && !isAppr(p) && !p.ivManual && !gone.has(p.idx) && !paired.has(p.idx)).forEach(p => {
+      const mine = rs.filter(r => r.added && r.cp === p.cp && Number(r.hp) === Number(p.hp) && same(p, r)), ivs = mine.length === 1 ? rIv(mine[0]) : null;
+      if (!ivs || !ivs.every(v => Number.isInteger(v) && v >= 0 && v <= 15) || rows.filter(q => q.cp === p.cp && Number(q.hp) === Number(p.hp) && same(q, p)).length !== 1) return;
+      let one = false;
+      try {
+        if (typeof this.unsureSpreadChoices === 'function') { const it = { name: p.name, dex: p.dex, cp: p.cp, hp: p.hp }; KEYS.forEach((k, i) => { it[k] = ivs[i]; }); const ch = this.unsureSpreadChoices(p, it); one = ch.length === 1 && String(ch[0].spread) === String(ivs); }
+        else one = reaches(p, p.cp, ivs);
+      } catch (e) { one = reaches(p, p.cp, ivs); }
+      if (one) out.ready.push({ idx: p.idx, name: p.name + (p.form ? ' (' + p.form + ')' : ''), cp: p.cp, hp: p.hp, ivs });
+    });
+    const rdy = new Set(out.ready.map(x => x.idx));
     out.noIv = rows.filter(p => !isAppr(p)).map(p => p.idx);
-    out.left = out.noIv.filter(i => !gone.has(i) && !paired.has(i)).length;
-    out.addedNoIv = rows.filter(p => fromIv(p) && !isAppr(p) && !gone.has(p.idx)).map(p => ({ idx: p.idx, name: p.name, cp: p.cp, hp: p.hp }));
+    out.left = out.noIv.filter(i => !gone.has(i) && !paired.has(i) && !rdy.has(i)).length;
+    out.addedNoIv = rows.filter(p => fromIv(p) && !isAppr(p) && !gone.has(p.idx) && !rdy.has(p.idx)).map(p => ({ idx: p.idx, name: p.name, cp: p.cp, hp: p.hp }));
     return out;
   }
 
@@ -17261,9 +17276,11 @@ class Component extends DCLogic {
   twinText(plan) {
     if (!plan) return 'Run the IV import first: the twins are its unmatched reads.';
     const cp = v => v == null ? '—' : v;
+    const rd = plan.ready || [];
     return ['TWINS: ' + plan.pairs.length + ' found · ' + plan.left + ' rows left without IV'].concat(plan.pairs.map(x => '- ' + x.name + ' CP ' + cp(x.rowCp) + ' / ' + x.hp + ' HP → read CP '
       + cp(x.readCp) + ' / ' + x.hp + ' HP · IV ' + x.ivs.join('/') + (x.cpFix != null ? ' · CP set to ' + x.cpFix : x.weak ? ' · CP stays blank (the read CP does not fit)' : '')
       + (x.dupIdx != null ? ' · duplicate row removed' : '')),
+    rd.length ? ['', 'READY TO APPLY (IV fits CP/HP): ' + rd.length].concat(rd.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP · IV ' + r.ivs.join('/'))) : [],
     ['', 'ADDED, NO IV APPLIED: ' + plan.addedNoIv.length].concat(plan.addedNoIv.map(r => '- ' + r.name + ' CP ' + r.cp + ' / ' + r.hp + ' HP'))).join('\n');
   }
 
@@ -17308,12 +17325,20 @@ class Component extends DCLogic {
       done.add(x.idx);
       if (x.dupIdx != null && !rm.has(x.dupIdx)) { rm.add(x.dupIdx); removed++; }
     });
+    (plan.ready || []).forEach(x => {
+      const rec = roster.find(p => p.idx === x.idx), before = ov[x.idx];
+      if (!rec) return;
+      const item = { cp: rec.cp, hp: rec.hp };
+      KEYS.forEach((k, i) => { item[k] = x.ivs[i]; });
+      if (this.applyMeasuredIv(rec, item, ov).contradiction) { if (before) ov[x.idx] = before; else delete ov[x.idx]; return; }
+      done.add(x.idx);
+    });
     const left = plan.noIv.filter(i => !rm.has(i) && !done.has(i)).length;
     this.commitBaked(ov, { removedIds: [...rm], twinPlan: null, twinLine: 'merged ' + done.size + ', removed ' + removed + ' duplicates, ' + left + ' still without IV' });
   }
 
   twinVals() {
-    const plan = this.state.twinPlan, open = !!this.state.twinOpen, n = plan ? plan.pairs.length : 0;
+    const plan = this.state.twinPlan, open = !!this.state.twinOpen, n = plan ? plan.pairs.length + (plan.ready || []).length : 0;
     return { open, text: open ? this.twinText(plan) : '', line: this.state.twinLine || '', canMerge: n > 0, mergeLabel: 'MERGE ' + n + ' TWIN' + (n === 1 ? '' : 'S'),
       find: () => this.twinFind(), merge: () => this.twinMerge() };
   }
