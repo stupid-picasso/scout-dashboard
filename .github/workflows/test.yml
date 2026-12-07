@@ -65,6 +65,7 @@ jobs:
           node scripts/test_tier_data_integrity.js
           node scripts/test_pvp_fixes.js
           node scripts/test_pvp_form_feasible.js
+          node scripts/test_pvp_special_evo.js
           node scripts/test_pvp_over_cap_note.js
           node scripts/test_squad_why_forms.js
           node scripts/test_grid_ghosts.js
