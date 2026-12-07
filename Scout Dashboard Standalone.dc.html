@@ -1549,6 +1549,24 @@
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:4px">
       <div style="font:700 12px var(--font-display);color:var(--type-fighting);letter-spacing:.06em">CLOUD SAVE FAILED</div>
       <div class="su61">{{ syncAlert }}</div>
+      <sc-if value="{{ saveBlock }}" hint-placeholder-val="{{ false }}">
+        <div class="su61">The cloud copy was not touched and nothing here was dropped.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px 16px">
+          <button type="button" onClick="{{ saveBlockLoadCloud }}" class="om-press" style="font:700 12px var(--font-display);color:var(--accent-text);padding:8px 0">LOAD CLOUD COPY</button>
+          <sc-if value="{{ saveBlock.canForce }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ saveBlockForce }}" class="om-press" style="font:700 12px var(--font-display);color:var(--type-fighting);padding:8px 0">SAVE ANYWAY</button></sc-if>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ loadWarn }}" hint-placeholder-val="{{ false }}">
+    <div role="alert" data-load-warn style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:4px">
+      <div style="font:700 12px var(--font-display);color:var(--type-fighting);letter-spacing:.06em">FEWER POKEMON THAN LAST TIME</div>
+      <div class="su61">{{ loadWarn.text }}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 16px">
+        <button type="button" onClick="{{ loadWarnRestore }}" class="om-press" style="font:700 12px var(--font-display);color:var(--accent-text);padding:8px 0">{{ loadWarn.restoreLabel }}</button>
+        <button type="button" onClick="{{ loadWarnDismiss }}" class="om-press" style="font:700 12px var(--font-display);color:var(--ink-500);padding:8px 0">THIS IS RIGHT</button>
+      </div>
     </div>
   </sc-if>
 
@@ -3493,7 +3511,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.451 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.452 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5854,6 +5872,7 @@ class Component extends DCLogic {
     moreOpen: false,
     ivEditIdx: null,
     snapshots: [],
+    saveBlock: null, loadWarn: null,
     snapshotBusy: false,
     snapshotError: '',
     candyDraft: {},
@@ -6289,7 +6308,7 @@ class Component extends DCLogic {
       if (!raw) return false;
       const blob = JSON.parse(raw);
       if (!blob || typeof blob !== 'object') return false;
-      this.applyRemote(blob);
+      this.applyRemote(blob, { local: true });
       // applyRemote marks the app hydrated for cloud sync; undo that so the first
       // real sign-in still runs its snapshot protection.
       setTimeout(() => { if (!this.state.cloudUser) this._hydrated = false; }, 400);
@@ -6522,6 +6541,8 @@ class Component extends DCLogic {
     this._hydrated = false; this._dirtyUntilPush = false; this._writeInFlight = false; this._writeGen = (this._writeGen || 0) + 1;
     this._lastBlobBytes = 0; this._lastSnapshotAt = 0; this._snapIndex = []; this._docExists = false;
     this._lastSyncSig = undefined; this._lastSyncRefs = null;
+    this._remoteCount = 0; this._lastRemoteRaw = null; this._allowEraseUntil = 0; this._shrinkSnapFor = null; this._shrinkSnap = null;
+    try { this.setState({ saveBlock: null, loadWarn: null }); } catch (e) {}
     try { if (prev && prev.uid) localStorage.removeItem(this.localCopyKey(prev.uid)); } catch (e) {}
   }
 
@@ -6572,7 +6593,7 @@ class Component extends DCLogic {
     const secrets = this.SECRET_CLOUD_FIELDS.filter(k => this._carryRemote && this._carryRemote[k] !== undefined);
     this._carry = null; this._carryRemote = null; this.dropPlainCopy();
     this._dirtyUntilPush = true;
-    this.setState({ carryPrompt: null }, () => this.applyRemote(c.blob, { remoteSecrets: secrets }));
+    this.setState({ carryPrompt: null }, () => this.applyRemote(c.blob, { remoteSecrets: secrets, local: true }));
   }
 
   // Start empty: the account's (empty) document is shown; the roster from this device is not uploaded.
@@ -6623,11 +6644,14 @@ class Component extends DCLogic {
       // re-arming itself into a write loop.
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
       if (this._cloudUid !== uid) return;
+      // "Not in the cache" is not "the account is empty": offline, or when the server is slow to answer, the SDK reports a missing
+      // document from its cache. Taking that for a new account loaded an empty roster that the next save then wrote over the real one.
+      if (snap.metadata && snap.metadata.fromCache && !snap.exists) { this.setState({ syncStatus: 'waiting for the cloud copy to load, nothing is saved until it does' }); return; }
       this._docExists = !!snap.exists;
       const raw = snap.exists ? snap.data() : {};
       // Signed in to an account with no Pokemon while this device holds a roster built before signing in: ask, never overwrite either side.
       if (this._carry && this._carry.uid === uid) {
-        if (this.rosterCountIn(raw) === 0) { this.offerCarry(raw); return; }
+        if (this.rosterCountIn(raw) === 0) { if (typeof this.noteRemoteCount === 'function') this.noteRemoteCount({}, raw); this.offerCarry(raw); return; }
         this._carry = null; this.dropPlainCopy();
         this.setState({ authNotice: 'This account already had data, so it was used. The roster you built before signing in was not uploaded.' });
       }
@@ -6751,6 +6775,8 @@ class Component extends DCLogic {
 
   applyRemote(rawRemote, opts) {
     const remote = this.unpackCloudBlob(rawRemote);
+    // What the cloud copy held when last seen: the save guard compares every write with it.
+    if (!(opts && opts.local) && !(remote._unpackFailed && remote._unpackFailed.length) && typeof this.noteRemoteCount === 'function') this.noteRemoteCount(remote, rawRemote);
     this._remoteSecrets = opts && opts.remoteSecrets ? opts.remoteSecrets : this.SECRET_CLOUD_FIELDS.filter(k => rawRemote && rawRemote[k] !== undefined);
     if (remote._unpackFailed && remote._unpackFailed.length) {
       // A part of the cloud copy could not be read. Applying it would blank that part here and the next save would
@@ -6783,6 +6809,7 @@ class Component extends DCLogic {
     // The snapshot list is the small index kept in the user document; no snapshot body is read to show it.
     if (Array.isArray(remote.snapshotIndex)) { this._snapIndex = this.cleanSnapshotIndex(remote.snapshotIndex); patch.snapshots = this._snapIndex.map(x => ({ id: x.id, reason: x.reason, createdAt: x.createdAt, pokemonCount: x.count })); }
     patch.cutTargetDraft = String(patch.cutTarget);
+    if (!(opts && opts.local) && typeof this.checkLoadShrink === 'function') this.checkLoadShrink(patch);
     this.setState(patch, () => {
       this._applyingRemote = false;
       const firstHydrate = !this._hydrated;
@@ -6819,6 +6846,102 @@ class Component extends DCLogic {
     this.setState({ syncStatus: 'syncing\u2026' });
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => this.pushCloud(), 1200);
+  }
+
+  // ---- Save guard ---------------------------------------------------------
+  // A save must never take the Pokemon count (roster + added) of the cloud copy as last seen from above zero to zero, and a large
+  // cut is preceded by a snapshot of what is being cut. CLEAR ROSTER and a restore are the user saying so, and pass (allowErase).
+  // The refused save leaves everything on screen as it is and says so ("NOT SAVED: would erase N Pokemon").
+  pokemonCountOf(d) { return (d && Array.isArray(d.roster) ? d.roster.length : 0) + (d && Array.isArray(d.addedPokemon) ? d.addedPokemon.length : 0); }
+  pokemonCountNow() { return this.pokemonCountOf(this.state); }
+  noteRemoteCount(remote, raw) { this._remoteCount = this.pokemonCountOf(remote); this._lastRemoteRaw = raw || null; }
+  allowErase() { this._allowEraseUntil = Date.now() + 20000; }
+  lkgKey(uid) { return 'scout.lkgCount.' + uid; }
+  readLkg(uid) { try { return Number(localStorage.getItem(this.lkgKey(uid))) || 0; } catch (e) { return 0; } }
+  writeLkg(uid, n) { try { localStorage.setItem(this.lkgKey(uid), String(n)); } catch (e) {} }
+
+  // True when this save must not go out now (the status says why, or a snapshot is on its way and the save follows it).
+  saveGuardCheck() {
+    if (Date.now() < (this._allowEraseUntil || 0)) return false;
+    const n = this.pokemonCountNow(), seen = this._remoteCount || 0;
+    if (seen <= 0 || n >= seen) return false;
+    if (n === 0) { this.blockSave('empty', seen, n); return true; }
+    if (seen - n <= Math.max(25, seen * 0.2)) return false;
+    const raw = this._lastRemoteRaw;
+    if (!raw || this._shrinkSnapFor === seen) return false;   // keyed by the count: every write of ours makes a new copy of the document
+    if (this._shrinkSnap) return true;
+    this._shrinkSnap = true;
+    this.setState({ syncStatus: 'saving a safety snapshot of ' + seen + ' Pokemon first…' });
+    const done = ok => { this._shrinkSnap = false; if (ok) { this._shrinkSnapFor = seen; this.pushCloud(); } else this.blockSave('shrink', seen, n); };
+    this.autoSnapshot('before cutting ' + seen + ' to ' + n + ' Pokemon', { force: true, blob: this.snapshotBlobFromRemote(raw), count: seen }).then(done, () => done(false));
+    return true;
+  }
+
+  blockSave(kind, seen, n) {
+    this._dirtyUntilPush = true;
+    const gone = n === 0 ? seen : seen - n;
+    this.setState({ saveBlock: { kind, from: seen, to: n }, syncStatus: 'NOT SAVED: would erase ' + gone + ' Pokemon' + (kind === 'shrink' ? ' (no safety snapshot could be taken first)' : '') });
+  }
+
+  saveBlockLoadCloud() {
+    const raw = this._lastRemoteRaw;
+    if (!raw) return;
+    this._dirtyUntilPush = false;
+    this.setState({ saveBlock: null }, () => this.applyRemote(raw));
+  }
+
+  saveBlockForce() {
+    this.allowErase();
+    this.setState({ saveBlock: null }, () => this.pushNow());
+  }
+
+  // After a confirmed write: the cloud copy now holds n, this device remembers it as the last good count, and a periodic snapshot
+  // is due if the gap has passed. A device showing fewer Pokemon than it remembers keeps the old count until the banner is answered.
+  noteSaved(n, explicit) {
+    this._remoteCount = n;
+    const cu = this.state.cloudUser;
+    if (this.state.saveBlock) this.setState({ saveBlock: null });
+    if (cu) {
+      if (explicit) { this.writeLkg(cu.uid, n); if (this.state.loadWarn) this.setState({ loadWarn: null }); }
+      else if (n > 0 && !this.state.loadWarn) this.writeLkg(cu.uid, n);
+    }
+    if (n > 0) this.autoSnapshot('periodic');
+  }
+
+  checkLoadShrink(patch) {
+    const cu = this.state.cloudUser;
+    if (!cu) return;
+    const n = this.pokemonCountOf(patch), was = this.readLkg(cu.uid);
+    if (was > 0 && (n === 0 || was - n > Math.max(25, was * 0.2))) {
+      this.setState({ loadWarn: { now: n, was, text: 'The cloud copy has ' + n + ' Pokemon, but this device last saw ' + was + '. Nothing was overwritten. If that is not what you expect, restore the latest snapshot before changing anything.' } });
+      return;
+    }
+    if (n > 0) this.writeLkg(cu.uid, n);
+    if (this.state.loadWarn) this.setState({ loadWarn: null });
+  }
+
+  loadWarnRestore() {
+    const s = (this.state.snapshots || [])[0];
+    this.goToTab('home');
+    if (s) this.restoreSnapshot(s.id);   // opens the existing confirmation; nothing changes until it is confirmed
+  }
+
+  loadWarnDismiss() {
+    const cu = this.state.cloudUser;
+    if (cu) this.writeLkg(cu.uid, this.pokemonCountNow());
+    this.setState({ loadWarn: null });
+  }
+
+  // The cloud document as the snapshot stores it: data fields only, as they sit in the document (no keys, no bookkeeping).
+  snapshotBlobFromRemote(raw) {
+    const out = {};
+    this.dataFields().forEach(f => {
+      if (f.packed && raw[f.key + 'Json'] !== undefined) out[f.key + 'Json'] = raw[f.key + 'Json'];
+      else if (raw[f.key] !== undefined) out[f.key] = raw[f.key];
+    });
+    out.packedVersion = raw.packedVersion != null ? raw.packedVersion : 2;
+    out.updatedAt = this.tsMillis(raw.updatedAt) || Date.now();
+    return out;
   }
 
   // ---- Automatic rolling snapshots ---------------------------------------
@@ -6889,8 +7012,23 @@ class Component extends DCLogic {
   }
 
   // One at a time: two snapshots racing would each compute the index from the same starting point.
+  // What the snapshot holds is captured HERE, when the call is made: the chain runs it a moment later, after the caller has
+  // emptied or replaced the roster, and a "before CLEAR ROSTER" snapshot of the cleared roster saved nothing.
   autoSnapshot(reason, opts) {
-    const run = () => this.takeSnapshot(reason, opts);
+    const o = { ...(opts || {}) };
+    try {
+      if (!o.cap) {
+        if (!o.force) {
+          const t = Date.now(), last = this._lastSnapshotAt || 0;
+          // A clock that ran ahead once (last in the future) must not hold snapshots back until it catches up.
+          if (this.pokemonCountNow() === 0 || (last && last <= t + 60000 && t - last < this.SNAPSHOT_MIN_GAP_MS)) return Promise.resolve(false);
+          if (this.state.loadWarn || this.state.saveBlock) return Promise.resolve(false);   // a cut-down roster must not push the good snapshots out
+          if (t < (this._snapRetryAt || 0)) return Promise.resolve(false);   // the last attempt failed: not on every save
+        }
+        o.cap = o.blob ? { blob: JSON.parse(JSON.stringify(o.blob)), count: o.count } : { blob: JSON.parse(JSON.stringify(this.buildCloudBlob())), count: this.pokemonCountNow() };
+      }
+    } catch (e) { delete o.cap; }
+    const run = () => this.takeSnapshot(reason, o);
     this._snapChain = (this._snapChain || Promise.resolve()).then(run, run);
     return this._snapChain;
   }
@@ -6899,28 +7037,36 @@ class Component extends DCLogic {
     const ref = this.snapshotsRef();
     if (!ref || !this._hydrated || this._deleting) return false;
     const force = !!(opts && opts.force);
-    const roster = [...(this.state.roster || []), ...(this.state.addedPokemon || [])];
-    if (!force && roster.length === 0) return false;
+    const cap = opts && opts.cap;
+    const count = cap && Number.isFinite(cap.count) ? cap.count : this.pokemonCountNow();
+    // An empty snapshot saves nothing and would push a good one out of the five.
+    if (count === 0) { if (force && reason === 'manual') this.setState({ snapshotError: 'Nothing to snapshot: no Pokemon are loaded.' }); return false; }
     const now = Date.now();
-    if (!force && this._lastSnapshotAt && (now - this._lastSnapshotAt) < this.SNAPSHOT_MIN_GAP_MS) return false;
+    const last = this._lastSnapshotAt || 0;
+    if (!force && last && last <= now + 60000 && (now - last) < this.SNAPSHOT_MIN_GAP_MS) return false;
     try {
-      const blob = JSON.parse(JSON.stringify(this.buildCloudBlob()));
+      const blob = cap && cap.blob ? cap.blob : JSON.parse(JSON.stringify(this.buildCloudBlob()));
       const id = String(now);
       await ref.doc(id).set({
         reason: reason || 'periodic',
         createdAt: now,
-        pokemonCount: roster.length,
+        pokemonCount: count,
         data: blob
       });
       if (this._deleting) return false;   // the account is being erased: the delete lists the snapshots after this chain, so this one goes with them
       this._lastSnapshotAt = now;
       // Index first, then delete the entries that fell out of it by id: no snapshot is read to prune.
-      const all = this.cleanSnapshotIndex([{ id, reason: reason || 'periodic', count: roster.length, createdAt: now }, ...(this._snapIndex || []).filter(x => x.id !== id)]);
+      const all = this.cleanSnapshotIndex([{ id, reason: reason || 'periodic', count, createdAt: now }, ...(this._snapIndex || []).filter(x => x.id !== id)]);
       const keep = all.slice(0, this.MAX_SNAPSHOTS), drop = all.slice(this.MAX_SNAPSHOTS);
       await this.writeSnapshotMeta(keep, now);
       for (const d of drop) { if (this._deleting) return false; try { await ref.doc(d.id).delete(); } catch (e) {} }
+      this._snapRetryAt = 0;
+      if (this.state.snapshotError) this.setState({ snapshotError: '' });
       return true;
     } catch (e) {
+      // Shown under AUTOMATIC SNAPSHOTS: a snapshot that cannot be written used to fail without a word, leaving "No snapshots yet".
+      this._snapRetryAt = Date.now() + 10 * 60 * 1000;
+      try { this.setState({ snapshotError: 'Snapshot not saved: ' + ((e && e.message) || e) }); } catch (e2) {}
       return false;
     }
   }
@@ -7131,6 +7277,8 @@ class Component extends DCLogic {
     if (this._applyingRemote) return;
     // A direct call (setState callback) may arrive while the debounce is pending: it supersedes that timer, so no second write follows.
     clearTimeout(this._pushTimer);
+    // The save guard: see saveGuardCheck. Nothing is written, and nothing on screen is touched.
+    if (typeof this.saveGuardCheck === 'function' && this.saveGuardCheck()) return;
     const blob = this.buildCloudBlob();
     let safeBlob = blob;
     try { safeBlob = JSON.parse(JSON.stringify(blob)); } catch (e) { /* fall back to raw blob */ }
@@ -7240,6 +7388,8 @@ class Component extends DCLogic {
     // that landed mid-flight (and so was not in the uploaded blob) as saved.
     const gen = (this._writeGen = (this._writeGen || 0) + 1);
     this._writeInFlight = true;
+    const nWritten = this.pokemonCountNow(), explicitWrite = Date.now() < (this._allowEraseUntil || 0);
+    if (explicitWrite) this._allowEraseUntil = 0;
     try {
       const scrub = this.secretScrubFields();
       this.db.collection('scoutUsers').doc(this.state.cloudUser.uid).set({ ...safeBlob, ...scrub }, { merge: true })
@@ -7248,6 +7398,7 @@ class Component extends DCLogic {
           this._writeInFlight = false;
           if (this._writeGen === gen) this._dirtyUntilPush = false;
           this.setState({ syncStatus: 'saved ' + new Date().toLocaleTimeString() + ' · ' + Math.round((this._lastBlobBytes || 0) / 1024) + 'kB' + (this._lastShed ? ' · trimmed ' + this._lastShed + ' to fit' : '') });
+          if (typeof this.noteSaved === 'function') this.noteSaved(nWritten, explicitWrite);
         })
         .catch(err => {
           this._writeInFlight = false;
@@ -8942,6 +9093,7 @@ class Component extends DCLogic {
 
   confirmClearRoster() {
     clearTimeout(this._clearArmTimer);
+    if (typeof this.allowErase === 'function') this.allowErase();   // the one deliberate way to empty the cloud roster
     this.autoSnapshot('before CLEAR ROSTER', { force: true });
     this.setState({
       roster: [],
@@ -13735,6 +13887,7 @@ class Component extends DCLogic {
     const p = this.state.restorePending;
     if (!p) return;
     // Snapshot what is about to be replaced, so a wrong restore is undoable.
+    if (typeof this.allowErase === 'function') this.allowErase();   // a restore is the user's own word, even a restore of a smaller roster
     this.autoSnapshot('before restore', { force: true });
     const d = p.data;
     const next = { restorePending: null, backupError: '' };
@@ -25383,7 +25536,13 @@ class Component extends DCLogic {
       ptrColor: this.state.ptrArmed ? 'var(--grass-700)' : 'var(--ink-400)',
       localSaveFailed: !!this.state.localSaveFailed,
       localSaveMsg: 'Not saved on this device.' + (this.state.cloudUser && /^(saved|loaded|syncing)/.test(this.state.syncStatus || '') ? ' The cloud copy is the one that counts.' : ''),
-      syncAlert: /^(TOO BIG|error:)/.test(this.state.syncStatus || '') ? this.state.syncStatus : '',
+      syncAlert: /^(TOO BIG|NOT SAVED|error:)/.test(this.state.syncStatus || '') ? this.state.syncStatus : '',
+      saveBlock: this.state.saveBlock ? { canForce: this.state.saveBlock.kind !== 'empty' } : null,
+      saveBlockLoadCloud: () => this.saveBlockLoadCloud(),
+      saveBlockForce: () => this.saveBlockForce(),
+      loadWarn: this.state.loadWarn ? { text: this.state.loadWarn.text, restoreLabel: (this.state.snapshots || []).length ? 'RESTORE LATEST SNAPSHOT' : 'RESTORE FROM A BACKUP' } : null,
+      loadWarnRestore: () => this.loadWarnRestore(),
+      loadWarnDismiss: () => this.loadWarnDismiss(),
       syncNow: () => this.syncNow(),
       signOutCloud: () => this.signOutCloud(),
       exportMyData: () => this.exportMyData(),
