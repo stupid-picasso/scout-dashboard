@@ -2940,11 +2940,80 @@ def _drop_cross_row(tracks, cols=GRID_COLS):
     return [t for i, t in enumerate(tracks) if i not in drop], len(drop)
 
 
-def assemble_grid(readings, window=60, indexes=None):
+def _lcs_join(cur, f, window=60):
+    """Line the tiles of frame `f` up with the end of `cur` by an alignment that allows a tile missing on either side (a tile the model did not
+    report, or cut at an edge, shifts every later tile by one; the position-by-position comparison of assemble_grid cannot follow that). Returns
+    the new `cur` (tracks {"names", "cps"}) or None when too few names match. Matched tiles collect the readings; a tile only one side has
+    is kept (an inserted tile restores what an earlier frame missed)."""
+    base = max(0, len(cur) - window)
+    tail = cur[base:]
+    n, m = len(tail), len(f)
+    if n < 3 or m < 3:
+        return None
+    # one tile is the same in both when the name matches (a misread letter is tolerated) or the CP matches (a misread name does not matter)
+    eq = [[_same_name(tail[i]["names"][-1], f[j]["name"]) or any(_same_name(x, f[j]["name"]) for x in tail[i]["names"])
+           or (f[j]["cp"] is not None and f[j]["cp"] in tail[i]["cps"]) for j in range(m)] for i in range(n)]
+    L = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            L[i][j] = L[i + 1][j + 1] + 1 if eq[i][j] else max(L[i + 1][j], L[i][j + 1])
+    pairs, i, j = [], 0, 0
+    while i < n and j < m:
+        if eq[i][j]:
+            pairs.append((i, j)); i += 1; j += 1
+        elif L[i + 1][j] >= L[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    if len(pairs) < 3:
+        return None
+    span_c = pairs[-1][0] - pairs[0][0] + 1
+    span_f = pairs[-1][1] + 1
+    if len(pairs) < max(3, -(-min(span_c, span_f) * 6 // 10)):
+        return None
+    if pairs[-1][0] < n - max(3, m - pairs[-1][1]):    # f must run on past the end of cur (or end with it), not sit in the middle of it
+        if pairs[-1][1] < m - 3:
+            return None
+
+    def add(t, g):
+        t["names"].append(g["name"])
+        t["cps"].append(g["cp"])
+
+    new = list(cur[:base + pairs[0][0]])
+    for g in f[:pairs[0][1]]:   # f tiles before the first match: ones cur missed
+        new.append({"names": [g["name"]], "cps": [g["cp"]]})
+    for k, (ci, fj) in enumerate(pairs):
+        add(tail[ci], f[fj])
+        new.append(tail[ci])
+        nc, nf = (pairs[k + 1] if k + 1 < len(pairs) else (n, m))
+        cu, fu = list(range(ci + 1, nc)), list(range(fj + 1, nf))
+        if k + 1 == len(pairs):   # after the last match: the rest of cur is paired position by position with the rest of f, f's extra tiles are new
+            for x in range(max(len(cu), len(fu))):
+                if x < len(cu) and x < len(fu):
+                    add(tail[cu[x]], f[fu[x]]); new.append(tail[cu[x]])
+                elif x < len(cu):
+                    new.append(tail[cu[x]])
+                else:
+                    new.append({"names": [f[fu[x]]["name"]], "cps": [f[fu[x]]["cp"]]})
+        else:
+            pc = min(len(cu), len(fu)) if len(cu) == len(fu) else 0   # same number on both sides: substitutions (misreads)
+            for x in range(len(cu)):
+                if pc:
+                    add(tail[cu[x]], f[fu[x]])
+                new.append(tail[cu[x]])
+            if not pc:
+                for x in fu:
+                    new.append({"names": [f[x]["name"]], "cps": [f[x]["cp"]]})
+    return new
+
+
+def assemble_grid(readings, window=60, indexes=None, tolerate_drops=False):
     """One ordered list of tiles from the frames' readings. Neighbouring frames show the same tiles, so each frame is lined up with the end of
     the list by its NAMES (a misread CP does not stop it), the tiles it repeats are not added again, and every tile keeps all of its readings:
     its name and CP are the ones read most often. A frame that cannot be lined up starts a new segment (a real gap in the recording).
     Returns (readings, stats): one reading per segment, {"n": tiles, "head": the last header seen}.
+    tolerate_drops (default off, the old behaviour): a frame that does not line up position by position gets a second try with an alignment
+    that allows a tile missing on either side (_lcs_join).
     indexes (optional, one recording position per reading): stats["breaks"] then lists (position of the last frame of a segment, position of
     the first frame of the next) for every break; without it the stats keep their old shape."""
     segs, cur, head = [], [], None   # cur: tracks {"names": [], "cps": []}
@@ -2976,6 +3045,13 @@ def assemble_grid(readings, window=60, indexes=None):
                 score = (names + 0.5 * cps, ov)
                 if best is None or score > best[0]:
                     best = (score, s0, ov)
+        if best is None and tolerate_drops:
+            joined = _lcs_join(cur, f, window)
+            if joined is not None:
+                cur = joined
+                aligned += 1
+                last_pos = pos
+                continue
         if best is None:
             segs.append((cur, head))
             cur = start(f)
@@ -3078,8 +3154,8 @@ GRID_BODY_TOP, GRID_BODY_BOT = 0.18, 0.92   # the grid body as a fraction of the
 GRID_TRACK_MIN_NCC = 0.35    # a frame whose rows correlate less than this with the last tracked frame is not trusted
 GRID_TRACK_MAX_BAD_RUN = 12  # consecutive untracked frames (0.4 s at 30 fps) after which the chain is considered lost
 GRID_TRACK_MIN_GOOD = 0.8    # fraction of frames that must be tracked
-GRID_PLAN_STEP_ROWS = 1.5   # neighbours then share ~5-6 tiles even after a misread or a cut tile
-GRID_PLAN_TOL = 20           # px
+GRID_PLAN_STEP_ROWS = 1.25
+GRID_PLAN_TOL = 15           # px
 GRID_PLAN_MAX_SPEED = 30     # px per tracked frame; faster frames are motion blurred
 
 
@@ -3429,6 +3505,88 @@ def assemble_tracked(readings, offsets, body, pitch=GRID_ROW_PITCH, cols=GRID_CO
     return out, stats
 
 
+GRID_FILL_EXTRA = 4   # extra frames read at each break that stays open after the planned frames were joined by name
+
+
+def describe_breaks(breaks, offsets, body, pitch=GRID_ROW_PITCH):
+    """Where assemble_grid's breaks are on the list, from the tracker: for each (frame before, frame after) the scroll px the two clean windows
+    leave between them and the tile rows that is (0 when they touch: the frames were then read but not joined by name)."""
+    out = []
+    half = pitch / 2.0
+    for a, b in breaks:
+        if a is None or b is None or offsets[a] is None or offsets[b] is None:
+            continue
+        lo, hi = offsets[a] + body - half, offsets[b] + half
+        out.append({"from_px": round(lo), "to_px": round(hi), "unseen_rows": round(max(0.0, hi - lo) / pitch, 2),
+                    "rows": (round(lo / pitch) + 1, round(hi / pitch) + 1)})
+    return out
+
+
+def pick_break_frames(offsets, speeds, a, b, limit=GRID_FILL_EXTRA, max_speed=GRID_PLAN_MAX_SPEED):
+    """Up to `limit` tracked frames whose scroll position lies between those of frames a and b: the span is cut into `limit` equal parts and the
+    slowest frame (below max_speed) of each part is taken. In scroll order."""
+    lo, hi = sorted((offsets[a], offsets[b]))
+    cand = [i for i, (o, s) in enumerate(zip(offsets, speeds)) if o is not None and s is not None and s <= max_speed and lo < o < hi]
+    out = []
+    for k in range(limit):
+        a0, a1 = lo + (hi - lo) * k / limit, lo + (hi - lo) * (k + 1) / limit
+        part = [i for i in cand if a0 <= offsets[i] < a1]
+        if part:
+            out.append(min(part, key=lambda i: (speeds[i], i)))
+    return sorted(set(out), key=lambda i: offsets[i])
+
+
+def assemble_planned(readings, frames, offsets, speeds, body, extract=None, reader=None, pitch=GRID_ROW_PITCH):
+    """The tracked path's assembly: assemble_grid (names) over the planned frames in scroll order; the scroll offsets only explain the breaks.
+    When breaks remain, ONE more read: up to GRID_FILL_EXTRA slow frames between the two sides of each break (extract(indexes) -> paths,
+    reader(paths) -> readings), merged in scroll order and assembled again; kept when it closes a break or adds tiles.
+    readings/frames: one per planned frame (tracker frame index); offsets/speeds: per tracker frame. Returns (readings, stats)."""
+    order = sorted(range(len(frames)), key=lambda k: (offsets[frames[k]], frames[k]))
+    rd = [readings[k] for k in order]
+    fr = [frames[k] for k in order]
+    out, st = assemble_grid(rd, indexes=fr, tolerate_drops=True)
+    if st["breaks"]:
+        for d in describe_breaks(st["breaks"], offsets, body, pitch):
+            print(f"[Grid] break at scroll {d['from_px']}-{d['to_px']} px (about rows {d['rows'][0]}-{d['rows'][1]}): tracker says {d['unseen_rows']} row(s) unseen")
+    if not st["breaks"] or extract is None or reader is None:
+        return out, st
+    extra = []
+    for a, b in st["breaks"]:
+        if a is None or b is None:
+            continue
+        for i in pick_break_frames(offsets, speeds, a, b):
+            if i not in fr and i not in extra:
+                extra.append(i)
+    fill = {"breaks": len(st["breaks"]), "frames_read": len(extra), "breaks_closed": 0}
+    if extra:
+        try:
+            paths = extract(extra)
+            got = reader(paths) if paths else []
+        except Exception as ex:
+            print(f"[Grid] gap fill read failed ({ex}); keeping the first assembly")
+            got = []
+        if len(got) == len(extra) and any(g is not None for g in got):
+            merged = sorted(zip(fr + extra, rd + list(got)), key=lambda pr: (offsets[pr[0]], pr[0]))
+            out2, st2 = assemble_grid([r for _, r in merged], indexes=[p for p, _ in merged], tolerate_drops=True)
+            closed = len(st["breaks"]) - len(st2["breaks"])
+            if closed > 0 or st2["tiles"] > st["tiles"]:
+                out, st = out2, st2
+                fill["breaks_closed"] = max(0, closed)
+    st["gap_fill"] = fill
+    print(f"[Grid] gap fill: {fill['breaks']} break(s), {fill['frames_read']} frames read, {fill['breaks_closed']} closed, {len(st['breaks'])} open")
+    return out, st
+
+
+def grid_header_max(readings):
+    """The list size the game's header shows (the most common 'max' over the readings), or None."""
+    c = {}
+    for r in readings:
+        m = (r or {}).get("head") and r["head"].get("max")
+        if m:
+            c[m] = c.get(m, 0) + 1
+    return max(c, key=lambda k: c[k]) if c else None
+
+
 def select_grid_frames(frames):
     """The frames of a grid recording to read: near-identical (paused) ones collapse, but if that leaves under a quarter of a long
     recording the thumbnails cannot tell the scroll positions apart, so every frame is kept; then at most GRID_MAX_FRAMES, evenly spaced."""
@@ -3672,10 +3830,17 @@ def run_grid_import(video, out_path, fps, scene_detect, scene_threshold):
             print(f"[Grid] {corrected} tile(s) corrected by the votes of the other frames")
             readings, second = verify_rare_tiles(planned, readings)
             print(f"[Grid] {second} tile(s) corrected by the second look")
-            readings, st = assemble_tracked(readings, plan["offsets"], tracked[0]["body"])
-            if st["gaps"]:
-                print(f"[Grid] cells no frame shows: {[(a // GRID_COLS + 1, b // GRID_COLS + 1) for a, b in st['gaps']]} (row ranges, 1-based from the first row read)")
-            print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames placed by their scroll offsets, {st['unaligned']} breaks)")
+            heads = grid_header_max(readings)
+            tr = tracked[0]
+
+            def extract_more(idx):
+                return extract_planned_frames(video, Path(tmpdir) / "fill", idx)
+
+            readings, st = assemble_planned(readings, plan["frames"], tr["offsets"], tr["speeds"], tr["body"], extract=extract_more, reader=run_grid_ocr)
+            print(f"[Grid] assembled {st['tiles']} tiles in {st['segments']} segment(s) ({st['aligned']} frames lined up by name, {st['unaligned']} breaks)")
+            if heads:
+                msg = "more than" if st["tiles"] > heads else "of"
+                print(f"[Grid] {st['tiles']} tiles {msg} the header's {heads}" + ("  WARNING: more tiles than the game has, some tile is placed twice" if st["tiles"] > heads else ""))
             return _finish_grid_import(readings, out_path, video)
         frames = extract_frames(video, tmpdir, fps, scene_detect, scene_threshold, dedupe_threshold=0)   # 0: no dedup here, select_grid_frames does it
         if not frames:
