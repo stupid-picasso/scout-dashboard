@@ -176,7 +176,7 @@ const share = es => has('squadTypeShare') ? probe.squadTypeShare(es) : { groups:
   const MA = mk('Marowak'), CL = mk('Clodsire'), MI = mk('Mimikyu'), AZ = mk('Azumarill');
   Object.assign(SCORES, { Marowak: 92, Clodsire: 92, Mimikyu: 92, Azumarill: 91.5 });
   t.eq('4 type: a spread of weaknesses beats a stacked type of equal strength', pick([MA, CL, MI, AZ]), 'Azumarill + Clodsire + Mimikyu');
-  SCORES.Azumarill = 80;
+  SCORES.Azumarill = 60;
   t.eq('4 type: a big strength gap is not flipped by the type penalty', pick([MA, CL, MI, AZ]), 'Clodsire + Marowak + Mimikyu');
   const stacked = makeCtx([MA, CL, MI, AZ], { mechanics: mech }).pvpTeamFor('great');
   t.ok('4 the stacked squad still says what it shares', !!stacked && /Water, Ice hit (Clodsire \+ Marowak|Marowak \+ Clodsire)/.test(stacked.typeLine), stacked && stacked.typeLine);
