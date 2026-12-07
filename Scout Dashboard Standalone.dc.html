@@ -2734,7 +2734,7 @@
         <details class="ui-disc">
           <summary>IV import from the server</summary>
           <div class="su19">
-            <div class="su32">Step 2, after importing Pokemon above. Run the &ldquo;Extract IV Ratings&rdquo; workflow with your <b>appraisal</b> recording, then tap below. It measures the three appraisal bars to get the exact IV, matches each reading to a Pokemon you already imported by name, CP and HP, and pins it. Nothing is guessed and no new Pokemon are added.</div>
+            <div class="su32">Step 2, after importing Pokemon above. Run the &ldquo;Extract IV Ratings&rdquo; workflow with your <b>appraisal</b> recording, then tap below. It measures the appraisal bars and pins the exact IV on the Pokemon with the same name, CP and HP; a reading that matches none is added.</div>
             <div style="border-top:1px solid color-mix(in oklab, var(--accent-text) 30%, transparent);padding-top:8px;display:flex;flex-direction:column;gap:8px">
               <div style="font:12px var(--font-display);color:var(--ink-300);letter-spacing:.04em">RUN IT FROM HERE (needs GitHub Access above)</div>
               <div class="su12">Drive link must be shared as "Anyone with the link".</div>
@@ -2755,6 +2755,11 @@
             </sc-if>
             <sc-if value="{{ ivServerSummary }}" hint-placeholder-val="{{ false }}">
               <div style="font:12px var(--font-display);color:var(--accent-text)">{{ ivServerSummary }}</div>
+            </sc-if>
+            <div onClick="{{ ivRecon.toggle }}" class="om-press ui-btn-tint" style="cursor:pointer">RECONCILIATION REPORT</div>
+            <sc-if value="{{ ivRecon.open }}" hint-placeholder-val="{{ false }}">
+              <div class="su94" style="white-space:pre-wrap;max-height:280px;overflow:auto">{{ ivRecon.text }}</div>
+              <div onClick="{{ ivRecon.onCopy }}" role="button" class="om-press ui-btn-tint" style="cursor:pointer">{{ ivRecon.copyLabel }}</div>
             </sc-if>
           </div>
         </details>
@@ -3138,10 +3143,6 @@
         </div>
       </sc-if>
       <sc-if value="{{ candyEntries }}" hint-placeholder-val="{{ false }}">
-        <!-- Candy counts are reference data, not something to read top to
-             bottom: at 168 species the open list buried everything under it.
-             Collapsed by default, with the count on the summary so it is still
-             obvious the data is there. -->
         <details class="su3">
           <summary class="om-press" style="cursor:pointer;list-style:none;font:600 12px var(--font-display);color:var(--ink-500);letter-spacing:.05em;padding:8px 0">CANDY BY SPECIES ({{ candyCount }})</summary>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
@@ -3482,7 +3483,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.445 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.446 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -15530,6 +15531,7 @@ class Component extends DCLogic {
         const clean = this.normalizeAppraisalItems(items);
         if (!clean.length) throw new Error('No usable appraisal readings in appraisal_import.json (need name + CP + HP that match imported Pokemon).');
         const summary = this.mergeAppraisalImport(clean);
+        const recon = typeof this.rcProven === 'function' ? this.rcProven(clean, summary) : null;
         this.setState({
           ivServerBusy: false, ivServerError: '',
           ivServerSummary: summary.applied + ' pinned \u00b7 ' + summary.collided + ' need a pick \u00b7 ' + summary.unmatched + ' unmatched'
@@ -15539,7 +15541,10 @@ class Component extends DCLogic {
             + (summary.autoPicked ? ' \u00b7 ' + summary.autoPicked + ' unclear bars settled by CP/HP' : '')
             + (summary.contradiction ? ' \u00b7 ' + summary.contradiction + ' contradicted CP/HP' : ''),
           videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary }
-        }, () => { if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function') this.addIvOnlyPokemon(summary._ivOnly); });
+        }, () => {
+          if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function') this.addIvOnlyPokemon(summary._ivOnly);
+          if (recon && typeof this.rcSave === 'function') this.rcSave(recon);
+        });
       })
       .catch(err => {
         this.setState({ ivServerBusy: false, ivServerSummary: '', ivServerError: (err && err.message) || 'Import failed.' });
@@ -16708,6 +16713,51 @@ class Component extends DCLogic {
       const sum = this.mergeAppraisalImport(items);
       this.setState({ ivServerSummary: (this.state.ivServerSummary ? this.state.ivServerSummary + ' \u00b7 ' : '') + res.inserted + ' added from the IV video (no moves or candy read), ' + sum.applied + ' of them with IVs' });
     });
+  }
+
+  // ---- Reconciliation report: what the IV video proves against what the detail video produced ---------------------------------------
+  // (a) IV reads that matched no roster row (the detail extraction never produced that Pokemon), (b) roster rows whose IV is not an appraisal
+  // measurement: manual, estimated from CP/HP, or none. Plain lists with counts; copyable as text.
+  // The unmatched reads of an IV import, from its summary: [{ name, cp, hp, ivs, added }]. `added` = the import adds it to the roster.
+  rcProven(items, summary) {
+    if (!Array.isArray(items) || !summary || !summary._review) return [];
+    return summary._review.filter(r => r && r._status === 'unmatched' && items[+r._rid.slice(1)]).map(r => {
+      const it = items[+r._rid.slice(1)];
+      return { name: it.name, cp: it.cp, hp: it.hp, ivs: this.ivsOf(it), added: (summary._ivOnly || []).includes(it) };
+    });
+  }
+
+  // Roster rows with no appraisal IV read: { rows: [{ name, cp, hp, source }], counts: { appraisal, manual, estimated, none }, total }.
+  rcNoIv(roster) {
+    const counts = { appraisal: 0, manual: 0, estimated: 0, none: 0 }, rows = [];
+    roster.forEach(p => {
+      const source = !this.ivsOf(p) ? 'none' : p.ivManual ? 'manual' : p.ivMeasured ? 'appraisal' : 'estimated';
+      counts[source]++;
+      if (source !== 'appraisal') rows.push({ name: p.name + (p.form ? ' (' + p.form + ')' : ''), cp: p.cp, hp: p.hp, source });
+    });
+    return { rows, counts, total: roster.length };
+  }
+
+  rcText(proven, noIv) {
+    const fmt = r => r.name + ' CP ' + r.cp + ' HP ' + r.hp, c = noIv.counts;
+    const a = proven == null ? ['A. IV-proven, no detail row: run the IV import.']
+      : ['A. IV-proven, no detail row: ' + proven.length].concat(proven.map(r => '- ' + fmt(r) + (r.ivs ? ' IV ' + r.ivs.join('/') : '') + (r.added ? ' (added)' : ' (not added)')));
+    return ['IV RECONCILIATION'].concat(a, ['', 'B. Roster rows without an appraisal IV: ' + noIv.rows.length + ' of ' + noIv.total,
+      'appraisal ' + c.appraisal + ', manual ' + c.manual + ', estimated ' + c.estimated + ', none ' + c.none],
+      noIv.rows.map(r => '- ' + fmt(r) + ' (' + r.source + ')')).join('\n');
+  }
+
+  // Part (a) comes from the last IV import (state, else the browser's storage); part (b) from the live roster.
+  rcReport() {
+    let proven = Array.isArray(this.state.rcProvenList) ? this.state.rcProvenList : null;
+    if (!proven) { try { proven = JSON.parse(localStorage.getItem('scout.ivRecon')); } catch (e) { proven = null; } }
+    return this.rcText(Array.isArray(proven) ? proven : null, this.rcNoIv(this.effectiveRosterForMatch()));
+  }
+
+  // Keeps part (a) after the import (state, and the browser's storage so it is still there on the next visit).
+  rcSave(proven) {
+    this.setState({ rcProvenList: proven, rcOpen: true });
+    try { localStorage.setItem('scout.ivRecon', JSON.stringify(proven)); } catch (e) { /* storage blocked: the report still shows this session */ }
   }
 
   // A read whose CP/HP did not come out exactly right (a CP that lost its last digit: 64 for 648; an HP off by one) matches no roster row on
@@ -24182,6 +24232,11 @@ class Component extends DCLogic {
       ivServerSummary: this.state.ivServerSummary || '',
       ivServerLabel: this.state.ivServerBusy ? 'IMPORTING…' : 'IMPORT IV FROM SERVER',
       importIvFromServer: () => this.importIvFromServer(),
+      ivRecon: (() => {
+        const open = !!this.state.rcOpen, text = open && typeof this.rcReport === 'function' ? this.rcReport() : '';
+        return { open, text, toggle: () => this.setState({ rcOpen: !open }),
+          copyLabel: this.state.copiedKey === 'ivrecon' ? 'COPIED' : 'COPY', onCopy: () => this.copyText(text, 'ivrecon') };
+      })(),
       hasVideoImport: !!this.state.videoImport,
       videoImportSteps: videoImportSteps,
       videoImportError: this.state.videoImport && this.state.videoImport.stage === 'error' ? this.state.videoImport.error : '',

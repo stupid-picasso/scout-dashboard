@@ -767,6 +767,41 @@ def clean_video_items(items):
     return fixed
 
 
+def _row_label(rec):
+    """Name plus the CP/HP that are known, for the dropped-row log: 'Turtwig CP 648 HP 95', 'Psyduck HP 102', 'Eevee'."""
+    if not isinstance(rec, dict):
+        return str(rec)
+    bits = [str(rec.get("name"))]
+    if rec.get("cp") is not None:
+        bits.append(f"CP {rec.get('cp')}")
+    if rec.get("hp") is not None:
+        bits.append(f"HP {rec.get('hp')}")
+    return " ".join(bits)
+
+
+def merge_duplicate_sightings(collected, merge_key):
+    """Same name + CP (merge_key) across batches is one Pokemon: the first sighting stays, later ones only backfill its nulls.
+    Each folded sighting is named in the run log."""
+    seen = {}
+    order = []
+    for item in collected:
+        if not item or not item.get("name"):
+            continue
+        key = merge_key(item)
+        if key not in seen:
+            seen[key] = dict(item)
+            order.append(key)
+        else:
+            prev = seen[key]
+            print(f"[Dropped] batch duplicate: {_row_label(item)} merged into {_row_label(prev)} (same key {key!r})")
+            for k, v in item.items():
+                if prev.get(k) is None and v is not None:
+                    prev[k] = v
+                elif k in _POSITIVE_FLAGS and v is True:
+                    prev[k] = True
+    return [seen[k] for k in order]
+
+
 def absorb_cpless(records):
     """A detail screen whose CP was hidden (scrolling, a sheet sliding over the header) is keyed
     differently from the clear read of the same Pokemon and would show up twice. A CP-less record
@@ -791,6 +826,7 @@ def absorb_cpless(records):
                 tgt[k] = True
         kept.remove(rec)
         dropped += 1
+        print(f"[Dropped] absorb_cpless: {_row_label(rec)} folded into {_row_label(tgt)}")
     return kept, dropped
 
 
@@ -806,6 +842,7 @@ def drop_sparse(records):
         ident = sum(1 for k in _IDENTITY_FIELDS if rec.get(k) is not None)
         if rec.get("cp") is None and rec.get("hp") is None and rec.get("candy") is None and ident <= 2:
             dropped.append(rec.get("name"))
+            print(f"[Dropped] drop_sparse: {_row_label(rec)} (no CP/HP/candy, {ident} identifying field(s))")
         else:
             kept.append(rec)
     return kept, dropped
@@ -862,6 +899,7 @@ def merge_frames(seq, max_gap=4):
         cp = _vote([x.get("cp") for x in g["items"]])
         key = (g["name"], cp)
         if cp is not None and key in by_cp:
+            print(f"[Dropped] merge_frames: {len(g['items'])} frame(s) of {g['name']} CP {cp} pooled into the group with the same CP")
             by_cp[key]["items"].extend(g["items"])
         else:
             pooled.append(g)
@@ -2814,23 +2852,7 @@ def run_gemini_video_ocr(frame_paths, prompt=VIDEO_IMPORT_PROMPT, merge_key=None
 
     # Merge duplicate sightings across batches (same name + CP), same rule as
     # the client: keep the first sighting, backfill any nulls from later ones.
-    seen = {}
-    order = []
-    for item in collected:
-        if not item or not item.get("name"):
-            continue
-        key = merge_key(item)
-        if key not in seen:
-            seen[key] = dict(item)
-            order.append(key)
-        else:
-            prev = seen[key]
-            for k, v in item.items():
-                if prev.get(k) is None and v is not None:
-                    prev[k] = v
-                elif k in _POSITIVE_FLAGS and v is True:
-                    prev[k] = True
-    merged = [seen[k] for k in order]
+    merged = merge_duplicate_sightings(collected, merge_key)
     if video_mode:
         merged, folded = absorb_cpless(merged)
         if folded:
