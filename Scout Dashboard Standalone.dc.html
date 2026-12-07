@@ -3482,7 +3482,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.444 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.445 &middot; built 2026-12-07{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9300,13 +9300,14 @@ class Component extends DCLogic {
   }
 
   // Team-building weights, in PvPoke score points (a tier S species scores about 90-93, so 1 point is a close call and 5+ is a real gap).
-  // They only break ties between squads that are level on moves ready, shared counters and answered threats (see pvpTeamFor).
+  // They are part of the team score pvpTeamFor ranks squads by, right after moves ready and before shared counters: a squad that avoids a stacked
+  // type wins unless it trails by more than the stack penalty in average score (see pvpTeamFor).
   teamQualityRules() {
     return Object.freeze({
       gradePenalty: Object.freeze({ top: 0, excellent: 0, good: 0, ok: 1.5, junk: 3 }),   // per member, divided by 3 into the team score
-      sharedTypeTwo: 1,        // one attacking type that hits two members for more than 1x
-      sharedTypeAll: 2,        // ... hits all three
-      doubleWeakFactor: 1.5    // ... and one of them takes it at 2.56x
+      sharedTypeTwo: 4,        // one attacking type that hits two members for more than 1x
+      sharedTypeAll: 8,        // ... hits all three
+      doubleWeakFactor: 1.5    // ... and one of them takes it at 2.56x: that type's penalty is multiplied by this
     });
   }
 
@@ -9314,7 +9315,7 @@ class Component extends DCLogic {
   // Uses the app's own TYPE_CHART. { groups: [{ types, names, label }], penalty, line }.
   squadTypeShare(entries) {
     const m = this.mechanics;
-    const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : { sharedTypeTwo: 1, sharedTypeAll: 2, doubleWeakFactor: 1.5 };
+    const Q = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : { sharedTypeTwo: 4, sharedTypeAll: 8, doubleWeakFactor: 1.5 };
     if (!m || !m.TYPE_CHART || !m.typeMultiplier || !entries || !entries.length) return { groups: [], penalty: 0, line: '' };
     const groups = [];
     let penalty = 0;
@@ -10562,9 +10563,10 @@ class Component extends DCLogic {
   // simulated matchups. For each candidate the data lists the 5 opponents that
   // beat it (counters) and the 5 it beats best (matchups). A team is judged on
   //  0. most members that already have their recommended moves (the rating assumes them),
-  //  1. fewest SHARED weaknesses (the same opponent beating 2+ members),
-  //  2. most of the threats that beat a member being answered by a teammate,
-  //  3. highest average species score.
+  //  1. highest team score: the average species score less a penalty per member whose spread is below Good and per attacking type
+  //     that hits two or all three members (teamQualityRules, squadTypeShare), rounded to 0.01,
+  //  2. fewest SHARED weaknesses (the same opponent beating 2+ members),
+  //  3. most of the threats that beat a member being answered by a teammate.
   // Candidates are measured IVs, tier S/A/B, 90%+ IV rank, one per species.
   // It only sees the top-5 lists, so it is a strong filter, not a full
   // simulation of every meta matchup.
@@ -10624,15 +10626,15 @@ class Component extends DCLogic {
       const covered = threats.filter(id => members.some(c => c.mu.matchups.some(t => t.id === id && t.rating > 500)));
       const avg = members.reduce((a, c) => a + (c.a.tierScore || 0), 0) / 3;
       const ready = members.filter(c => c.a.movesOk === true).length;   // members that already have their recommended moves
-      // Last tie-break (after moves ready, shared counters and answered threats): the average species score, less a small penalty per member whose
-      // spread is below Good (teamQualityRules().gradePenalty) and per attacking type that hits two or all three members (squadTypeShare).
+      // Team score (second key, after moves ready): the average species score, less a penalty per member whose spread is below Good
+      // (teamQualityRules().gradePenalty) and per attacking type that hits two or all three members (squadTypeShare). Rounded to 0.01 so float noise never decides.
       const ts = typeShareOf(members);
       const gradePen = Q ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
-      const score = avg - gradePen - ts.penalty;
-      const cand = { members, threats, shared, covered, avg, ready, score, typeShare: ts };
-      if (!best || ready > best.ready || (ready === best.ready && (shared.length < best.shared.length
-        || (shared.length === best.shared.length && (covered.length > best.covered.length
-          || (covered.length === best.covered.length && score > best.score)))))) best = cand;
+      const score = Math.round((avg - gradePen - ts.penalty) * 100) / 100;
+      const cand = { members, threats, shared, covered, avg, ready, score, teamScore: score, typeShare: ts };
+      if (!best || ready > best.ready || (ready === best.ready && (score > best.score
+        || (score === best.score && (shared.length < best.shared.length
+          || (shared.length === best.shared.length && covered.length > best.covered.length)))))) best = cand;
     }
     if (best) best.typeLine = best.typeShare.line;
     return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...best } : null;
