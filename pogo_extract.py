@@ -2021,21 +2021,49 @@ def _has_ivs(it):
             and all(isinstance(it.get(k), int) for k in ("atkIV", "defIV", "staIV")))
 
 
+READ_STATS = {}   # numbers of the last finalize_reads call (re-read sightings, extra frames sent, fixed, suspect), for the run log
+
+
 def finalize_reads(items, reader=None, other_frames=None):
     """Names snapped to real species, then every sighting's CP/HP checked.
     A CP/HP that no IVs could give is read again from the sighting's other frames (up to two) and the three readings voted; the vote is taken
     only when it is possible (cpFixed). Failing that, the one CP the measured IVs allow within a digit of the read (or the read as a truncated prefix) is used
     (cpFixed, the read kept as cpRead); a HP one off from the only HP the CP and IVs allow is corrected (hpFixed, hpRead). Otherwise the item keeps its read and carries cpSuspect, never a guess. A read that fits the game
     but not the IVs measured off the bars carries ivSuspect (the app's solver treats it as a contradiction instead of pinning it).
-    `reader(paths)` returns one {name, cp, hp} per path (default: the Gemini identifier); `other_frames(item)` its extra frame paths."""
+    A read that fits the game but not the measured IVs (iv_conflict, and no one-off HP repair) is re-read the same way: a fresh reading that
+    fits both replaces it (cpFixed); otherwise it stays ivSuspect.
+    `reader(paths)` returns one {name, cp, hp} per path (default: the Gemini identifier); `other_frames(item)` its extra frame paths
+    (the pipeline offers the settled frames of the sighting there, nearest the reference frame first)."""
     reader = reader or _identify_frames
     clean_video_items(items)
     counts = {"ok": 0, "fixed": 0, "suspect": 0, "iv_conflict": 0, "unknown": 0}
+    stats = READ_STATS
+    stats.clear()
+    stats.update(reread=0, extra_frames=0, fixed=0, suspect=0)
     for it in items:
         status = check_read(it)
+        if status == "iv_conflict" and _repair_hp(it) is None:
+            extra = other_frames(it) if other_frames else it.get("_groupPaths") or []
+            extra = [p for p in extra if p != it.get("_framePath")][:2]
+            if extra:
+                stats["reread"] += 1
+                stats["extra_frames"] += len(extra)
+                for r in (r for r in reader(extra) if r):
+                    cand = dict(it, cp=r.get("cp"), hp=r.get("hp"))
+                    if r.get("cp") is not None and r.get("hp") is not None and check_read(cand) == "ok":
+                        print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} does not fit the measured IVs -> re-read cp{r['cp']} hp{r['hp']}")
+                        it["cp"], it["hp"] = r["cp"], r["hp"]
+                        it["cpFixed"] = True
+                        counts["fixed"] += 1
+                        stats["fixed"] += 1
+                        status = "ok"
+                        break
         if status == "bad_read":
             extra = other_frames(it) if other_frames else it.get("_groupPaths") or []
             extra = [p for p in extra if p != it.get("_framePath")][:2]
+            if extra:
+                stats["reread"] += 1
+                stats["extra_frames"] += len(extra)
             reads = [r for r in (reader(extra) if extra else []) if r]
             seen = [(it.get("cp"), it.get("hp"))] + [(r.get("cp"), r.get("hp")) for r in reads if r.get("cp") is not None and r.get("hp") is not None]
             picks = []
@@ -2050,16 +2078,19 @@ def finalize_reads(items, reader=None, other_frames=None):
                 it["cp"], it["hp"] = voted
                 it["cpFixed"] = True
                 counts["fixed"] += 1
+                stats["fixed"] += 1
                 status = check_read(it)
             elif (fixed_cp := _repair_cp(it)) is not None:
                 print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible; the measured IVs allow only cp{fixed_cp} nearby -> repaired")
                 it["cpRead"], it["cp"] = it["cp"], fixed_cp
                 it["cpFixed"] = True
                 counts["fixed"] += 1
+                stats["fixed"] += 1
                 status = check_read(it)
             else:
                 it["cpSuspect"] = True
                 counts["suspect"] += 1
+                stats["suspect"] += 1
                 print(f"[Check] {it['name']}: cp{it.get('cp')} hp{it.get('hp')} is impossible and no other frame gave a possible read - kept, marked cpSuspect")
                 continue
         if status == "iv_conflict" and (fixed_hp := _repair_hp(it)) is not None:
@@ -2067,6 +2098,7 @@ def finalize_reads(items, reader=None, other_frames=None):
             it["hpRead"], it["hp"] = it["hp"], fixed_hp
             it["hpFixed"] = True
             counts["fixed"] += 1
+            stats["fixed"] += 1
             status = check_read(it)
         if status == "iv_conflict":
             it["ivSuspect"] = True
@@ -2076,6 +2108,67 @@ def finalize_reads(items, reader=None, other_frames=None):
     print(f"[Check] CP/HP: {counts['ok']} fit, {counts['fixed']} repaired by a re-read, {counts['suspect']} impossible (kept, flagged), "
           f"{counts['iv_conflict']} fit the game but not the measured IVs, {counts['unknown']} not checkable")
     return items
+
+
+# Appraisal stillness is judged on the regions we READ, never the whole frame: the Pokemon's 3D model idles and sparkles all the time.
+# Fractions of the frame (x0, y0, x1, y1); the CP and name/HP strips are the layout of the game's appraisal screen (UNVERIFIED on real
+# video: adjust here), the bar band comes from the bar measurement when it located the bars and from the fallback fraction otherwise.
+APPRAISAL_TEXT_STRIPS = ((0.25, 0.03, 0.75, 0.16), (0.10, 0.45, 0.90, 0.62))   # CP at the top; name and HP under the model
+APPRAISAL_BAR_FALLBACK = (0.05, 0.55, 0.95, 0.95)
+APPRAISAL_SETTLE_MIN = 3     # consecutive still frames (regions unchanged, spread unchanged) that count as settled
+_REGION_CACHE = {}
+
+
+def _appraisal_boxes(m, W, H):
+    """Pixel boxes (x0, y0, x1, y1) of the regions read off an appraisal frame: the CP/name/HP strips and the bar band."""
+    boxes = [(int(a * W), int(b * H), int(c * W), int(d * H)) for a, b, c, d in APPRAISAL_TEXT_STRIPS]
+    bands = (m or {}).get("bands") or {}
+    ys = bands.get("barYs")
+    if ys and bands.get("x0") is not None and bands.get("width"):
+        boxes.append((max(0, int(bands["x0"])), max(0, int(min(ys) - 0.01 * H)),
+                      min(W, int(bands["x0"] + bands["width"])), min(H, int(max(ys) + 0.04 * H))))
+    else:
+        a, b, c, d = APPRAISAL_BAR_FALLBACK
+        boxes.append((int(a * W), int(b * H), int(c * W), int(d * H)))
+    return [bx for bx in boxes if bx[2] - bx[0] >= 4 and bx[3] - bx[1] >= 4]
+
+
+def _region_signature(path, m):
+    """One grayscale thumbnail per read region of the frame (cached): what the stillness test compares, the model area left out."""
+    key = (str(path), repr(sorted((m or {}).get("bands", {}).get("barYs", []) or [])), (m or {}).get("bands", {}).get("x0"))
+    hit = _REGION_CACHE.get(key)
+    if hit is None:
+        img = Image.open(path).convert("L")
+        hit = [list(img.crop(bx).resize((48, 16)).getdata()) for bx in _appraisal_boxes(m, *img.size)]
+        _REGION_CACHE[key] = hit
+    return hit
+
+
+def _region_distance(a, b):
+    """The largest mean grey difference over the regions: a change confined to one small strip is not averaged away by the others."""
+    return max(sum(abs(x - y) for x, y in zip(ra, rb)) / len(ra) for ra, rb in zip(a, b))
+
+
+def _settled_reference(grp):
+    """(entry, path, settled, other_paths) for one sighting `grp` (adjacent frames with the same measured spread, [(idx, path, m)]).
+    settled is True when the group has a run of at least APPRAISAL_SETTLE_MIN frames in which the READ regions (bars, CP and name/HP strips)
+    do not change (the grid's stillness walk, `_still_runs`, on region thumbnails): the reference entry is the LAST frame of the last such run
+    (bars filled, no sprite over the CP) and other_paths are the run's earlier frames, nearest first, for a re-read vote.
+    Otherwise the middle frame and the group's other frames, as before."""
+    mid = grp[len(grp) // 2]
+    if len(grp) >= APPRAISAL_SETTLE_MIN:
+        by_path = {g[1]: g for g in grp}
+        m = grp[-1][2]
+        try:
+            runs = _still_runs([g[1] for g in grp], lambda f: _region_signature(f, m), _region_distance, GRID_STILL_DIFF,
+                               min_len=APPRAISAL_SETTLE_MIN)
+        except Exception as exc:  # noqa: BLE001 - an unreadable frame never costs the sighting
+            print(f"[Settled] stillness test failed ({exc}); using the middle frame")
+            runs = []
+        if runs:
+            run = runs[-1]
+            return by_path[run[-1]], run[-1], True, list(reversed(run[:-1]))
+    return mid, mid[1], False, [g[1] for g in grp]
 
 
 def run_appraisal_pipeline(frames):
@@ -2127,11 +2220,17 @@ def run_appraisal_pipeline(frames):
     groups.append(cur)
     print(f"[Bars] {len(groups)} distinct sightings after collapsing consecutive repeat frames")
 
+    # The reference frame of a sighting is read from the END of its settled run (picture still, spread unchanged: the bars have
+    # finished filling and the sprite is not mid-animation), found with the same frame-difference stillness the grid uses. No settled
+    # run (fps too low, never stops) falls back to the middle frame, as before.
     items = []
-    paths = [grp[len(grp) // 2][1] for grp in groups]
+    refs = [_settled_reference(grp) for grp in groups]
+    n_settled = sum(1 for r in refs if r[2])
+    print(f"[Settled] {len(groups)} sightings: {n_settled} read from a settled frame, {len(groups) - n_settled} fell back to the middle frame (no still run)")
+    paths = [r[1] for r in refs]
     identified = _identify_frames(paths)
     for i, grp in enumerate(groups):
-        _, path, m = grp[len(grp) // 2]
+        _, path, m = refs[i][0]
         got = [identified[i]] if identified[i] else []
         if not got:
             print(f"[Bars] group {i + 1}/{len(groups)}: measured {m['atk']}/{m['def']}/{m['sta']} "
@@ -2150,7 +2249,7 @@ def run_appraisal_pipeline(frames):
         it["barMethod"] = m.get("method", "colour")
         it["ivCandidateSets"] = m["candidates"]
         it["_framePath"] = path
-        it["_groupPaths"] = [g[1] for g in grp]
+        it["_groupPaths"] = refs[i][3]
         items.append(it)
         alt = "" if all(len(c) == 1 for c in m["candidates"]) else \
             " alts " + "|".join(",".join(str(v) for v in c) for c in m["candidates"])
@@ -2159,6 +2258,9 @@ def run_appraisal_pipeline(frames):
               f"(drift {m['maxDrift']}, {m.get('method', 'colour')}, {m['confidence']}){alt}")
 
     finalize_reads(items)
+    print(f"[Settled] {len(items)} sightings read ({n_settled} settled-frame, {len(groups) - n_settled} fallback); "
+          f"{READ_STATS.get('reread', 0)} needed a re-read ({READ_STATS.get('extra_frames', 0)} extra frames sent on top of {len(paths)}); "
+          f"{READ_STATS.get('fixed', 0)} fixed, {READ_STATS.get('suspect', 0)} left suspect")
     for it in items:
         it.pop("_groupPaths", None)
     return _resolve_duplicate_sightings(items)
@@ -2957,22 +3059,29 @@ GRID_STILL_DIFF = 0.7        # mean grey difference (0-255, 32 px thumbnails) be
 GRID_MIN_SETTLED_RUNS = 15   # fewer stops than this and the recording is a continuous scroll: every frame is used as before
 
 
-def settled_runs(frames, still=GRID_STILL_DIFF, size=32):
-    """Runs of consecutive frames in which the screen is not moving (each of at least two frames), in recording order."""
+def _still_runs(frames, signature, distance, still, min_len=2):
+    """Runs of consecutive frames whose signatures differ by at most `still` (each run of at least `min_len` frames), in recording order.
+    The one stillness walk behind both the grid's whole-frame test and the appraisal's region test."""
     runs, cur = [], [frames[0]] if frames else []
-    prev = _frame_signature(frames[0], size) if frames else None
+    prev = signature(frames[0]) if frames else None
     for f in frames[1:]:
-        sig = _frame_signature(f, size)
-        if sum(abs(a - b) for a, b in zip(sig, prev)) / len(sig) <= still:
+        sig = signature(f)
+        if distance(sig, prev) <= still:
             cur.append(f)
         else:
-            if len(cur) >= 2:
+            if len(cur) >= min_len:
                 runs.append(cur)
             cur = [f]
         prev = sig
-    if len(cur) >= 2:
+    if len(cur) >= min_len:
         runs.append(cur)
     return runs
+
+
+def settled_runs(frames, still=GRID_STILL_DIFF, size=32):
+    """Runs of consecutive frames in which the screen is not moving (each of at least two frames), in recording order."""
+    return _still_runs(frames, lambda f: _frame_signature(f, size),
+                       lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) / len(a), still)
 
 
 def pick_settled_frames(frames, min_runs=GRID_MIN_SETTLED_RUNS):

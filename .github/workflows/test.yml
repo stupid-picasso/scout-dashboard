@@ -133,6 +133,7 @@ jobs:
           python3 scripts/test_scene_fallback.py
           python3 scripts/test_iv_read_check.py
           python3 scripts/test_iv_read_repair.py
+          python3 scripts/test_iv_settled.py
           python3 scripts/test_drop_log.py
           python3 scripts/test_build_stamp.py
           python3 scripts/test_postprocess.py
