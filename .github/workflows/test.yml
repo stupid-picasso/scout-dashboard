@@ -153,6 +153,7 @@ jobs:
           python3 scripts/test_import_candy.py
           python3 scripts/test_reader_contract.py
           python3 scripts/test_extract_round4.py
+          python3 scripts/test_appraisal_nodedup.py
 
       - name: Install Playwright
         run: |

@@ -4314,8 +4314,11 @@ def main():
         if _keys:
             preflight_gemini(_keys)
         with tempfile.TemporaryDirectory() as tmpdir:
+            # The settled-frame read needs 3+ consecutive near-identical frames per sighting, which is exactly what the near-duplicate
+            # dedup deletes. The bars are measured locally on every frame (cheap); Gemini still only gets one frame per sighting.
+            print("[Extract] near-duplicate dedup skipped (appraisal: still frames are needed for the settle test)")
             frames = extract_frames(args.appraisal, tmpdir, args.fps, args.scene_detect,
-                                    args.scene_threshold, native=True)
+                                    args.scene_threshold, native=True, dedupe_threshold=0)
             if not frames:
                 print("[Main] No frames extracted \u2014 nothing to do.")
                 sys.exit(1)
