@@ -2113,8 +2113,15 @@ def finalize_reads(items, reader=None, other_frames=None):
 # Appraisal stillness is judged on the regions we READ, never the whole frame: the Pokemon's 3D model idles and sparkles all the time.
 # Fractions of the frame (x0, y0, x1, y1); the CP and name/HP strips are the layout of the game's appraisal screen (UNVERIFIED on real
 # video: adjust here), the bar band comes from the bar measurement when it located the bars and from the fallback fraction otherwise.
-APPRAISAL_TEXT_STRIPS = ((0.25, 0.03, 0.75, 0.16), (0.10, 0.45, 0.90, 0.62))   # CP at the top; name and HP under the model
-APPRAISAL_BAR_FALLBACK = (0.05, 0.55, 0.95, 0.95)
+# Tight on purpose (real run #61: the old wide boxes took in the animated trainer avatar, the PvP tag, the weight/type row, the moving arc and
+# the status area, so nothing was ever still): only the CP digits, only the name text + HP bar/text, only the three bars.
+APPRAISAL_CP_STRIP = (0.35, 0.05, 0.58, 0.10)
+APPRAISAL_NAMEHP_STRIP = (0.37, 0.395, 0.69, 0.485)
+APPRAISAL_TEXT_STRIPS = (APPRAISAL_CP_STRIP, APPRAISAL_NAMEHP_STRIP)
+APPRAISAL_BAR_FALLBACK = (0.12, 0.765, 0.47, 0.87)
+# Stillness threshold for the appraisal strips only (the grid keeps GRID_STILL_DIFF 0.7): the strips are small, so the 48x16 thumbnail averages
+# little and i.i.d. compression-like noise of sigma 3 measures up to ~1.0 between frames; a bar growing or a CP digit changing is well above 1.2.
+APPRAISAL_STILL_DIFF = 1.2
 APPRAISAL_SETTLE_MIN = 3     # consecutive still frames (regions unchanged, spread unchanged) that count as settled
 _REGION_CACHE = {}
 
@@ -2198,9 +2205,33 @@ def _region_signature(path, m):
     return hit
 
 
+def _region_distances(a, b):
+    """Mean grey difference of each region (cp, namehp, bars order) between two signatures. Mean over the 48x16 thumbnail, which averages
+    H.264 compression noise down while a bar growing or a digit changing stays well above APPRAISAL_STILL_DIFF."""
+    return [sum(abs(x - y) for x, y in zip(ra, rb)) / len(ra) for ra, rb in zip(a, b)]
+
+
 def _region_distance(a, b):
     """The largest mean grey difference over the regions: a change confined to one small strip is not averaged away by the others."""
-    return max(sum(abs(x - y) for x, y in zip(ra, rb)) / len(ra) for ra, rb in zip(a, b))
+    return max(_region_distances(a, b))
+
+
+def _settle_stats_line(grps, n=3):
+    """One short log line: for the first `n` sightings, the per-strip (cp/namehp/bars) max change between consecutive frames, i.e. what
+    decided stillness (still when all are <= APPRAISAL_STILL_DIFF). For tuning from a log. Never raises."""
+    parts = []
+    try:
+        for grp in grps[:n]:
+            if len(grp) < 2:
+                continue
+            sigs = [_region_signature(g[1], grp[-1][2]) for g in grp]
+            mx = [0.0] * len(sigs[0])
+            for a, b in zip(sigs, sigs[1:]):
+                mx = [max(u, v) for u, v in zip(mx, _region_distances(a, b))]
+            parts.append("/".join(f"{v:.2f}" for v in mx) + f" ({len(grp)}f)")
+    except Exception as exc:  # noqa: BLE001
+        parts.append(f"unavailable: {exc}")
+    return f"[Settled] max change per strip cp/namehp/bars (still if all <= {APPRAISAL_STILL_DIFF}) for the first sightings: " + "; ".join(parts)
 
 
 def _settled_reference(grp):
@@ -2214,7 +2245,7 @@ def _settled_reference(grp):
         by_path = {g[1]: g for g in grp}
         m = grp[-1][2]
         try:
-            runs = _still_runs([g[1] for g in grp], lambda f: _region_signature(f, m), _region_distance, GRID_STILL_DIFF,
+            runs = _still_runs([g[1] for g in grp], lambda f: _region_signature(f, m), _region_distance, APPRAISAL_STILL_DIFF,
                                min_len=APPRAISAL_SETTLE_MIN)
         except Exception as exc:  # noqa: BLE001 - an unreadable frame never costs the sighting
             print(f"[Settled] stillness test failed ({exc}); using the middle frame")
@@ -2281,6 +2312,7 @@ def run_appraisal_pipeline(frames):
     refs = [_settled_reference(grp) for grp in groups]
     n_settled = sum(1 for r in refs if r[2])
     print(f"[Settled] {len(groups)} sightings: {n_settled} read from a settled frame, {len(groups) - n_settled} fell back to the middle frame (no still run)")
+    print(_settle_stats_line(groups))
     # One annotated image of the watched rectangles for the owner to check by eye (and one for a fallback sighting, if any). Debug only.
     try:
         ok = [r for r in refs if r[2]]

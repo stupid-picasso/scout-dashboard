@@ -80,7 +80,7 @@ def d1_d2_d3():
     f = os.path.join(out, 'regions.png')
     check('D1 regions.png written', os.path.isfile(f), os.listdir(out) if os.path.isdir(out) else 'no dir')
     line = [l for l in log.splitlines() if l.startswith('[Settled]') and ('%dx%d' % (W, H)) in l]
-    exp = dict(cp=(270, 57, 810, 307), namehp=(108, 864, 972, 1190), bars=(100, 1280, 980, 1576))   # the current strip guesses, in px
+    exp = dict(cp=(378, 96, 626, 192), namehp=(399, 758, 745, 931), bars=(100, 1280, 980, 1576))   # the current strip guesses, in px
     check('D3 the [Settled] line names the frame size', bool(line), log[-300:])
     check('D3 ... and the three rectangles in pixels', bool(line) and all(('%s=%s' % (k, v)) in line[0] for k, v in exp.items()), line)
     if not os.path.isfile(f):
