@@ -2119,18 +2119,72 @@ APPRAISAL_SETTLE_MIN = 3     # consecutive still frames (regions unchanged, spre
 _REGION_CACHE = {}
 
 
-def _appraisal_boxes(m, W, H):
-    """Pixel boxes (x0, y0, x1, y1) of the regions read off an appraisal frame: the CP/name/HP strips and the bar band."""
-    boxes = [(int(a * W), int(b * H), int(c * W), int(d * H)) for a, b, c, d in APPRAISAL_TEXT_STRIPS]
+def _appraisal_named_boxes(m, W, H):
+    """[(label, (x0, y0, x1, y1))] for the three watched regions in pixels, in the order cp, namehp, bars (nothing filtered out)."""
+    (a, b, c, d), (e, f, g, h) = APPRAISAL_TEXT_STRIPS
+    named = [("cp", (int(a * W), int(b * H), int(c * W), int(d * H))), ("namehp", (int(e * W), int(f * H), int(g * W), int(h * H)))]
     bands = (m or {}).get("bands") or {}
     ys = bands.get("barYs")
     if ys and bands.get("x0") is not None and bands.get("width"):
-        boxes.append((max(0, int(bands["x0"])), max(0, int(min(ys) - 0.01 * H)),
-                      min(W, int(bands["x0"] + bands["width"])), min(H, int(max(ys) + 0.04 * H))))
+        named.append(("bars", (max(0, int(bands["x0"])), max(0, int(min(ys) - 0.01 * H)),
+                               min(W, int(bands["x0"] + bands["width"])), min(H, int(max(ys) + 0.04 * H)))))
     else:
         a, b, c, d = APPRAISAL_BAR_FALLBACK
-        boxes.append((int(a * W), int(b * H), int(c * W), int(d * H)))
-    return [bx for bx in boxes if bx[2] - bx[0] >= 4 and bx[3] - bx[1] >= 4]
+        named.append(("bars", (int(a * W), int(b * H), int(c * W), int(d * H))))
+    return named
+
+
+def _appraisal_boxes(m, W, H):
+    """Pixel boxes (x0, y0, x1, y1) of the regions read off an appraisal frame: the CP/name/HP strips and the bar band."""
+    return [bx for _, bx in _appraisal_named_boxes(m, W, H) if bx[2] - bx[0] >= 4 and bx[3] - bx[1] >= 4]
+
+
+SETTLE_DEBUG_DIR = os.environ.get("POGO_SETTLE_DEBUG_DIR", "data/debug_settle")   # the annotated region image; tests point this at a temp dir
+SETTLE_DEBUG_MAX_W = 900
+SETTLE_DEBUG_MAX_BYTES = 290_000
+_SETTLE_DEBUG_COLOURS = {"cp": (0, 255, 0), "namehp": (0, 128, 255), "bars": (255, 0, 0)}   # green, blue, red
+
+
+def _write_settle_debug(path, m, settled, out_dir=None, name="regions.png"):
+    """Draw the three watched rectangles (bar band red, CP strip green, name/HP strip blue, labelled) on one sighting's frame and save a
+    small PNG (<= 900 px wide, palette, under ~290 KB) to `out_dir`, so the strip guesses can be checked by eye from one real run.
+    Logs the frame size and the rectangles in pixels. Never raises: a failure is logged and the extraction goes on."""
+    try:
+        from PIL import ImageDraw
+        out_dir = out_dir or SETTLE_DEBUG_DIR
+        img = Image.open(path).convert("RGB")
+        W, H = img.size
+        named = _appraisal_named_boxes(m, W, H)
+        print(f"[Settled] {'settled' if settled else 'fallback'} frame {W}x{H} px; watched rectangles (x0,y0,x1,y1): "
+              + "; ".join(f"{k}={bx}" for k, bx in named))
+        os.makedirs(out_dir, exist_ok=True)
+        dest = os.path.join(out_dir, name)
+        for ncol, wmax in ((128, SETTLE_DEBUG_MAX_W), (48, SETTLE_DEBUG_MAX_W), (24, 640), (12, 480)):   # smaller only if the file is too big
+            sc = min(1.0, wmax / float(W))
+            small = img.resize((max(1, int(W * sc)), max(1, int(H * sc)))) if sc < 1.0 else img
+            # palette image: the screenshot in ncol colours plus the overlay colours, so the lines stay pure and the file small
+            pal = small.quantize(colors=ncol, dither=Image.Dither.NONE)
+            flat = list(pal.getpalette() or [])[:ncol * 3]
+            flat += [0] * (ncol * 3 - len(flat))
+            idx = {}
+            for k, col in list(_SETTLE_DEBUG_COLOURS.items()) + [("text", (255, 255, 255)), ("ink", (0, 0, 0))]:
+                idx[k] = len(flat) // 3
+                flat += list(col)
+            pal.putpalette(flat)
+            d = ImageDraw.Draw(pal)
+            for k, (x0, y0, x1, y1) in named:
+                box = [round(x0 * sc), round(y0 * sc), round(x1 * sc) - 1, round(y1 * sc) - 1]
+                for t in range(3):
+                    d.rectangle([box[0] + t, box[1] + t, box[2] - t, box[3] - t], outline=idx[k])
+                label = {"cp": "CP strip", "namehp": "name/HP strip", "bars": "bar band"}[k]
+                d.rectangle([box[0] + 3, box[1] + 3, box[0] + 3 + 8 * len(label) + 4, box[1] + 17], fill=idx["ink"])
+                d.text((box[0] + 5, box[1] + 5), label, fill=idx[k])
+            pal.save(dest, format="PNG", optimize=True)
+            if os.path.getsize(dest) <= SETTLE_DEBUG_MAX_BYTES:
+                break
+        print(f"[Settled] region image written: {dest} ({os.path.getsize(dest) // 1024} KB)")
+    except Exception as exc:  # noqa: BLE001 - a debug image never costs an extraction
+        print(f"[Settled] debug image not written: {exc}")
 
 
 def _region_signature(path, m):
@@ -2227,6 +2281,18 @@ def run_appraisal_pipeline(frames):
     refs = [_settled_reference(grp) for grp in groups]
     n_settled = sum(1 for r in refs if r[2])
     print(f"[Settled] {len(groups)} sightings: {n_settled} read from a settled frame, {len(groups) - n_settled} fell back to the middle frame (no still run)")
+    # One annotated image of the watched rectangles for the owner to check by eye (and one for a fallback sighting, if any). Debug only.
+    try:
+        ok = [r for r in refs if r[2]]
+        bad = [r for r in refs if not r[2]]
+        if ok:
+            _write_settle_debug(ok[0][1], ok[0][0][2], True)
+        elif bad:
+            _write_settle_debug(bad[0][1], bad[0][0][2], False)
+        if ok and bad:
+            _write_settle_debug(bad[0][1], bad[0][0][2], False, name="regions_fallback.png")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[Settled] debug image not written: {exc}")
     paths = [r[1] for r in refs]
     identified = _identify_frames(paths)
     for i, grp in enumerate(groups):

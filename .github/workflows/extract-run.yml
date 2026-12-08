@@ -184,7 +184,7 @@ jobs:
 
       # main can move while this job runs (a manual upload, the other extraction workflow), so scripts/ci_push.sh re-applies
       # this run's output onto the latest remote instead of rebasing generated JSON, and fails after its last retry.
-      # The appraisal run commits only its import file: the bar-measurement frames (data/debug_bars) are the artifact above,
+      # The appraisal run commits only its import file (plus the small data/debug_settle region images): the bar-measurement frames (data/debug_bars) are the artifact above,
       # about 10 MB of PNGs that would otherwise grow the public repo on every run.
       - name: Commit extracted data
         if: steps.check_videos.outputs.count > 0 || env.DRIVE_VIDEO_PATH != ''
@@ -194,7 +194,12 @@ jobs:
               echo "::error::$IMPORT_FILE was never written - the extraction step produced no output. Check the extraction step log above for the real error (no frames, Gemini quota, or no Pokemon read)."
               exit 1
             fi
-            scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE"
+            # data/debug_settle holds the one or two small annotated region images (about 100 KB each) written by the settle check.
+            if [ -d data/debug_settle ]; then
+              scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE" data/debug_settle
+            else
+              scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE"
+            fi
           elif [ "$IN_MODE" = "grid" ]; then
             if [ ! -f "$IMPORT_FILE" ]; then
               echo "::error::$IMPORT_FILE was never written - the extraction step produced no output. Check the extraction step log above for the real error (no frames, Gemini quota, or no frame read)."
