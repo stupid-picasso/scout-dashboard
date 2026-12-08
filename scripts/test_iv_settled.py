@@ -47,13 +47,13 @@ def sighting(seed, n_anim=0, n_sprite=0, n_still=4, tag='s', model=False):
     def put(a, kind, t):
         if model:
             SEQ[0] += 1
-            a[40:70, :] = np.random.default_rng(SEQ[0] * 7919).integers(0, 255, (30, 90), dtype=np.uint8)
+            a[30:60, :] = np.random.default_rng(SEQ[0] * 7919).integers(0, 255, (30, 90), dtype=np.uint8)
         out.append((save(a, tag + t), kind))
     for i in range(n_anim):
         a = base.copy(); a[100:128, 10:80] = (30 + 40 * (i + 1)) % 256
         put(a, 'anim', 'A')
     for i in range(n_sprite):
-        a = base.copy(); c = 20 + 9 * i; a[6:22, c:c + 14] = 255 if i % 2 else 0
+        a = base.copy(); c = 20 + 3 * i; a[6:22, c:c + 14] = 255 if i % 2 else 0
         put(a, 'sprite', 'P')
     for _ in range(n_still):
         put(base.copy(), 'still', 'S')
