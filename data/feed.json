@@ -1,6 +1,6 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-08T18:37:07Z",
+ "fetchedAt": "2026-12-09T11:32:55Z",
  "events": [
   {
    "id": "season-25-daydream-destinations",
@@ -9,28 +9,6 @@
    "start": "2026-12-01T10:00:00.000",
    "end": "2027-03-01T10:00:00.000",
    "link": "https://leekduck.com/events/season-25-daydream-destinations/"
-  },
-  {
-   "id": "mega-slowbro-in-mega-raids-december-2026",
-   "name": "Mega Slowbro in Mega Raids",
-   "type": "raid-battles",
-   "start": "2026-12-02T06:00:00.000",
-   "end": "2026-12-08T22:00:00.000",
-   "link": "https://leekduck.com/events/mega-slowbro-in-mega-raids-december-2026/",
-   "bosses": [
-    "Mega Slowbro"
-   ]
-  },
-  {
-   "id": "regidrago-in-5-star-raid-battles-december-2026",
-   "name": "Regidrago in 5-star Raid Battles",
-   "type": "raid-battles",
-   "start": "2026-12-02T06:00:00.000",
-   "end": "2026-12-08T22:00:00.000",
-   "link": "https://leekduck.com/events/regidrago-in-5-star-raid-battles-december-2026/",
-   "bosses": [
-    "Regidrago"
-   ]
   },
   {
    "id": "shadow-dialga-in-shadow-raids-december-2026",
@@ -440,53 +418,6 @@
   }
  ],
  "gbl": [
-  {
-   "start": "2026-12-01T21:00:00.000Z",
-   "end": "2026-12-08T21:00:00.000Z",
-   "season": "Daydream Destinations",
-   "leagues": [
-    {
-     "name": "Great League: Mega Edition",
-     "cp": 1500,
-     "mega": true,
-     "rules": [
-      "Pokemon must be at or below 1,500 CP.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "src": "game master COMBAT_LEAGUE_GREAT_MEGAS"
-     },
-     "pvpoke": "mega@1500"
-    },
-    {
-     "name": "Ultra League: Mega Edition",
-     "cp": 2500,
-     "mega": true,
-     "rules": [
-      "Pokemon must be at or below 2,500 CP.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "src": "game master COMBAT_LEAGUE_ULTRA_MEGAS"
-     },
-     "pvpoke": "mega@2500"
-    },
-    {
-     "name": "Master League: Mega Edition",
-     "cp": 10000,
-     "mega": true,
-     "rules": [
-      "No CP limit.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "src": "game master COMBAT_LEAGUE_MASTER_MEGAS"
-     },
-     "pvpoke": "mega@10000"
-    }
-   ],
-   "link": "https://leekduck.com/events/gbl-daydream-destinations_great-league-mega-edition_ultra-league-mega-edition_master-league-mega-edition-split-1/"
-  },
   {
    "start": "2026-12-08T21:00:00.000Z",
    "end": "2026-12-15T21:00:00.000Z",
