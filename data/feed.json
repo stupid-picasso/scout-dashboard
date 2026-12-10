@@ -1,6 +1,6 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-09T11:32:55Z",
+ "fetchedAt": "2026-12-10T03:11:29Z",
  "events": [
   {
    "id": "season-25-daydream-destinations",
@@ -57,14 +57,6 @@
     "Regieleki",
     "Regidrago"
    ]
-  },
-  {
-   "id": "raidhour20261209",
-   "name": "Latias, Latios, Heatran, Cobalion, Terrakion, Virizion, Regieleki, and Regidrago Raid Hour",
-   "type": "raid-hour",
-   "start": "2026-12-09T18:00:00.000",
-   "end": "2026-12-09T19:00:00.000",
-   "link": "https://leekduck.com/events/raidhour20261209/"
   },
   {
    "id": "pokemonspotlighthour2026-12-10",
@@ -955,7 +947,10 @@
      "mega": false,
      "rules": [
       "Pokemon must be at or below 1,500 CP."
-     ]
+     ],
+     "cup": {
+      "src": "PvPoke rules text"
+     }
     }
    ],
    "link": "https://leekduck.com/events/gbl-daydream-destinations_ultra-league-mega-edition_love-cup-great-league-edition_2027-go-euic-cup/"
@@ -998,7 +993,10 @@
      "mega": false,
      "rules": [
       "Pokemon must be at or below 1,500 CP."
-     ]
+     ],
+     "cup": {
+      "src": "PvPoke rules text"
+     }
     }
    ],
    "link": "https://leekduck.com/events/gbl-daydream-destinations_master-league-mega-edition_mega-catch-cup-great-league-edition_2027-go-euic-cup/"
