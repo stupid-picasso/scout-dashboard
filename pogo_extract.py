@@ -1360,6 +1360,42 @@ APPRAISAL_ID_BATCH_PROMPT = (
 
 APPRAISAL_ID_BATCH_SIZE = 8
 
+# The crop send: each sighting goes up as ONE small image, the CP strip stacked over the name/HP strip (cut from the frame by _id_crop_image),
+# so a sighting costs a few KB instead of the ~140-180K base64 chars of a full frame. The output schema is the same as the full-frame prompts.
+_ID_CROP_WHAT = (
+    "Each image is NOT a whole screen: it is two crops of one Pokemon GO appraisal screen stacked top to bottom with a grey gap between them. "
+    "The TOP crop shows the CP line (\"CP\" and a number). The BOTTOM crop shows the Pokemon's name and, just under it, the \"X / X HP\" line.\n"
+)
+APPRAISAL_ID_CROP_BATCH_PROMPT = (
+    "These are {n} separate sightings from a Pokemon GO appraisal screen, in order. " + _ID_CROP_WHAT +
+    "Respond with ONLY a JSON array of exactly {n} objects, one per image, in the "
+    "SAME ORDER as the images, no markdown, no commentary: "
+    '[{{"i": int, "name": str|null, "cp": int|null, "hp": int|null}}]\n'
+    "- i is the 0-based index of the image this object describes. Always include it.\n"
+    "- Return one object for EVERY image, even if unreadable (use nulls). Never "
+    "merge two images into one object and never skip one.\n"
+    "- name is the Pokemon's species name in the bottom crop. If it has been given "
+    "a nickname you cannot resolve to a species, use null.\n"
+    "- cp is the number after CP in the top crop.\n"
+    '- hp is the number in the "X / X HP" line of the bottom crop (either figure - they match).\n'
+    "- Do NOT report IVs, stars, bars or percentages. Ignore them entirely.\n"
+    "- Use null for anything not clearly legible (a crop that is cut off or blank: null). Never guess."
+)
+APPRAISAL_ID_CROP_PROMPT = (
+    "This is one sighting from a Pokemon GO appraisal screen. " + _ID_CROP_WHAT +
+    "Respond with ONLY a JSON array containing exactly ONE object, no markdown, no commentary: "
+    '[{"name": str, "cp": int|null, "hp": int|null}]\n'
+    "- name is the Pokemon's species name in the bottom crop. If it has been given "
+    "a nickname you cannot resolve to a species, use null.\n"
+    "- cp is the number after CP in the top crop.\n"
+    '- hp is the number in the "X / X HP" line of the bottom crop (either figure - they match).\n'
+    "- Do NOT report IVs, stars, bars or percentages. Ignore them entirely.\n"
+    "- Use null for anything not clearly legible (a crop that is cut off or blank: null). Never guess."
+)
+APPRAISAL_CROP_PAD = 0.012     # fraction of the frame added on every side of each strip, so a digit on the strip's edge is not cut
+APPRAISAL_CROP_MIN_PX = 12     # a strip narrower or shorter than this (a tiny test frame, a failed decode) means: send the full frame
+APPRAISAL_CROP_GAP_PX = 8      # grey gap between the two stacked crops
+
 
 def _row_dark_runs(px, y, W, min_run):
     """Split one row into runs of "darker than this row's midpoint".
@@ -2301,9 +2337,76 @@ def _card_edges(gray, y):
     return a / w, b / w
 
 
-def _card_at_rest(img):
-    """True only when the white detail card sits at its resting position: on every sampled row the card's left and right edges are within
-    CARD_REST_TOL of CARD_REST_LEFT / CARD_REST_RIGHT (fractions of the width). `img` is a PIL image or a path. An unreadable frame is not at rest."""
+def _band_stats(a, x0, x1, y0, y1):
+    """The pixels of the fractional box x0..x1 / y0..y1 of the 2-D array `a` (at least one pixel each way)."""
+    h, w = a.shape
+    xa, ya = int(round(x0 * w)), int(round(y0 * h))
+    xb, yb = max(xa + 1, int(round(x1 * w))), max(ya + 1, int(round(y1 * h)))
+    return a[ya:yb, xa:xb]
+
+
+# Edge-band template (second opinion next to _card_edges' two single rows): the resting card has a thin dark-background band outside each of its
+# left/right edges and a card-light band just inside them, and its top edge sits at one height at both top corners. Fractions only: the card's contents
+# differ per Pokemon, the background is a gradient and the resolution varies, so nothing here compares pixels with a reference sheet; the card's own
+# light level is measured per frame and the background is judged against it (CARD_EDGE_CONTRAST grey levels, real frames: card 158 vs background <= 126).
+CARD_BAND_ROWS = (0.36, 0.44)          # fractions of the height: below the card top, above the weight/type row
+CARD_BAND_OUT_L = (0.0, 0.016)         # outside the resting left edge (0.026)
+CARD_BAND_IN_L = (0.036, 0.058)        # just inside it
+CARD_BAND_OUT_R = (0.984, 1.0)         # outside the resting right edge (0.970)
+CARD_BAND_IN_R = (0.940, 0.962)        # just inside it
+CARD_EDGE_CONTRAST = 24               # grey levels the card must stand above the background band
+CARD_BAND_FRAC = 0.90                 # fraction of a band's pixels on its expected side of the midpoint
+CARD_TOP_RANGE = (0.25, 0.42)         # fractions of the height where the card's top edge may sit
+CARD_TOP_AGREE = 0.02                 # fraction of the height: left and right top corners must sit at the same height
+CARD_TOP_X_L = (0.04, 0.10)
+CARD_TOP_X_R = (0.90, 0.96)
+
+
+def _card_top(a, xr, y_from, thr):
+    """Fraction of the height of the card's top edge at the x range `xr`: walk up from `y_from` (inside the card) until the row's median grey drops
+    below `thr`. None when the walk leaves the plausible range without finding the edge (light all the way up: not a resting card top)."""
+    h, w = a.shape
+    xa, xb = int(round(xr[0] * w)), max(int(round(xr[0] * w)) + 1, int(round(xr[1] * w)))
+    y = int(h * y_from)
+    lo = int(h * CARD_TOP_RANGE[0])
+    while y >= lo:
+        if float(sorted(a[y, xa:xb].tolist())[(xb - xa) // 2]) < thr:
+            return (y + 1) / h
+        y -= 1
+    return None
+
+
+def _card_edge_bands(img):
+    """The edge-band template check of the resting card on a PIL image or path: True (looks like a resting card), False (it does not), None (cannot
+    tell: the frame shows no light card interior near the edges, so the older two-row test decides alone). Needs numpy."""
+    import numpy as np
+    gray = (img if hasattr(img, "convert") else Image.open(img)).convert("L")
+    a = np.asarray(gray)
+    y0, y1 = CARD_BAND_ROWS
+    il, ir = _band_stats(a, *CARD_BAND_IN_L, y0, y1), _band_stats(a, *CARD_BAND_IN_R, y0, y1)
+    ol, orr = _band_stats(a, *CARD_BAND_OUT_L, y0, y1), _band_stats(a, *CARD_BAND_OUT_R, y0, y1)
+    m_il, m_ir, m_ol, m_or = (float(np.median(b)) for b in (il, ir, ol, orr))
+    if m_il < CARD_LUMA_MIN or m_ir < CARD_LUMA_MIN:
+        return None
+    for inner, outer, m_in, m_out in ((il, ol, m_il, m_ol), (ir, orr, m_ir, m_or)):
+        mid = (m_in + m_out) / 2.0
+        if m_in - m_out < CARD_EDGE_CONTRAST:                       # the background band is as light as the card: a neighbour's sliver
+            return False
+        if float((outer < mid).mean()) < CARD_BAND_FRAC or float((inner >= mid).mean()) < CARD_BAND_FRAC:
+            return False
+    # top corners: the card's top edge is found at both and sits at one height; a corner that never finds it (light above) is not a resting card
+    yl = _card_top(a, CARD_TOP_X_L, y0, (m_il + m_ol) / 2.0)
+    if yl is None:
+        return False
+    yr = _card_top(a, CARD_TOP_X_R, y0, (m_ir + m_or) / 2.0)
+    if yr is not None and abs(yl - yr) > CARD_TOP_AGREE:
+        return False
+    return True
+
+
+def _card_at_rest_rows(img):
+    """The older test: True only when the white detail card's left and right edges, on each of the CARD_ROWS pixel rows, are within CARD_REST_TOL of
+    CARD_REST_LEFT / CARD_REST_RIGHT (fractions of the width). `img` is a PIL image or a path. An unreadable frame is not at rest."""
     try:
         gray = (img if hasattr(img, "convert") else Image.open(img)).convert("L")
         h = gray.size[1]
@@ -2314,6 +2417,22 @@ def _card_at_rest(img):
         return True
     except Exception:  # noqa: BLE001 - a frame that cannot be read is never picked for being at rest
         return False
+
+
+def _card_at_rest(img):
+    """True only when the white detail card sits at its resting position: the two-row edge test (_card_at_rest_rows) AND the edge-band template
+    (_card_edge_bands) both agree. When the band check cannot tell (None) or fails to run, the two-row test decides alone, as before.
+    `img` is a PIL image or a path. An unreadable frame is not at rest."""
+    try:
+        gray = (img if hasattr(img, "convert") else Image.open(img)).convert("L")
+    except Exception:  # noqa: BLE001
+        return False
+    if not _card_at_rest_rows(gray):
+        return False
+    try:
+        return _card_edge_bands(gray) is not False
+    except Exception:  # noqa: BLE001 - the second opinion never costs the first
+        return True
 
 
 def _rest_reference(grp):
@@ -2464,57 +2583,164 @@ def run_appraisal_pipeline(frames):
     return _resolve_duplicate_sightings(items)
 
 
+def _id_crop_image(path):
+    """The two strips Gemini needs from one appraisal frame, stacked into one small PIL image: the CP strip (APPRAISAL_CP_STRIP) on top, a grey
+    gap, then the name/HP strip (APPRAISAL_NAMEHP_STRIP), each padded by APPRAISAL_CROP_PAD of the frame on every side and clipped to the frame.
+    None when a strip would be under APPRAISAL_CROP_MIN_PX (the frame is too small or unreadable): the caller sends the whole frame then."""
+    img = Image.open(path)
+    if img.mode not in ("RGB", "L"):
+        img = img.convert("RGB")
+    W, H = img.size
+    crops = []
+    for x0, y0, x1, y1 in (APPRAISAL_CP_STRIP, APPRAISAL_NAMEHP_STRIP):
+        box = (max(0, int((x0 - APPRAISAL_CROP_PAD) * W)), max(0, int((y0 - APPRAISAL_CROP_PAD) * H)),
+               min(W, int((x1 + APPRAISAL_CROP_PAD) * W) + 1), min(H, int((y1 + APPRAISAL_CROP_PAD) * H) + 1))
+        if box[2] - box[0] < APPRAISAL_CROP_MIN_PX or box[3] - box[1] < APPRAISAL_CROP_MIN_PX:
+            return None
+        crops.append(img.crop(box))
+    w = max(c.size[0] for c in crops)
+    out = Image.new(img.mode, (w, sum(c.size[1] for c in crops) + APPRAISAL_CROP_GAP_PX), 128 if img.mode == "L" else (128, 128, 128))
+    out.paste(crops[0], (0, 0))
+    out.paste(crops[1], (0, crops[0].size[1] + APPRAISAL_CROP_GAP_PX))
+    return out
+
+
+def _est_image_tokens(w, h, max_width=1080):
+    """Rough Gemini input tokens for one image as image_to_base64_jpeg sends it (downscaled to max_width): 258 for an image within 384 px each way,
+    else 258 per 768x768 tile. An estimate for the log, not a bill."""
+    if w > max_width:
+        h, w = max(1, round(h * max_width / w)), max_width
+    if w <= 384 and h <= 384:
+        return 258
+    return 258 * (-(-w // 768)) * (-(-h // 768))
+
+
+def _usable_read(obj):
+    """A read the pipeline can use: an object with a name, a CP and an HP (the pipeline skips the sighting otherwise)."""
+    return bool(isinstance(obj, dict) and obj.get("name") and obj.get("cp") is not None and obj.get("hp") is not None)
+
+
 def _identify_frames(paths):
     """Read name/CP/HP for a list of frames, one entry per frame, order kept.
 
-    Frames go up in batches of APPRAISAL_ID_BATCH_SIZE and come back indexed; a batch that fails or returns
-    the wrong length is re-read frame by frame for that batch alone. The batches run side by side on one
-    shared model pool (ID_WORKERS at a time, default 6)."""
+    Each frame goes up as a small image of just the two strips Gemini reads (CP, name/HP: _id_crop_image), not the whole frame. A frame whose
+    crops cannot be cut is sent whole, and so is any sighting whose crop read comes back unusable (no name, CP or HP): one whole-frame retry.
+    Sightings go up in batches of APPRAISAL_ID_BATCH_SIZE and come back indexed; a batch that fails or returns the wrong length is re-read one
+    by one for that batch alone. The batches run side by side on one shared model pool (ID_WORKERS at a time, default 6). POGO_ID_CROPS=0
+    sends whole frames as before. Logs the base64 chars and the token estimate sent against what whole frames would have cost."""
+    import shutil
     out = [None] * len(paths)
+    use_crops = os.environ.get("POGO_ID_CROPS", "1") != "0"
+    crop_dir = tempfile.mkdtemp(prefix="pogo_idcrop_") if use_crops else None
+    lock = threading.Lock()
+    stats = {"before_chars": 0, "after_chars": 0, "before_tok": 0, "after_tok": 0, "crops": 0, "whole": 0, "retried": 0}
 
-    def do_chunk(start):
-        chunk = paths[start:start + APPRAISAL_ID_BATCH_SIZE]
-        placed_here = {}
-        got = None
-        if len(chunk) > 1:
-            prompt = APPRAISAL_ID_BATCH_PROMPT.format(n=len(chunk))
+    def ask(send_paths, kind):
+        """One batch (or single call) of send paths of one kind ('crop' or 'full'); returns {local index: object or None}."""
+        placed = {}
+        crop = kind == "crop"
+        if len(send_paths) > 1:
+            tmpl = APPRAISAL_ID_CROP_BATCH_PROMPT if crop else APPRAISAL_ID_BATCH_PROMPT
             try:
-                got = run_gemini_video_ocr(chunk, prompt=prompt, merge=False, shared=True, strict=False)
+                got = run_gemini_video_ocr(send_paths, prompt=tmpl.format(n=len(send_paths)), merge=False, shared=True, strict=False)
             except Exception as e:
                 print(f"[Bars] batched identification failed ({e}) - falling back to one call per frame")
                 got = None
-        if got is not None:
-            for obj in got:
-                try:
-                    i = int(obj.get("i"))
-                except (TypeError, ValueError, AttributeError):
-                    continue
-                if 0 <= i < len(chunk) and i not in placed_here:
-                    placed_here[i] = obj
-            if len(placed_here) != len(chunk):
-                print(f"[Bars] batch of {len(chunk)} returned {len(placed_here)} usable entries - "
-                      f"re-reading the rest individually")
-        for n, p in enumerate(chunk):
-            if n in placed_here:
+            if got is not None:
+                for obj in got:
+                    try:
+                        i = int(obj.get("i"))
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    if 0 <= i < len(send_paths) and i not in placed:
+                        placed[i] = obj
+                if len(placed) != len(send_paths):
+                    print(f"[Bars] batch of {len(send_paths)} returned {len(placed)} usable entries - re-reading the rest individually")
+        for n, p in enumerate(send_paths):
+            if n in placed:
                 continue
             try:
-                one = run_gemini_video_ocr([p], prompt=APPRAISAL_ID_PROMPT, merge_key=_merge_key,
+                one = run_gemini_video_ocr([p], prompt=APPRAISAL_ID_CROP_PROMPT if crop else APPRAISAL_ID_PROMPT, merge_key=_merge_key,
                                            shared=True, strict=False)
-                placed_here[n] = one[0] if one else None
+                placed[n] = one[0] if one else None
             except Exception as e:
                 print(f"[Bars] identification failed for one frame ({e})")
-                placed_here[n] = None
+                placed[n] = None
+        return placed
+
+    def size_of(p):
+        with Image.open(p) as im:
+            return im.size
+
+    def do_chunk(start):
+        chunk = paths[start:start + APPRAISAL_ID_BATCH_SIZE]
+        sends = []                       # per frame: the crop file to send, or None for the whole frame
+        for k, p in enumerate(chunk):
+            send = None
+            if use_crops:
+                try:
+                    im = _id_crop_image(p)
+                    if im is not None:
+                        send = os.path.join(crop_dir, f"c{start + k:05d}.png")
+                        im.save(send)
+                except Exception as e:  # noqa: BLE001 - a frame whose crop fails is sent whole
+                    print(f"[Bars] crop failed for one frame ({e}) - sending it whole")
+                    send = None
+            sends.append(send)
+        placed_here = {}
+        for kind, idx in (("crop", [n for n, sp in enumerate(sends) if sp]), ("full", [n for n, sp in enumerate(sends) if not sp])):
+            if not idx:
+                continue
+            got = ask([sends[n] if kind == "crop" else chunk[n] for n in idx], kind)
+            for j, n in enumerate(idx):
+                placed_here[n] = got.get(j)
+        # an unusable crop read gets one whole-frame retry; the better of the two is kept
+        retried = set()
+        for n, sp in enumerate(sends):
+            if sp and not _usable_read(placed_here.get(n)):
+                retried.add(n)
+                retry = ask([chunk[n]], "full")[0]
+                if _usable_read(retry) or placed_here.get(n) is None:
+                    placed_here[n] = retry
+        # the log's before/after: what whole frames would have cost against what went up (a retry sent the whole frame on top of the crop)
+        try:
+            for n, p in enumerate(chunk):
+                fsize, full_chars = size_of(p), len(image_to_base64_jpeg(p))
+                if sends[n]:
+                    after_chars, after_tok = len(image_to_base64_jpeg(sends[n])), _est_image_tokens(*size_of(sends[n]))
+                else:
+                    after_chars, after_tok = 0, 0
+                if sends[n] is None or n in retried:
+                    after_chars, after_tok = after_chars + full_chars, after_tok + _est_image_tokens(*fsize)
+                with lock:
+                    stats["before_chars"] += full_chars
+                    stats["before_tok"] += _est_image_tokens(*fsize)
+                    stats["after_chars"] += after_chars
+                    stats["after_tok"] += after_tok
+                    stats["crops" if sends[n] else "whole"] += 1
+                    stats["retried"] += 1 if n in retried else 0
+        except Exception as e:  # noqa: BLE001 - a log line never costs a read
+            print(f"[Bars] send-size estimate failed: {e}")
         return start, placed_here
 
     starts = list(range(0, len(paths), APPRAISAL_ID_BATCH_SIZE))
     workers = max(1, int(os.environ.get("ID_WORKERS") or 6))
     from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        for start, placed in ex.map(do_chunk, starts):
-            for n, obj in placed.items():
-                out[start + n] = obj
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for start, placed in ex.map(do_chunk, starts):
+                for n, obj in placed.items():
+                    out[start + n] = obj
+    finally:
+        if crop_dir:
+            shutil.rmtree(crop_dir, ignore_errors=True)
     print(f"[Bars] identified {sum(1 for o in out if o)} of {len(paths)} frames in {(time.time() - t0) / 60:.1f} min")
+    if paths and stats["before_chars"]:
+        bc, ac = stats["before_chars"], stats["after_chars"]
+        print(f"[Bars] identification payload: {bc:,} base64 chars (~{stats['before_tok']:,} tokens) as whole frames -> {ac:,} chars "
+              f"(~{stats['after_tok']:,} tokens) as sent ({100 - round(100 * ac / bc)}% fewer chars); {stats['crops']} sent as crops, "
+              f"{stats['whole']} whole, {stats['retried']} crop reads unusable and re-read from the whole frame")
     print_shared_pool_summary()
     return out
 

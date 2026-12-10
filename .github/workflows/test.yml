@@ -155,6 +155,7 @@ jobs:
           python3 scripts/test_extract_round4.py
           python3 scripts/test_appraisal_nodedup.py
           python3 scripts/test_iv_card_rest.py
+          python3 scripts/test_iv_crop_sends.py
 
       - name: Install Playwright
         run: |
