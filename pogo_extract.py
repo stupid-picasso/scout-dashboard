@@ -2256,6 +2256,88 @@ def _settled_reference(grp):
     return mid, mid[1], False, [g[1] for g in grp]
 
 
+# The detail card of the appraisal screen slides sideways when the player swipes to the next Pokemon. A frame caught mid-swipe has the card
+# shifted (its left edge near 19% of the width instead of 2.6%, the right edge off screen), so the CP and the name/HP strip are cut off or
+# misaligned. A frame at rest has the white card spanning CARD_REST_LEFT..CARD_REST_RIGHT of the width (measured on real 1206 px wide frames:
+# 0.026..0.970; mid-swipe frames show 0.0..0.76, 0.11..1.0, 0.19..1.0, 0.29..1.0). All fractions, so any resolution works.
+CARD_REST_LEFT = 0.026
+CARD_REST_RIGHT = 0.970
+CARD_REST_TOL = 0.02          # fraction of the width the card edges may sit off the resting x
+CARD_ROWS = (0.36, 0.40)      # fractions of the height: just under the card top, above the weight/type row, name text only breaks the run
+CARD_LUMA_MIN = 150           # grey level of the card (white, still above this under the screen's dim overlay)
+CARD_SOLID = 0.70             # fraction of the pixels between the two edges that must be light (the card is white; text and icons are the rest)
+CARD_MIN_RUN = 0.05           # fraction of the width: a light run narrower than this (a sparkle, an icon) is not the card
+CARD_TEXT_GAP = 0.04          # fraction of the width: gaps this narrow inside the card (name text, icons) do not end the run
+
+
+def _card_edges(gray, y):
+    """(left, right): the outermost edges of the light runs (each at least CARD_MIN_RUN of the width) on pixel row y of the grayscale image, as
+    fractions of the width; None when the row has none. A card pushed sideways shows its neighbour's sliver at the far edge, so it reads as off rest."""
+    w = gray.size[0]
+    row = list(gray.crop((0, y, w, y + 1)).getdata())
+    runs, start = [], None
+    for x, v in enumerate(row):
+        if v >= CARD_LUMA_MIN and start is None:
+            start = x
+        elif v < CARD_LUMA_MIN and start is not None:
+            runs.append([start, x])
+            start = None
+    if start is not None:
+        runs.append([start, w])
+    merged = []
+    for r in runs:
+        if merged and r[0] - merged[-1][1] <= CARD_TEXT_GAP * w:
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    if not merged:
+        return None
+    wide = [r for r in merged if r[1] - r[0] >= CARD_MIN_RUN * w]
+    if not wide:
+        return None
+    a, b = wide[0][0], wide[-1][1]
+    if sum(1 for v in row[a:b] if v >= CARD_LUMA_MIN) < CARD_SOLID * (b - a):   # busy background, not a card: most of the span must be light
+        return None
+    return a / w, b / w
+
+
+def _card_at_rest(img):
+    """True only when the white detail card sits at its resting position: on every sampled row the card's left and right edges are within
+    CARD_REST_TOL of CARD_REST_LEFT / CARD_REST_RIGHT (fractions of the width). `img` is a PIL image or a path. An unreadable frame is not at rest."""
+    try:
+        gray = (img if hasattr(img, "convert") else Image.open(img)).convert("L")
+        h = gray.size[1]
+        for f in CARD_ROWS:
+            e = _card_edges(gray, min(h - 1, int(h * f)))
+            if e is None or abs(e[0] - CARD_REST_LEFT) > CARD_REST_TOL or abs(e[1] - CARD_REST_RIGHT) > CARD_REST_TOL:
+                return False
+        return True
+    except Exception:  # noqa: BLE001 - a frame that cannot be read is never picked for being at rest
+        return False
+
+
+def _rest_reference(grp):
+    """(entry, path, at_rest_others) for one sighting `grp` ([(idx, path, m)]) when some frame has the card at rest: the at-rest frame nearest
+    the middle, and the group's other at-rest frames, nearest the middle first (the re-read candidates). None when no frame is at rest."""
+    mid = len(grp) // 2
+    order = sorted(range(len(grp)), key=lambda i: (abs(i - mid), i))
+    rest = [grp[i] for i in order if _card_at_rest(grp[i][1])]
+    if not rest:
+        return None
+    return rest[0], rest[0][1], [g[1] for g in rest[1:]]
+
+
+def check_cp(it):
+    """The CP/HP arithmetic check of one appraisal sighting against the game's formulas (species base stats and the CP multiplier table, both read from
+    pokemon-mechanics.js by _load_cp_tables): 'ok', 'bad_read' (no IVs could give this CP with this HP), 'iv_conflict' or 'unknown'. See check_read."""
+    return check_read(it)
+
+
+def _mark_card_moving(it):
+    """No frame of the sighting had the card at rest: the read comes from the middle frame, whose CP/name strip may be cut off."""
+    it.update(cardMoving=True)
+
+
 def run_appraisal_pipeline(frames):
     """Measure IVs off every frame's appraisal bars, collapse consecutive frames
     showing the same Pokemon, then ask Gemini only for the name/CP/HP on each
@@ -2280,6 +2362,7 @@ def run_appraisal_pipeline(frames):
         # These spreads are MODEL GUESSES, not measurements. Tagging them is what
         # stops the client pinning them as exact IVs \u2014 which is exactly what
         # produced wrong spreads (Absol read 14/10/13 against a true 14/15/15).
+        clean_video_items(items)
         for it in items:
             it["ivSource"] = "model-guess"
         return items
@@ -2309,7 +2392,20 @@ def run_appraisal_pipeline(frames):
     # finished filling and the sprite is not mid-animation), found with the same frame-difference stillness the grid uses. No settled
     # run (fps too low, never stops) falls back to the middle frame, as before.
     items = []
-    refs = [_settled_reference(grp) for grp in groups]
+    # First choice: a frame with the detail card at rest (one good frame is enough; each Pokemon is on screen under a second). Only a sighting
+    # with no such frame goes to the older stillness walk, which itself falls back to the middle frame.
+    rest_refs = [_rest_reference(grp) for grp in groups]
+    refs, rest_flags = [], []
+    for grp, rr in zip(groups, rest_refs):
+        if rr:
+            refs.append((rr[0], rr[1], False, rr[2]))
+        else:
+            refs.append(_settled_reference(grp))
+        rest_flags.append(bool(rr))
+    n_rest = sum(rest_flags)
+    n_mid_rest = sum(1 for grp, rr in zip(groups, rest_refs) if rr and rr[0] is grp[len(grp) // 2])
+    print(f"[Card] {len(groups)} sightings: {n_rest} read from a frame with the card at rest ({n_mid_rest} the middle frame, {n_rest - n_mid_rest} another), "
+          f"{len(groups) - n_rest} had no frame at rest (kept the middle/settled frame, flagged cardMoving)")
     n_settled = sum(1 for r in refs if r[2])
     print(f"[Settled] {len(groups)} sightings: {n_settled} read from a settled frame, {len(groups) - n_settled} fell back to the middle frame (no still run)")
     print(_settle_stats_line(groups))
@@ -2348,6 +2444,8 @@ def run_appraisal_pipeline(frames):
         it["ivCandidateSets"] = m["candidates"]
         it["_framePath"] = path
         it["_groupPaths"] = refs[i][3]
+        if not rest_flags[i]:
+            _mark_card_moving(it)
         items.append(it)
         alt = "" if all(len(c) == 1 for c in m["candidates"]) else \
             " alts " + "|".join(",".join(str(v) for v in c) for c in m["candidates"])
@@ -2356,6 +2454,8 @@ def run_appraisal_pipeline(frames):
               f"(drift {m['maxDrift']}, {m.get('method', 'colour')}, {m['confidence']}){alt}")
 
     finalize_reads(items)
+    print(f"[Card] {len(items)} sightings written: {sum(1 for it in items if it.get('cardMoving'))} flagged cardMoving, "
+          f"{sum(1 for it in items if it.get('cpFixed'))} cpFixed, {sum(1 for it in items if it.get('cpSuspect'))} cpSuspect")
     print(f"[Settled] {len(items)} sightings read ({n_settled} settled-frame, {len(groups) - n_settled} fallback); "
           f"{READ_STATS.get('reread', 0)} needed a re-read ({READ_STATS.get('extra_frames', 0)} extra frames sent on top of {len(paths)}); "
           f"{READ_STATS.get('fixed', 0)} fixed, {READ_STATS.get('suspect', 0)} left suspect")
