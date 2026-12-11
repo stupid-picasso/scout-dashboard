@@ -2452,6 +2452,53 @@ def check_cp(it):
     return check_read(it)
 
 
+CARD_DEBUG_DIR = os.environ.get("POGO_CARD_DEBUG_DIR", "data/debug_card")   # summary.json + a few cardMoving samples; tests point this at a temp dir
+CARD_DEBUG_SAMPLES = 12
+CARD_DEBUG_SAMPLE_W = 320
+
+
+def _write_card_debug(groups, refs, rest_refs, n_frames, out_dir=None):
+    """Write data/debug_card/summary.json (one row per sighting: its frame count, how many frames had the card at rest, the frame chosen, cardMoving)
+    and up to CARD_DEBUG_SAMPLES small JPEGs of sightings with no frame at rest (spread evenly over the run), so a run's cardMoving count can be
+    explained from the repo without the full frames. Never raises."""
+    try:
+        out_dir = out_dir or CARD_DEBUG_DIR
+        os.makedirs(out_dir, exist_ok=True)
+        for name in os.listdir(out_dir):                      # one run's files only, never a pile
+            if name == "summary.json" or name.startswith("moving_"):
+                os.remove(os.path.join(out_dir, name))
+        rows = []
+        for i, (grp, ref, rr) in enumerate(zip(groups, refs, rest_refs)):
+            m = grp[0][2]
+            rows.append({"sighting": i + 1, "frames": len(grp), "firstFrame": grp[0][0], "lastFrame": grp[-1][0],
+                         "atRestFrames": (1 + len(rr[2])) if rr else 0, "chosenFrame": ref[0][0], "chosenIsMiddle": ref[0] is grp[len(grp) // 2],
+                         "cardMoving": not rr, "spread": [m["atk"], m["def"], m["sta"]]})
+        def hist(sel):
+            h = {}
+            for r in sel:
+                h[str(r["frames"])] = h.get(str(r["frames"]), 0) + 1
+            return dict(sorted(h.items(), key=lambda kv: int(kv[0])))
+        moving = [r for r in rows if r["cardMoving"]]
+        step = max(1, len(moving) / float(CARD_DEBUG_SAMPLES))
+        picks = [moving[int(k * step)] for k in range(min(CARD_DEBUG_SAMPLES, len(moving)))]
+        files = []
+        for r in picks:
+            img = Image.open(refs[r["sighting"] - 1][1]).convert("RGB")
+            img.thumbnail((CARD_DEBUG_SAMPLE_W, CARD_DEBUG_SAMPLE_W * 3))
+            name = "moving_%03d_frame%d.jpg" % (r["sighting"], r["chosenFrame"])
+            img.save(os.path.join(out_dir, name), quality=70)
+            files.append(name)
+        summary = {"frames": n_frames, "framesWithBars": sum(r["frames"] for r in rows), "sightings": len(rows),
+                   "atRestSightings": len(rows) - len(moving), "cardMovingSightings": len(moving),
+                   "framesPerSighting": {"atRest": hist(r for r in rows if not r["cardMoving"]), "cardMoving": hist(moving)},
+                   "samples": files, "rows": rows}
+        with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as fh:
+            json.dump(summary, fh, separators=(",", ":"))
+        print(f"[Card] debug summary written: {out_dir}/summary.json ({len(rows)} sightings, {len(files)} cardMoving sample images)")
+    except Exception as exc:  # noqa: BLE001 - a debug aid never costs an extraction
+        print(f"[Card] debug summary not written: {exc}")
+
+
 def _mark_card_moving(it):
     """No frame of the sighting had the card at rest: the read comes from the middle frame, whose CP/name strip may be cut off."""
     it.update(cardMoving=True)
@@ -2525,6 +2572,7 @@ def run_appraisal_pipeline(frames):
     n_mid_rest = sum(1 for grp, rr in zip(groups, rest_refs) if rr and rr[0] is grp[len(grp) // 2])
     print(f"[Card] {len(groups)} sightings: {n_rest} read from a frame with the card at rest ({n_mid_rest} the middle frame, {n_rest - n_mid_rest} another), "
           f"{len(groups) - n_rest} had no frame at rest (kept the middle/settled frame, flagged cardMoving)")
+    _write_card_debug(groups, refs, rest_refs, len(frames))
     n_settled = sum(1 for r in refs if r[2])
     print(f"[Settled] {len(groups)} sightings: {n_settled} read from a settled frame, {len(groups) - n_settled} fell back to the middle frame (no still run)")
     print(_settle_stats_line(groups))
@@ -2801,12 +2849,20 @@ def _resolve_duplicate_sightings(items, out_dir="data/debug_bars"):
     for it in items:
         by_key.setdefault(_merge_key(it), []).append(it)
     out = []
+    n_swipe_dropped = 0
     for key, group in by_key.items():
         # Lowest drift first: drift is the distance from the measured bar
         # fractions to whole IVs, so it is a direct measure of whether the
         # reference frame was right. A settled frame lands near 0.00; a frame
         # caught while the bars were still filling in lands high.
         group = sorted(group, key=lambda g: g.get("barDrift") or 0.0)
+        # A sighting read with the card mid-swipe (cardMoving) shows bars that are still animating or the neighbour's: on real runs, of the
+        # conflicts, nearly all pair one at-rest read with a mid-swipe one, and the at-rest spread matched across fps while the mid-swipe one did not.
+        # So when any sighting of this Pokemon was read at rest, only those take part; the mid-swipe ones are left out.
+        at_rest = [g for g in group if not g.get("cardMoving")]
+        if at_rest and len(at_rest) < len(group):
+            n_swipe_dropped += len(group) - len(at_rest)
+            group = at_rest
         first = group[0]
         spreads = {(g["atkIV"], g["defIV"], g["staIV"]) for g in group}
         if len(spreads) == 1:
@@ -2849,6 +2905,8 @@ def _resolve_duplicate_sightings(items, out_dir="data/debug_bars"):
         merged["ivConflict"] = True
         merged.pop("_framePath", None)
         out.append(merged)
+    if n_swipe_dropped:
+        print(f"[Card] {n_swipe_dropped} mid-swipe sightings left out of the duplicate check because the same Pokemon was also read with the card at rest")
     return out
 
 
