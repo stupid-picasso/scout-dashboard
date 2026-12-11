@@ -195,11 +195,12 @@ jobs:
               exit 1
             fi
             # data/debug_settle holds the one or two small annotated region images (about 100 KB each) written by the settle check.
-            if [ -d data/debug_settle ]; then
-              scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE" data/debug_settle
-            else
-              scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE"
-            fi
+            # data/debug_card holds summary.json (a few KB) and up to 12 small JPEGs of sightings read with the card mid-swipe.
+            DBG=""
+            [ -d data/debug_settle ] && DBG="$DBG data/debug_settle"
+            [ -d data/debug_card ] && DBG="$DBG data/debug_card"
+            # shellcheck disable=SC2086
+            scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE" $DBG
           elif [ "$IN_MODE" = "grid" ]; then
             if [ ! -f "$IMPORT_FILE" ]; then
               echo "::error::$IMPORT_FILE was never written - the extraction step produced no output. Check the extraction step log above for the real error (no frames, Gemini quota, or no frame read)."
