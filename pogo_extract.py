@@ -1393,6 +1393,9 @@ APPRAISAL_ID_CROP_PROMPT = (
     "- Use null for anything not clearly legible (a crop that is cut off or blank: null). Never guess."
 )
 APPRAISAL_CROP_PAD = 0.012     # fraction of the frame added on every side of each strip, so a digit on the strip's edge is not cut
+APPRAISAL_CROP_CP_STRIP = (0.33, 0.05, 0.61, 0.10)   # the CP line as SENT: wider than the stillness strip, a 4-digit CP ("CP1463") spans 0.34..0.59 of the width at rest
+APPRAISAL_CROP_NAMEHP_STRIP = (0.315, 0.395, 0.685, 0.485)   # name + HP as SENT: centred on the card, wide enough for a long name ("Squawkabilly")
+APPRAISAL_CROP_SHIFT_MIN = 0.01   # a card pushed sideways by less than this fraction of the width is cropped where it rests
 APPRAISAL_CROP_MIN_PX = 12     # a strip narrower or shorter than this (a tiny test frame, a failed decode) means: send the full frame
 APPRAISAL_CROP_GAP_PX = 8      # grey gap between the two stacked crops
 
@@ -1944,12 +1947,24 @@ def _load_cp_tables():
     return _CP_TABLES
 
 
+def _dex_of(dex_by_name, name):
+    """Dex number of a species name from the table keyed by lower-case name, or None. A name the game shows without its form suffix ("Deoxys" for
+    the table's "Deoxys-normal") resolves when exactly one table entry is that name plus a "-form" suffix."""
+    low = str(name or "").strip().lower()
+    dex = dex_by_name.get(low)
+    if dex is None and low:
+        forms = {d for k, d in dex_by_name.items() if k.startswith(low + "-")}
+        if len(forms) == 1:
+            dex = forms.pop()
+    return dex
+
+
 def _cp_hp_options(name, spreads):
     """Every (cp, hp) a Pokemon of this species can show with one of these IV spreads at any level, over every form's base stats.
     None when the species or the tables are unknown (the check then says nothing)."""
     cpm, base, forms = _load_cp_tables()
     _, dex_by_name = _load_size_tables()
-    dex = dex_by_name.get(str(name or "").strip().lower())
+    dex = _dex_of(dex_by_name, name)
     if not cpm or dex is None or dex not in base:
         return None
     bases = [base[dex]] + [b for b in forms.get(dex, []) if b != base[dex]]
@@ -1977,7 +1992,7 @@ def _cp_hp_possible(name, cp, hp):
     can be `hp` the possible CPs lie between the all-zero and the all-15 spread. None when the species or the tables are unknown."""
     cpm, base, forms = _load_cp_tables()
     _, dex_by_name = _load_size_tables()
-    dex = dex_by_name.get(str(name or "").strip().lower())
+    dex = _dex_of(dex_by_name, name)
     if not cpm or dex is None or dex not in base or cp is None or hp is None:
         return None
     for b in [base[dex]] + [f for f in forms.get(dex, []) if f != base[dex]]:
@@ -2051,7 +2066,9 @@ def _repair_hp(it):
 
 def _has_ivs(it):
     """Only a read that came off the bars (it carries the candidate spreads the bar measurement allowed) is trusted to repair a CP/HP:
-    bare IVs with no such record are not evidence enough to change a number."""
+    bare IVs with no such record are not evidence enough to change a number. A read with the card mid-swipe (cardMoving) is not trusted either."""
+    if it.get("cardMoving"):
+        return False   # real run 48828224337: the bars of a mid-swipe read were still filling or the neighbour's (Houndour atk 6 against 1 at rest), so the CPs repaired from them were wrong
     sets = it.get("ivCandidateSets")
     return (isinstance(sets, list) and len(sets) == 3 and all(isinstance(x, list) and x for x in sets)
             and all(isinstance(it.get(k), int) for k in ("atkIV", "defIV", "staIV")))
@@ -2303,6 +2320,7 @@ CARD_ROWS = (0.36, 0.40)      # fractions of the height: just under the card top
 CARD_LUMA_MIN = 150           # grey level of the card (white, still above this under the screen's dim overlay)
 CARD_SOLID = 0.70             # fraction of the pixels between the two edges that must be light (the card is white; text and icons are the rest)
 CARD_MIN_RUN = 0.05           # fraction of the width: a light run narrower than this (a sparkle, an icon) is not the card
+CARD_OFFSET_MIN_RUN = 0.20    # fraction of the width: the card run _card_offset trusts is at least this wide (a sliver is not the card)
 CARD_TEXT_GAP = 0.04          # fraction of the width: gaps this narrow inside the card (name text, icons) do not end the run
 
 
@@ -2433,6 +2451,61 @@ def _card_at_rest(img):
         return _card_edge_bands(gray) is not False
     except Exception:  # noqa: BLE001 - the second opinion never costs the first
         return True
+
+
+def _card_offset(img):
+    """How far the detail card sits from its resting place, as a fraction of the frame width (positive: pushed right, negative: pushed left), or None
+    when it cannot be told. The CP line, the name and the HP line all slide with the card, so this is how far to move the read strips. On a frame
+    caught mid-swipe the light rows under the card top hold the card and a sliver of its neighbour; the card is the widest run, and the edge of it
+    that is not on the frame's border gives the shift (real 1206 px frames: runs 0.159..1.0 -> +0.133, 0.0..0.76 -> -0.21). `img` is a PIL image or a path."""
+    try:
+        import numpy as np
+        gray = (img if hasattr(img, "convert") else Image.open(img)).convert("L")
+        a = np.asarray(gray)
+        h, w = a.shape
+        found = []
+        for f in CARD_ROWS:
+            row = a[min(h - 1, int(h * f))] >= CARD_LUMA_MIN
+            runs, start = [], None
+            for x in range(w):
+                if row[x] and start is None:
+                    start = x
+                elif not row[x] and start is not None:
+                    runs.append([start, x])
+                    start = None
+            if start is not None:
+                runs.append([start, w])
+            merged = []
+            for r in runs:
+                if merged and r[0] - merged[-1][1] <= CARD_TEXT_GAP * w:
+                    merged[-1][1] = r[1]
+                else:
+                    merged.append(r)
+            wide = [r for r in merged if r[1] - r[0] >= CARD_OFFSET_MIN_RUN * w]
+            if not wide:
+                return None
+            lo, hi = max(wide, key=lambda r: r[1] - r[0])
+            lo, hi = lo / w, hi / w
+            if lo > CARD_REST_LEFT + CARD_REST_TOL:
+                found.append(lo - CARD_REST_LEFT)
+            elif hi < CARD_REST_RIGHT - CARD_REST_TOL:
+                found.append(hi - CARD_REST_RIGHT)
+            else:
+                found.append(0.0)
+        return found[0] if abs(found[0] - found[1]) <= 0.02 else None
+    except Exception:  # noqa: BLE001 - an unreadable frame has no offset
+        return None
+
+
+def _nearest_rest_order(grp):
+    """The entries of one sighting `grp` ([(idx, path, m)]) closest to resting first: smallest card offset (_card_offset), the middle frame
+    breaking ties; a frame whose offset cannot be told comes last. Used for a sighting with no frame at rest, whose reference (and re-read frames)
+    should be the least shifted one, not the middle one."""
+    mid = len(grp) // 2
+    def key(i):
+        dx = _card_offset(grp[i][1])
+        return (1, 0.0, abs(i - mid), i) if dx is None else (0, abs(dx), abs(i - mid), i)
+    return [grp[i] for i in sorted(range(len(grp)), key=key)]
 
 
 def _rest_reference(grp):
@@ -2566,7 +2639,12 @@ def run_appraisal_pipeline(frames):
         if rr:
             refs.append((rr[0], rr[1], False, rr[2]))
         else:
-            refs.append(_settled_reference(grp))
+            ref = _settled_reference(grp)
+            if not ref[2] and len(grp) > 1:
+                # no frame at rest and none settled: read the frame nearest to rest (smallest card offset) and offer the others nearest first
+                order = _nearest_rest_order(grp)
+                ref = (order[0], order[0][1], False, [g[1] for g in order[1:]])
+            refs.append(ref)
         rest_flags.append(bool(rr))
     n_rest = sum(rest_flags)
     n_mid_rest = sum(1 for grp, rr in zip(groups, rest_refs) if rr and rr[0] is grp[len(grp) // 2])
@@ -2628,21 +2706,28 @@ def run_appraisal_pipeline(frames):
           f"{READ_STATS.get('fixed', 0)} fixed, {READ_STATS.get('suspect', 0)} left suspect")
     for it in items:
         it.pop("_groupPaths", None)
+    items = _drop_swipe_fragments(items)
     return _resolve_duplicate_sightings(items)
 
 
 def _id_crop_image(path):
-    """The two strips Gemini needs from one appraisal frame, stacked into one small PIL image: the CP strip (APPRAISAL_CP_STRIP) on top, a grey
-    gap, then the name/HP strip (APPRAISAL_NAMEHP_STRIP), each padded by APPRAISAL_CROP_PAD of the frame on every side and clipped to the frame.
-    None when a strip would be under APPRAISAL_CROP_MIN_PX (the frame is too small or unreadable): the caller sends the whole frame then."""
+    """The two strips Gemini needs from one appraisal frame, stacked into one small PIL image: the CP line (APPRAISAL_CROP_CP_STRIP) on top, a grey
+    gap, then the name/HP strip (APPRAISAL_CROP_NAMEHP_STRIP), each padded by APPRAISAL_CROP_PAD of the frame on every side and clipped to the frame.
+    The CP line, name and HP slide with the detail card, so a frame caught mid-swipe is cropped where the card IS (both strips moved by the card's
+    offset, _card_offset), not where it rests: on real frames the resting strips held the whole name/HP line on only 10 of 177 mid-swipe frames.
+    None when a strip would be under APPRAISAL_CROP_MIN_PX (the frame is too small or unreadable, or the strip slid off the screen): the caller
+    sends the whole frame then."""
     img = Image.open(path)
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
     W, H = img.size
+    dx = _card_offset(img) or 0.0
+    if abs(dx) < APPRAISAL_CROP_SHIFT_MIN:
+        dx = 0.0
     crops = []
-    for x0, y0, x1, y1 in (APPRAISAL_CP_STRIP, APPRAISAL_NAMEHP_STRIP):
-        box = (max(0, int((x0 - APPRAISAL_CROP_PAD) * W)), max(0, int((y0 - APPRAISAL_CROP_PAD) * H)),
-               min(W, int((x1 + APPRAISAL_CROP_PAD) * W) + 1), min(H, int((y1 + APPRAISAL_CROP_PAD) * H) + 1))
+    for x0, y0, x1, y1 in (APPRAISAL_CROP_CP_STRIP, APPRAISAL_CROP_NAMEHP_STRIP):
+        box = (max(0, int((x0 + dx - APPRAISAL_CROP_PAD) * W)), max(0, int((y0 - APPRAISAL_CROP_PAD) * H)),
+               min(W, int((x1 + dx + APPRAISAL_CROP_PAD) * W) + 1), min(H, int((y1 + APPRAISAL_CROP_PAD) * H) + 1))
         if box[2] - box[0] < APPRAISAL_CROP_MIN_PX or box[3] - box[1] < APPRAISAL_CROP_MIN_PX:
             return None
         crops.append(img.crop(box))
@@ -2826,6 +2911,45 @@ def _fresh_debug_dir(out_dir):
             except OSError:
                 pass
     _DEBUG_DIR_READY.add(out_dir)
+
+
+SWIPE_TWIN_REACH = 2   # a mid-swipe fragment sits at most this many sightings away from the at-rest read of the same Pokemon
+
+
+def _clipped_cp_of(read, full):
+    """Is the CP `read` (as a number) a clipped reading of the CP `full`: fewer digits, and the leading digits the same, or the same but for one
+    digit when the clipped read keeps three digits or more (the real "148" for 1463)? Equal numbers are not a clip."""
+    r, c = str(read), str(full)
+    if len(r) >= len(c):
+        return False
+    return c.startswith(r) or (len(r) >= 3 and sum(x != y for x, y in zip(r, c)) == 1)
+
+
+def _drop_swipe_fragments(items):
+    """Leave out a mid-swipe sighting (cardMoving) that is a clipped copy of the at-rest read next to it. Swiping to the next Pokemon makes the bars
+    animate and the card slide, so the frames in between become sightings of their own: a CP cut by the circle overlay or the screen edge ("CP 20"
+    for 207), bars that were still filling (6/4/14 against 1/4/14). Real run 48828224337: of the 9 clipped CPs left in the output, 8 had the full
+    at-rest read of the same Pokemon one sighting away (same name, same HP, the clipped CP the front of the true one); repairing them from their
+    own bars invented CPs that the at-rest reads disprove (Gastly 578 for 581, Slakoth 312 for 309, Bellsprout 767 for 765). The comparison uses what
+    was READ (cpRead/hpRead when a repair replaced it). Sightings are in video order; only a neighbour within SWIPE_TWIN_REACH counts."""
+    drop = set()
+    for i, it in enumerate(items):
+        if not it.get("cardMoving"):
+            continue
+        cp, hp = it.get("cpRead", it.get("cp")), it.get("hpRead", it.get("hp"))
+        if cp is None or hp is None:
+            continue
+        for j in range(max(0, i - SWIPE_TWIN_REACH), min(len(items), i + SWIPE_TWIN_REACH + 1)):
+            t = items[j]
+            if (j != i and j not in drop and not t.get("cardMoving") and t.get("cp") is not None
+                    and str(t.get("name")).lower() == str(it.get("name")).lower()
+                    and hp in (t.get("hp"), t.get("hpRead")) and _clipped_cp_of(cp, t["cp"])):
+                drop.add(i)
+                print(f"[Card] {it.get('name')} cp{cp} hp{hp} read mid-swipe is a clipped copy of cp{t['cp']} read at rest next to it - left out")
+                break
+    if drop:
+        print(f"[Card] {len(drop)} mid-swipe fragments of an at-rest sighting left out")
+    return [it for i, it in enumerate(items) if i not in drop]
 
 
 def _resolve_duplicate_sightings(items, out_dir="data/debug_bars"):
