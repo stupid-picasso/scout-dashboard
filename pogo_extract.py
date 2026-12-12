@@ -241,6 +241,10 @@ def dedupe_similar_frames(frames, threshold=4.0, sig_size=24):
     """
     if len(frames) <= 1:
         return frames
+    if threshold <= 0:
+        # A mean absolute difference is never below 0, so every frame would open its own run and be kept as it is: the answer is known without
+        # decoding and thumbnailing every frame (about 3.5 min on a 30 min recording; the appraisal path calls with threshold 0).
+        return list(frames)
     runs = [[frames[0]]]
     ref_sig = _frame_signature(frames[0], sig_size)
     for f in frames[1:]:
@@ -1906,18 +1910,53 @@ def _dump_bar_diagnostics(frames, out_dir="data/debug_bars", hits=None):
         print(f"[Bars][debug] diagnostics failed: {e}")
 
 
-def _measure_all(frames):
-    """measure_appraisal_bars_any over every frame, spread across the runner's CPU cores. Pure per-frame
-    pixel work, so processes scale it almost linearly; any trouble falls back to the plain loop."""
+def _parallel_map(fn, items, chunksize=16):
+    """[fn(x) for x in items], spread across the runner's CPU cores when there are enough items. ex.map keeps the input order, so the result is
+    the same list the plain loop gives; any trouble with the pool falls back to the plain loop."""
+    items = list(items)
     n = min(os.cpu_count() or 1, 8)
-    if n > 1 and len(frames) > 40:
+    if n > 1 and len(items) > 40:
         try:
             from concurrent.futures import ProcessPoolExecutor
             with ProcessPoolExecutor(max_workers=n) as ex:
-                return list(ex.map(measure_appraisal_bars_any, frames, chunksize=16))
+                return list(ex.map(fn, items, chunksize=chunksize))
         except Exception as exc:  # noqa: BLE001
-            print(f"[Bars] parallel measuring unavailable ({exc}); measuring one frame at a time")
-    return [measure_appraisal_bars_any(p) for p in frames]
+            print(f"[Bars] parallel work unavailable ({exc}); doing it one frame at a time")
+    return [fn(x) for x in items]
+
+
+def _pixel_digest(path):
+    """A digest of the decoded RGB pixels (and size) of a frame, or None when it cannot be read. Every bar reader opens the frame as RGB and
+    looks at nothing else (not the file name, not its bytes), so two frames with the same digest measure identically."""
+    try:
+        import hashlib
+        with Image.open(path) as im:
+            rgb = im.convert("RGB")
+            return "%dx%d:" % rgb.size + hashlib.blake2b(rgb.tobytes(), digest_size=16).hexdigest()
+    except Exception:  # noqa: BLE001 - an unreadable frame is simply measured (it reads as no bars)
+        return None
+
+
+def _measure_all(frames):
+    """measure_appraisal_bars_any over every frame, spread across the runner's CPU cores. Pure per-frame pixel work, so processes scale it almost
+    linearly. A frame whose decoded pixels are identical to the previous frame's (a screen that did not change between two samples) takes that
+    frame's result, copied, instead of being measured again: the measurement is a function of the pixels alone, so the result is the same."""
+    frames = list(frames)
+    if len(frames) <= 1:
+        return [measure_appraisal_bars_any(p) for p in frames]
+    digests = _parallel_map(_pixel_digest, frames)
+    todo, src = [], []          # todo: indexes measured; src[i]: the index whose result frame i takes
+    for i, d in enumerate(digests):
+        if i and d is not None and d == digests[i - 1]:
+            src.append(src[i - 1])
+        else:
+            src.append(i)
+            todo.append(i)
+    done = dict(zip(todo, _parallel_map(measure_appraisal_bars_any, [frames[i] for i in todo])))
+    if len(todo) < len(frames):
+        print(f"[Bars] {len(frames) - len(todo)} of {len(frames)} frames identical to the one before: measured once")
+    import copy
+    return [done[j] if j == i else copy.deepcopy(done[j]) for i, j in enumerate(src)]
 
 
 _CP_TABLES = None
@@ -2497,23 +2536,24 @@ def _card_offset(img):
         return None
 
 
-def _nearest_rest_order(grp):
+def _nearest_rest_order(grp, offsets=None):
     """The entries of one sighting `grp` ([(idx, path, m)]) closest to resting first: smallest card offset (_card_offset), the middle frame
     breaking ties; a frame whose offset cannot be told comes last. Used for a sighting with no frame at rest, whose reference (and re-read frames)
     should be the least shifted one, not the middle one."""
     mid = len(grp) // 2
     def key(i):
-        dx = _card_offset(grp[i][1])
+        dx = offsets[grp[i][1]] if offsets is not None and grp[i][1] in offsets else _card_offset(grp[i][1])
         return (1, 0.0, abs(i - mid), i) if dx is None else (0, abs(dx), abs(i - mid), i)
     return [grp[i] for i in sorted(range(len(grp)), key=key)]
 
 
-def _rest_reference(grp):
+def _rest_reference(grp, at_rest=None):
     """(entry, path, at_rest_others) for one sighting `grp` ([(idx, path, m)]) when some frame has the card at rest: the at-rest frame nearest
-    the middle, and the group's other at-rest frames, nearest the middle first (the re-read candidates). None when no frame is at rest."""
+    the middle, and the group's other at-rest frames, nearest the middle first (the re-read candidates). None when no frame is at rest.
+    `at_rest` ({path: bool}) holds results already worked out (in a process pool); a path not in it is tested here."""
     mid = len(grp) // 2
     order = sorted(range(len(grp)), key=lambda i: (abs(i - mid), i))
-    rest = [grp[i] for i in order if _card_at_rest(grp[i][1])]
+    rest = [grp[i] for i in order if (at_rest[grp[i][1]] if at_rest is not None and grp[i][1] in at_rest else _card_at_rest(grp[i][1]))]
     if not rest:
         return None
     return rest[0], rest[0][1], [g[1] for g in rest[1:]]
@@ -2759,16 +2799,23 @@ def run_appraisal_pipeline(frames):
     items = []
     # First choice: a frame with the detail card at rest (one good frame is enough; each Pokemon is on screen under a second). Only a sighting
     # with no such frame goes to the older stillness walk, which itself falls back to the middle frame.
-    rest_refs = [_rest_reference(grp) for grp in groups]
+    # The at-rest test opens and scans every frame of every sighting: do it across the cores, once per distinct path, in a fixed order.
+    paths = list(dict.fromkeys(g[1] for grp in groups for g in grp))
+    at_rest = dict(zip(paths, _parallel_map(_card_at_rest, paths)))
+    rest_refs = [_rest_reference(grp, at_rest) for grp in groups]
+    settled = [None if rr else _settled_reference(grp) for grp, rr in zip(groups, rest_refs)]
+    # A sighting with no frame at rest and none settled is read from the frame nearest to rest: measure those offsets across the cores too.
+    need = [grp for grp, st in zip(groups, settled) if st is not None and not st[2] and len(grp) > 1]
+    loose = list(dict.fromkeys(g[1] for grp in need for g in grp))
+    offsets = dict(zip(loose, _parallel_map(_card_offset, loose)))
     refs, rest_flags = [], []
-    for grp, rr in zip(groups, rest_refs):
+    for grp, rr, ref in zip(groups, rest_refs, settled):
         if rr:
             refs.append((rr[0], rr[1], False, rr[2]))
         else:
-            ref = _settled_reference(grp)
             if not ref[2] and len(grp) > 1:
                 # no frame at rest and none settled: read the frame nearest to rest (smallest card offset) and offer the others nearest first
-                order = _nearest_rest_order(grp)
+                order = _nearest_rest_order(grp, offsets)
                 ref = (order[0], order[0][1], False, [g[1] for g in order[1:]])
             refs.append(ref)
         rest_flags.append(bool(rr))
