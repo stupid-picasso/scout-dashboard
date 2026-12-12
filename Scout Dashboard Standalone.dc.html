@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.457 &middot; built 2026-12-12{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.458 &middot; built 2026-12-12{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17484,6 +17484,16 @@ class Component extends DCLogic {
     });
   }
 
+  // A read that matched nothing, that the reader doubts (its CP/HP fits none of its own IVs, or the bars were read at low confidence), and that has the species + HP of a
+  // roster row whose CP is a digit off or a prefix of it, is most likely that Pokemon read badly: not a new one. True when such a row exists.
+  clippedOfRow(item, records) {
+    if (!item || item.hp == null || item.cp == null || typeof this.readFlagOf !== 'function' || typeof this.cpNearRow !== 'function') return false;
+    if (!this.readFlagOf(item, /^(iv|cp)Suspect$/) && this.readFlagOf(item, /^barConf/) !== 'low') return false;
+    const nameLower = String(item.name || '').toLowerCase();
+    return (records || []).some(p => p.cp != null && p.hp === item.hp && this.cpNearRow(item.cp, p.cp)
+      && ((p.dex != null && item.dex != null && p.dex === item.dex) || (p.name || '').toLowerCase() === nameLower));
+  }
+
   // The CP a read gives a CP-less row must be one this species reaches with the measured IVs and HP at some level; a read the extractor flagged
   // (cpSuspect / ivSuspect) or read with low bar confidence is not trusted for that.
   cpFoldSound(item) {
@@ -17535,9 +17545,11 @@ class Component extends DCLogic {
         return bases(p).some(b => (m.solveIVs(b, p.cp, p.hp) || []).some(sp => String(ivOf(sp)) === String(ivs)));
       } catch (e) { return false; }
     };
-    const usable = it => {
+    // clip: a clipped read's own CP/HP is the doubtful part (the reader flags exactly such a read as suspect: its CP/HP fits no IVs it measured), so that flag does not bar it here;
+    // the row's own CP/HP must fit the IVs instead (fits), and a read whose bars conflict is still never used.
+    const usable = (it, clip) => {
       const ivs = ivOf(it);
-      return ivs && ivs.every(v => Number.isInteger(v) && v >= 0 && v <= 15) && !flag(it, /^(iv|cp)(Conflict|Suspect)$/) ? ivs : null;
+      return ivs && ivs.every(v => Number.isInteger(v) && v >= 0 && v <= 15) && !flag(it, clip ? /^(iv|cp)Conflict$/ : /^(iv|cp)(Conflict|Suspect)$/) ? ivs : null;
     };
     const stars = it => typeof this.appraisalHintFromItem === 'function' ? this.appraisalHintFromItem(it).stars : null;
     const decide = (it, rows, kind, rid) => {
@@ -17563,7 +17575,7 @@ class Component extends DCLogic {
       if (!decide(it, rows, 'nocp')) out.unresolved++;
     });
     (left || []).forEach(x => {
-      const it = x.item, ivs = it && it.cp != null && it.hp != null ? usable(it) : null;
+      const it = x.item, ivs = it && it.cp != null && it.hp != null ? usable(it, true) : null;
       if (!ivs) return;
       const rows = records.filter(p => p && p.cp != null && p.hp === it.hp && !(claimed && claimed.has(p.idx)) && species(p, it) && open(p)
         && this.cpNearRow(it.cp, p.cp) && fits(p, ivs, stars(it)));
@@ -17703,7 +17715,7 @@ class Component extends DCLogic {
     // An IV-only read that, once every read of this import is placed, equals a row's species + HP + IVs is that row seen again, not a new Pokemon.
     if (ivOnly.length && typeof this.ivDuplicatesRow === 'function') {
       const view = { ...ivView }; Object.keys(overrides).forEach(k => { view[k] = { ...view[k], ...overrides[k] }; });
-      for (let k = ivOnly.length - 1; k >= 0; k--) if (this.ivDuplicatesRow(ivOnly[k], records, view)) ivOnly.splice(k, 1);
+      for (let k = ivOnly.length - 1; k >= 0; k--) if (this.ivDuplicatesRow(ivOnly[k], records, view) || (typeof this.clippedOfRow === 'function' && this.clippedOfRow(ivOnly[k], records))) ivOnly.splice(k, 1);
     }
     // A read that contradicted CP/HP is not trusted for the CP either: the row stays CP-less.
     foldedIdx.forEach(ix => {
