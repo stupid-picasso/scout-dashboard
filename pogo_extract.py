@@ -1950,7 +1950,7 @@ def _load_cp_tables():
 def _dex_of(dex_by_name, name):
     """Dex number of a species name from the table keyed by lower-case name, or None. A name the game shows without its form suffix ("Deoxys" for
     the table's "Deoxys-normal") resolves when exactly one table entry is that name plus a "-form" suffix."""
-    low = str(name or "").strip().lower()
+    low = _fold_name(name)
     dex = dex_by_name.get(low)
     if dex is None and low:
         forms = {d for k, d in dex_by_name.items() if k.startswith(low + "-")}
@@ -2600,13 +2600,30 @@ def _missing_fields(obj):
     return tuple(k for k in ("name", "cp", "hp") if obj.get(k) is None or obj.get(k) == "")
 
 
+# First words of the table's multi-word species ("Sandy Shocks", "Great Tusk", "Mr-mime"): a lone "Sandy" or "Great" is a clipped name, not a species.
+_MULTIWORD_FIRST = frozenset((
+    "brute", "chi", "chien", "flutter", "gouging", "great", "hakamo", "ho", "iron", "jangmo", "kommo", "mime", "mr", "nidoran",
+    "porygon", "raging", "roaring", "sandy", "scream", "slither", "tapu", "ting", "type", "walking", "wo"))
+
+
+def _fold_name(name):
+    """Lower-case with accents stripped: "Flabébé" -> "flabebe" (the table keys are plain ASCII)."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", str(name or "").strip().lower()) if not unicodedata.combining(c))
+
+
 def _name_usable(name):
-    """A name the species table knows (after canonical_name's near-miss snapping), so the app has something to match on."""
+    """A name the species table knows (after canonical_name's near-miss snapping), so the app has something to match on. Accepts a table key, a species the
+    table lists with a form suffix ("Pumpkaboo" for "pumpkaboo-average"), or a word of a key; never a clipped prefix ("Drago", "Sandy")."""
     if not name or not isinstance(name, str):
         return False
     fixed, _ = canonical_name(name)
-    low = str(fixed).strip().lower()
-    return bool(low) and (low in _NAME_LOWER or any(w in _NAME_LOWER for w in low.replace("-", " ").split()))
+    low = _fold_name(fixed)
+    if not low:
+        return False
+    if low in _NAME_LOWER or any(w in _NAME_LOWER for w in low.replace("-", " ").split()):
+        return True
+    return low not in _MULTIWORD_FIRST and any(k.startswith(low + "-") for k in _NAME_LOWER)
 
 
 def _merge_identity(reads):
