@@ -2577,6 +2577,115 @@ def _mark_card_moving(it):
     it.update(cardMoving=True)
 
 
+def _mark_incomplete(it):
+    """The identity read had no CP and/or no HP (a sprite or circle over the strip): keep the sighting with those fields null and say so, so the
+    app can match it on the name and the measured IVs instead of losing a Pokemon whose bars were measured."""
+    if it.get("cp") is None:
+        it.update(cp=None, cpMissing=True)
+    if it.get("hp") is None:
+        it.update(hp=None, hpMissing=True)
+
+
+def _set_cp_candidates(it, cps):
+    it.update(cpCandidates=list(cps))
+
+
+CP_CANDIDATES_MAX = 12    # more candidate CPs than this say nothing useful: the field is left off
+INCOMPLETE_RETRY_FRAMES = 2   # other frames of one group offered to the single retry batch
+
+
+def _missing_fields(obj):
+    """The identity fields ('name', 'cp', 'hp') an identification result lacks, in that order; all three for no result."""
+    obj = obj if isinstance(obj, dict) else {}
+    return tuple(k for k in ("name", "cp", "hp") if obj.get(k) is None or obj.get(k) == "")
+
+
+def _name_usable(name):
+    """A name the species table knows (after canonical_name's near-miss snapping), so the app has something to match on."""
+    if not name or not isinstance(name, str):
+        return False
+    fixed, _ = canonical_name(name)
+    low = str(fixed).strip().lower()
+    return bool(low) and (low in _NAME_LOWER or any(w in _NAME_LOWER for w in low.replace("-", " ").split()))
+
+
+def _merge_identity(reads):
+    """One {name, cp, hp} from several reads of the same Pokemon, field by field: the value most reads agree on, the earliest read winning a tie
+    (the reference frame's read comes first). A field no read has stays None."""
+    out = {}
+    for k in ("name", "cp", "hp"):
+        vals = [r.get(k) for r in reads if isinstance(r, dict) and r.get(k) not in (None, "")]
+        keys = [str(v).strip().lower() for v in vals]
+        if not vals:
+            out[k] = None
+            continue
+        best = max(range(len(vals)), key=lambda n: (keys.count(keys[n]), -n))
+        out[k] = vals[best]
+    return out
+
+
+def _retry_paths(grp, ref_path, others, n=INCOMPLETE_RETRY_FRAMES):
+    """Up to n other frames of a sighting to re-read an incomplete identity from: the ones kept as at rest / settled first (`others`), then the rest
+    of the group nearest to rest."""
+    picks = [p for p in others if p != ref_path]
+    if len(picks) < n:
+        try:
+            more = [g[1] for g in _nearest_rest_order(grp)]
+        except Exception:  # noqa: BLE001 - an unreadable frame never costs the sighting
+            more = [g[1] for g in grp]
+        picks += [p for p in more if p != ref_path and p not in picks]
+    return picks[:n]
+
+
+def _fill_incomplete_identities(groups, refs, identified, reader=None):
+    """A sighting whose identification lacks the name, CP or HP is read again from other frames of its group, all of them in ONE extra batch, and the
+    reads are merged per field (_merge_identity). Returns a new list (same order) with the merged reads; complete reads are untouched."""
+    reader = reader or _identify_frames
+    todo = [i for i, got in enumerate(identified) if not _usable_read(got)]
+    if not todo:
+        return list(identified)
+    extra = {i: _retry_paths(groups[i], refs[i][1], refs[i][3]) for i in todo}
+    flat = [(i, p) for i in todo for p in extra[i]]
+    print(f"[Bars] {len(todo)} sightings with an incomplete identity: re-reading them from {len(flat)} other frames in one batch")
+    reads = reader([p for _, p in flat]) if flat else []
+    out = list(identified)
+    n_better = 0
+    for i in todo:
+        mine = [r for (j, _), r in zip(flat, reads) if j == i and isinstance(r, dict)]
+        merged = _merge_identity([identified[i]] + mine)
+        before = len(_missing_fields(identified[i]))
+        if len(_missing_fields(merged)) < before:
+            n_better += 1
+        out[i] = merged
+    print(f"[Bars] the re-read filled in at least one missing field for {n_better} of {len(todo)} sightings")
+    return out
+
+
+def _cp_candidates(it):
+    """Every CP this Pokemon can have, at any level, whose HP is the read HP, for the species and the measured IV spreads (the same tables and
+    spreads check_read uses); sorted. [] when the species, the HP or the IVs are missing, or more than CP_CANDIDATES_MAX would fit."""
+    hp = it.get("hp")
+    if not isinstance(hp, int) or not _name_usable(it.get("name")):
+        return []
+    if not all(isinstance(it.get(k), int) for k in ("atkIV", "defIV", "staIV")):
+        return []
+    opts = _cp_hp_options(it.get("name"), _read_spreads(it))
+    cps = sorted({c for c, h in (opts or ()) if h == hp})
+    return cps if len(cps) <= CP_CANDIDATES_MAX else []
+
+
+def _attach_cp_candidates(items):
+    """cpCandidates on every read with no CP (cpMissing) or a CP the game's arithmetic rejects (cpSuspect). Never touches cp."""
+    n = 0
+    for it in items:
+        if it.get("cp") is None or it.get("cpSuspect"):
+            cps = _cp_candidates(it)
+            if cps:
+                _set_cp_candidates(it, cps)
+                n += 1
+    return n
+
+
 def run_appraisal_pipeline(frames):
     """Measure IVs off every frame's appraisal bars, collapse consecutive frames
     showing the same Pokemon, then ask Gemini only for the name/CP/HP on each
@@ -2668,18 +2777,26 @@ def run_appraisal_pipeline(frames):
         print(f"[Settled] debug image not written: {exc}")
     paths = [r[1] for r in refs]
     identified = _identify_frames(paths)
+    identified = _fill_incomplete_identities(groups, refs, identified)
+    kept_missing, skipped_missing = {}, {}
     for i, grp in enumerate(groups):
         _, path, m = refs[i][0]
-        got = [identified[i]] if identified[i] else []
-        if not got:
+        got = identified[i] if isinstance(identified[i], dict) else {}
+        missing = _missing_fields(got)
+        if not _name_usable(got.get("name")):
+            missing = tuple(k for k in ("name", "cp", "hp") if k == "name" or k in missing)   # an unknown name counts as a missing name
+            label = "+".join(missing) or "name"
+            skipped_missing[label] = skipped_missing.get(label, 0) + 1
             print(f"[Bars] group {i + 1}/{len(groups)}: measured {m['atk']}/{m['def']}/{m['sta']} "
-                  f"but could not read the name/CP/HP \u2014 skipped")
+                  f"but no usable name (missing {', '.join(missing) or 'name'}; read {got.get('name')!r} cp{got.get('cp')} hp{got.get('hp')}) \u2014 skipped")
             continue
-        it = dict(got[0])
-        if not it.get("name") or it.get("cp") is None or it.get("hp") is None:
+        it = dict(got)
+        if missing:
+            label = "+".join(missing)
+            kept_missing[label] = kept_missing.get(label, 0) + 1
             print(f"[Bars] group {i + 1}/{len(groups)}: measured {m['atk']}/{m['def']}/{m['sta']} "
-                  f"but name/CP/HP incomplete \u2014 skipped (client matches on all three)")
-            continue
+                  f"but {', '.join(missing)} missing \u2014 kept with the bars (client matches on the name and IVs)")
+            _mark_incomplete(it)
         it["atkIV"], it["defIV"], it["staIV"] = m["atk"], m["def"], m["sta"]
         it["ivSource"] = "bar-measure"
         it["barRaw"], it["barDrift"] = m["raw"], m["maxDrift"]
@@ -2699,6 +2816,11 @@ def run_appraisal_pipeline(frames):
               f"(drift {m['maxDrift']}, {m.get('method', 'colour')}, {m['confidence']}){alt}")
 
     finalize_reads(items)
+    n_cands = _attach_cp_candidates(items)
+    if kept_missing or skipped_missing:
+        fmt = lambda d: ", ".join(f"{k}: {v}" for k, v in sorted(d.items())) or "none"
+        print(f"[Bars] incomplete identities after the re-read: kept {sum(kept_missing.values())} with the missing fields null ({fmt(kept_missing)}), "
+              f"skipped {sum(skipped_missing.values())} with no usable name ({fmt(skipped_missing)}); {n_cands} carry cpCandidates")
     print(f"[Card] {len(items)} sightings written: {sum(1 for it in items if it.get('cardMoving'))} flagged cardMoving, "
           f"{sum(1 for it in items if it.get('cpFixed'))} cpFixed, {sum(1 for it in items if it.get('cpSuspect'))} cpSuspect")
     print(f"[Settled] {len(items)} sightings read ({n_settled} settled-frame, {len(groups) - n_settled} fallback); "
@@ -3283,9 +3405,13 @@ def active_models(keys, announce=True, per_tier=6):
 def _merge_key(item):
     # Two different individuals of one species can share a CP; the HP tells them
     # apart (the client matches the same way).
-    return (str(item["name"]).lower() + "|"
-            + ("?" if item.get("cp") is None else str(item.get("cp")))
-            + "|" + ("?" if item.get("hp") is None else str(item.get("hp"))))
+    key = (str(item["name"]).lower() + "|"
+           + ("?" if item.get("cp") is None else str(item.get("cp")))
+           + "|" + ("?" if item.get("hp") is None else str(item.get("hp"))))
+    if (item.get("cp") is None or item.get("hp") is None) and all(isinstance(item.get(k), int) for k in ("atkIV", "defIV", "staIV")):
+        # name + "?" says too little to call two reads one individual: a read missing its CP or HP merges only with a read of the same bars
+        key += "|iv%s/%s/%s" % (item["atkIV"], item["defIV"], item["staIV"])
+    return key
 
 
 _SHARED_POOL = {}
