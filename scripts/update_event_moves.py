@@ -75,14 +75,35 @@ def parse_table(text):
     return hits
 
 
+def join_lines(text):
+    """get_text() puts every tag on its own line, so "Evolve X ... Charged Attack <b>Move</b>." arrives as several lines.
+    Glue an "Evolve ..." line to the following lines until its sentence ends (max 4 extra lines); a lone "." / "," joins without a space."""
+    lines = [l.strip() for l in text.split('\n')]
+    out, i = [], 0
+    while i < len(lines):
+        cur = lines[i]
+        i += 1
+        if re.match(r'Evolve\b', cur) and not re.search(r'[.!]$', cur):
+            n = 0
+            while i < len(lines) and n < 4 and not re.search(r'[.!]$', cur):
+                nxt = lines[i]
+                if not nxt:
+                    break
+                cur += nxt if nxt in ('.', ',') else ' ' + nxt
+                i += 1
+                n += 1
+        out.append(cur)
+    return out
+
+
 def parse_page(text):
     hits, unparsed = [], []
     hits += parse_table(text)
-    for line in text.split('\n'):
+    for line in join_lines(text):
         line = line.strip()
         if not re.search(r'evolv', line, re.I) or not re.search(r'attack|move', line, re.I):
             continue
-        for s in re.split(r'(?<=[.!])\s+(?=[A-Z])', line):
+        for s in re.split(r'(?<=[.!])(?<!Mr\.)(?<!Jr\.)\s+(?=[A-Z])', line):
             if not re.search(r'evolv', s, re.I) or not re.search(r'(Charged|Fast) Attack', s):
                 continue
             r = parse_sentence(s)
@@ -96,7 +117,7 @@ def parse_page(text):
 
 def has_move_text(text):
     """True when the page text talks about evolving and about an Attack/move at all (so zero parsed hits means the parser broke, not that there was nothing to learn)."""
-    return any(re.search(r'evolv', l, re.I) and re.search(r'(Charged|Fast) Attack', l) for l in text.split('\n')) or bool(re.search(r'featured (?:attacks|moves)', text, re.I) and re.search(r'evolved', text, re.I))
+    return any(re.search(r'evolv', l, re.I) and re.search(r'(Charged|Fast) Attack', l) for l in join_lines(text)) or bool(re.search(r'featured (?:attacks|moves)', text, re.I) and re.search(r'evolved', text, re.I))
 
 
 def main():
