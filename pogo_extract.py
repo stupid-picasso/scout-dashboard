@@ -1687,7 +1687,7 @@ def _one_bar(runs, max_gap):
     return out
 
 
-def measure_appraisal_bars_warm(image_path):
+def measure_appraisal_bars_warm(image_path, relaxed=False):
     """Primary reader: find the three appraisal bars by fill warmth, then take
     the bar width from the SEGMENT GEOMETRY rather than from any single bar's
     extent.
@@ -1696,7 +1696,10 @@ def measure_appraisal_bars_warm(image_path):
     full, and the widest observed fill is used as a floor (a fill can never
     exceed its own bar). Verified against three frames of the reference
     recording: 14/15/15, 13/11/6 and 10/9/9, every raw value within 0.17 of an
-    integer."""
+    integer.
+
+    relaxed=True is the retry for a frame the normal reading found nothing on (a long run of such frames is a whole Pokemon lost): a lower
+    warmth threshold, bands of 5 rows instead of 8 and a drift up to 0.5. Whatever it reads is 'low' confidence and method 'warm-relaxed'."""
     try:
         img = Image.open(image_path).convert("RGB")
     except Exception:
@@ -1706,7 +1709,9 @@ def measure_appraisal_bars_warm(image_path):
         return None
     px = img.load()
     white = _frame_white_point(img)
-    min_chroma = max(8, int(round(0.14 * white)))
+    min_chroma = max(8, int(round((0.10 if relaxed else 0.14) * white)))
+    min_rows = 5 if relaxed else 8
+    max_drift = 0.5 if relaxed else 0.35
     min_run = max(4, int(round(W * 0.01)))
     x_lo, x_hi = int(W * 0.02), int(W * 0.98)
 
@@ -1731,10 +1736,10 @@ def measure_appraisal_bars_warm(image_path):
                 and abs(row[1][0][0] - cur[0][1][0][0]) <= 4):
             cur.append(row)
         else:
-            if len(cur) >= 8:
+            if len(cur) >= min_rows:
                 bands.append(cur)
             cur = [row]
-    if len(cur) >= 8:
+    if len(cur) >= min_rows:
         bands.append(cur)
     if len(bands) < 3:
         return None
@@ -1810,7 +1815,7 @@ def measure_appraisal_bars_warm(image_path):
     # A correctly located bar lands within about 0.2 of an integer; the three
     # verified reference frames sit at 0.077-0.096. Anything past 0.35 is a
     # frame caught mid-animation or a misplaced reference, not a close call.
-    if drift > 0.35:
+    if drift > max_drift:
         return None
     cands = []
     for v, iv in zip(raw, ivs):
@@ -1823,11 +1828,13 @@ def measure_appraisal_bars_warm(image_path):
             "raw": [round(v, 3) for v in raw],
             "rawSegment": [None, None, None],
             "maxDrift": round(drift, 3), "rowSpread": 0.0,
-            "confidence": "high" if drift < 0.2 else "low",
-            "candidates": cands, "method": "warm",
+            "confidence": "high" if drift < 0.2 and not relaxed else "low",
+            "candidates": cands, "method": "warm-relaxed" if relaxed else "warm",
             "bands": {"x0": x0, "segW": best["seg_w"], "gap": best["gap"],
                       "width": width, "white": white,
                       "barYs": [b["top"] for b in best["t"]],
+                      "barMids": [b["mid"] for b in best["t"]],
+                      "size": [W, H],
                       "fillEnds": [b["fe"] for b in best["t"]]}}
 
 
@@ -1842,6 +1849,161 @@ def measure_appraisal_bars_any(image_path):
         m.setdefault("method", "colour")
         return m
     return measure_appraisal_bars_structural(image_path)
+
+
+# ---- recovering a run of frames whose bars were not measured -----------------------------------------------------------------------------
+# Real traces (three runs, 233 runs of frames with no measurable bars): 74 runs are 4 frames or longer, about 0.7 s, i.e. a whole Pokemon on screen.
+# The measured IVs of the same runs contain NO zero at all (1716 bars, lowest value 1, 72 ones), while a zero is expected about as often as a one:
+# a bar at 0 has no warm fill, so only two bands exist and the reader (which needs three) gives up on the whole frame. The retry below reads such a
+# frame (1) with the relaxed warm reader and (2) against the bar layout measured on the video's own good frames, where a bar with no fill at its
+# place is a 0 when the two other bars are found exactly where the layout says. Both mark the read 'low' (the app does not pin a low read).
+GAP_RECOVER_MIN_FRAMES = 4    # a run of unmeasured frames this long is a Pokemon on screen, not a screen change
+GAP_RECOVER_MIN_AGREE = 2     # consecutive recovered frames with one spread that make a sighting
+TEMPLATE_MIN_SAMPLES = 5      # good frames the bar layout needs before it is trusted
+
+
+def _bar_template(measured):
+    """The bar layout of one video (frame size, left edge, full bar width, the three bar rows) as the median over its good warm readings, or None.
+    Only readings that located the card at rest agree on the rows: the ones within 3 px of the commonest first row and left edge are kept, and
+    they must be at least five and half of the high-confidence warm readings."""
+    rows = []
+    for m in measured:
+        b = (m or {}).get("bands") or {}
+        if (m or {}).get("method") == "warm" and m.get("confidence") == "high" and len(b.get("barMids") or []) == 3 and b.get("size"):
+            rows.append((tuple(b["size"]), b["x0"], b["width"], list(b["barMids"])))
+    if len(rows) < TEMPLATE_MIN_SAMPLES:
+        return None
+    size = max({r[0] for r in rows}, key=lambda s: sum(1 for r in rows if r[0] == s))
+    rows = [r for r in rows if r[0] == size]
+    y0, x0 = _median([r[3][0] for r in rows]), _median([r[1] for r in rows])
+    rows = [r for r in rows if abs(r[3][0] - y0) <= 3 and abs(r[1] - x0) <= 3]
+    if len(rows) < TEMPLATE_MIN_SAMPLES or len(rows) * 2 < sum(1 for m in measured if (m or {}).get("method") == "warm" and m.get("confidence") == "high"):
+        return None
+    return {"size": list(size), "x0": int(round(_median([r[1] for r in rows]))), "width": int(round(_median([r[2] for r in rows]))),
+            "mids": [_median([r[3][k] for r in rows]) for k in range(3)]}
+
+
+def measure_appraisal_bars_template(image_path, template):
+    """Read a frame against a known bar layout: two bars with fill at the layout's rows (left edge on the layout's, drift under 0.35) and the third
+    with no warm pixel at all along its row is a 0 on that bar. Anything else (no bars at the layout, one or three empty bars, a bar starting
+    elsewhere, a different frame size) is None. Always 'low' confidence, method 'template'. Never reads a frame whose layout it does not know."""
+    if not template:
+        return None
+    try:
+        img = Image.open(image_path).convert("RGB")
+    except Exception:
+        return None
+    W, H = img.size
+    if [W, H] != list(template["size"]):
+        return None
+    px = img.load()
+    white = _frame_white_point(img)
+    min_chroma = max(8, int(round(0.14 * white)))
+    min_run = max(4, int(round(W * 0.01)))
+    x0, width = template["x0"], template["width"]
+    max_gap = int(round(W * 0.02))
+    x_lo, x_hi = max(0, x0 - 6), min(W, x0 + int(width * 1.04) + 1)
+    raw, empty = [], []
+    for k, mid in enumerate(template["mids"]):
+        y = int(round(mid))
+        votes = []
+        for yy in (y - 1, y, y + 1):
+            if not 0 <= yy < H:
+                return None
+            runs = _warm_runs(px, yy, x_lo, x_hi, min_chroma, min_run)
+            if not runs:
+                votes.append(None)
+            elif runs[0][0] <= x0 + 4:
+                votes.append(_one_bar(runs, max_gap)[-1][1])
+            else:
+                return None          # something warm that does not start at the bar's left edge: not this card
+        if all(v is None for v in votes):
+            empty.append(k)
+            raw.append(0.0)
+        elif any(v is None for v in votes):
+            return None              # fill on some rows of the bar and none on others: not a clean read
+        else:
+            fe = _median(votes)
+            if fe - x0 + 1 > width * 1.04:
+                return None
+            raw.append(15.0 * (fe - x0 + 1) / width)
+    if len(empty) != 1:
+        return None
+    full = [v for k, v in enumerate(raw) if k not in empty]
+    drift = max(abs(v - round(v)) for v in full)
+    ivs = [int(round(v)) for v in raw]
+    if drift > 0.35 or any(v < 0 or v > 15 for v in ivs):
+        return None
+    cands = []
+    for k, (v, iv) in enumerate(zip(raw, ivs)):
+        alt = [iv]
+        nb = iv + (1 if v > iv else -1)
+        if k not in empty and abs(v - iv) > 0.2 and 0 <= nb <= 15:
+            alt.append(nb)
+        cands.append(alt)
+    return {"atk": ivs[0], "def": ivs[1], "sta": ivs[2], "raw": [round(v, 3) for v in raw], "rawSegment": [None, None, None],
+            "maxDrift": round(drift, 3), "rowSpread": 0.0, "confidence": "low", "candidates": cands, "method": "template",
+            "bands": {"x0": x0, "width": width, "white": white, "barMids": list(template["mids"]), "barYs": [int(round(v)) for v in template["mids"]],
+                      "size": [W, H], "emptyBars": empty}}
+
+
+def _recover_bars(image_path, template=None):
+    """The retry reading of one frame the normal readers found nothing on: relaxed warm reader, then the layout reader. None when both fail."""
+    return measure_appraisal_bars_warm(image_path, relaxed=True) or measure_appraisal_bars_template(image_path, template)
+
+
+def _recover_gap_hits(frames, hits, min_frames=GAP_RECOVER_MIN_FRAMES, measure=None):
+    """Retry the frames of every run of `min_frames` or more consecutive frames with no measured bars. `hits` are the (index, path, measurement) of the
+    frames that did measure. Returns (hits including the recovered frames, in frame order; {index: measurement} of the recovered). A recovered frame is
+    only ever a low confidence read of its OWN pixels: nothing is borrowed from the neighbouring frames (they show other Pokemon), and nothing is
+    guessed for a frame the retry cannot read. `measure(path)` defaults to _recover_bars with the layout of the video's own good frames."""
+    have = {i for i, _, _ in hits}
+    todo, start = [], None
+    for i in range(len(frames) + 1):
+        blank = i < len(frames) and i not in have
+        if blank and start is None:
+            start = i
+        elif not blank and start is not None:
+            if i - start >= min_frames:
+                todo.extend(range(start, i))
+            start = None
+    if not todo:
+        return hits, {}
+    if measure is None:
+        import functools
+        measure = functools.partial(_recover_bars, template=_bar_template([m for _, _, m in hits]))
+    got = {}
+    for i, m in zip(todo, _parallel_map(measure, [frames[i] for i in todo])):
+        if m:
+            got[i] = dict(m, confidence="low")
+    # A real Pokemon stays on screen for several frames, so a recovered read counts only when at least GAP_RECOVER_MIN_AGREE consecutive frames
+    # give the same spread: one odd frame of a card sliding past is not a sighting.
+    keep, run = {}, []
+    for i in sorted(got) + [None]:
+        if run and (i is None or i != run[-1] + 1 or any(got[i][k] != got[run[-1]][k] for k in ("atk", "def", "sta"))):
+            if len(run) >= GAP_RECOVER_MIN_AGREE:
+                keep.update({j: got[j] for j in run})
+            run = []
+        if i is not None:
+            run.append(i)
+    got = keep
+    if got:
+        print(f"[Bars] retried {len(todo)} frames of {sum(1 for _ in _gap_runs(have, len(frames), min_frames))} long runs without bars: "
+              f"{len(got)} read at low confidence")
+    return sorted(hits + [(i, frames[i], m) for i, m in got.items()], key=lambda h: h[0]), got
+
+
+def _gap_runs(have, n_frames, min_frames=1):
+    """(first, last) of every run of consecutive frames not in `have`, at least `min_frames` long."""
+    start = None
+    for i in range(n_frames + 1):
+        blank = i < n_frames and i not in have
+        if blank and start is None:
+            start = i
+        elif not blank and start is not None:
+            if i - start >= min_frames:
+                yield (start, i - 1)
+            start = None
 
 
 def _dump_bar_diagnostics(frames, out_dir="data/debug_bars", hits=None):
@@ -2200,6 +2362,107 @@ def finalize_reads(items, reader=None, other_frames=None):
     print(f"[Check] CP/HP: {counts['ok']} fit, {counts['fixed']} repaired by a re-read, {counts['suspect']} impossible (kept, flagged), "
           f"{counts['iv_conflict']} fit the game but not the measured IVs, {counts['unknown']} not checkable")
     return items
+
+
+# ---- CP vote across the frames of a sighting ----------------------------------------------------------------------------------------------
+# Real trace: a Noivern (true CP 2828, HP 169, bars 14/13/13) came out as cp2833 + ivSuspect: the reference frame read no CP, the one retry batch
+# read a digit wrong, and nothing else was looked at. finalize_reads re-reads at most two other frames; a read that still does not fit stays
+# suspect. This second pass reads up to CP_VOTE_FRAMES more frames of the same sighting for the reads that are still unsettled, then votes.
+CP_VOTE_FRAMES = 5     # other frames of one sighting read by the vote
+
+
+def _keep_group_frames(it, grp):
+    """Remember every frame of the sighting (private, removed before writing), so the CP vote can read the ones the first reads did not use."""
+    it.update(_allPaths=[g[1] for g in grp])
+
+
+def _unsettled_cp(it):
+    """Is this read's CP still in doubt after finalize_reads: a CP the game rejects (cpSuspect) or one that contradicts the measured IVs (ivSuspect)?
+    A read with no CP at all is left to the retry batch of _fill_incomplete_identities (it already read two more frames, and nothing was there to vote on)."""
+    return it.get("cp") is not None and (bool(it.get("cpSuspect")) or bool(it.get("ivSuspect")))
+
+
+def _vote_frames(it, n=CP_VOTE_FRAMES):
+    """Up to n frames of the sighting other than its reference frame, evenly spread over the group (the same frames every run)."""
+    ps = [p for p in (it.get("_allPaths") or []) if p != it.get("_framePath")]
+    if len(ps) <= n:
+        return ps
+    return [ps[round(k * (len(ps) - 1) / (n - 1))] for k in range(n)] if n > 1 else ps[:1]
+
+
+def _tally_cp_votes(it, reads):
+    """Settle one read's CP from the votes. `reads` are the fresh {name, cp, hp} of its other frames (the read already held votes once, last). Rules:
+      1. a (cp, hp) the measured IVs allow (check_read 'ok'): the one most reads gave, a tie going to the earlier (fresh) read;
+      2. no read fits: the CP most reads gave (at least two, no tie) when exactly one CP the measured IVs allow with the voted HP is one digit from
+         it (or it is a truncated prefix of it): that CP and that HP;
+      3. otherwise nothing is chosen (the read keeps its flags).
+    Returns (kind, (cp, hp) or None, {(cp, hp): votes}) with kind "fit", "near" or None. A read without bars off a measurement never gets a vote."""
+    votes = {}
+    held = {"cp": it.get("cpRead", it.get("cp")), "hp": it.get("hpRead", it.get("hp"))}
+    for r in [r for r in reads if r] + [held]:
+        if r.get("cp") is not None and r.get("hp") is not None:
+            votes[(r["cp"], r["hp"])] = votes.get((r["cp"], r["hp"]), 0) + 1
+    if not votes or not _has_ivs(it):
+        return None, None, votes
+    clean = {k: v for k, v in it.items() if k not in ("cpSuspect", "ivSuspect")}
+    order = list(votes)
+    fits = [k for k in order if check_read(dict(clean, cp=k[0], hp=k[1])) == "ok"]
+    if fits:
+        return "fit", max(fits, key=lambda k: (votes[k], -order.index(k))), votes
+    by_cp = {}
+    for (cp, hp), n in votes.items():
+        by_cp[cp] = by_cp.get(cp, 0) + n
+    top = sorted(by_cp.items(), key=lambda kv: -kv[1])
+    if top[0][1] >= 2 and (len(top) == 1 or top[0][1] > top[1][1]):
+        cp = top[0][0]
+        hps = {}
+        for (_, h), n in votes.items():
+            hps[h] = hps.get(h, 0) + n
+        if len(hps) == 1 or sorted(hps.values())[-1] > sorted(hps.values())[-2]:
+            hp = max(hps, key=lambda h: hps[h])
+            opts = _cp_hp_options(it.get("name"), _read_spreads(it)) or ()
+            near = {c for c, h in opts if h == hp and _near_cps(cp, c)}
+            if len(near) == 1:
+                return "near", (near.pop(), hp), votes
+    return None, None, votes
+
+
+def _set_voted_cp(it, cp, hp):
+    """Write a voted CP/HP: the replaced values kept as cpRead / hpRead, cpFixed set, and the flags the old read carried (cpSuspect, ivSuspect, cpMissing,
+    hpMissing) lifted, because the new read fits the game and the measured IVs."""
+    if it.get("cp") is not None and it["cp"] != cp:
+        it.setdefault("cpRead", it["cp"])
+    if it.get("hp") is not None and it["hp"] != hp:
+        it.setdefault("hpRead", it["hp"])
+    it.update(cp=cp, hp=hp, cpFixed=True)
+    for k in ("cpSuspect", "ivSuspect", "cpMissing", "hpMissing", "cpCandidates"):
+        it.pop(k, None)
+
+
+def vote_cp_reads(items, reader=None, n_frames=CP_VOTE_FRAMES):
+    """The CP vote over every read still unsettled after finalize_reads (cpSuspect, ivSuspect) that has measured bars with the card at rest:
+    one reader batch for all of them, up to n_frames other frames each. A vote that settles (_tally_cp_votes) rewrites cp/hp through _set_voted_cp.
+    Never writes a CP the IVs and HP do not allow, and leaves every other read alone. Returns the number of reads settled."""
+    reader = reader or _identify_frames
+    todo = [it for it in items if _unsettled_cp(it) and _has_ivs(it) and it.get("barConfidence") != "low" and _name_usable(it.get("name")) and _vote_frames(it, n_frames)]
+    if not todo:
+        return 0
+    flat = [(k, p) for k, it in enumerate(todo) for p in _vote_frames(it, n_frames)]
+    print(f"[Check] CP vote: {len(todo)} reads still unsettled, reading {len(flat)} other frames of them in one batch")
+    reads = reader([p for _, p in flat]) or []
+    n_set = 0
+    for k, it in enumerate(todo):
+        mine = [r for (j, _), r in zip(flat, reads) if j == k and isinstance(r, dict)]
+        kind, pick, votes = _tally_cp_votes(it, mine)
+        _trace_note(it, "cpVotes", {"%s/%s" % key: n for key, n in votes.items()})
+        if not kind:
+            continue
+        old = (it.get("cp"), it.get("hp"))
+        _set_voted_cp(it, *pick)
+        n_set += 1
+        print(f"[Check] {it.get('name')}: cp{old[0]} hp{old[1]} -> cp{pick[0]} hp{pick[1]} by vote over {sum(votes.values())} reads ({kind})")
+    print(f"[Check] CP vote settled {n_set} of {len(todo)}")
+    return n_set
 
 
 # Appraisal stillness is judged on the regions we READ, never the whole frame: the Pokemon's 3D model idles and sparkles all the time.
@@ -2735,7 +2998,7 @@ def _attach_cp_candidates(items):
     """cpCandidates on every read with no CP (cpMissing) or a CP the game's arithmetic rejects (cpSuspect). Never touches cp."""
     n = 0
     for it in items:
-        if it.get("cp") is None or it.get("cpSuspect"):
+        if it.get("cp") is None or it.get("cpSuspect") or it.get("ivSuspect"):
             cps = _cp_candidates(it)
             if cps:
                 _set_cp_candidates(it, cps)
@@ -2748,7 +3011,7 @@ def _attach_cp_candidates(items):
 # (and TRACE_DIR/summary.json: counts per outcome). It says where each Pokemon the owner recorded was kept or lost. No images. POGO_TRACE=0 turns it off.
 TRACE_DIR = os.environ.get("POGO_TRACE_DIR", "data/debug_trace")
 TRACE_OUTCOMES = ("written", "written_incomplete", "dropped_swipe_fragment", "dropped_no_bars", "skipped_no_name",
-                  "merged_duplicate_into:", "left_out_midswipe_duplicate", "not_identified_batch_failed")
+                  "recovered_low_confidence_bars", "merged_duplicate_into:", "left_out_midswipe_duplicate", "not_identified_batch_failed")
 _TRACE = {"records": [], "items": {}, "fps": None}
 
 
@@ -2790,6 +3053,13 @@ def _trace_outcome(item, outcome, reason=""):
     hit = _TRACE["items"].get(id(item))
     if hit:
         hit[0]["outcome"], hit[0]["reason"] = outcome, reason
+
+
+def _trace_note(item, key, value):
+    """Put one more key on the record of `item` (a no-op for an item the run did not trace)."""
+    hit = _TRACE["items"].get(id(item))
+    if hit:
+        hit[0][key] = value
 
 
 def _trace_alias(new_item, old_item):
@@ -2849,6 +3119,21 @@ def _trace_gaps(n_frames, hit_idx):
             start = None
 
 
+def _trace_recovered(recovered):
+    """Mark the gap records whose frames the retry read: outcome recovered_low_confidence_bars, with the frames and the spread(s) read."""
+    if not recovered:
+        return
+    for r in _TRACE["records"]:
+        if r.get("kind") == "gap" and r.get("frames", 0) >= GAP_RECOVER_MIN_FRAMES:
+            mine = {i: m for i, m in recovered.items() if r["firstFrame"] <= i <= r["lastFrame"]}
+            if mine:
+                r["outcome"] = "recovered_low_confidence_bars"
+                r["reason"] = "relaxed/layout retry read %d of %d frames (low confidence)" % (len(mine), r["frames"])
+                r["recoveredFrames"] = sorted(mine)
+                r["recoveredSpreads"] = sorted({"%s/%s/%s" % (m["atk"], m["def"], m["sta"]) for m in mine.values()})
+                r["recoveredMethods"] = sorted({m.get("method", "") for m in mine.values()})
+
+
 def run_appraisal_pipeline(frames):
     """Measure IVs off every frame's appraisal bars, collapse consecutive frames
     showing the same Pokemon, then ask Gemini only for the name/CP/HP on each
@@ -2866,6 +3151,8 @@ def run_appraisal_pipeline(frames):
     hits = [(i, p, m) for i, p, m in readings if m]
     print(f"[Bars] Measured appraisal bars on {len(hits)}/{len(frames)} frames")
     _trace_gaps(len(frames), {i for i, _, _ in hits})
+    hits, recovered = _recover_gap_hits(frames, hits)
+    _trace_recovered(recovered)
     if not hits:
         # Row dumps only on total failure: on healthy runs they wrote a hundred PNGs per import.
         _dump_bar_diagnostics(frames, hits=hits)
@@ -2960,7 +3247,8 @@ def run_appraisal_pipeline(frames):
         rec = {"kind": "sighting", "sighting": i, "firstFrame": grp[0][0], "lastFrame": grp[-1][0], "frames": len(grp),
                "tFirst": _trace_secs(grp[0][0]), "tLast": _trace_secs(grp[-1][0]), "readFrame": refs[i][0][0], "atBest": bool(rest_flags[i]),
                "raw": first_reads[i], "reread": _trace_read(got) if _trace_read(got) != first_reads[i] else None,
-               "bars": {"atk": m["atk"], "def": m["def"], "sta": m["sta"], "confidence": m["confidence"], "drift": m["maxDrift"]}}
+               "bars": {"atk": m["atk"], "def": m["def"], "sta": m["sta"], "confidence": m["confidence"], "drift": m["maxDrift"],
+                        "method": m.get("method", "colour")}}
         if not _name_usable(got.get("name")):
             missing = tuple(k for k in ("name", "cp", "hp") if k == "name" or k in missing)   # an unknown name counts as a missing name
             label = "+".join(missing) or "name"
@@ -2990,6 +3278,7 @@ def run_appraisal_pipeline(frames):
         it["ivCandidateSets"] = m["candidates"]
         it["_framePath"] = path
         it["_groupPaths"] = refs[i][3]
+        _keep_group_frames(it, grp)
         if not rest_flags[i]:
             _mark_card_moving(it)
         items.append(it)
@@ -3000,6 +3289,7 @@ def run_appraisal_pipeline(frames):
               f"(drift {m['maxDrift']}, {m.get('method', 'colour')}, {m['confidence']}){alt}")
 
     finalize_reads(items)
+    vote_cp_reads(items)
     n_cands = _attach_cp_candidates(items)
     if kept_missing or skipped_missing:
         fmt = lambda d: ", ".join(f"{k}: {v}" for k, v in sorted(d.items())) or "none"
@@ -3012,6 +3302,7 @@ def run_appraisal_pipeline(frames):
           f"{READ_STATS.get('fixed', 0)} fixed, {READ_STATS.get('suspect', 0)} left suspect")
     for it in items:
         it.pop("_groupPaths", None)
+        it.pop("_allPaths", None)
     _trace_final(items)
     items = _drop_swipe_fragments(items)
     result = _resolve_duplicate_sightings(items)
