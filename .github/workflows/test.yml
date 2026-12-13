@@ -60,6 +60,7 @@ jobs:
           node scripts/test_appraisal_nocp_match.js
           node scripts/test_appraisal_nocp_route.js
           node scripts/test_appraisal_cand_fit.js
+          node scripts/test_bulk_misread_copies.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_pvp_round4.js
@@ -163,6 +164,7 @@ jobs:
           python3 scripts/test_iv_cp_clip.py
           python3 scripts/test_iv_keep_incomplete.py
           python3 scripts/test_iv_name_usable.py
+          python3 scripts/test_combine_iv_reads.py
 
       - name: Install Playwright
         run: |
