@@ -162,6 +162,7 @@ jobs:
           python3 scripts/test_iv_cp_clip.py
           python3 scripts/test_iv_keep_incomplete.py
           python3 scripts/test_iv_name_usable.py
+          python3 scripts/test_combine_iv_reads.py
 
       - name: Install Playwright
         run: |
