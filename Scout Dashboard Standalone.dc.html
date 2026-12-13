@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.473 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.474 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10007,8 +10007,9 @@ class Component extends DCLogic {
           if (done.has(p.idx)) return;
           const evo = this.evoInfoFor(p);
           if (!evo || !evo.to) return;
-          const chain = this.evoChainNames(p), at = chain.findIndex(n => lower(n) === lower(e.to));
-          if (at < 1 || (e.species && !chain.slice(0, at + 1).some(n => lower(n) === lower(e.species)))) return;
+          const chain = this.evoChainNames(p), at = typeof this.eventLineAt === 'function' ? this.eventLineAt(p, e, chain)
+            : (chain.findIndex(n => lower(n) === lower(e.to)) >= 1 && (!e.species || chain.slice(0, chain.findIndex(n => lower(n) === lower(e.to)) + 1).some(n => lower(n) === lower(e.species))) ? chain.findIndex(n => lower(n) === lower(e.to)) : -1);
+          if (at < 1) return;
           if (evo.have != null) have = Math.max(have == null ? 0 : have, evo.have);
           const cp = at > 1 && evo.chainNeed != null ? evo.chainNeed : evo.need;
           if (cp != null) cost = cost == null ? cp : Math.min(cost, cp);
@@ -10024,6 +10025,30 @@ class Component extends DCLogic {
       });
     } finally { c.pickBusy = false; }
     return out;
+  }
+
+  // Where the event's `to` sits in this copy's line (>= 1), or -1. A regional event name ('Alolan Ninetales') is the species plus a required
+  // form: only a copy of that form matches it, and a plain event name does not match a regional copy of a species that has a plain form.
+  eventLineAt(p, e, chain) {
+    const lower = x => String(x || '').toLowerCase().trim(), m = this.mechanics;
+    const split = s => { const r = /^(alolan|alola|galarian|galar|hisuian|hisui|paldean|paldea)\s+(.+)$/i.exec(String(s || '').trim()); return r ? { n: lower(r[2]), f: this.formKeyOf({ form: r[1] }) } : { n: lower(s), f: '' }; };
+    const to = split(e.to), sp = split(e.species), pf = this.formKeyOf(p), want = to.f || sp.f;
+    if (want) { if (pf !== want) return -1; }
+    else if (pf !== 'normal') {
+      const d = m && m.resolveDexByName ? m.resolveDexByName(to.n) : null;
+      if (d != null && m.BASE_STATS_BY_FORM && m.BASE_STATS_BY_FORM[d + '_normal']) return -1;   // a plain Ninetales event is not for an Alolan Vulpix
+    }
+    const at = chain.findIndex(n => lower(n) === to.n);
+    if (at < 1 || (sp.n && !chain.slice(0, at + 1).some(n => lower(n) === sp.n))) return -1;
+    return at;
+  }
+
+  // The Today rows for the event evolves: the best row of every event line first, then second rows and so on, so one line with many
+  // copies cannot push another line (Bisharp to Kingambit) off the 12-row list. Every line keeps at least its top row.
+  eventOppsShown(opps) {
+    const seen = {}, lines = new Set();
+    const keyed = opps.map((o, i) => { const k = (o.e && o.e.eventId || '') + '|' + (o.e && o.e.species || '') + '|' + o.to; lines.add(k); return { o, i, n: seen[k] = (seen[k] || 0) + 1 }; });
+    return keyed.sort((a, b) => (a.n - b.n) || (a.i - b.i)).slice(0, Math.max(12, lines.size)).sort((a, b) => a.i - b.i).map(x => x.o);
   }
 
   eventPickReason(p, c) {
@@ -21039,9 +21064,10 @@ class Component extends DCLogic {
         const evo = this.evoInfoFor(p);
         if (!evo || !evo.to) return;
         const chain = this.evoChainNames(p);
-        const at = chain.findIndex(sameTo);
-        if (at < 1) return;                                              // already that form, or not in its line
-        if (e.species && !chain.slice(0, at + 1).some(n => lower(n) === lower(e.species))) return;
+        const at0 = chain.findIndex(sameTo);
+        const at = typeof this.eventLineAt === 'function' ? this.eventLineAt(p, e, chain)
+          : (at0 >= 1 && (!e.species || chain.slice(0, at0 + 1).some(n => lower(n) === lower(e.species))) ? at0 : -1);
+        if (at < 1) return;                                              // already that form, not in its line, or the wrong regional form
         if (!kept(p)) return;
         ctx = ctx || this.keepContext(roster);
         const target = chain[at];
@@ -25582,7 +25608,7 @@ class Component extends DCLogic {
       todayEventSection: (eventOpps.length || eventWatch.length || (this.state.eventMoves && this.state.eventMoves.health && this.state.eventMoves.health.status === 'degraded')) ? true : null,
       eventMoveHealthNote: (() => { const h = this.state.eventMoves && this.state.eventMoves.health; return h && h.status === 'degraded' ? 'Event move data may be incomplete: the page for ' + ((h.pagesParsedNothing || []).slice(0, 2).join(', ') || 'an event') + ' changed and could not be read. Check the event page before you evolve.' : ''; })(),
       todayEventWatch: eventWatch.length ? 'Coming up, Pokemon not announced yet: ' + eventWatch.map(ev => new Date(ev.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + ev.name).join(' · ') + '. Hold a final evolution you care about until the Pokemon is named (usually 1–2 weeks ahead).' : '',
-      todayEventEvolve: eventOpps.slice(0, 12).map(o => {
+      todayEventEvolve: (typeof this.eventOppsShown === 'function' ? this.eventOppsShown(eventOpps) : eventOpps.slice(0, 12)).map(o => {
         const fmtD = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
         const fmtT = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
         const kindWord = o.kind === 'fast' ? 'Fast' : 'Charged';
