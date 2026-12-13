@@ -146,12 +146,12 @@ jobs:
       # In link order (1, 2, 3); a leg that was skipped for an empty link has no file and is ignored by the script.
       - name: Combine the reads
         run: |
-          python3 scripts/combine_iv_reads.py --out data/appraisal_import.json --fresh "$IN_FRESH" \
+          python3 scripts/combine_iv_reads.py --out data/appraisal_import_latest.json --fresh "$IN_FRESH" \
             iv-parts/iv-reads-1/appraisal_import.json \
             iv-parts/iv-reads-2/appraisal_import.json \
             iv-parts/iv-reads-3/appraisal_import.json
 
       - name: Commit combined data
-        run: scripts/ci_push.sh "Auto-extract IV ratings from appraisal videos [skip ci]" data/appraisal_import.json
+        run: scripts/ci_push.sh "Auto-extract IV ratings from appraisal videos [skip ci]" data/appraisal_import_latest.json
         env:
           CI_PUSH_BRANCH: ${{ github.ref_name }}
