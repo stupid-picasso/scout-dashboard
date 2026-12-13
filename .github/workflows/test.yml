@@ -174,6 +174,8 @@ jobs:
           python3 scripts/test_iv_gap_recovery.py
           python3 scripts/test_trace_lookup.py
           python3 scripts/test_extract_multi_commit_flag.py
+          python3 scripts/test_combine_grid_reads.py
+          python3 scripts/test_extract_grid_multi_workflow.py
 
       - name: Install Playwright
         run: |
