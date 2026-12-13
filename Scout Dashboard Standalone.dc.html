@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.469 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.470 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3713,6 +3713,7 @@
       </div>
       <div class="su6">
         <button type="button" onClick="{{ bulkFavourite }}" class="ui-btn-tint" style="flex:1">Favourite</button>
+        <button type="button" onClick="{{ bulkForTrade }}" class="ui-btn-tint" style="flex:1;padding-left:6px;padding-right:6px">For trade</button>
         <button type="button" onClick="{{ bulkTransfer }}" class="ui-btn-fill" style="flex:1">Transfer</button>
         <button type="button" onClick="{{ bulkRemove }}" class="ui-btn-plain" style="color:var(--red-text)">Remove</button>
       </div>
@@ -3999,6 +4000,7 @@
         <div class="om-rise" style="--i:2">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <div style="background:var(--surface-muted);border-radius:10px;padding:8px 12px;font:12px var(--font-display);color:var(--ink-600);flex:1;text-align:center">Dust <strong style="color:var(--ink-900);font-weight:700">{{ detail.dust }}</strong></div>
+          <button type="button" onClick="{{ detail.toggleTrade }}" aria-pressed="{{ detail.tradePressed }}" style="background:{{ detail.tradeBg }};color:{{ detail.tradeInk }};border-radius:10px;padding:8px 12px;font:600 12px var(--font-body)">For trade</button>
           <sc-if value="{{ detail.flagChips }}" hint-placeholder-val="{{ false }}">
             <sc-for list="{{ detail.flagChips }}" as="fl" hint-placeholder-count="0">
               <div style="background:var(--surface-muted);border-radius:10px;padding:8px 12px;font:600 12px var(--font-body);color:var(--type-electric)">{{ fl }}</div>
@@ -7658,7 +7660,7 @@ class Component extends DCLogic {
     if (pr.done) { removedIds = rm.filter(i => i !== pr.o); next = { ...pr, done: false }; if (pr.prev) ov[n] = pr.prev; else delete ov[n]; }
     else {
       const o = this.monWithOverrides(pr.o) || {}, c = {};
-      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed'].forEach(k => { if (o[k]) c[k] = o[k]; });
+      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed'].forEach(k => { if (o[k]) c[k] = o[k]; });
       if (o.shiny && !o.shinyState) { c.shiny = true; c.shinyState = null; }
       if (o.shadowPurifiedOwner) { c.shadowPurified = o.shadowPurified; c.shadowPurifiedOwner = true; }
       if (o.catchDate) c.catchDate = o.catchDate;   // the old record's date is the original one
@@ -10093,6 +10095,7 @@ class Component extends DCLogic {
     // "skip favourites" option on, or for any favourite the trainer made, it is a hard lock.
     if (p.favorite) out.push(!this.state.selfProtect && (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0 ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
+    if (p.forTrade) out.push('Marked for trade');
     const isShadowP = this.isShadow(p);
     const iv = Number.isFinite(p.ivAvg) ? p.ivAvg : null;
     const g = c.groups[this.keepKey(p)] || [p];
@@ -19156,6 +19159,14 @@ class Component extends DCLogic {
     this.patchEach([...sel], { favorite: makeFav }, { state: { selectedIdx: [], selectMode: false } });
   }
 
+  bulkForTrade() {
+    const sel = new Set(this.state.selectedIdx || []);
+    if (!sel.size) return;
+    const on = this.effectiveRosterForMatch().filter(p => sel.has(p.idx)).some(p => !p.forTrade);
+    this.offerUndo((on ? 'Marked ' : 'Unmarked ') + sel.size + ' for trade', ['ivOverrides']);
+    this.patchEach([...sel], { forTrade: on }, { state: { selectedIdx: [], selectMode: false } });
+  }
+
   // Saved views: a named combination of filter, search and sort, kept on this device.
   persistViews(list) {
     try { localStorage.setItem('scout.savedViews.v1', JSON.stringify(list)); } catch (e) {}
@@ -23092,6 +23103,12 @@ class Component extends DCLogic {
     this.setState({ detailPoke: p, detailNavList: list, detailNavIndex: idx });
   }
 
+  toggleTradeOf(p) {
+    this.haptic('light');
+    this.offerUndo(p.name + (p.forTrade ? ' no longer for trade' : ' marked for trade'), ['ivOverrides']);
+    this.patchMon(p.idx, { forTrade: !p.forTrade });
+  }
+
   toggleFavoriteOf(p) {
     this.haptic('light');
     this.patchMon(p.idx, { favorite: !p.favorite });
@@ -23324,6 +23341,7 @@ class Component extends DCLogic {
       if (rosterFilter === 'measured') return !!p.ivMeasured;
       if (rosterFilter === 'needsAppraisal') return this.needsAppraisal(p);
       if (rosterFilter === 'lucky') return !!p.lucky;
+      if (rosterFilter === 'forTrade') return !!p.forTrade;
       if (rosterFilter === 'shadow') return this.isShadow(p) || this.isPurified(p);
       if (rosterFilter === 'shiny') return !!p.shiny;
       if (rosterFilter === 'shinyCheck') return !!p.shiny && p.shinyState === 'suspected';
@@ -23376,7 +23394,7 @@ class Component extends DCLogic {
     const filteredRoster = pagedFiltered.map((p, i) => {
       const best = this.bestLeagueInfo(p);
       const rs = this.rowSpread(p), tl = this.typeLook(p), tcol = this.dsTypeColor(p);
-      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p)].filter(Boolean).join(' ');
+      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p), p.forTrade ? 'TRADE' : ''].filter(Boolean).join(' ');
       const ring = this.ringGeom(p.ivAvg, 26);
       return {
         raw: p,
@@ -24444,6 +24462,10 @@ class Component extends DCLogic {
           };
         })(),
         toggleFav: () => this.toggleFavoriteOf(p),
+        toggleTrade: () => this.toggleTradeOf(p),
+        tradePressed: !!p.forTrade,
+        tradeBg: p.forTrade ? 'var(--type-electric)' : 'var(--surface-muted)',
+        tradeInk: p.forTrade ? 'var(--surface-card)' : 'var(--ink-600)',
         favPressed: !!p.favorite,
         favAria: (p.favorite ? 'Remove ' : 'Mark ') + (p.name || 'Pokemon') + (p.favorite ? ' from favourites' : ' as favourite'),
         mega: this.megaCardFor(p),
@@ -24871,6 +24893,7 @@ class Component extends DCLogic {
         { key: 'pvp', label: 'PVP READY' },
         { key: 'lucky', label: 'LUCKY' },
         { key: 'max', label: 'MAX' },
+        ...(roster.some(p => p.forTrade) ? [{ key: 'forTrade', label: 'FOR TRADE' }] : []),
         ...(roster.some(p => p.cpCheck) ? [{ key: 'cpcheck', label: 'CHECK CP' }] : []),
         { key: 'sizeXx', label: 'XXL / XXS' },
         { key: 'formCheck', label: 'FORM TO CHECK' },
@@ -24899,6 +24922,7 @@ class Component extends DCLogic {
       bulkTransfer: () => this.bulkTransfer(true),
       bulkRemove: () => this.askConfirm({ title: 'Remove ' + (this.state.selectedIdx || []).length + ' entries?', message: 'Use this only for mistaken duplicates \u2014 it will NOT grant transfer candy. You can undo right after.', actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.closeConfirm(); this.bulkRemoveConfirmed(); } }] }),
       bulkFavourite: () => this.bulkFavourite(),
+      bulkForTrade: () => this.bulkForTrade(),
       savedViewChips: (this.state.savedViews || []).map(v => ({
         name: v.name,
         removeLabel: 'Delete saved view ' + v.name,
