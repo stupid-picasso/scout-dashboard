@@ -26,7 +26,7 @@ const METHODS = ['appraisalHintFromItem(item)', 'baseStatCandidates(item)', 'spr
   'unsureSpreadChoices(rec, item)', 'applyMeasuredIv(rec, item, overrides)', 'mergeAppraisalImport(rawItems)', 'commitBaked(overrides, extra)', 'pushNow()',
   'reviewRow(rec, item, iv, count)', 'solveAndApplyAppraisal(rec, item, hint, overrides)', 'approxAppraisalMatch(item, records, claimed)', 'ivOnlyCandidate(item)',
   'cpLessMatch(item, records, claimed)', 'ivDuplicatesRow(item, records, overrides)', 'cpFoldSound(item)', 'ivsOf(p)',
-  'readFlagOf(item, re)', 'cpNearRow(readCp, rowCp)', 'clippedOfRow(item, records)', 'noCpPass(bare, left, records, overrides, claimed)', 'candFitPick(rec, item)', 'cpNearRow(readCp, rowCp)', 'rcText(proven, noIv)'];
+  'readFlagOf(item, re)', 'cpNearRow(readCp, rowCp)', 'clippedOfRow(item, records)', 'noCpPass(bare, left, records, overrides, claimed)', 'candFitPick(rec, item, all)', 'cpNearRow(readCp, rowCp)', 'rcText(proven, noIv)'];
 function mk(roster, skip) {
   const ctx = { mechanics: m, state: { ivOverrides: {}, roster: [], addedPokemon: [] }, effectiveRosterForMatch: () => roster,
     isShadow: () => false, littleCupEligible: () => false, knownSpread: () => null,
