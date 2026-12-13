@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.460 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.461 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17750,6 +17750,10 @@ class Component extends DCLogic {
         if (rows.length !== 1 || items.filter(o => exactOf(o).some(p => p.idx === rows[0].idx)).length !== 1) return;
         const row = rows[0], o = { ...row, ...(overrides[row.idx] || {}) };
         if (o.ivMeasured || o.ivManual || (typeof this.ivsOf === 'function' ? this.ivsOf(o) : Number.isFinite(o['atk' + 'IV']))) return;
+        // The file holds a trusted read of the same species + HP whose CP is a digit off (or a clip of / clipped by this one): this read is that Pokemon's misread copy, not a Pokemon of its own.
+        const sp = p => (p.dex != null && item.dex != null && p.dex === item.dex) || String(p.name || '').toLowerCase() === String(item.name || '').toLowerCase();
+        if (typeof this.cpNearRow === 'function' && items.some(q => q !== item && q.hp === item.hp && sp(q) && String(q.form || '') === String(item.form || '')
+          && (this.cpNearRow(item.cp, q.cp) || this.cpNearRow(q.cp, item.cp)) && this.readFlagOf(q, /^barConf/) === 'high' && !this.readFlagOf(q, /^(iv|cp)(Suspect|Conflict)$/))) return;
         const pick = this.candFitPick(row, item);
         if (!pick) return;
         overrides[row.idx] = { ...overrides[row.idx],

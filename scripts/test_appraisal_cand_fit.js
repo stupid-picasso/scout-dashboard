@@ -26,7 +26,7 @@ const METHODS = ['appraisalHintFromItem(item)', 'baseStatCandidates(item)', 'spr
   'unsureSpreadChoices(rec, item)', 'applyMeasuredIv(rec, item, overrides)', 'mergeAppraisalImport(rawItems)', 'commitBaked(overrides, extra)', 'pushNow()',
   'reviewRow(rec, item, iv, count)', 'solveAndApplyAppraisal(rec, item, hint, overrides)', 'approxAppraisalMatch(item, records, claimed)', 'ivOnlyCandidate(item)',
   'cpLessMatch(item, records, claimed)', 'ivDuplicatesRow(item, records, overrides)', 'cpFoldSound(item)', 'ivsOf(p)',
-  'readFlagOf(item, re)', 'cpNearRow(readCp, rowCp)', 'clippedOfRow(item, records)', 'noCpPass(bare, left, records, overrides, claimed)', 'candFitPick(rec, item)', 'rcText(proven, noIv)'];
+  'readFlagOf(item, re)', 'cpNearRow(readCp, rowCp)', 'clippedOfRow(item, records)', 'noCpPass(bare, left, records, overrides, claimed)', 'candFitPick(rec, item)', 'cpNearRow(readCp, rowCp)', 'rcText(proven, noIv)'];
 function mk(roster, skip) {
   const ctx = { mechanics: m, state: { ivOverrides: {}, roster: [], addedPokemon: [] }, effectiveRosterForMatch: () => roster,
     isShadow: () => false, littleCupEligible: () => false, knownSpread: () => null,
@@ -96,6 +96,22 @@ guarded('C3', () => {
   c = mk([row(1)]);
   sum = c.mergeAppraisalImport([read(B, { ['iv' + 'Suspect']: false })]);
   t.eq('C3 a read the reader did not flag is not routed here', [ov(c, 1), sum.applied], [undefined, 0]);
+});
+guarded('C5', () => {
+  // a trusted read of the same species + HP, CP one digit off: the suspect read is its misread copy
+  const real = read(sols[0], { cp: 1067, ['iv' + 'Suspect']: false });
+  let c = mk([row(1)]);
+  let sum = c.mergeAppraisalImport([read(B), real]);
+  t.eq('C5 a high-confidence unflagged read one digit off: not applied', [ov(c, 1), sum.candMatched], [undefined, undefined]);
+  c = mk([row(1)]);
+  sum = c.mergeAppraisalImport([read(B), { ...real, barConfidence: 'low' }]);
+  t.eq('C5 a low-confidence near read does not block', [!!ov(c, 1), sum.applied], [true, 1]);
+  c = mk([row(1)]);
+  sum = c.mergeAppraisalImport([read(B), { ...real, hp: 99 }]);
+  t.eq('C5 a near-CP read of another HP does not block', [!!ov(c, 1), sum.applied], [true, 1]);
+  c = mk([row(1)]);
+  sum = c.mergeAppraisalImport([read(B), { ...real, ['iv' + 'Suspect']: true }]);
+  t.eq('C5 a suspect near read does not block', [!!ov(c, 1), sum.applied], [true, 1]);
 });
 guarded('C4', () => {
   const c = mk([row(1)], ['candFitPick']);
