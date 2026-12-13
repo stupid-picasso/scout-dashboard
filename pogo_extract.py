@@ -2743,6 +2743,112 @@ def _attach_cp_candidates(items):
     return n
 
 
+# ---- per-sighting trace (diagnostics only: nothing here changes a read or the reads file) -------------------------------------------
+# One record per sighting of the appraisal run, plus one per run of frames with no bars, written as JSON lines to TRACE_DIR/sightings.jsonl
+# (and TRACE_DIR/summary.json: counts per outcome). It says where each Pokemon the owner recorded was kept or lost. No images. POGO_TRACE=0 turns it off.
+TRACE_DIR = os.environ.get("POGO_TRACE_DIR", "data/debug_trace")
+TRACE_OUTCOMES = ("written", "written_incomplete", "dropped_swipe_fragment", "dropped_no_bars", "skipped_no_name",
+                  "merged_duplicate_into:", "left_out_midswipe_duplicate", "not_identified_batch_failed")
+_TRACE = {"records": [], "items": {}, "fps": None}
+
+
+def _trace_on():
+    return os.environ.get("POGO_TRACE", "1") != "0"
+
+
+def _trace_reset(fps=None):
+    _TRACE["records"], _TRACE["items"], _TRACE["fps"] = [], {}, fps
+
+
+def _trace_set_fps(fps):
+    """Frames per second of the extraction (None when the frames were picked by scene detection), for the seconds in the trace."""
+    _TRACE["fps"] = fps
+
+
+def _trace_secs(idx):
+    fps = _TRACE["fps"]
+    return round(idx / fps, 2) if fps and idx is not None else None
+
+
+def _trace_read(obj):
+    """A read as the identifier gave it: {name, cp, hp}, or None for no read."""
+    return {k: obj.get(k) for k in ("name", "cp", "hp")} if isinstance(obj, dict) else None
+
+
+def _trace_add(rec, item=None):
+    """Keep a record; `item` (the written read it belongs to) lets later stages set its outcome by the item itself."""
+    if not _trace_on():
+        return rec
+    _TRACE["records"].append(rec)
+    if item is not None:
+        _TRACE["items"][id(item)] = (rec, item)
+    return rec
+
+
+def _trace_outcome(item, outcome, reason=""):
+    """Set the outcome of the record of `item` (a no-op for an item the run did not trace)."""
+    hit = _TRACE["items"].get(id(item))
+    if hit:
+        hit[0]["outcome"], hit[0]["reason"] = outcome, reason
+
+
+def _trace_alias(new_item, old_item):
+    """`new_item` (a merged copy) stands for the record of `old_item` from here on."""
+    hit = _TRACE["items"].get(id(old_item))
+    if hit:
+        _TRACE["items"][id(new_item)] = (hit[0], new_item)
+
+
+def _trace_final(items):
+    """The state of every traced item after the repair stage: the final name/CP/HP, what was repaired, every flag the read carries."""
+    for rec, it in list(_TRACE["items"].values()):
+        rec["final"] = _trace_read(it)
+        rec["flags"] = sorted(k for k, v in it.items() if v is True)
+        for k in ("cpFixed", "hpFixed", "cpRead", "hpRead", "cpCandidates"):
+            if it.get(k) is not None:
+                rec[k] = it[k]
+
+
+def _trace_write(out_dir=None):
+    """sightings.jsonl and summary.json into the trace dir, from the records of this run. Never raises (a trace costs no read)."""
+    if not _trace_on():
+        return None
+    out_dir = out_dir or TRACE_DIR
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        recs = _TRACE["records"]
+        counts = {}
+        for r in recs:
+            o = str(r.get("outcome") or "")
+            o = "merged_duplicate_into" if o.startswith("merged_duplicate_into:") else o
+            counts[o] = counts.get(o, 0) + 1
+        with open(os.path.join(out_dir, "sightings.jsonl"), "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+        with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
+            json.dump({"records": len(recs), "sightings": sum(1 for r in recs if r.get("kind") == "sighting"),
+                       "outcomes": dict(sorted(counts.items()))}, f, indent=2)
+        print(f"[Trace] {len(recs)} records ({', '.join(f'{k}: {v}' for k, v in sorted(counts.items()))}) written to {out_dir}/")
+        return out_dir
+    except Exception as exc:  # noqa: BLE001
+        print(f"[Trace] not written: {exc}")
+        return None
+
+
+def _trace_gaps(n_frames, hit_idx):
+    """One record per run of consecutive frames with no measurable bars (a Pokemon whose bars never measured is lost here)."""
+    start = None
+    for i in range(n_frames + 1):
+        blank = i < n_frames and i not in hit_idx
+        if blank and start is None:
+            start = i
+        elif not blank and start is not None:
+            _trace_add({"kind": "gap", "sighting": None, "firstFrame": start, "lastFrame": i - 1, "frames": i - start,
+                        "tFirst": _trace_secs(start), "tLast": _trace_secs(i - 1), "outcome": "dropped_no_bars",
+                        "reason": "no appraisal bars measured on these frames"})
+            start = None
+
+
 def run_appraisal_pipeline(frames):
     """Measure IVs off every frame's appraisal bars, collapse consecutive frames
     showing the same Pokemon, then ask Gemini only for the name/CP/HP on each
@@ -2752,12 +2858,14 @@ def run_appraisal_pipeline(frames):
     measured from a specific image, so the name it is joined to has to come from
     that same image. Batching would merge sightings and could pair a spread with
     the wrong Pokemon."""
+    _trace_reset(_TRACE["fps"])
     t_bars = time.time()
     measured = _measure_all(frames)
     readings = [(idx, path, m) for idx, (path, m) in enumerate(zip(frames, measured))]
     print(f"[Bars] measured {len(frames)} frames in {(time.time() - t_bars) / 60:.1f} min")
     hits = [(i, p, m) for i, p, m in readings if m]
     print(f"[Bars] Measured appraisal bars on {len(hits)}/{len(frames)} frames")
+    _trace_gaps(len(frames), {i for i, _, _ in hits})
     if not hits:
         # Row dumps only on total failure: on healthy runs they wrote a hundred PNGs per import.
         _dump_bar_diagnostics(frames, hits=hits)
@@ -2770,6 +2878,7 @@ def run_appraisal_pipeline(frames):
         clean_video_items(items)
         for it in items:
             it["ivSource"] = "model-guess"
+        _trace_write()
         return items
 
     # Group frames into one-Pokemon runs. A run continues only while the frames
@@ -2841,16 +2950,25 @@ def run_appraisal_pipeline(frames):
         print(f"[Settled] debug image not written: {exc}")
     paths = [r[1] for r in refs]
     identified = _identify_frames(paths)
+    first_reads = [_trace_read(g) for g in identified]
     identified = _fill_incomplete_identities(groups, refs, identified)
     kept_missing, skipped_missing = {}, {}
     for i, grp in enumerate(groups):
         _, path, m = refs[i][0]
         got = identified[i] if isinstance(identified[i], dict) else {}
         missing = _missing_fields(got)
+        rec = {"kind": "sighting", "sighting": i, "firstFrame": grp[0][0], "lastFrame": grp[-1][0], "frames": len(grp),
+               "tFirst": _trace_secs(grp[0][0]), "tLast": _trace_secs(grp[-1][0]), "readFrame": refs[i][0][0], "atBest": bool(rest_flags[i]),
+               "raw": first_reads[i], "reread": _trace_read(got) if _trace_read(got) != first_reads[i] else None,
+               "bars": {"atk": m["atk"], "def": m["def"], "sta": m["sta"], "confidence": m["confidence"], "drift": m["maxDrift"]}}
         if not _name_usable(got.get("name")):
             missing = tuple(k for k in ("name", "cp", "hp") if k == "name" or k in missing)   # an unknown name counts as a missing name
             label = "+".join(missing) or "name"
             skipped_missing[label] = skipped_missing.get(label, 0) + 1
+            if len(missing) == 3:
+                _trace_add(dict(rec, outcome="not_identified_batch_failed", reason="no read came back for this sighting (batch and single calls failed)"))
+            else:
+                _trace_add(dict(rec, outcome="skipped_no_name", reason="name not usable (missing %s; read %r)" % (", ".join(missing), got.get("name"))))
             print(f"[Bars] group {i + 1}/{len(groups)}: measured {m['atk']}/{m['def']}/{m['sta']} "
                   f"but no usable name (missing {', '.join(missing) or 'name'}; read {got.get('name')!r} cp{got.get('cp')} hp{got.get('hp')}) \u2014 skipped")
             continue
@@ -2861,6 +2979,8 @@ def run_appraisal_pipeline(frames):
             print(f"[Bars] group {i + 1}/{len(groups)}: measured {m['atk']}/{m['def']}/{m['sta']} "
                   f"but {', '.join(missing)} missing \u2014 kept with the bars (client matches on the name and IVs)")
             _mark_incomplete(it)
+        _trace_add(dict(rec, outcome="written_incomplete" if missing else "written",
+                        reason=("kept with %s missing" % ", ".join(missing)) if missing else ""), it)
         it["atkIV"], it["defIV"], it["staIV"] = m["atk"], m["def"], m["sta"]
         it["ivSource"] = "bar-measure"
         it["barRaw"], it["barDrift"] = m["raw"], m["maxDrift"]
@@ -2892,8 +3012,11 @@ def run_appraisal_pipeline(frames):
           f"{READ_STATS.get('fixed', 0)} fixed, {READ_STATS.get('suspect', 0)} left suspect")
     for it in items:
         it.pop("_groupPaths", None)
+    _trace_final(items)
     items = _drop_swipe_fragments(items)
-    return _resolve_duplicate_sightings(items)
+    result = _resolve_duplicate_sightings(items)
+    _trace_write()
+    return result
 
 
 def _id_crop_image(path):
@@ -3131,6 +3254,7 @@ def _drop_swipe_fragments(items):
                     and str(t.get("name")).lower() == str(it.get("name")).lower()
                     and hp in (t.get("hp"), t.get("hpRead")) and _clipped_cp_of(cp, t["cp"])):
                 drop.add(i)
+                _trace_outcome(it, "dropped_swipe_fragment", "clipped copy of cp%s read at rest next to it (%s)" % (t["cp"], t.get("name")))
                 print(f"[Card] {it.get('name')} cp{cp} hp{hp} read mid-swipe is a clipped copy of cp{t['cp']} read at rest next to it - left out")
                 break
     if drop:
@@ -3172,9 +3296,14 @@ def _resolve_duplicate_sightings(items, out_dir="data/debug_bars"):
         at_rest = [g for g in group if not g.get("cardMoving")]
         if at_rest and len(at_rest) < len(group):
             n_swipe_dropped += len(group) - len(at_rest)
+            for g in group:
+                if g.get("cardMoving"):
+                    _trace_outcome(g, "left_out_midswipe_duplicate", "same Pokemon (%s) also read with the card at rest" % key)
             group = at_rest
         first = group[0]
         spreads = {(g["atkIV"], g["defIV"], g["staIV"]) for g in group}
+        for g in group[1:]:
+            _trace_outcome(g, "merged_duplicate_into:" + key, "same spread" if len(spreads) == 1 else "spreads differ (%d)" % len(spreads))
         if len(spreads) == 1:
             first.pop("_framePath", None)
             out.append(first)
@@ -3214,6 +3343,7 @@ def _resolve_duplicate_sightings(items, out_dir="data/debug_bars"):
         merged["barConfidence"] = "low"
         merged["ivConflict"] = True
         merged.pop("_framePath", None)
+        _trace_alias(merged, first)
         out.append(merged)
     if n_swipe_dropped:
         print(f"[Card] {n_swipe_dropped} mid-swipe sightings left out of the duplicate check because the same Pokemon was also read with the card at rest")
@@ -5008,6 +5138,7 @@ def main():
         # IVs are MEASURED off the bars locally (exact, free, no model), and
         # Gemini is used only for the name/CP/HP printed on the same frame.
         print(f"[Main] Processing appraisal recording: {args.appraisal}")
+        _trace_set_fps(None if args.scene_detect else args.fps)
         _keys = get_gemini_keys()
         if _keys:
             preflight_gemini(_keys)
