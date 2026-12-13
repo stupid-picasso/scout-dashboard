@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.470 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.472 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19712,6 +19712,8 @@ class Component extends DCLogic {
   tagDefs() {
     const defs = [];
     const m = this.mechanics;
+    // Trade: the Pokemon marked "For trade", whatever their IVs. Listed while any is marked or it was tagged before (so unmarking the last shows the removals).
+    if (((this.state.tagSnap || {}).TRADE) || (typeof this.effectiveRosterForMatch === 'function' && this.effectiveRosterForMatch().some(p => p.forTrade))) defs.push({ key: 'TRADE', title: 'marked for trade', kind: 'trade' });
     (m ? ['great', 'ultra', 'little', 'master'] : []).forEach(lk => {
       const lg = m.leagueOf(lk);
       ['S', 'A'].forEach(t => defs.push({ key: lg.abbr + '-' + t, title: lg.name + ', tier ' + t, lk, tier: t, kind: 'ready' }));
@@ -19745,6 +19747,7 @@ class Component extends DCLogic {
     if (this._tagCache && this.sameDeps(this._tagCache.deps, deps)) return this._tagCache.groups;
     const m = this.mechanics, roster = this.effectiveRosterForMatch();
     const groups = this.tagDefs().map(d => {
+      if (d.kind === 'trade') return { ...d, members: roster.filter(p => p.forTrade), needsTm: [] };
       const rows = [];
       roster.forEach(p => {
         if (this.needsAppraisal(p) || (d.cup && !this.cupAllows(d.cup, p))) return;
@@ -19835,7 +19838,7 @@ class Component extends DCLogic {
     if (!c.tagKeeps) {
       const map = new Map();
       try {
-        this.tagGroups().forEach(g => { const nm = this.tagNameOf(g.key); g.members.forEach(q => { const k = String(q.idx); if (!map.has(k)) map.set(k, g.kind === 'build' ? 'Worth building: in the ' + nm + ' group' : 'In the ' + nm + ' group'); }); });
+        this.tagGroups().forEach(g => { if (g.kind === 'trade') return; const nm = this.tagNameOf(g.key); g.members.forEach(q => { const k = String(q.idx); if (!map.has(k)) map.set(k, g.kind === 'build' ? 'Worth building: in the ' + nm + ' group' : 'In the ' + nm + ' group'); }); });
       } catch (e) { /* tag data unavailable: no tag reasons */ }
       c.tagKeeps = map;
     }
@@ -19847,6 +19850,7 @@ class Component extends DCLogic {
     if (own) return own;
     const m = /^(GL|UL|LC|ML)-(S|A|BUILD)$/.exec(key);
     if (m) return 'PvP-' + { GL: 'Great', UL: 'Ultra', LC: 'Little', ML: 'Master' }[m[1]] + '-' + (m[2] === 'BUILD' ? 'Build' : m[2]);
+    if (key === 'TRADE') return 'Trade';
     return key === 'SEASON' ? 'PvP-Season' : 'PvP-' + key;
   }
 
