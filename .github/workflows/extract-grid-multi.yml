@@ -1,0 +1,164 @@
+name: Extract Grid Check (up to 3 recordings in parallel)
+
+# Reads up to three recordings of the game's Pokemon list (grid view) at the same time (one job each, no commit) and commits ONE
+# combined data/grid_import.json from the final "combine" job; the app's "Check against the game > From Google Drive" reads that file.
+# Like extract-grid.yml it is always a clean file, never mixed with the detail or appraisal imports. Only the combine job takes the
+# pogo-data-commit group (two workflows writing generated files at once once produced an unresolvable rebase conflict); the extract
+# jobs write nothing to git. A Pokemon that two recordings both show is counted once (scripts/combine_grid_reads.py).
+#
+# Gemini quota: the jobs use the same keys but each builds its own lane pool, so their pacing is not coordinated, and a grid
+# reads every frame with Gemini. If a run reports quota errors, run fewer links at once.
+
+on:
+  workflow_dispatch:
+    inputs:
+      link1:
+        description: 'Google Drive share link to the 1st recording of the Pokemon list in grid view, scrolled top to bottom ("Anyone with the link")'
+        required: true
+      link2:
+        description: '2nd recording (optional)'
+        required: false
+        default: ''
+      link3:
+        description: '3rd recording (optional)'
+        required: false
+        default: ''
+      fps:
+        description: 'Frames per second for extraction (a scrolling grid needs overlap between frames: 2 suits a slow scroll)'
+        required: false
+        default: '2'
+      scene_detect:
+        description: 'Use scene detection instead of fixed FPS (off for a grid: a smooth scroll has no scene cuts)'
+        required: false
+        default: 'false'
+      scene_threshold:
+        description: 'Scene change threshold (0.0-1.0)'
+        required: false
+        default: '0.3'
+      commit:
+        description: 'Commit the combined reads to data/grid_import.json. false = diagnostic run: combine and keep it as a build artifact only.'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read   # default for every job; the combine job that commits overrides it below
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idx: 1
+            link: ${{ inputs.link1 }}
+          - idx: 2
+            link: ${{ inputs.link2 }}
+          - idx: 3
+            link: ${{ inputs.link3 }}
+    env:
+      IN_LINK: ${{ matrix.link }}
+      IN_FPS: ${{ inputs.fps || '2' }}
+      IN_SCENE_DETECT: ${{ inputs.scene_detect || 'false' }}
+      IN_SCENE_THRESHOLD: ${{ inputs.scene_threshold || '0.3' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout repo
+        if: matrix.link != ''
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: matrix.link != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies
+        if: matrix.link != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        if: matrix.link != ''
+        run: |
+          pip install -r requirements.txt
+
+      - name: Download video from Google Drive
+        if: matrix.link != ''
+        run: |
+          mkdir -p /tmp/drive_video
+          gdown "$IN_LINK" -O /tmp/drive_video/clip.mp4
+
+      # This runner's own copy of the file: the extractor writes data/grid_import.json whole, so start with none (the checkout
+      # holds the last committed one). Nothing here is committed; the file leaves the job only as the build artifact below.
+      - name: Extract
+        if: matrix.link != ''
+        run: |
+          mkdir -p data
+          rm -f data/grid_import.json
+          if [ "$IN_SCENE_DETECT" = "true" ]; then
+            python pogo_extract.py --grid /tmp/drive_video/clip.mp4 --scene-detect --scene-threshold "$IN_SCENE_THRESHOLD" --fps "$IN_FPS"
+          else
+            python pogo_extract.py --grid /tmp/drive_video/clip.mp4 --fps "$IN_FPS"
+          fi
+        env:
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_ONE }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_TWO }}
+
+      - name: Keep this recording's reads as a build artifact (not in git)
+        if: matrix.link != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: grid-reads-${{ matrix.idx }}
+          path: data/grid_import.json
+          retention-days: 7
+          if-no-files-found: error
+
+  combine:
+    needs: extract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # pushes the one combined commit
+    concurrency:
+      group: pogo-data-commit
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download every recording's reads
+        uses: actions/download-artifact@v4
+        with:
+          pattern: grid-reads-*
+          path: grid-parts
+
+      # In link order (1, 2, 3); a leg that was skipped for an empty link has no file and is ignored by the script. The output is
+      # always written clean (the old data/grid_import.json is not read).
+      - name: Combine the reads
+        run: |
+          python3 scripts/combine_grid_reads.py --out data/grid_import.json \
+            grid-parts/grid-reads-1/grid_import.json \
+            grid-parts/grid-reads-2/grid_import.json \
+            grid-parts/grid-reads-3/grid_import.json
+
+      # Kept as a build artifact whether or not it is committed (a diagnostic run, commit = false, only produces this).
+      - name: Keep the combined reads as a build artifact (not in git)
+        uses: actions/upload-artifact@v4
+        with:
+          name: grid-combined
+          path: data/grid_import.json
+          retention-days: 14
+          if-no-files-found: error
+
+      # data/*.json is git-ignored and this file is not allow-listed there, so it is added by force; only this one file is committed.
+      - name: Commit combined data
+        if: inputs.commit != false && inputs.commit != 'false'
+        run: |
+          git add -f data/grid_import.json
+          scripts/ci_push.sh "Auto-extract grid check from videos [skip ci]" data/grid_import.json
+        env:
+          CI_PUSH_BRANCH: ${{ github.ref_name }}
