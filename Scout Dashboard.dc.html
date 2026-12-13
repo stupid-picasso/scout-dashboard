@@ -2499,7 +2499,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.460 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.468 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -16281,7 +16281,8 @@ class Component extends DCLogic {
     if (!mg) { try { mg = JSON.parse(localStorage.getItem('scout.ivReconMatched')); } catch (e) { mg = null; } }
     const grp = mg && Array.isArray(mg.noCp) && Array.isArray(mg.approx)
       ? [''].concat(['A2. Matched without CP: ' + mg.noCp.length], mg.noCp.map(r => '- ' + fmt(r) + (r.ivs ? ' IV ' + r.ivs.join('/') : '')),
-        ['A3. Matched approximately: ' + mg.approx.length], mg.approx.map(r => '- ' + fmt(r) + (r.ivs ? ' IV ' + r.ivs.join('/') : '') + (r.readCp != null ? ' (read CP ' + r.readCp + ')' : ''))) : [];
+        ['A3. Matched approximately: ' + mg.approx.length], mg.approx.map(r => '- ' + fmt(r) + (r.ivs ? ' IV ' + r.ivs.join('/') : '') + (r.readCp != null ? ' (read CP ' + r.readCp + ')' : ''))
+        .concat(['A4. Applied from candidate set (bars disagreed): ' + (mg.cand || []).length], (mg.cand || []).map(r => '- ' + fmt(r) + ' IV ' + r.ivs.join('/')))) : [];
     const a = proven == null ? ['A. IV-proven, no detail row: run the IV import.']
       : ['A. IV-proven, no detail row: ' + proven.length].concat(proven.map(r => '- ' + fmt(r) + (r.ivs ? ' IV ' + r.ivs.join('/') : '') + (r.added ? ' (added)' : ' (not added)')));
     return ['IV RECONCILIATION'].concat(a, grp, ['', 'B. Roster rows without an appraisal IV: ' + noIv.rows.length + ' of ' + noIv.total,
@@ -16298,7 +16299,7 @@ class Component extends DCLogic {
 
   // The reads this import placed without an exact CP match (matched without CP, matched approximately), for the report.
   rcMatchedSave(summary) {
-    const g = { noCp: (summary && summary.noCpMatched) || [], approx: (summary && summary.approxMatched) || [] };
+    const g = { noCp: (summary && summary.noCpMatched) || [], approx: (summary && summary.approxMatched) || [], cand: (summary && summary.candMatched) || [] };
     this.setState({ rcMatched: g });
     try { localStorage.setItem('scout.ivReconMatched', JSON.stringify(g)); } catch (e) { /* storage blocked: the report still shows this session */ }
   }
@@ -16665,6 +16666,20 @@ class Component extends DCLogic {
     return out;
   }
 
+  // A suspect read (bars fit none of its row's CP/HP spreads) may still leave ONE answer: exactly one spread the row's CP/HP and stars allow lies within 1 point per stat of the bars.
+  // Never for a conflicting read, nor one that is the misread copy (CP a digit off or clipped, same species + HP) of a trusted high-confidence read in `all`. -> { ivs, level, base } or null
+  candFitPick(rec, item, all) {
+    const K = ['atk', 'def', 'sta'].map(k => k + 'IV'), f = (q, re) => this.readFlagOf(q, re), c = f(item, /^ivCand\w*Sets$/), low = item.name.toLowerCase();   // field names not spelled out: test_reader_contract.py pins their count
+    if (f(item, /^(iv|cp)Conflict$/) || (all || []).some(q => q !== item && q.hp === item.hp && String(q.name).toLowerCase() === low && String(q.form || '') === String(item.form || '')
+      && (this.cpNearRow(item.cp, q.cp) || this.cpNearRow(q.cp, item.cp)) && f(q, /^barConf/) === 'high' && !f(q, /^(iv|cp)(Suspect|Conflict)$/))) return null;
+    const L = K.map((k, i) => (Array.isArray(c) && Array.isArray(c[i]) && c[i].length ? c[i] : [item[k]])), found = new Map(), stars = this.appraisalHintFromItem(item).stars;
+    this.baseStatCandidates(rec).forEach(cand => (this.mechanics.solveIVs(cand.base, rec.cp, rec.hp) || []).forEach(sp => {
+      const ivs = K.map(k => sp[k]);
+      if (ivs.every((v, i) => L[i].some(w => Math.abs(v - w) <= 1)) && this.spreadFitsStars(ivs, stars)) found.set(ivs.join(), { ivs, level: sp.level, base: cand.base });
+    }));
+    return found.size === 1 ? Array.from(found.values())[0] : null;
+  }
+
   // A detail-run row has no CP (name, HP, moves, weight), so an IV read of that Pokemon matches no row on name + CP + HP and would be added a
   // second time. When exactly ONE unclaimed CP-less roster row of the species has this read's HP, the read is that Pokemon: [row], else [].
   cpLessMatch(item, records, claimed) {
@@ -16793,6 +16808,20 @@ class Component extends DCLogic {
         (r.kind === 'approx' ? approxMatched : noCpMatched).push({ name: nm, cp: row.cp, hp: row.hp, ivs, ...(r.kind === 'approx' ? { readCp: r.item.cp } : {}) });
       });
     }
+    // A suspect read refused for contradicting the one open row it matches exactly: apply the one near spread CP/HP leave (candFitPick) as an ESTIMATED IV.
+    const candMatched = [];
+    if (typeof this.candFitPick === 'function') items.forEach((item, i) => {
+      const k = review.findIndex(x => x._rid === 'a' + i && x._status === 'contradiction'), rows = exactOf(item), row = rows[0];
+      if (k < 0 || rows.length !== 1 || !this.readFlagOf(item, /^iv[S]uspect$/) || items.some(o => o !== item && exactOf(o).some(p => p.idx === row.idx))
+        || this.ivsOf({ ...row, ...overrides[row.idx] })) return;
+      const pick = this.candFitPick(row, item, items);
+      if (!pick) return;
+      overrides[row.idx] = { ...overrides[row.idx], ...this.mechanics.spreadFields(row, pick.base, pick.ivs, { level: pick.level, shadow: this.isShadow(row), littleEligible: this.littleCupEligible(row) }),
+        ivRange: null, ivSolved: true, ivCandidates: 1 };
+      review[k] = { ...this.reviewRow(row, item, pick.ivs.join('/') + ' \u00b7 estimated (bars disagreed)', 1), _rid: 'a' + i, _status: 'applied', read: review[k].read };
+      contradiction--; applied++;
+      candMatched.push({ name: row.name, cp: row.cp, hp: row.hp, ivs: pick.ivs });
+    });
     // An IV-only read that, once every read of this import is placed, equals a row's species + HP + IVs is that row seen again, not a new Pokemon.
     if (ivOnly.length && typeof this.ivDuplicatesRow === 'function') {
       const view = { ...ivView }; Object.keys(overrides).forEach(k => { view[k] = { ...view[k], ...overrides[k] }; });
@@ -16814,7 +16843,7 @@ class Component extends DCLogic {
     // updated/inserted/total keys keep bumpImportProgress happy.
     return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
       ...(approx ? { approx } : {}), ...(folded > 0 ? { folded } : {}), ...(autoPicked ? { autoPicked } : {}), ...(ivOnly.length ? { _ivOnly: ivOnly } : {}),
-      ...(noCpMatched.length ? { noCpMatched } : {}), ...(approxMatched.length ? { approxMatched } : {}), ...(noCpLeft ? { noCpLeft } : {}) };   // only when there is something to say: the summary of an import with none reads as before
+      ...(noCpMatched.length ? { noCpMatched } : {}), ...(approxMatched.length ? { approxMatched } : {}), ...(candMatched.length ? { candMatched } : {}), ...(noCpLeft ? { noCpLeft } : {}) };   // only when there is something to say: the summary of an import with none reads as before
   }
 
   // Resolve a flagged collision: apply the held appraisal reading to the record

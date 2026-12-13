@@ -64,7 +64,13 @@ async function build() {
   if (!r.code || r.code.length < code.length * 0.2) throw new Error('minifier produced no output');
   // Indentation at the start of a line is one collapsed space in HTML either way: drop it from the markup and the stylesheet (not from the script).
   const flat = t => t.replace(/\n[ \t]+/g, '\n');
-  const newTpl = flat(tpl.slice(0, s0)) + r.code + flat(tpl.slice(e0));
+  // The template travels as a JSON string, where every double quote of an attribute costs a backslash too: write attribute values that hold no single quote with single quotes
+  // (the parsed page is the same). Only inside real tags of the body markup, never in the <helmet> head, <script>, <style> or text.
+  const TAG = /<[a-zA-Z][\w-]*(?:\s+[^\s=>\/"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?)*\s*\/?>/g;
+  const head = t => { const h = t.indexOf('</helmet>'); return h < 0 ? t : t.slice(0, h) + requote(t.slice(h)); };   // the <helmet> head (meta, link, title) keeps its quotes: tests and tools read it
+  const requote = t => t.split(/(<(script|style)\b[\s\S]*?<\/\2>)/i).filter((x, i) => i % 3 !== 2).map((x, i) => i % 2 ? x
+    : x.replace(TAG, tag => tag.replace(/(=\s*)"([^"']*)"/g, "$1'$2'"))).join('');
+  const newTpl = head(flat(tpl.slice(0, m.index))) + flat(tpl.slice(m.index, s0)) + r.code + requote(flat(tpl.slice(e0)));
   const esc = JSON.stringify(newTpl).replace(/<\/([sS][cC][rR][iI][pP][tT])/g, '<\\u002F$1');
   return withCsp(src.slice(0, a) + '\n' + esc + '\n' + src.slice(b));
 }

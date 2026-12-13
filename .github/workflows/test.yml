@@ -59,6 +59,7 @@ jobs:
           node scripts/test_appraisal_cpless_fold.js
           node scripts/test_appraisal_nocp_match.js
           node scripts/test_appraisal_nocp_route.js
+          node scripts/test_appraisal_cand_fit.js
           node scripts/test_bulk_misread_copies.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
