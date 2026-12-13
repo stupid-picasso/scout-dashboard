@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.468 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.469 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -16077,13 +16077,15 @@ class Component extends DCLogic {
   // Ratings" workflow committed, then runs them through the same matcher/solver
   // the (now removed) in-app appraisal reader used. Existing records only.
   importIvFromServer() {
-    const url = 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/appraisal_import.json?t=' + Date.now();
-    this.setState({ ivServerBusy: true, ivServerError: '', ivServerSummary: '' });
-    fetch(url, { cache: 'no-store' })
+    const get = f => fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + f + '?t=' + Date.now(), { cache: 'no-store' })
       .then(res => {
         if (!res.ok) throw new Error('No appraisal file yet (HTTP ' + res.status + '). Run the "Extract IV Ratings" workflow first.');
         return res.json();
-      })
+      });
+    this.setState({ ivServerBusy: true, ivServerError: '', ivServerSummary: '' });
+    // Newest extraction first; the pinned baseline file is the fallback when the latest one is missing, broken or empty.
+    get('appraisal_import_latest.json').then(a => { if (!Array.isArray(a) || !a.length) throw new Error('empty'); return a; })
+      .catch(() => get('appraisal_import.json'))
       .then(items => {
         if (!Array.isArray(items)) throw new Error('appraisal_import.json is not a JSON array.');
         const clean = this.normalizeAppraisalItems(items);
