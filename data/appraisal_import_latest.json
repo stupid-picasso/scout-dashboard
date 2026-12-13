@@ -20485,7 +20485,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 1,
     "name": "Lotad",
     "cp": 252,
     "hp": 69,
@@ -20557,7 +20557,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Pyukumuku",
     "cp": 766,
     "hp": 95,
@@ -20593,7 +20593,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Piplup",
     "cp": 610,
     "hp": 92,
@@ -20629,7 +20629,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Voltorb",
     "cp": 424,
     "hp": 69,
@@ -20739,7 +20739,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Meditite",
     "cp": 221,
     "hp": 56,
@@ -20775,7 +20775,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Tandemaus",
     "cp": 375,
     "hp": 78,
@@ -20811,7 +20811,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 6,
     "name": "Altaria",
     "cp": 1123,
     "hp": 115,
@@ -20847,7 +20847,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Gligar",
     "cp": 575,
     "hp": 77,
@@ -20955,48 +20955,43 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 3,
     "name": "Mantine",
     "cp": 791,
     "hp": 86,
-    "atkIV": 2,
-    "defIV": 11,
-    "staIV": 6,
+    "atkIV": 0,
+    "defIV": 13,
+    "staIV": 4,
     "ivSource": "bar-measure",
     "barRaw": [
-      2.294,
-      10.694,
-      6.247
+      0.0,
+      12.882,
+      4.024
     ],
-    "barDrift": 0.306,
+    "barDrift": 0.118,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
     "barConfidence": "low",
-    "barMethod": "warm",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        2,
-        3
+        0
       ],
       [
-        11,
-        10
+        13
       ],
       [
-        6,
-        7
+        4
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 4,
+    "i": 1,
     "name": "Forretress",
     "cp": 907,
     "hp": 100,
@@ -21140,7 +21135,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 0,
     "name": "Jigglypuff",
     "cp": 277,
     "hp": 142,
@@ -21176,7 +21171,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 6,
     "name": "Shellder",
     "cp": 78,
     "hp": 24,
@@ -21212,7 +21207,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 4,
     "name": "Litten",
     "cp": 652,
     "hp": 92,
@@ -21248,7 +21243,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 3,
     "name": "Popplio",
     "cp": 748,
     "hp": 98,
@@ -21284,7 +21279,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 7,
     "name": "Drilbur",
     "cp": 688,
     "hp": 94,
@@ -21398,7 +21393,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 5,
     "name": "Mankey",
     "cp": 562,
     "hp": 71,
@@ -21434,7 +21429,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 3,
     "name": "Litten",
     "cp": 315,
     "hp": 62,
@@ -21470,7 +21465,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 2,
     "name": "Pikachu",
     "cp": 382,
     "hp": 64,
@@ -21506,7 +21501,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 1,
     "name": "Popplio",
     "cp": 343,
     "hp": 66,
@@ -21542,7 +21537,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 0,
     "name": "Slowpoke",
     "cp": 623,
     "hp": 132,
@@ -21578,7 +21573,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 6,
     "name": "Oshawott",
     "cp": 572,
     "hp": 95,
@@ -21614,30 +21609,30 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 4,
     "name": "Nymble",
     "cp": 323,
     "hp": 75,
-    "atkIV": 1,
+    "atkIV": 0,
     "defIV": 15,
     "staIV": 11,
     "ivSource": "bar-measure",
     "barRaw": [
-      0.962,
-      14.964,
-      11.01
+      0.0,
+      14.859,
+      10.906
     ],
-    "barDrift": 0.038,
+    "barDrift": 0.141,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        1
+        0
       ],
       [
         15
@@ -21646,13 +21641,11 @@
         11
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 1,
+    "i": 3,
     "name": "Squawkabilly",
     "cp": 1392,
     "hp": 138,
@@ -21688,7 +21681,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 2,
     "name": "Frillish",
     "cp": 713,
     "hp": 95,
@@ -21724,7 +21717,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 0,
     "name": "Komala",
     "cp": 1586,
     "hp": 112,
@@ -21760,7 +21753,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 7,
     "name": "Grimer",
     "cp": 548,
     "hp": 103,
@@ -21841,7 +21834,7 @@
     ]
   },
   {
-    "i": 4,
+    "i": 6,
     "name": "Cryogonal",
     "cp": 1568,
     "hp": 120,
@@ -21877,7 +21870,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 5,
     "name": "Murkrow",
     "cp": 251,
     "hp": 53,
@@ -21913,7 +21906,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 4,
     "name": "Weedle",
     "cp": 52,
     "hp": 38,
@@ -21949,7 +21942,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 2,
     "name": "Staryu",
     "cp": 490,
     "hp": 60,
@@ -21985,7 +21978,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 1,
     "name": "Staryu",
     "cp": 514,
     "hp": 62,
@@ -22021,7 +22014,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 7,
     "name": "Stufful",
     "cp": 557,
     "hp": 95,
@@ -22057,7 +22050,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 5,
     "name": "Munna",
     "cp": 925,
     "hp": 147,
@@ -22093,7 +22086,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 3,
     "name": "Grimer",
     "cp": 1026,
     "hp": 139,
@@ -22129,7 +22122,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 2,
     "name": "Growlithe",
     "cp": 543,
     "hp": 86,
@@ -22165,7 +22158,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Staryu",
     "cp": 473,
     "hp": 59,
@@ -22201,7 +22194,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Greavard",
     "cp": 429,
     "hp": 77,
@@ -22237,7 +22230,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Munna",
     "cp": 256,
     "hp": 73,
@@ -22273,7 +22266,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 4,
     "name": "Munna",
     "cp": 835,
     "hp": 133,
@@ -22309,7 +22302,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Popplio",
     "cp": 640,
     "hp": 89,
@@ -22345,7 +22338,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Clefairy",
     "cp": 170,
     "hp": 60,
@@ -22381,7 +22374,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Drilbur",
     "cp": 434,
     "hp": 77,
@@ -22417,7 +22410,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Bouffalant",
     "cp": 1942,
     "hp": 153,
@@ -22453,7 +22446,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Natu",
     "cp": 528,
     "hp": 74,
@@ -23192,6 +23185,9 @@
     "weight": null,
     "height": null,
     "ivSuspect": true,
+    "cpCandidates": [
+      719
+    ],
     "ivConflict": true
   },
   {
@@ -31537,7 +31533,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Grookey",
     "cp": 614,
     "hp": 90,
@@ -31574,6 +31570,9 @@
     "weight": null,
     "height": null,
     "ivSuspect": true,
+    "cpCandidates": [
+      620
+    ],
     "ivConflict": true
   },
   {
@@ -51666,30 +51665,30 @@
     "recoveredFromEarlierRun": true
   },
   {
-    "i": 1355,
+    "i": 5,
     "name": "Ledyba",
     "cp": 360,
     "hp": 82,
-    "atkIV": 6,
+    "atkIV": 0,
     "defIV": 14,
     "staIV": 15,
     "ivSource": "bar-measure",
     "barRaw": [
-      6.007,
-      13.969,
-      14.964
+      0.0,
+      13.871,
+      14.859
     ],
-    "barDrift": 0.036,
+    "barDrift": 0.141,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        6
+        0
       ],
       [
         14
@@ -51699,23 +51698,21 @@
       ]
     ],
     "weight": null,
-    "height": null,
-    "ivSuspect": true,
-    "recoveredFromEarlierRun": true
+    "height": null
   },
   {
-    "i": 5,
+    "i": 1,
     "name": "Chansey",
     "cp": 43,
     "hp": 81,
-    "atkIV": 5,
+    "atkIV": 0,
     "defIV": 13,
-    "staIV": 2,
+    "staIV": 1,
     "ivSource": "bar-measure",
     "barRaw": [
-      4.906,
+      0.0,
       12.882,
-      2.012
+      1.059
     ],
     "barDrift": 0.118,
     "barSegmentRaw": [
@@ -51723,35 +51720,33 @@
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        5
+        0
       ],
       [
         13
       ],
       [
-        2
+        1
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 1357,
+    "i": 3,
     "name": "Munna",
     "cp": 809,
     "hp": 135,
-    "atkIV": 2,
+    "atkIV": 0,
     "defIV": 13,
     "staIV": 6,
     "ivSource": "bar-measure",
     "barRaw": [
-      1.941,
+      0.0,
       12.882,
       5.965
     ],
@@ -51761,11 +51756,11 @@
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        2
+        0
       ],
       [
         13
@@ -51775,9 +51770,7 @@
       ]
     ],
     "weight": null,
-    "height": null,
-    "ivSuspect": true,
-    "recoveredFromEarlierRun": true
+    "height": null
   },
   {
     "i": 1358,
@@ -52918,31 +52911,30 @@
     ]
   },
   {
-    "i": 7,
+    "i": 1,
     "name": "Lucario",
     "cp": 1681,
     "hp": 119,
-    "atkIV": 4,
+    "atkIV": 0,
     "defIV": 8,
     "staIV": 10,
     "ivSource": "bar-measure",
     "barRaw": [
-      4.271,
+      0.0,
       7.976,
       9.847
     ],
-    "barDrift": 0.271,
+    "barDrift": 0.153,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
     "barConfidence": "low",
-    "barMethod": "warm",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        4,
-        5
+        0
       ],
       [
         8
@@ -52951,10 +52943,8 @@
         10
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
     "name": "Grimer",
@@ -53165,16 +53155,16 @@
     ]
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Bidoof",
     "cp": 370,
     "hp": 101,
-    "atkIV": 7,
+    "atkIV": 0,
     "defIV": 13,
     "staIV": 9,
     "ivSource": "bar-measure",
     "barRaw": [
-      7.094,
+      0.0,
       12.882,
       8.929
     ],
@@ -53184,11 +53174,11 @@
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        7
+        0
       ],
       [
         13
@@ -53197,13 +53187,11 @@
         9
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Fuecoco",
     "cp": 622,
     "hp": 108,
@@ -53239,7 +53227,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Flab\u00e9b\u00e9",
     "cp": 252,
     "hp": 55,
@@ -53275,7 +53263,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Wimpod",
     "cp": 242,
     "hp": 65,
@@ -53311,7 +53299,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Frillish",
     "cp": 515,
     "hp": 82,
@@ -53347,7 +53335,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Shellder",
     "cp": 753,
     "hp": 76,
@@ -53383,7 +53371,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Breloom",
     "cp": 1084,
     "hp": 86,
@@ -53456,7 +53444,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Exeggutor",
     "cp": 2367,
     "hp": 163,
@@ -53492,7 +53480,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Lotad",
     "cp": 201,
     "hp": 66,
@@ -53528,7 +53516,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 4,
     "name": "Slowbro",
     "cp": 1065,
     "hp": 116,
@@ -53565,7 +53553,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Cherubi",
     "cp": 400,
     "hp": 73,
@@ -53601,7 +53589,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Sentret",
     "cp": 292,
     "hp": 67,
@@ -53637,7 +53625,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Fidough",
     "cp": 407,
     "hp": 65,
@@ -53673,7 +53661,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Wooper",
     "cp": 155,
     "hp": 63,
@@ -53709,7 +53697,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 1,
     "name": "Inteleon",
     "cp": 1649,
     "hp": 110,
@@ -53745,7 +53733,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Tauros",
     "cp": 1401,
     "hp": 115,
@@ -53825,7 +53813,7 @@
     ]
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Salandit",
     "cp": 618,
     "hp": 89,
@@ -53861,7 +53849,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Zorua",
     "cp": 82,
     "hp": 28,
@@ -53934,7 +53922,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Pyukumuku",
     "cp": 585,
     "hp": 83,
@@ -53970,7 +53958,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Psyduck",
     "cp": 461,
     "hp": 76,
@@ -54006,7 +53994,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Exeggutor",
     "cp": 1356,
     "hp": 125,
@@ -54042,7 +54030,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Anorith",
     "cp": 343,
     "hp": 53,
@@ -54118,7 +54106,7 @@
     ]
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Litten",
     "cp": 461,
     "hp": 78,
@@ -54154,7 +54142,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 1,
     "name": "Rowlet",
     "cp": 704,
     "hp": 124,
@@ -54190,7 +54178,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Lotad",
     "cp": 247,
     "hp": 71,
@@ -54226,7 +54214,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 4,
     "name": "Nacli",
     "cp": 543,
     "hp": 95,
@@ -54262,7 +54250,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Tyranitar",
     "cp": 1595,
     "hp": 122,
@@ -54298,7 +54286,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Hoppip",
     "cp": 441,
     "hp": 91,
@@ -54334,7 +54322,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Sandygast",
     "cp": 752,
     "hp": 105,
@@ -54415,7 +54403,7 @@
     ]
   },
   {
-    "i": 2,
+    "i": 1,
     "name": "Throh",
     "cp": 1729,
     "hp": 177,
@@ -54488,7 +54476,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Tepig",
     "cp": 602,
     "hp": 105,
@@ -54566,7 +54554,7 @@
     ]
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Stunfisk",
     "cp": 404,
     "hp": 88,
@@ -54602,7 +54590,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 6,
     "name": "Grumpig",
     "cp": 1495,
     "hp": 133,
@@ -54638,7 +54626,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Absol",
     "cp": 479,
     "hp": 60,
@@ -54674,7 +54662,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Torchic",
     "cp": 384,
     "hp": 68,
@@ -54750,7 +54738,7 @@
     ]
   },
   {
-    "i": 3,
+    "i": 2,
     "name": "Gligar",
     "cp": 666,
     "hp": 82,
@@ -54786,7 +54774,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 3,
     "name": "Tepig",
     "cp": 593,
     "hp": 105,
@@ -54822,7 +54810,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 4,
     "name": "Lapras",
     "cp": 1085,
     "hp": 148,
@@ -54858,7 +54846,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 5,
     "name": "Grookey",
     "cp": 364,
     "hp": 72,
@@ -54894,7 +54882,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 7,
     "name": "Quilladin",
     "cp": 726,
     "hp": 88,
@@ -54930,7 +54918,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 0,
     "name": "Flygon",
     "cp": 1305,
     "hp": 112,
@@ -55471,7 +55459,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Cubone",
     "cp": 244,
     "hp": 59,
@@ -55507,7 +55495,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Charmeleon",
     "cp": 680,
     "hp": 84,
@@ -55543,7 +55531,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Porygon",
     "cp": 971,
     "hp": 105,
@@ -55579,7 +55567,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 2,
     "name": "Fuecoco",
     "cp": 392,
     "hp": 87,
@@ -55615,44 +55603,43 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 4,
     "name": "Trubbish",
     "cp": 558,
     "hp": 89,
-    "atkIV": 15,
-    "defIV": 15,
-    "staIV": 15,
+    "atkIV": 14,
+    "defIV": 14,
+    "staIV": 12,
     "ivSource": "bar-measure",
     "barRaw": [
-      15.0,
-      15.0,
-      15.0
+      13.871,
+      13.871,
+      11.894
     ],
-    "barDrift": 0.0,
+    "barDrift": 0.129,
     "barSegmentRaw": [
-      15.0,
-      15.0,
-      15.0
+      null,
+      null,
+      null
     ],
     "barConfidence": "high",
-    "barMethod": "colour",
+    "barMethod": "warm",
     "ivCandidateSets": [
       [
-        15
+        14
       ],
       [
-        15
+        14
       ],
       [
-        15
+        12
       ]
     ],
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Vanillish",
     "cp": 659,
     "hp": 78,
@@ -55688,7 +55675,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Gible",
     "cp": 622,
     "hp": 101,
@@ -55724,7 +55711,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Dewpider",
     "cp": 132,
     "hp": 45,
@@ -55760,7 +55747,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Hoppip",
     "cp": 379,
     "hp": 86,
@@ -55796,7 +55783,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Flab\u00e9b\u00e9",
     "cp": 819,
     "hp": 96,
@@ -55832,7 +55819,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Grookey",
     "cp": 194,
     "hp": 52,
@@ -55868,7 +55855,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Gossifleur",
     "cp": 28,
     "hp": 21,
@@ -55904,7 +55891,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Cottonee",
     "cp": 369,
     "hp": 79,
@@ -55940,7 +55927,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Flygon",
     "cp": 1749,
     "hp": 131,
@@ -55976,7 +55963,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Flamigo",
     "cp": 690,
     "hp": 83,
@@ -56012,7 +55999,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Bunnelby",
     "cp": 221,
     "hp": 67,
@@ -56048,7 +56035,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 4,
     "name": "Bagon",
     "cp": 217,
     "hp": 48,
@@ -56084,7 +56071,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Cranidos",
     "cp": 1116,
     "hp": 115,
@@ -56120,7 +56107,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Sableye",
     "cp": 829,
     "hp": 89,
@@ -56156,7 +56143,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Mantine",
     "cp": 1259,
     "hp": 106,
@@ -56192,7 +56179,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Minior",
     "cp": 1882,
     "hp": 120,
@@ -56228,7 +56215,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Minior",
     "cp": 1569,
     "hp": 113,
@@ -56264,7 +56251,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Minior",
     "cp": 1809,
     "hp": 122,
@@ -56300,7 +56287,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Cottonee",
     "cp": 270,
     "hp": 65,
@@ -56336,7 +56323,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Honedge",
     "cp": 762,
     "hp": 85,
@@ -56372,7 +56359,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Poochyena",
     "cp": 427,
     "hp": 80,
@@ -56408,7 +56395,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Cottonee",
     "cp": 380,
     "hp": 80,
@@ -56444,7 +56431,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Charmander",
     "cp": 358,
     "hp": 63,
@@ -56480,7 +56467,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Aron",
     "cp": 456,
     "hp": 74,
@@ -56516,7 +56503,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 2,
     "name": "Mudkip",
     "cp": 444,
     "hp": 77,
@@ -56552,7 +56539,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Sableye",
     "cp": 530,
     "hp": 70,
@@ -56588,7 +56575,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 4,
     "name": "Gible",
     "cp": 592,
     "hp": 99,
@@ -56624,7 +56611,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Flygon",
     "cp": 1648,
     "hp": 127,
@@ -56660,7 +56647,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Frigibax",
     "cp": 819,
     "hp": 110,
@@ -56696,7 +56683,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Grookey",
     "cp": 284,
     "hp": 62,
@@ -56732,7 +56719,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 2,
     "name": "Beedrill",
     "cp": 769,
     "hp": 92,
@@ -56768,7 +56755,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 3,
     "name": "Tinkatink",
     "cp": 208,
     "hp": 63,
@@ -56804,7 +56791,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 4,
     "name": "Vulpix",
     "cp": 137,
     "hp": 41,
@@ -56840,7 +56827,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Vulpix",
     "cp": 620,
     "hp": 86,
@@ -56921,7 +56908,7 @@
     ]
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Absol",
     "cp": 1055,
     "hp": 89,
@@ -56957,7 +56944,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Vulpix",
     "cp": 150,
     "hp": 43,
@@ -56993,7 +56980,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 1,
     "name": "Vulpix",
     "cp": 356,
     "hp": 66,
@@ -57029,7 +57016,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 2,
     "name": "Vulpix",
     "cp": 253,
     "hp": 60,
@@ -57065,7 +57052,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 5,
     "name": "Vulpix",
     "cp": 177,
     "hp": 45,
@@ -57101,7 +57088,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 6,
     "name": "Vulpix",
     "cp": 668,
     "hp": 95,
@@ -57137,7 +57124,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 7,
     "name": "Oshawott",
     "cp": 565,
     "hp": 94,
@@ -57173,7 +57160,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 0,
     "name": "Lechonk",
     "cp": 209,
     "hp": 66,
@@ -57209,7 +57196,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 2,
     "name": "Lechonk",
     "cp": 486,
     "hp": 102,
@@ -57245,17 +57232,17 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 4,
     "name": "Tinkatink",
     "cp": 635,
     "hp": 108,
     "atkIV": 8,
-    "defIV": 1,
+    "defIV": 0,
     "staIV": 11,
     "ivSource": "bar-measure",
     "barRaw": [
       7.976,
-      1.059,
+      0.0,
       10.906
     ],
     "barDrift": 0.094,
@@ -57264,23 +57251,21 @@
       null,
       null
     ],
-    "barConfidence": "high",
-    "barMethod": "warm",
+    "barConfidence": "low",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
         8
       ],
       [
-        1
+        0
       ],
       [
         11
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
     "name": "Tinkatink",
@@ -57325,31 +57310,30 @@
     ]
   },
   {
-    "i": 4,
+    "i": 7,
     "name": "Vulpix",
     "cp": 184,
     "hp": 50,
-    "atkIV": 1,
+    "atkIV": 0,
     "defIV": 6,
     "staIV": 10,
     "ivSource": "bar-measure",
     "barRaw": [
-      1.306,
+      0.0,
       5.965,
       9.847
     ],
-    "barDrift": 0.306,
+    "barDrift": 0.153,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
     "barConfidence": "low",
-    "barMethod": "warm",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        1,
-        2
+        0
       ],
       [
         6
@@ -57358,13 +57342,11 @@
         10
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
-    "i": 6,
+    "i": 1,
     "name": "Lechonk",
     "cp": 264,
     "hp": 75,
@@ -57402,7 +57384,7 @@
     "ivConflict": true
   },
   {
-    "i": 7,
+    "i": 2,
     "name": "Vanillite",
     "cp": 422,
     "hp": 66,
@@ -57478,31 +57460,30 @@
     ]
   },
   {
-    "i": 1,
+    "i": 5,
     "name": "Tinkatink",
     "cp": 269,
     "hp": 73,
-    "atkIV": 4,
+    "atkIV": 0,
     "defIV": 13,
     "staIV": 15,
     "ivSource": "bar-measure",
     "barRaw": [
-      4.24,
-      12.933,
-      14.857
+      0.0,
+      12.882,
+      14.859
     ],
-    "barDrift": 0.24,
+    "barDrift": 0.141,
     "barSegmentRaw": [
       null,
       null,
       null
     ],
     "barConfidence": "low",
-    "barMethod": "warm",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        4,
-        5
+        0
       ],
       [
         13
@@ -57511,10 +57492,8 @@
         15
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true
+    "height": null
   },
   {
     "name": "Tinkatink",
@@ -57560,7 +57539,7 @@
     ]
   },
   {
-    "i": 3,
+    "i": 7,
     "name": "Grookey",
     "cp": 506,
     "hp": 85,
@@ -57596,7 +57575,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 0,
     "name": "Vulpix",
     "cp": 570,
     "hp": 87,
@@ -57632,7 +57611,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 1,
     "name": "Grookey",
     "cp": 843,
     "hp": 108,
@@ -57668,7 +57647,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 3,
     "name": "Frigibax",
     "cp": 514,
     "hp": 89,
@@ -57704,7 +57683,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 5,
     "name": "Lechonk",
     "cp": 10,
     "hp": 14,
@@ -57740,7 +57719,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 7,
     "name": "Vulpix",
     "cp": 176,
     "hp": 49,
@@ -57776,7 +57755,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 1,
     "name": "Deino",
     "cp": 709,
     "hp": 105,
@@ -57812,7 +57791,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 3,
     "name": "Deino",
     "cp": 327,
     "hp": 68,
@@ -57851,7 +57830,7 @@
     "ivConflict": true
   },
   {
-    "i": 1,
+    "i": 5,
     "name": "Cottonee",
     "cp": 300,
     "hp": 66,
@@ -57887,7 +57866,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 6,
     "name": "Miltank",
     "cp": 98,
     "hp": 36,
@@ -57923,7 +57902,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 0,
     "name": "Wimpod",
     "cp": 175,
     "hp": 50,
@@ -57959,7 +57938,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 1,
     "name": "Minior",
     "cp": 793,
     "hp": 78,
@@ -57995,7 +57974,7 @@
     "height": null
   },
   {
-    "i": 7,
+    "i": 3,
     "name": "Scorbunny",
     "cp": 452,
     "hp": 76,
@@ -58031,16 +58010,16 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 6,
     "name": "Vulpix",
     "cp": 528,
     "hp": 82,
-    "atkIV": 6,
+    "atkIV": 0,
     "defIV": 14,
     "staIV": 8,
     "ivSource": "bar-measure",
     "barRaw": [
-      6.106,
+      0.0,
       13.871,
       7.976
     ],
@@ -58051,11 +58030,10 @@
       null
     ],
     "barConfidence": "low",
-    "barMethod": "warm",
+    "barMethod": "template",
     "ivCandidateSets": [
       [
-        6,
-        12
+        0
       ],
       [
         14
@@ -58064,14 +58042,11 @@
         8
       ]
     ],
-    "cardMoving": true,
     "weight": null,
-    "height": null,
-    "ivSuspect": true,
-    "ivConflict": true
+    "height": null
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Vulpix",
     "cp": 368,
     "hp": 67,
@@ -58110,7 +58085,7 @@
     "ivConflict": true
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Vulpix",
     "cp": 368,
     "hp": 65,
@@ -58146,7 +58121,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Piplup",
     "cp": 452,
     "hp": 80,
@@ -58182,7 +58157,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 7,
     "name": "Koffing",
     "cp": 651,
     "hp": 83,
@@ -58220,7 +58195,7 @@
     "ivConflict": true
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Vulpix",
     "cp": 369,
     "hp": 66,
@@ -58256,7 +58231,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 2,
     "name": "Zorua",
     "cp": 476,
     "hp": 67,
@@ -58292,7 +58267,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Tinkatink",
     "cp": 349,
     "hp": 78,
@@ -58328,7 +58303,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Nickit",
     "cp": 445,
     "hp": 85,
@@ -58409,7 +58384,7 @@
     ]
   },
   {
-    "i": 0,
+    "i": 6,
     "name": "Vulpix",
     "cp": 643,
     "hp": 86,
@@ -58445,7 +58420,7 @@
     "height": null
   },
   {
-    "i": 1,
+    "i": 7,
     "name": "Pawniard",
     "cp": 589,
     "hp": 72,
@@ -58481,7 +58456,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 0,
     "name": "Hoothoot",
     "cp": 383,
     "hp": 101,
@@ -58517,7 +58492,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Incineroar",
     "cp": 1494,
     "hp": 128,
@@ -58553,7 +58528,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 2,
     "name": "Deino",
     "cp": 582,
     "hp": 90,
@@ -58589,7 +58564,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Tauros",
     "cp": 2102,
     "hp": 135,
@@ -58669,7 +58644,7 @@
     ]
   },
   {
-    "i": 7,
+    "i": 5,
     "name": "Meowth",
     "cp": 277,
     "hp": 62,
@@ -58747,7 +58722,7 @@
     ]
   },
   {
-    "i": 1,
+    "i": 7,
     "name": "Minior",
     "cp": 1252,
     "hp": 97,
@@ -58783,7 +58758,7 @@
     "height": null
   },
   {
-    "i": 2,
+    "i": 0,
     "name": "Hitmontop",
     "cp": 715,
     "hp": 68,
@@ -58819,7 +58794,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Minior",
     "cp": 1277,
     "hp": 100,
@@ -58895,7 +58870,7 @@
     ]
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Pawniard",
     "cp": 1160,
     "hp": 103,
@@ -58931,7 +58906,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Frigibax",
     "cp": 331,
     "hp": 77,
@@ -58967,7 +58942,7 @@
     "height": null
   },
   {
-    "i": 0,
+    "i": 6,
     "name": "Scorbunny",
     "cp": 808,
     "hp": 106,
@@ -59045,7 +59020,7 @@
     ]
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Crocalor",
     "cp": 1538,
     "hp": 144,
@@ -59081,7 +59056,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 2,
     "name": "Rufflet",
     "cp": 140,
     "hp": 47,
@@ -59117,7 +59092,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Pawniard",
     "cp": 823,
     "hp": 86,
@@ -59153,7 +59128,7 @@
     "height": null
   },
   {
-    "i": 6,
+    "i": 4,
     "name": "Frigibax",
     "cp": 402,
     "hp": 79,
@@ -59232,7 +59207,7 @@
     ]
   },
   {
-    "i": 0,
+    "i": 6,
     "name": "Quaxly",
     "cp": 654,
     "hp": 100,
@@ -59308,7 +59283,7 @@
     ]
   },
   {
-    "i": 2,
+    "i": 0,
     "name": "Gible",
     "cp": 677,
     "hp": 106,
@@ -59344,7 +59319,7 @@
     "height": null
   },
   {
-    "i": 3,
+    "i": 1,
     "name": "Tympole",
     "cp": 230,
     "hp": 64,
@@ -59380,7 +59355,7 @@
     "height": null
   },
   {
-    "i": 4,
+    "i": 2,
     "name": "Deino",
     "cp": 276,
     "hp": 65,
@@ -59417,7 +59392,7 @@
     "height": null
   },
   {
-    "i": 5,
+    "i": 3,
     "name": "Magmar",
     "cp": 993,
     "hp": 89,
@@ -59447,6 +59422,190 @@
       ],
       [
         10
+      ]
+    ],
+    "weight": null,
+    "height": null
+  },
+  {
+    "name": "Torchic",
+    "cp": null,
+    "hp": null,
+    "cpMissing": true,
+    "hpMissing": true,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barDrift": 0.0,
+    "barSegmentRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barConfidence": "high",
+    "barMethod": "colour",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ],
+    "cardMoving": true,
+    "weight": null,
+    "height": null
+  },
+  {
+    "i": 1,
+    "name": "Meowth",
+    "cp": 580,
+    "hp": 96,
+    "atkIV": 0,
+    "defIV": 13,
+    "staIV": 12,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      0.0,
+      12.882,
+      11.894
+    ],
+    "barDrift": 0.118,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "template",
+    "ivCandidateSets": [
+      [
+        0
+      ],
+      [
+        13
+      ],
+      [
+        12
+      ]
+    ],
+    "weight": null,
+    "height": null
+  },
+  {
+    "i": 5,
+    "name": "Clefairy",
+    "cp": 133,
+    "hp": 53,
+    "atkIV": 0,
+    "defIV": 10,
+    "staIV": 14,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      0.0,
+      9.847,
+      13.871
+    ],
+    "barDrift": 0.153,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "template",
+    "ivCandidateSets": [
+      [
+        0
+      ],
+      [
+        10
+      ],
+      [
+        14
+      ]
+    ],
+    "weight": null,
+    "height": null
+  },
+  {
+    "i": 3,
+    "name": "Trubbish",
+    "cp": 557,
+    "hp": 89,
+    "atkIV": 15,
+    "defIV": 15,
+    "staIV": 15,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barDrift": 0.0,
+    "barSegmentRaw": [
+      15.0,
+      15.0,
+      15.0
+    ],
+    "barConfidence": "high",
+    "barMethod": "colour",
+    "ivCandidateSets": [
+      [
+        15
+      ],
+      [
+        15
+      ],
+      [
+        15
+      ]
+    ],
+    "weight": null,
+    "height": null,
+    "cpRead": 558,
+    "cpFixed": true
+  },
+  {
+    "i": 7,
+    "name": "Lechonk",
+    "cp": 186,
+    "hp": 64,
+    "atkIV": 0,
+    "defIV": 15,
+    "staIV": 2,
+    "ivSource": "bar-measure",
+    "barRaw": [
+      0.0,
+      14.859,
+      2.012
+    ],
+    "barDrift": 0.141,
+    "barSegmentRaw": [
+      null,
+      null,
+      null
+    ],
+    "barConfidence": "low",
+    "barMethod": "template",
+    "ivCandidateSets": [
+      [
+        0
+      ],
+      [
+        15
+      ],
+      [
+        2
       ]
     ],
     "weight": null,
