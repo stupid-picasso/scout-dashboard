@@ -2499,7 +2499,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.472 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.473 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8955,9 +8955,55 @@ class Component extends DCLogic {
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
     const full = this.keepFull(p, c);
-    if (!full.soft.length) return full.all;
-    const fl = this.floatCut(c);
-    return fl.set.has(p.idx) ? full.hard : full.all;
+    let r = full.all;
+    if (full.soft.length) r = this.floatCut(c).set.has(p.idx) ? full.hard : full.all;
+    // A copy picked as the best-IV copy for an event evolve is held like a kept one (never offered for transfer).
+    if (!r.length && typeof this.eventPickReason === 'function') { const x = this.eventPickReason(p, c); if (x) return [x]; }
+    return r;
+  }
+
+  // "Evolve at an event": for an event move that is worth it, the best-IV copies of the line (appraised, Attack IV first, then IV
+  // total, then CP; appraised copies only) are held even when nothing else keeps them: as many as the shared candy pool affords
+  // (1 to 5). The scan runs with `pickBusy` set so the keep checks it makes cannot recurse into this.
+  eventPicksFor(c) {
+    if (c.eventPicks) return c.eventPicks;
+    const out = c.eventPicks = new Map(), list = (this.state.eventMoves && this.state.eventMoves.moves) || [];
+    if (!list.length || !c.roster) return out;
+    const now = Date.now(), lower = x => String(x || '').toLowerCase(), done = new Set(this.state.completedIds || []);
+    c.pickBusy = true;
+    try {
+      list.forEach(e => {
+        const w = this.eventMoveWindow(e);
+        if (!e.to || !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.end < now) return;
+        const cand = [];
+        let miss = 0, have = null, cost = null;
+        c.roster.forEach(p => {
+          if (done.has(p.idx)) return;
+          const evo = this.evoInfoFor(p);
+          if (!evo || !evo.to) return;
+          const chain = this.evoChainNames(p), at = chain.findIndex(n => lower(n) === lower(e.to));
+          if (at < 1 || (e.species && !chain.slice(0, at + 1).some(n => lower(n) === lower(e.species)))) return;
+          if (evo.have != null) have = Math.max(have == null ? 0 : have, evo.have);
+          const cp = at > 1 && evo.chainNeed != null ? evo.chainNeed : evo.need;
+          if (cp != null) cost = cost == null ? cp : Math.min(cost, cp);
+          if (!this.ivsOf(p) || this.needsAppraisal(p)) { miss++; return; }   // unappraised (always kept by the keep check): never a pick
+          if (!this.keepReasons(p, c).length) cand.push({ p, to: chain[at] });
+        });
+        if (!cand.length) return;
+        const iv = q => Number.isFinite(q.ivAvg) ? q.ivAvg : 0;
+        cand.sort((x, y) => (this.ivsOf(y.p)[0] - this.ivsOf(x.p)[0]) || (iv(y.p) - iv(x.p)) || ((y.p.cp || 0) - (x.p.cp || 0)));
+        if (!this.eventMoveWorth(cand[0].p, e, cand[0].to).worth) return;
+        const k = Math.max(1, Math.min(5, have != null && cost > 0 ? Math.floor(have / cost) : 1));
+        cand.slice(0, k).forEach(x => { if (!out.has(String(x.p.idx))) out.set(String(x.p.idx), { move: e.move, miss }); });
+      });
+    } finally { c.pickBusy = false; }
+    return out;
+  }
+
+  eventPickReason(p, c) {
+    if (!c || c.pickBusy) return '';
+    const x = this.eventPicksFor(c).get(String(p.idx));
+    return x ? 'Best IV for the ' + x.move + ' evolve' : '';
   }
 
   // Master League value of one copy, judged on the best form it can become (a Dratini is a Dragonite in waiting):
@@ -20011,6 +20057,8 @@ class Component extends DCLogic {
       o.rank = 0;
       ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(o.p, lk); if (a && a.rank > o.rank) { o.rank = a.rank; o.rankLeague = lk; o.rankTier = a.tier; } });
       o.why = this.keepReasons(o.p, ctx || this.keepContext(roster))[0] || '';
+      const bi = o.why && /^Best IV for the /.test(o.why) && typeof this.eventPicksFor === 'function' ? this.eventPicksFor(ctx).get(String(o.p.idx)) : null;
+      if (bi) { o.bestIv = true; if (bi.miss) o.why += ' (' + bi.miss + ' not appraised, appraise first)'; }
       if (o.skip) return;
       (groups[(o.e.eventId || '') + '|' + String(o.to).toLowerCase()] = groups[(o.e.eventId || '') + '|' + String(o.to).toLowerCase()] || []).push(o);
     });
@@ -24522,7 +24570,7 @@ class Component extends DCLogic {
           when: o.skip ? 'SKIP · a better copy of this line exists' : o.active ? (o.steps > 1 ? 'EVOLVE ' + o.next + ' NOW, THEN ' + o.to + ' · until ' : 'EVOLVE NOW · until ') + fmtD(o.end) + ' ' + fmtT(o.end) : (o.held ? 'WAIT · ' : 'EVENT · ') + fmtD(o.start) + ' ' + fmtT(o.start) + ' (in ' + o.days + (o.days === 1 ? ' day' : ' days') + ') to ' + fmtD(o.end) + ' ' + fmtT(o.end),
           whenColor: o.skip ? 'var(--type-fighting)' : o.active ? 'var(--grass-700)' : o.held ? 'var(--type-electric)' : 'var(--ink-400)',
           border: o.skip ? 'var(--line-200)' : o.active ? 'var(--grass-500)' : o.held ? 'var(--type-electric)' : 'var(--line-200)',
-          note: [o.skip ? 'Your ' + o.better.q.cp + ' CP ' + o.better.q.name + ' (' + Math.round(o.better.rank) + '% vs ' + Math.round(o.better.mine) + '%) is the better ' + o.to + ': evolving this one wastes candy' : null, o.steps > 1 && !o.skip ? 'Evolve into ' + o.next + ' whenever, then into ' + o.to + ' inside the window' : null, o.rank ? 'As ' + o.to + ': ' + (o.rankLeague === 'ultra' ? 'Ultra' : 'Great') + ' League rank ' + Math.round(o.rank) + '%' + (o.rankTier ? ' (tier ' + o.rankTier + ')' : '') : null, o.why ? 'Kept: ' + o.why : null, (o.groupSize > 1 && !o.skip) ? 'Candy pool ' + (o.poolHave != null ? o.poolHave : '?') + ' shared by ' + o.groupSize + ' copies, ' + (o.fundable === true ? 'this one is funded (' + o.candyAfter + ' left after it)' : o.fundable === false ? 'NOT enough for this one, ' + o.shortBy + ' candy short' : 'stock unknown') : (o.fundable === false ? 'Needs ' + o.cost + ' candy, ' + o.shortBy + ' short' : null), o.e.eventName + (o.e.scope === 'caught-or-evolved' ? ' (caught or evolved during the event)' : ''), o.likely ? 'Move not announced yet: the last evolution of a Community Day line usually learns an exclusive move that day. Check the move when it is announced' : (o.worth.worth ? 'Saves an Elite TM' + (why ? ' — ' + why : '') : 'Exclusive move, value not rated'), o.short ? 'Candy or item short: not held back, evolve it when you can' : null].filter(Boolean).join(' · '),
+          note: [o.skip ? 'Your ' + o.better.q.cp + ' CP ' + o.better.q.name + ' (' + Math.round(o.better.rank) + '% vs ' + Math.round(o.better.mine) + '%) is the better ' + o.to + ': evolving this one wastes candy' : null, o.steps > 1 && !o.skip ? 'Evolve into ' + o.next + ' whenever, then into ' + o.to + ' inside the window' : null, o.rank ? 'As ' + o.to + ': ' + (o.rankLeague === 'ultra' ? 'Ultra' : 'Great') + ' League rank ' + Math.round(o.rank) + '%' + (o.rankTier ? ' (tier ' + o.rankTier + ')' : '') : null, o.why ? (o.bestIv ? '' : 'Kept: ') + o.why : null, (o.groupSize > 1 && !o.skip) ? 'Candy pool ' + (o.poolHave != null ? o.poolHave : '?') + ' shared by ' + o.groupSize + ' copies, ' + (o.fundable === true ? 'this one is funded (' + o.candyAfter + ' left after it)' : o.fundable === false ? 'NOT enough for this one, ' + o.shortBy + ' candy short' : 'stock unknown') : (o.fundable === false ? 'Needs ' + o.cost + ' candy, ' + o.shortBy + ' short' : null), o.e.eventName + (o.e.scope === 'caught-or-evolved' ? ' (caught or evolved during the event)' : ''), o.likely ? 'Move not announced yet: the last evolution of a Community Day line usually learns an exclusive move that day. Check the move when it is announced' : (o.worth.worth ? 'Saves an Elite TM' + (why ? ' — ' + why : '') : 'Exclusive move, value not rated'), o.short ? 'Candy or item short: not held back, evolve it when you can' : null].filter(Boolean).join(' · '),
           onClick: () => this.openDetail(o.p)
         };
       }),
