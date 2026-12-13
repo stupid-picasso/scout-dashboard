@@ -178,7 +178,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iv-bar-diagnostics
-          path: data/debug_bars
+          path: |
+            data/debug_bars
+            data/debug_trace
           retention-days: 14
           if-no-files-found: ignore
 

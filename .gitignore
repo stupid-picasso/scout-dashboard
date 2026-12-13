@@ -63,3 +63,6 @@ node_modules/
 
 # Bar-measurement diagnostics: uploaded as a workflow artifact, never committed
 data/debug_bars/
+
+# Per-sighting trace of the IV extraction (a build artifact, never committed)
+data/debug_trace/

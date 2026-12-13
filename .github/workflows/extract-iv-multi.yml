@@ -34,6 +34,11 @@ on:
         description: 'Start a clean import (ignore the old data/appraisal_import.json). false adds these videos to the file already in git.'
         required: false
         default: 'true'
+      commit:
+        description: 'Commit the combined reads to data/appraisal_import_latest.json. false = diagnostic run: combine and keep it as a build artifact only.'
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read   # default for every job; the combine job that commits overrides it below
@@ -118,6 +123,7 @@ jobs:
             data/debug_card
             data/debug_settle
             data/debug_bars
+            data/debug_trace
           retention-days: 14
           if-no-files-found: ignore
 
@@ -151,7 +157,17 @@ jobs:
             iv-parts/iv-reads-2/appraisal_import.json \
             iv-parts/iv-reads-3/appraisal_import.json
 
+      # Kept as a build artifact whether or not it is committed (a diagnostic run, commit = false, only produces this).
+      - name: Keep the combined reads as a build artifact (not in git)
+        uses: actions/upload-artifact@v4
+        with:
+          name: iv-combined
+          path: data/appraisal_import_latest.json
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Commit combined data
+        if: inputs.commit != false && inputs.commit != 'false'
         run: scripts/ci_push.sh "Auto-extract IV ratings from appraisal videos [skip ci]" data/appraisal_import_latest.json
         env:
           CI_PUSH_BRANCH: ${{ github.ref_name }}
