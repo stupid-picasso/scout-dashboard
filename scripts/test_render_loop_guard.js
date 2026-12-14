@@ -4,8 +4,8 @@
  * 1. The root cause found by reproduction: the root element's width was read from its CONTENT box, but its padding depends on the width it
  *    reports (14px under 640, 40px above). In a window 668-719px wide the answer flipped between 672 and 620 on every render, for ever.
  *    The real page, a desktop-width window with no input: renders per second must be ~0.
- * 2. The guard for any other loop: a state change that causes the next state change. After a few seconds of renders with no tap or key the
- *    updates are held back (state still changes at once, one render shows them), a console warning names the keys, and a tap lifts the hold.
+ * 2. The diagnostic for any other loop: a state change that causes the next state change. After a few seconds of renders with no tap or key
+ *    a console warning names the keys being set. It never alters state or rendering.
  * USAGE: node scripts/test_render_loop_guard.js
  */
 const path = require('path');
@@ -33,21 +33,17 @@ const renders = s => s.page.evaluate(() => window.__rn);
   const warns = []; s.page.on('console', m => { if (m.type() === 'warning') warns.push(m.text()); });
   await count(s);
   await s.logic(l => { window.__stop = false; window.__ticks = 0; const o = l.componentDidUpdate; l.componentDidUpdate = function (...x) { const r = o.apply(this, x); if (!window.__stop && window.__ticks < 2500) setTimeout(() => { window.__ticks++; l.setState({ loopProbe: window.__ticks }); }, 0); return r; }; l.setState({ loopProbe: 0 }); });
-  await s.page.waitForTimeout(9000);
+  await s.page.waitForTimeout(7500);
   const n = await renders(s), ticks = await s.page.evaluate(() => window.__ticks);
-  t.ok('a self-feeding state change is held back: ' + n + ' renders in 9 s (unguarded it runs to its 2,500 cap)', n < 900, n);
-  t.ok('a console warning says a loop was held back', warns.some(x => /re-render loop held back/.test(x)), warns.slice(0, 2));
+  t.ok('a self-feeding state change is reported: ' + n + ' renders in 7.5 s', n > 200, n);
+  t.ok('a console warning says a render loop was seen', warns.some(x => /re-render loop/.test(x)), warns.slice(0, 2));
   t.ok('the warning names what was changing', warns.some(x => /loopProbe/.test(x)), warns.slice(0, 2));
-  t.ok('the state itself kept up (code reading it sees the newest value)', (await s.logic(l => l.state.loopProbe)) >= ticks - 1, ticks);
+  t.ok('the state is never held back (code reading it sees the newest value)', (await s.logic(l => l.state.loopProbe)) >= ticks - 1, ticks);
   await s.logic(() => { window.__stop = true; });
-  await s.page.waitForTimeout(1500);
-  // a tap lifts the hold: the change shows at once
-  await s.page.keyboard.press('Shift');
-  await s.logic(l => l.setState({ search: 'zz-loop' }));
-  const shown = await s.page.waitForFunction(() => { const l = window.__qaFindLogic(); return !!document.body.innerText && l.state.search === 'zz-loop'; }, null, { timeout: 2000 }).then(() => true, () => false);
+  await s.page.waitForTimeout(500);
   const before = await renders(s);
-  await s.logic(l => l.setState({ search: 'zz-loop2' })); await s.page.waitForTimeout(120);
-  t.ok('after a key press a real change renders at once', shown && (await renders(s)) > before, (await renders(s)) - before);
+  await s.logic(l => l.setState({ search: 'zz-loop2' })); await s.page.waitForTimeout(150);
+  t.ok('a real change renders at once', (await renders(s)) > before, (await renders(s)) - before);
   t.ok('no uncaught page errors', s.errors.length === 0, s.errors.slice(0, 2));
   await s.close(); await close();
   t.exit();

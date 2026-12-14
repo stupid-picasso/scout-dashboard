@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.482 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.483 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -23407,17 +23407,14 @@ class Component extends DCLogic {
 
   renderVals() {
     const t0 = performance.now();
-    if (this._lgUntil > t0 && this._lgVals && this._lgSt === this.state) return this._lgVals;   // held back and nothing changed: the last answer
     this._rm = new Map();
-    try { const v = this.renderValsInner(); this._lgVals = v; this._lgSt = this.state; return v; } finally { this._rm = null; this.noteRender(t0); }
+    try { return this.renderValsInner(); } finally { this._rm = null; this.noteRender(t0); }
   }
 
-  // Render-loop guard. A state change that makes the next state change (a measurement that moves what it measures, a save whose echo is
-  // saved again) re-renders for ever, and on a 1,500-Pokemon roster each pass is ~0.3 s: "Page Unresponsive". A RUN is renders with never
-  // a 0.7 s pause and no tap, key or scroll in it. A run of 2 s and 200 renders, or of 5 s with renders taking 40% of it, is a loop (a
-  // counter animation or an import's progress ticks stop long before that): updates nobody asked for are then held back for 4 s. The
-  // state still changes at once (code reading it sees it); only the re-render waits (0.4 s, longer while the loop goes on), and one
-  // render shows everything that arrived. Any tap, key or scroll lifts the hold. test_render_loop_guard.js.
+  // Render-loop DIAGNOSTIC (never changes state or rendering). A state change that makes the next state change re-renders for ever, and on a
+  // 1,500-Pokemon roster each pass is ~0.3 s ("Page Unresponsive"). A RUN is renders with never a 0.7 s pause and no tap, key or scroll in
+  // it; a run of 2 s and 200 renders, or of 5 s with renders taking 40% of it, is a loop: say so once in the console, naming the keys that
+  // were being set, so the next report carries the trigger. test_render_loop_guard.js.
   noteRender(t0) {
     try {
       const now = performance.now();
@@ -23426,21 +23423,16 @@ class Component extends DCLogic {
       this._lgEnd = now; this._lgN++; this._lgMs += now - t0;
       const span = now - this._lgRun;
       if (!((span >= 2000 && this._lgN >= 200) || (span >= 5000 && this._lgMs >= span * 0.4))) return;
-      this._lgDelay = Math.min(5000, this._lgUntil > now ? (this._lgDelay || 400) * 2 : 400);
-      this._lgUntil = now + 4000; this._lgRun = now; this._lgN = 0; this._lgMs = 0;
-      console.warn('[scout] re-render loop held back (renders for ' + Math.round(span) + ' ms with no input); updates wait ' + this._lgDelay + ' ms. Changing: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
+      this._lgRun = now; this._lgN = 0; this._lgMs = 0;
+      if (now - (this._lgWarned || -1e9) < 10000) return;
+      this._lgWarned = now;
+      console.warn('[scout] re-render loop: renders back to back for ' + Math.round(span) + ' ms with no input. Last state keys set: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
     } catch (e) {}
   }
 
   setState(update, cb) {
-    const now = performance.now();
-    if (!(this._lgUntil > now) || now - (this._lgIn || 0) < 1500) {
-      try { if (update && typeof update === 'object') { const K = this._lgKeys = {}; Object.keys(update).forEach(k => { K[k] = 1; }); } } catch (e) {}
-      return super.setState(update, cb);
-    }
-    this.state = { ...this.state, ...(typeof update === 'function' ? update(this.state) : update) };
-    if (cb) (this._lgCbs || (this._lgCbs = [])).push(cb);
-    if (!this._lgT) this._lgT = setTimeout(() => { this._lgT = null; const cbs = this._lgCbs || []; this._lgCbs = []; super.setState({}, () => cbs.forEach(f => { try { f(); } catch (e) {} })); }, this._lgDelay || 400);
+    try { if (update && typeof update === 'object') { const K = this._lgKeys = {}; Object.keys(update).forEach(k => { K[k] = 1; }); } } catch (e) {}
+    return super.setState(update, cb);
   }
 
   renderValsInner() {
