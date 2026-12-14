@@ -3561,7 +3561,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.485 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.486 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -21531,7 +21531,11 @@ class Component extends DCLogic {
         contested.push({ key: k, evoRow, puRow, stock, puCandy });
       }
     });
-    this.ensureCandyAiDecisions(contested);
+    // Only the plan asked for with the whole candy stock may start the AI job. dustAllocator runs dustPlan twice per render: once with the
+    // full stock, then again with the candy its PvP lane already spent (candyUsed). The two see different stocks, so their contested sets
+    // (and signatures) differ: asking from both made every render start a new job (setState in render), whose end rendered again, for ever
+    // (the owner's account: 'Page Unresponsive' after sign-in, and a Gemini request per pass).
+    if (!candyUsed) this.ensureCandyAiDecisions(contested);
     const decisions = this.state.candyAiDecisions || {};
     const candyLeft = {};
     Object.keys(evoByKey).forEach(k => {

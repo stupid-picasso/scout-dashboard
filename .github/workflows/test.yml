@@ -209,6 +209,10 @@ jobs:
       - name: Render loop report
         run: node scripts/test_loop_report.js
 
+      # The candy AI job was started by both passes of the dust allocator with different contested sets: a render loop after sign-in on a big account.
+      - name: Candy AI loop
+        run: node scripts/test_candy_ai_loop.js
+
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
         run: node scripts/qa/qa_run.js f g
