@@ -2499,7 +2499,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.474 &middot; built 2026-12-13{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.475 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8970,6 +8970,7 @@ class Component extends DCLogic {
     const out = c.eventPicks = new Map(), list = (this.state.eventMoves && this.state.eventMoves.moves) || [];
     if (!list.length || !c.roster) return out;
     const now = Date.now(), lower = x => String(x || '').toLowerCase(), done = new Set(this.state.completedIds || []);
+    const look = new Map();
     c.pickBusy = true;
     try {
       list.forEach(e => {
@@ -8979,9 +8980,10 @@ class Component extends DCLogic {
         let miss = 0, have = null, cost = null;
         c.roster.forEach(p => {
           if (done.has(p.idx)) return;
-          const evo = this.evoInfoFor(p);
-          if (!evo || !evo.to) return;
-          const chain = this.evoChainNames(p), at = typeof this.eventLineAt === 'function' ? this.eventLineAt(p, e, chain)
+          let x = look.get(p); if (!x) look.set(p, x = { evo: this.evoInfoFor(p), chain: null }), x.chain = x.evo && x.evo.to ? this.evoChainNames(p) : null;   // once per copy, not once per event line
+          const evo = x.evo, chain = x.chain;
+          if (!chain) return;
+          const at = typeof this.eventLineAt === 'function' ? this.eventLineAt(p, e, chain)
             : (chain.findIndex(n => lower(n) === lower(e.to)) >= 1 && (!e.species || chain.slice(0, chain.findIndex(n => lower(n) === lower(e.to)) + 1).some(n => lower(n) === lower(e.species))) ? chain.findIndex(n => lower(n) === lower(e.to)) : -1);
           if (at < 1) return;
           if (evo.have != null) have = Math.max(have == null ? 0 : have, evo.have);

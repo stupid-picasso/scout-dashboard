@@ -16,7 +16,7 @@ const start = lines.findIndex(l => /^class Component extends DCLogic/.test(l));
 let end = start; while (!/^}$/.test(lines[end])) end++;
 const C = new Function('DCLogic', 'window', 'document', 'localStorage', 'return (' + lines.slice(start, end + 1).join('\n').replace(/^class Component extends DCLogic/, 'class') + ')')(class {}, {}, {}, { getItem() { return null; }, setItem() {} });
 const m = loadMechanics();
-const events = JSON.parse(fs.readFileSync(path.join(REPO, 'data', 'event_moves.json'), 'utf8'));
+const events = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'fixtures', 'event_moves_2026-12.json'), 'utf8'));
 const t = checker();
 Date.now = () => new Date('2026-12-13T10:00:00').getTime();   // inside the Dec Community Day window (local time, no zone suffix)
 
