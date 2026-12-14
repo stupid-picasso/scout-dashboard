@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.478 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.483 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6116,7 +6116,9 @@ class Component extends DCLogic {
   rootRef(el) {
     if (!el || this.resizeObserver) return;
     this.resizeObserver = new ResizeObserver((entries) => {
-      const w = entries[0].contentRect.width;
+      // The root's BORDER box: its padding is 14px or 40px depending on viewportWidth itself, so the content width made the answer flip
+      // the layout it was measured from (window 668-719px wide: 672 -> 620 -> 672 ... a re-render per frame, for ever).
+      const b = entries[0].borderBoxSize && entries[0].borderBoxSize[0], w = b ? b.inlineSize : entries[0].target.offsetWidth;
       if (Math.abs(w - (this.state.viewportWidth || 0)) > 4) this.setState({ viewportWidth: w });
     });
     this.resizeObserver.observe(el);
@@ -23404,8 +23406,33 @@ class Component extends DCLogic {
   }
 
   renderVals() {
+    const t0 = performance.now();
     this._rm = new Map();
-    try { return this.renderValsInner(); } finally { this._rm = null; }
+    try { return this.renderValsInner(); } finally { this._rm = null; this.noteRender(t0); }
+  }
+
+  // Render-loop DIAGNOSTIC (never changes state or rendering). A state change that makes the next state change re-renders for ever, and on a
+  // 1,500-Pokemon roster each pass is ~0.3 s ("Page Unresponsive"). A RUN is renders with never a 0.7 s pause and no tap, key or scroll in
+  // it; a run of 2 s and 200 renders, or of 5 s with renders taking 40% of it, is a loop: say so once in the console, naming the keys that
+  // were being set, so the next report carries the trigger. test_render_loop_guard.js.
+  noteRender(t0) {
+    try {
+      const now = performance.now();
+      if (!this._lgBound) { this._lgBound = true; ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { this._lgIn = performance.now(); }, true)); }
+      if (!(now - (this._lgEnd || 0) < 700) || (this._lgIn || 0) > (this._lgRun || 0)) { this._lgRun = t0; this._lgN = 0; this._lgMs = 0; }
+      this._lgEnd = now; this._lgN++; this._lgMs += now - t0;
+      const span = now - this._lgRun;
+      if (!((span >= 2000 && this._lgN >= 200) || (span >= 5000 && this._lgMs >= span * 0.4))) return;
+      this._lgRun = now; this._lgN = 0; this._lgMs = 0;
+      if (now - (this._lgWarned || -1e9) < 10000) return;
+      this._lgWarned = now;
+      console.warn('[scout] re-render loop: renders back to back for ' + Math.round(span) + ' ms with no input. Last state keys set: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
+    } catch (e) {}
+  }
+
+  setState(update, cb) {
+    try { if (update && typeof update === 'object') { const K = this._lgKeys = {}; Object.keys(update).forEach(k => { K[k] = 1; }); } } catch (e) {}
+    return super.setState(update, cb);
   }
 
   renderValsInner() {
