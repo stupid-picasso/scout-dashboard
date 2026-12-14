@@ -88,6 +88,7 @@ jobs:
           node scripts/test_keep_evolve_fixes.js
           node scripts/test_event_evolve_best_iv.js
           node scripts/test_event_picks_perf.js
+          node scripts/test_base_stat_candidates_perf.js
           node scripts/test_event_evolve_forms.js
           node scripts/test_grid_server.js
           node scripts/test_import_stages.js
@@ -191,6 +192,10 @@ jobs:
 
       - name: Smoke render
         run: node scripts/smoke_render.js
+
+      # A 1,500-Pokemon roster must not be re-analysed by counter frames, status text or the echo of its own save (the cause of "Page Unresponsive").
+      - name: Render cache perf guard
+        run: node scripts/test_render_cache_perf.js
 
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
