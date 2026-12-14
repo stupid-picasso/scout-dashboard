@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.481 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.482 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -23413,21 +23413,22 @@ class Component extends DCLogic {
   }
 
   // Render-loop guard. A state change that makes the next state change (a measurement that moves what it measures, a save whose echo is
-  // saved again) re-renders for ever, and on a 1,500-Pokemon roster each pass is ~0.3 s: "Page Unresponsive". When renders fill the last 3 s
-  // (120 of them, or 4+ taking over 1.2 s) with no tap, key or scroll in that time, updates that nobody asked for are held back: the
-  // state still changes at once (code reading it sees it), only the re-render waits, 0.4 s then longer while the loop goes on, and one
+  // saved again) re-renders for ever, and on a 1,500-Pokemon roster each pass is ~0.3 s: "Page Unresponsive". A RUN is renders with never
+  // a 0.7 s pause and no tap, key or scroll in it. A run of 2 s and 200 renders, or of 5 s with renders taking 40% of it, is a loop (a
+  // counter animation or an import's progress ticks stop long before that): updates nobody asked for are then held back for 4 s. The
+  // state still changes at once (code reading it sees it); only the re-render waits (0.4 s, longer while the loop goes on), and one
   // render shows everything that arrived. Any tap, key or scroll lifts the hold. test_render_loop_guard.js.
   noteRender(t0) {
     try {
-      const now = performance.now(), R = this._lgR || (this._lgR = []);
+      const now = performance.now();
       if (!this._lgBound) { this._lgBound = true; ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { this._lgIn = performance.now(); }, true)); }
-      R.push(now, now - t0);
-      while (R.length && now - R[0] > 3000) R.splice(0, 2);
-      let ms = 0; for (let i = 1; i < R.length; i += 2) ms += R[i];
-      if (now - (this._lgIn || 0) < 3000 || !(R.length >= 240 || (R.length >= 8 && ms >= 1200))) return;
+      if (!(now - (this._lgEnd || 0) < 700) || (this._lgIn || 0) > (this._lgRun || 0)) { this._lgRun = t0; this._lgN = 0; this._lgMs = 0; }
+      this._lgEnd = now; this._lgN++; this._lgMs += now - t0;
+      const span = now - this._lgRun;
+      if (!((span >= 2000 && this._lgN >= 200) || (span >= 5000 && this._lgMs >= span * 0.4))) return;
       this._lgDelay = Math.min(5000, this._lgUntil > now ? (this._lgDelay || 400) * 2 : 400);
-      this._lgUntil = now + 6000; R.length = 0;
-      console.warn('[scout] re-render loop held back (' + Math.round(ms) + ' ms of renders in 3 s, no input); updates wait ' + this._lgDelay + ' ms. Changing: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
+      this._lgUntil = now + 4000; this._lgRun = now; this._lgN = 0; this._lgMs = 0;
+      console.warn('[scout] re-render loop held back (renders for ' + Math.round(span) + ' ms with no input); updates wait ' + this._lgDelay + ' ms. Changing: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
     } catch (e) {}
   }
 
