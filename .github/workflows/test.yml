@@ -197,6 +197,10 @@ jobs:
       - name: Render cache perf guard
         run: node scripts/test_render_cache_perf.js
 
+      # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
+      - name: Render loop guard
+        run: node scripts/test_render_loop_guard.js
+
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
         run: node scripts/qa/qa_run.js f g

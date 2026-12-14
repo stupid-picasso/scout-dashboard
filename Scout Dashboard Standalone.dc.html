@@ -3525,7 +3525,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.478 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.480 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6116,7 +6116,9 @@ class Component extends DCLogic {
   rootRef(el) {
     if (!el || this.resizeObserver) return;
     this.resizeObserver = new ResizeObserver((entries) => {
-      const w = entries[0].contentRect.width;
+      // The root's BORDER box: its padding is 14px or 40px depending on viewportWidth itself, so the content width made the answer flip
+      // the layout it was measured from (window 668-719px wide: 672 -> 620 -> 672 ... a re-render per frame, for ever).
+      const b = entries[0].borderBoxSize && entries[0].borderBoxSize[0], w = b ? b.inlineSize : entries[0].target.offsetWidth;
       if (Math.abs(w - (this.state.viewportWidth || 0)) > 4) this.setState({ viewportWidth: w });
     });
     this.resizeObserver.observe(el);
@@ -6837,6 +6839,14 @@ class Component extends DCLogic {
         this._pushTimer = setTimeout(() => this.pushCloud(), 150);
       }
       return;
+    }
+    // The same cloud copy again (an echo, a listener attached twice) while nothing here changed since the last one was applied: nothing to do.
+    if (!(opts && opts.local) && this._hydrated && !this._dirtyUntilPush) {
+      try {
+        const sig = JSON.stringify(rawRemote), last = this._lastSyncRefs, same = sig === this._appliedSig && !!last && this.SYNC_KEYS().every((k, i) => this.state[k] === last[i]);
+        this._appliedSig = sig;
+        if (same) return;
+      } catch (e) {}
     }
     this._applyingRemote = true;
     const patch = {};
@@ -23404,8 +23414,40 @@ class Component extends DCLogic {
   }
 
   renderVals() {
+    const t0 = performance.now();
+    if (this._lgUntil > t0 && this._lgVals && this._lgSt === this.state) return this._lgVals;   // held back and nothing changed: the last answer
     this._rm = new Map();
-    try { return this.renderValsInner(); } finally { this._rm = null; }
+    try { const v = this.renderValsInner(); this._lgVals = v; this._lgSt = this.state; return v; } finally { this._rm = null; this.noteRender(t0); }
+  }
+
+  // Render-loop guard. A state change that makes the next state change (a measurement that moves what it measures, a save whose echo is
+  // saved again) re-renders for ever, and on a 1,500-Pokemon roster each pass is ~0.3 s: "Page Unresponsive". When renders fill the last 3 s
+  // (120 of them, or 4+ taking over 1.2 s) with no tap, key or scroll in that time, updates that nobody asked for are held back: the
+  // state still changes at once (code reading it sees it), only the re-render waits, 0.4 s then longer while the loop goes on, and one
+  // render shows everything that arrived. Any tap, key or scroll lifts the hold. test_render_loop_guard.js.
+  noteRender(t0) {
+    try {
+      const now = performance.now(), R = this._lgR || (this._lgR = []);
+      if (!this._lgBound) { this._lgBound = true; ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { this._lgIn = performance.now(); }, true)); }
+      R.push(now, now - t0);
+      while (R.length && now - R[0] > 3000) R.splice(0, 2);
+      let ms = 0; for (let i = 1; i < R.length; i += 2) ms += R[i];
+      if (now - (this._lgIn || 0) < 3000 || !(R.length >= 240 || (R.length >= 8 && ms >= 1200))) return;
+      this._lgDelay = Math.min(5000, this._lgUntil > now ? (this._lgDelay || 400) * 2 : 400);
+      this._lgUntil = now + 6000; R.length = 0;
+      console.warn('[scout] re-render loop held back (' + Math.round(ms) + ' ms of renders in 3 s, no input); updates wait ' + this._lgDelay + ' ms. Changing: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
+    } catch (e) {}
+  }
+
+  setState(update, cb) {
+    const now = performance.now();
+    if (!(this._lgUntil > now) || now - (this._lgIn || 0) < 1500) {
+      try { if (update && typeof update === 'object') { const K = this._lgKeys = {}; Object.keys(update).forEach(k => { K[k] = 1; }); } } catch (e) {}
+      return super.setState(update, cb);
+    }
+    this.state = { ...this.state, ...(typeof update === 'function' ? update(this.state) : update) };
+    if (cb) (this._lgCbs || (this._lgCbs = [])).push(cb);
+    if (!this._lgT) this._lgT = setTimeout(() => { this._lgT = null; const cbs = this._lgCbs || []; this._lgCbs = []; super.setState({}, () => cbs.forEach(f => { try { f(); } catch (e) {} })); }, this._lgDelay || 400);
   }
 
   renderValsInner() {
