@@ -5453,7 +5453,15 @@ function formBaseKey(form) {
   return ({ alolan: 'alola', alola: 'alola', galar: 'galarian', hisui: 'hisuian', paldean: 'paldea' })[f] || f;
 }
 
+// Remembered per (name, form): the PvP pages ask once per Pokemon per render (about 40,000 times for a 1,500-Pokemon roster) and building the variants dominated the profile.
+const _speciesKeysMemo = new Map();
 function _speciesKeys(name, form) {
+  const ck = name + '\u0000' + form;
+  let r = _speciesKeysMemo.get(ck);
+  if (!r) { if (_speciesKeysMemo.size > 8000) _speciesKeysMemo.clear(); r = _speciesKeysRaw(name, form); _speciesKeysMemo.set(ck, r); }
+  return r;
+}
+function _speciesKeysRaw(name, form) {
   // Display names vary ("Ho-Oh", "Mr. Mime", "Type: Null", "Nidoran♀"); PvPoke ids are
   // lowercase with underscores ("ho_oh", "mr_mime", "type_null", "nidoran_female").
   const norm = v => stripAccents(v).toLowerCase().trim().replace(/\u2640/g, '_female').replace(/\u2642/g, '_male')

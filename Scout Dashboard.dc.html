@@ -2499,7 +2499,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.475 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.478 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5823,6 +5823,9 @@ class Component extends DCLogic {
     // The snapshot list is the small index kept in the user document; no snapshot body is read to show it.
     if (Array.isArray(remote.snapshotIndex)) { this._snapIndex = this.cleanSnapshotIndex(remote.snapshotIndex); patch.snapshots = this._snapIndex.map(x => ({ id: x.id, reason: x.reason, createdAt: x.createdAt, pokemonCount: x.count })); }
     patch.cutTargetDraft = String(patch.cutTarget);
+    // The echo of this device's own save (and a refresh that changed nothing here) comes back as new arrays holding the same data. Keep the
+    // current objects for every field that is unchanged, so the analyses cached against them stay valid instead of redoing a 1,500-Pokemon pass.
+    Object.keys(patch).forEach(k => { const cur = this.state[k], nx = patch[k]; try { if (cur !== nx && cur && nx && typeof nx === 'object' && JSON.stringify(cur) === JSON.stringify(nx)) patch[k] = cur; } catch (e) {} });
     if (!(opts && opts.local) && typeof this.checkLoadShrink === 'function') this.checkLoadShrink(patch);
     this.setState(patch, () => {
       this._applyingRemote = false;
@@ -15190,24 +15193,35 @@ class Component extends DCLogic {
   baseStatCandidates(item) {
     const mech = this.mechanics;
     if (!mech || !item.dex) return [];
-    const out = [];
-    const seen = new Set();
-    const push = (base, form) => {
-      if (!base) return;
-      const key = base.join(',');
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ base, form });
-    };
+    // The form table is fixed per mechanics object: index it by dex once and remember each (dex, form) answer. A roster-wide pass asks
+    // about every copy (1,500 calls) and each used to scan every form key (about 1,300); the answer is handed out as fresh objects.
     const byForm = mech.BASE_STATS_BY_FORM || {};
-    if (item.matchedForm) push(byForm[item.dex + '_' + String(item.matchedForm).toLowerCase()], item.matchedForm);
-    push(mech.BASE_STATS[item.dex], null);
-    push(byForm[item.dex + '_normal'], 'normal');
-    const prefix = item.dex + '_';
-    Object.keys(byForm).forEach(k => {
-      if (k.indexOf(prefix) === 0) push(byForm[k], k.slice(prefix.length));
-    });
-    return out;
+    let c = this._bscCache;
+    if (!c || c.mech !== mech || c.byForm !== byForm || c.stats !== mech.BASE_STATS) {
+      const byDex = new Map();
+      Object.keys(byForm).forEach(k => { const d = k.slice(0, k.indexOf('_')); if (k.indexOf('_') > 0) (byDex.get(d) || byDex.set(d, []).get(d)).push(k); });
+      c = this._bscCache = { mech, byForm, stats: mech.BASE_STATS, byDex, memo: new Map() };
+    }
+    const ck = item.dex + '|' + (item.matchedForm || '');
+    let hit = c.memo.get(ck);
+    if (!hit) {
+      hit = [];
+      const seen = new Set();
+      const push = (base, form) => {
+        if (!base) return;
+        const key = base.join(',');
+        if (seen.has(key)) return;
+        seen.add(key);
+        hit.push({ base, form });
+      };
+      if (item.matchedForm) push(byForm[item.dex + '_' + String(item.matchedForm).toLowerCase()], item.matchedForm);
+      push(mech.BASE_STATS[item.dex], null);
+      push(byForm[item.dex + '_normal'], 'normal');
+      const prefix = item.dex + '_';
+      (c.byDex.get(String(item.dex)) || []).forEach(k => { if (k.indexOf(prefix) === 0) push(byForm[k], k.slice(prefix.length)); });
+      c.memo.set(ck, hit);
+    }
+    return hit.map(e => ({ base: e.base, form: e.form }));
   }
 
   // A frame that catches the detail screen mid-scroll reads the same Pokemon
@@ -18068,7 +18082,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim']);
   }
 
   memoDeps() {
