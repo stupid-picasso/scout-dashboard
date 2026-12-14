@@ -1467,6 +1467,7 @@
     </section>
 
     <div onClick="{{ openFirstRun }}" role="button" class="om-press ui-row-link" style="padding:0 16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;margin-bottom:12px"><span>Welcome tour</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></div>
+    <sc-if value="{{ loopReportText }}" hint-placeholder-val="{{ false }}"><div data-loop-report style="font:12px var(--font-body);color:var(--ink-500);margin:0 4px 12px;overflow-wrap:anywhere">{{ loopReportText }}</div></sc-if>
 
     <div data-push-alerts style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -2534,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.484 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.486 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -20504,7 +20505,11 @@ class Component extends DCLogic {
         contested.push({ key: k, evoRow, puRow, stock, puCandy });
       }
     });
-    this.ensureCandyAiDecisions(contested);
+    // Only the plan asked for with the whole candy stock may start the AI job. dustAllocator runs dustPlan twice per render: once with the
+    // full stock, then again with the candy its PvP lane already spent (candyUsed). The two see different stocks, so their contested sets
+    // (and signatures) differ: asking from both made every render start a new job (setState in render), whose end rendered again, for ever
+    // (the owner's account: 'Page Unresponsive' after sign-in, and a Gemini request per pass).
+    if (!candyUsed) this.ensureCandyAiDecisions(contested);
     const decisions = this.state.candyAiDecisions || {};
     const candyLeft = {};
     Object.keys(evoByKey).forEach(k => {
@@ -22494,19 +22499,53 @@ class Component extends DCLogic {
     try {
       const now = performance.now();
       if (!this._lgBound) { this._lgBound = true; ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { this._lgIn = performance.now(); }, true)); }
-      if (!(now - (this._lgEnd || 0) < 700) || (this._lgIn || 0) > (this._lgRun || 0)) { this._lgRun = t0; this._lgN = 0; this._lgMs = 0; }
+      if (!(now - (this._lgEnd || 0) < 700) || (this._lgIn || 0) > (this._lgRun || 0)) { this._lgRun = t0; this._lgN = 0; this._lgMs = 0; this._lgKeyN = {}; this._lgCall = {}; }
       this._lgEnd = now; this._lgN++; this._lgMs += now - t0;
       const span = now - this._lgRun;
       if (!((span >= 2000 && this._lgN >= 200) || (span >= 5000 && this._lgMs >= span * 0.4))) return;
-      this._lgRun = now; this._lgN = 0; this._lgMs = 0;
+      const n = this._lgN, ms = this._lgMs, keyN = this._lgKeyN || {}, calls = this._lgCall || {};
+      this._lgRun = now; this._lgN = 0; this._lgMs = 0; this._lgKeyN = {}; this._lgCall = {};
       if (now - (this._lgWarned || -1e9) < 10000) return;
       this._lgWarned = now;
       console.warn('[scout] re-render loop: renders back to back for ' + Math.round(span) + ' ms with no input. Last state keys set: ' + Object.keys(this._lgKeys || {}).slice(0, 12).join(', '));
+      this.saveLoopReport({ span, n, ms, keyN, calls });
     } catch (e) {}
   }
 
+  // The last render-loop report is kept on this device (localStorage 'scout.loopReport.v1') and shown on the Settings screen, so a loop that froze the
+  // page can still be read after a reload: how long, how many renders, which state keys were being set and which functions set them.
+  // Reading it never changes state; writing it never renders.
+  saveLoopReport(r) {
+    const top = o => Object.keys(o || {}).sort((a, b) => o[b] - o[a]).slice(0, 6).map(k => k + ' x' + o[k]);
+    let cu = null, count = null;
+    try { cu = !!this.state.cloudUser; count = (this.state.roster || []).length; } catch (e) {}
+    const rep = { at: Date.now(), ms: Math.round(r.span), renders: r.n, renderMs: Math.round(r.ms), keys: top(r.keyN), setBy: top(r.calls), width: window.innerWidth, signedIn: cu, roster: count, tab: this.state.tab, sync: String(this.state.syncStatus || '').slice(0, 60), firstRun: !!this.state.firstRunOpen };
+    this._loopReport = rep;
+    try { localStorage.setItem('scout.loopReport.v1', JSON.stringify(rep)); } catch (e) {}
+  }
+
+  loopReportText() {
+    try {
+      let r = this._loopReport;
+      if (!r) { const raw = localStorage.getItem('scout.loopReport.v1'); r = raw ? JSON.parse(raw) : null; this._loopReport = r || false; }
+      if (!r) return '';
+      return 'Diagnostics: a render loop was seen ' + new Date(r.at).toLocaleString() + ' (' + r.renders + ' renders in ' + Math.round(r.ms / 1000) + ' s' + (r.signedIn ? ', signed in' : '') + (r.firstRun ? ', welcome page open' : '') + ', ' + r.roster + ' Pokemon, ' + r.width + ' px wide). State keys: ' + (r.keys || []).join(', ') + '. Set by: ' + (r.setBy || []).join(', ') + '. Sync: ' + (r.sync || '') + '.';
+    } catch (e) { return ''; }
+  }
+
   setState(update, cb) {
-    try { if (update && typeof update === 'object') { const K = this._lgKeys = {}; Object.keys(update).forEach(k => { K[k] = 1; }); } } catch (e) {}
+    try {
+      if (update && typeof update === 'object') {
+        const K = this._lgKeys = {}, N = this._lgKeyN || (this._lgKeyN = {});
+        Object.keys(update).forEach(k => { K[k] = 1; N[k] = (N[k] || 0) + 1; });
+        // Inside a run of back-to-back renders, note who is setting state (names only; the stack is read only then, so ordinary use pays nothing).
+        if ((this._lgN || 0) >= 20) {
+          const names = (new Error().stack || '').split('\n').slice(2, 7).map(l => { const m = /at (?:async )?(?:new )?([\w$.<>]+)/.exec(l); return m ? m[1].replace(/^(Component|P|Object)\./, '') : ''; }).filter(Boolean).slice(0, 3).join('<');
+          const C = this._lgCall || (this._lgCall = {});
+          if (names && (C[names] || Object.keys(C).length < 12)) C[names] = (C[names] || 0) + 1;
+        }
+      }
+    } catch (e) {}
     return super.setState(update, cb);
   }
 
@@ -25186,6 +25225,7 @@ class Component extends DCLogic {
       carryDiscard: () => this.carryDiscard(),
       carryBackup: () => this.carryBackup(),
       syncStatusLabel: this.state.syncStatus || 'idle',
+      loopReportText: this.loopReportText(),
       measuredIvLine: (() => {
         let measured = 0, solved = 0;
         mergedForCounts.forEach(p => {
