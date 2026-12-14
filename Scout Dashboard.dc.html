@@ -458,7 +458,7 @@
   /* ---- Depth and motion polish. Elevation tokens are built from --sh-c / --sh-k / --hi, which each theme sets, so both themes get
      layered soft shadows with a top highlight. Everything animated is transform/opacity and driven by CSS classes or direct style
      writes in event handlers, never by setState (the app's big memo is keyed on state). ---- */
-  :root{--tap:44px;
+  :root{
     --el1:inset 0 1px 0 var(--hi),0 1px 2px rgb(var(--sh-c)/calc(.18*var(--sh-k))),0 2px 6px rgb(var(--sh-c)/calc(.12*var(--sh-k)));
     --el2:inset 0 1px 0 var(--hi),0 2px 4px rgb(var(--sh-c)/calc(.16*var(--sh-k))),0 8px 20px rgb(var(--sh-c)/calc(.2*var(--sh-k)));
     --el3:inset 0 1px 0 var(--hi),0 4px 8px rgb(var(--sh-c)/calc(.18*var(--sh-k))),0 16px 36px rgb(var(--sh-c)/calc(.3*var(--sh-k)));
@@ -469,18 +469,15 @@
   @keyframes barIn{from{opacity:0;transform:translate3d(0,24px,0) scale(.97)}}
   @keyframes tabIn{from{opacity:0;transform:translate3d(0,8px,0)}}
   [aria-label="Pokemon details"],[data-select-bar]{transform-origin:50% 100%}
-  [data-select-bar]{animation:barIn .38s var(--ease-spring) backwards}
-  [role=main]:not([style*=animation]){animation:tabIn .3s var(--ease-out) backwards}
+  [data-select-bar]{animation:barIn .36s var(--ease-spring) backwards}
+  [role=main]:not([style*=animation]){animation:tabIn .24s var(--ease-out) backwards}
   .rg-cell:nth-child(n+19) :is([data-swipe-row],.om-bar){animation:none !important}
   [style*="var(--surface-card)"][style*="var(--line-200)"][style*="border-radius"]:not([style*="box-shadow"]){box-shadow:var(--el1)}
   [data-swipe-row]{box-shadow:0 0 0 1px var(--surface-card),inset 0 1px 0 var(--hi),inset 0 -2px 0 rgb(var(--sh-c)/calc(.22*var(--sh-k)))}
   .ui-btn-fill{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgb(var(--sh-c)/calc(.3*var(--sh-k))),0 4px 12px rgb(var(--sh-c)/calc(.2*var(--sh-k)))}
   .ui-btn-tint{box-shadow:var(--el1)}
-  .ui-btn-fill,.ui-btn-tint,.ui-btn-plain{min-height:var(--tap)}
-  .ios-icon-btn{width:var(--tap);height:var(--tap)}
-  @media (max-width:360px){.app-header .ios-icon-btn{width:40px;height:40px}}
-  .om-tap,.om-press{transition:transform .32s var(--ease-spring),filter .16s ease,opacity .16s ease,border-color var(--dur-fast) ease,background var(--dur-fast) ease}
-  .om-tap:active{transform:scale(.975);filter:brightness(.94);transition-duration:.08s}
+  .om-tap,.om-press{transition:transform .36s var(--ease-spring),filter .16s ease,opacity .16s ease,border-color var(--dur-fast) ease,background var(--dur-fast) ease}
+  .om-tap:active{transform:scale(.975);filter:brightness(.94);transition-duration:.1s}
   .om-press:active,.ui-btn-fill:active,.ui-btn-tint:active{filter:brightness(.92)}
   a,input,select,textarea{touch-action:manipulation}
   .app-header>div{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
@@ -2537,7 +2534,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.479 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.480 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -12071,7 +12068,7 @@ class Component extends DCLogic {
       el = c; el.style.transition = 'none'; lean(e);
     }, { passive: true });
     document.addEventListener('pointermove', e => { if (el) lean(e); }, { passive: true });
-    const end = () => { if (!el) return; const c = el; el = null; cancelAnimationFrame(raf); raf = 0; c.style.transition = 'transform .45s cubic-bezier(.32,.72,0,1)'; c.style.transform = ''; setTimeout(() => { if (c.style.transform === '') c.style.transition = ''; }, 480); };
+    const end = () => { if (!el) return; const c = el; el = null; cancelAnimationFrame(raf); raf = 0; c.style.transition = 'transform .36s cubic-bezier(.32,.72,0,1)'; c.style.transform = ''; setTimeout(() => { if (c.style.transform === '') c.style.transition = ''; }, 400); };
     document.addEventListener('pointerup', end, { passive: true }); document.addEventListener('pointercancel', end, { passive: true });
   }
 
@@ -12092,9 +12089,9 @@ class Component extends DCLogic {
       document.body.appendChild(g);
       const mobile = r.bottom >= innerHeight - 4;
       const done = () => g.remove();
-      const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
-      if (gs) gs.animate(mobile ? [{ transform: 'none' }, { transform: 'translate3d(0,' + Math.round(r.height * .55) + 'px,0)' }] : [{ transform: 'none' }, { transform: 'scale(.97)' }], { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-      a.onfinish = done; a.oncancel = done; setTimeout(done, 400);
+      const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' });
+      if (gs) gs.animate(mobile ? [{ transform: 'none' }, { transform: 'translate3d(0,' + Math.round(r.height * .55) + 'px,0)' }] : [{ transform: 'none' }, { transform: 'scale(.97)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      a.onfinish = done; a.oncancel = done; setTimeout(done, 500);
     } catch (e) {}
   }
 
@@ -23937,7 +23934,7 @@ class Component extends DCLogic {
       // phone); the sheet's controls row must start below that band.
       sheetMaxH: isMobile ? 'calc(100vh - max(env(safe-area-inset-top), 20px) - 64px)' : '90vh',
       sheetAnim: isMobile
-        ? 'sheetRise3d .44s cubic-bezier(.22,.9,.25,1) backwards'
+        ? 'sheetRise3d .36s cubic-bezier(.22,.9,.25,1) backwards'
         : 'sheetRise .36s cubic-bezier(.22,1,.36,1) backwards',
       rootPadding: isMobile ? 'calc(env(safe-area-inset-top) + 10px) 14px calc(96px + env(safe-area-inset-bottom))' : '28px 40px calc(96px + env(safe-area-inset-bottom))',
       rootPadX: isMobile ? '14px' : '40px',

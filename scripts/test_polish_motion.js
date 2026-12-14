@@ -30,9 +30,10 @@ t.ok('elevation tokens --el1..--el4 are defined', [1, 2, 3, 4].every(n => new Re
 t.eq('dark, light and auto-light themes each set --sh-c, --sh-k and --hi', [(SRC.match(/--sh-c:/g) || []).length, (SRC.match(/--sh-k:/g) || []).length, (SRC.match(/--hi:/g) || []).length], [3, 3, 3]);
 t.ok('the old flat --e1/--e2 values are gone (they now read the elevation tokens)', !/--e1:0 4px 16px rgba\(0,0,0,\.28\)/.test(SRC) && /--e1:var\(--el2\)/.test(SRC));
 t.ok('roster stagger is capped to the first 18 cells', /\.rg-cell:nth-child\(n\+19\) :is\(\[data-swipe-row\],\.om-bar\)\{animation:none !important\}/.test(SRC));
-t.ok('detail sheet rises in 3D (perspective + rotateX) and is wired to sheetAnim', /@keyframes sheetRise3d\{[^}]*perspective\(900px\)[^}]*rotateX/.test(SRC) && /sheetRise3d \.44s/.test(SRC));
+t.ok('detail sheet rises in 3D (perspective + rotateX) and is wired to sheetAnim', /@keyframes sheetRise3d\{[^}]*perspective\(900px\)[^}]*rotateX/.test(SRC) && /sheetRise3d \.36s/.test(SRC));
 t.ok('no <img src="{{ ... }}"> placeholder remains (it was fetched as a URL: 404)', !/<img[^>]*\ssrc="\{\{/.test(SRC) && !/<img[^>]*\ssrc="\{\{/.test(INDEX));
-t.ok('buttons and rows have a 44px tap target and a pressed brightness', /--tap:44px/.test(SRC) && /\.ui-btn-fill,\.ui-btn-tint,\.ui-btn-plain\{min-height:var\(--tap\)\}/.test(SRC) && /\.om-tap:active\{transform:scale\(\.975\);filter:brightness/.test(SRC));
+t.ok('rows press with scale + brightness and release on a spring', /\.om-tap:active\{transform:scale\(\.975\);filter:brightness/.test(SRC) && /\.om-tap,\.om-press\{transition:transform \.36s var\(--ease-spring\)/.test(SRC));
+t.ok('motion durations stay on the 100/160/240/360/520 ms scale (UIQ-10)', !/(sheetRise3d|barIn|tabIn|transform) \.(3|32|38|44|45)s/.test(SRC.slice(SRC.indexOf('Depth and motion polish'), SRC.indexOf('</style>'))));
 t.ok('bars are glass (backdrop blur on the header and nav)', /\.app-header>div\{-webkit-backdrop-filter:blur/.test(SRC) && /\.ios-nav\{box-shadow:[^}]*color-mix/.test(SRC));
 for (const name of ['installPolish', 'ghostClose', 'heroTiltRef']) {
   const body = method(name);
@@ -57,7 +58,6 @@ t.ok('haptic taps are throttled and use the guarded haptic()', /_hapT/.test(meth
   const dk = await sh('dark'), lt = await sh('light');
   t.ok('dark theme button has a layered elevation shadow', dk.v !== 'none' && (dk.v.match(/rgba?\(/g) || []).length >= 3, dk.v);
   t.ok('light theme derives its shadow from its own token (differs from dark)', lt.v !== 'none' && lt.v !== dk.v, lt.v);
-  t.eq('ui buttons are 44px tall at minimum', dk.h, '44px');
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
 
   // roster: the first 18 cells stagger, later ones do not
