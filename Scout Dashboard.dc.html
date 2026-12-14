@@ -163,7 +163,7 @@
     --accent:#7fe0b8; --accent-text:#7fe0b8; --accent-fill:#1a7a73; --fill-a:#218068; --fill-b:#1a7a73; --on-accent:#fff; --info:#8fd3ff;
     --good:#6fdc9a; --warn:#ffc659; --bad:#ff8f86; --pink:#ff9ccb; --bad-fill:#c93a58; --ribbon:#c93a58;
     --cost-bar:#1b343a; --hp:#6fdc9a;
-    --e0:none; --e1:0 4px 16px rgba(0,0,0,.28); --e2:0 14px 36px rgba(0,0,0,.55);
+    --e0:none; --e1:var(--el2); --e2:var(--el3); --sh-c:0 0 0; --sh-k:1; --hi:rgba(255,255,255,.07);
     --on-yellow:#000; --purple-text:#d7a8ff; --cyan-text:#8fd3ff; --green-text:#7cf29a; --amber-text:#ffb454; --red-text:#ff8a80;
     --bar-bg:rgba(12,27,31,.82); --nav-bg:rgba(15,32,37,.95); --nav-line:rgba(190,240,225,.14); --menu-bg:rgba(27,52,58,.96); --toast-bg:rgba(37,66,73,.96);
     --type-electric:#ffd60a; --type-fighting:#ff453a;
@@ -185,7 +185,7 @@
     --accent:#176b5f; --accent-text:#176b5f; --accent-fill:#1f7f76; --fill-a:#2d8059; --fill-b:#1f7f76; --on-accent:#fff; --info:#0a58be;
     --good:#12703a; --warn:#8a5a00; --bad:#b3261e; --pink:#b8336f; --bad-fill:#b3261e; --ribbon:#c93a58;
     --cost-bar:#e4efdb; --hp:#5fcf9d;
-    --e1:0 2px 6px rgba(47,74,78,.06),0 10px 28px rgba(47,74,78,.10); --e2:0 14px 36px rgba(47,74,78,.22);
+    --e1:var(--el2); --e2:var(--el3); --sh-c:47 74 78; --sh-k:.5; --hi:rgba(255,255,255,.9);
     --on-yellow:#fff; --purple-text:#6d3a9a; --cyan-text:#0a5a85; --green-text:#12703a; --amber-text:#8a5a00; --red-text:#b3261e;
     --bar-bg:rgba(238,245,234,.86); --nav-bg:rgba(250,253,248,.96); --nav-line:rgba(61,90,94,.14); --menu-bg:rgba(255,255,255,.97); --toast-bg:rgba(255,255,255,.97);
     --type-electric:#8a5a00; --type-fighting:#b3261e; --ios-yellow:#8a5a00;
@@ -204,7 +204,7 @@
       --accent:#176b5f; --accent-text:#176b5f; --accent-fill:#1f7f76; --fill-a:#2d8059; --fill-b:#1f7f76; --on-accent:#fff; --info:#0a58be;
       --good:#12703a; --warn:#8a5a00; --bad:#b3261e; --pink:#b8336f; --bad-fill:#b3261e; --ribbon:#c93a58;
       --cost-bar:#e4efdb; --hp:#5fcf9d;
-      --e1:0 2px 6px rgba(47,74,78,.06),0 10px 28px rgba(47,74,78,.10); --e2:0 14px 36px rgba(47,74,78,.22);
+      --e1:var(--el2); --e2:var(--el3); --sh-c:47 74 78; --sh-k:.5; --hi:rgba(255,255,255,.9);
       --on-yellow:#fff; --purple-text:#6d3a9a; --cyan-text:#0a5a85; --green-text:#12703a; --amber-text:#8a5a00; --red-text:#b3261e;
       --bar-bg:rgba(238,245,234,.86); --nav-bg:rgba(250,253,248,.96); --nav-line:rgba(61,90,94,.14); --menu-bg:rgba(255,255,255,.97); --toast-bg:rgba(255,255,255,.97);
       --type-electric:#8a5a00; --type-fighting:#b3261e; --ios-yellow:#8a5a00;
@@ -455,6 +455,44 @@
   .su94{font:12px var(--font-body);color:var(--ink-400);margin-bottom:12px;text-wrap:pretty}
   .su95{font:13px var(--font-body);color:var(--ink-900);line-height:1.55;text-wrap:pretty}
   .su96{position:absolute}
+  /* ---- Depth and motion polish. Elevation tokens are built from --sh-c / --sh-k / --hi, which each theme sets, so both themes get
+     layered soft shadows with a top highlight. Everything animated is transform/opacity and driven by CSS classes or direct style
+     writes in event handlers, never by setState (the app's big memo is keyed on state). ---- */
+  :root{--tap:44px;
+    --el1:inset 0 1px 0 var(--hi),0 1px 2px rgb(var(--sh-c)/calc(.18*var(--sh-k))),0 2px 6px rgb(var(--sh-c)/calc(.12*var(--sh-k)));
+    --el2:inset 0 1px 0 var(--hi),0 2px 4px rgb(var(--sh-c)/calc(.16*var(--sh-k))),0 8px 20px rgb(var(--sh-c)/calc(.2*var(--sh-k)));
+    --el3:inset 0 1px 0 var(--hi),0 4px 8px rgb(var(--sh-c)/calc(.18*var(--sh-k))),0 16px 36px rgb(var(--sh-c)/calc(.3*var(--sh-k)));
+    --el4:inset 0 1px 0 var(--hi),0 8px 16px rgb(var(--sh-c)/calc(.2*var(--sh-k))),0 28px 64px rgb(var(--sh-c)/calc(.4*var(--sh-k)));
+    --shadow-pop:var(--el4)}
+  @keyframes sheetRise3d{0%{opacity:.4;transform:perspective(900px) translate3d(0,56%,-70px) rotateX(7deg)}62%{opacity:1;transform:perspective(900px) translate3d(0,-1.2%,0) rotateX(-.7deg)}100%{opacity:1;transform:perspective(900px) translate3d(0,0,0) rotateX(0)}}
+  @keyframes sheetUp{0%{opacity:.4;transform:perspective(900px) translate3d(0,100%,-40px) rotateX(5deg)}68%{opacity:1;transform:perspective(900px) translate3d(0,-1.4%,0) rotateX(-.5deg)}100%{opacity:1;transform:perspective(900px) translate3d(0,0,0) rotateX(0)}}
+  @keyframes barIn{from{opacity:0;transform:translate3d(0,24px,0) scale(.97)}}
+  @keyframes tabIn{from{opacity:0;transform:translate3d(0,8px,0)}}
+  [aria-label="Pokemon details"],[data-select-bar]{transform-origin:50% 100%}
+  [data-select-bar]{animation:barIn .38s var(--ease-spring) backwards}
+  [role=main]:not([style*=animation]){animation:tabIn .3s var(--ease-out) backwards}
+  .rg-cell:nth-child(n+19) :is([data-swipe-row],.om-bar){animation:none !important}
+  [style*="var(--surface-card)"][style*="var(--line-200)"][style*="border-radius"]:not([style*="box-shadow"]){box-shadow:var(--el1)}
+  [data-swipe-row]{box-shadow:0 0 0 1px var(--surface-card),inset 0 1px 0 var(--hi),inset 0 -2px 0 rgb(var(--sh-c)/calc(.22*var(--sh-k)))}
+  .ui-btn-fill{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgb(var(--sh-c)/calc(.3*var(--sh-k))),0 4px 12px rgb(var(--sh-c)/calc(.2*var(--sh-k)))}
+  .ui-btn-tint{box-shadow:var(--el1)}
+  .ui-btn-fill,.ui-btn-tint,.ui-btn-plain{min-height:var(--tap)}
+  .ios-icon-btn{width:var(--tap);height:var(--tap)}
+  @media (max-width:360px){.app-header .ios-icon-btn{width:40px;height:40px}}
+  .om-tap,.om-press{transition:transform .32s var(--ease-spring),filter .16s ease,opacity .16s ease,border-color var(--dur-fast) ease,background var(--dur-fast) ease}
+  .om-tap:active{transform:scale(.975);filter:brightness(.94);transition-duration:.08s}
+  .om-press:active,.ui-btn-fill:active,.ui-btn-tint:active{filter:brightness(.92)}
+  a,input,select,textarea{touch-action:manipulation}
+  .app-header>div{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+  .ios-nav{box-shadow:inset 0 1px 0 var(--hi),0 -10px 30px rgb(var(--sh-c)/calc(.22*var(--sh-k))) !important;background:color-mix(in srgb,var(--nav-bg) 84%,transparent) !important}
+  [data-tilt]{transform-origin:50% 50%}
+  .hero-img{transform:perspective(700px) translateX(var(--tx,0px)) rotate(var(--rot,0deg)) rotateY(calc(var(--px,0)*12deg)) rotateX(calc(var(--py,0)*-9deg))}
+  .hero-cast{translate:calc(var(--px,0)*-12px) 0;scale:calc(1 - var(--py,0)*.08) 1}
+  .hero-shine{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-98px 0 0 -95px;border-radius:50%;pointer-events:none;opacity:.55;background:radial-gradient(circle at calc(50% + var(--px,0)*28%) calc(34% + var(--py,0)*22%),rgba(255,255,255,.34),transparent 52%);translate:calc(var(--px,0)*8px) calc(var(--py,0)*6px)}
+  @media (prefers-reduced-motion: reduce){
+    [role=main],[data-select-bar],.om-stagger,[data-swipe-row],.om-bar,[aria-label="Pokemon details"]{animation:none !important}
+    [data-tilt],.hero-img,.hero-cast,.hero-shine,.om-tap:active,.om-press:active,.ui-btn-fill:active,.ui-btn-tint:active{transform:none !important;translate:none !important;scale:none !important}
+  }
 </style>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}</script>
 <script type="module" src="./pokemon-data.js"></script>
@@ -1125,7 +1163,7 @@
           <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">KEEP OR TRANSFER?</div>
           <div class="su38">{{ triageHeadline }}</div>
         </div>
-        <div ref="{{ triageCardRef }}" style="background:linear-gradient(160deg, var(--type-fighting) 0%, var(--surface-sunken) 70%);border:1px solid var(--type-fighting);border-radius:14px;padding:16px;touch-action:pan-y;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px">
+        <div ref="{{ triageCardRef }}" data-tilt="1" style="background:linear-gradient(160deg, var(--type-fighting) 0%, var(--surface-sunken) 70%);border:1px solid var(--type-fighting);border-radius:14px;padding:16px;touch-action:pan-y;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px">
           <div style="width:104px;height:104px;border-radius:50%;background:{{ triageCard.badgeColor }};position:relative;overflow:hidden;flex-shrink:0;box-shadow:0 8px 22px rgba(0,0,0,.4)">
             <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 32px var(--font-display);color:var(--surface-page)">{{ triageCard.initial }}</span>
             <img ref="{{ triageCard.spriteRef }}" alt="" class="su1" />
@@ -2290,7 +2328,7 @@
         <sc-if value="{{ cutList }}" hint-placeholder-val="{{ false }}">
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
             <sc-for list="{{ cutList }}" as="p" hint-placeholder-count="6">
-              <div class="om-stagger" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
+              <div class="om-stagger" data-tilt="1" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
                 <div class="su6">
                   <div style="width:30px;height:30px;border-radius:50%;background:{{ p.badgeColor }};display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
                     <span aria-hidden="true" class="su96">{{ p.initial }}</span>
@@ -2499,7 +2537,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.478 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.479 &middot; built 2026-12-14{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2719,7 +2757,8 @@
             </svg>
             <div ref="{{ detail.heroTiltRef }}" style="position:absolute;inset:0 -70px -6px;touch-action:pan-y">
               <div aria-hidden="true" style="position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-98px 0 0 -95px;border-radius:50%;background:radial-gradient(circle, {{ detail.auraColor }} 0%, transparent 68%);opacity:.8"></div>
-              <div aria-hidden="true" style="position:absolute;bottom:36px;left:50%;width:128px;height:18px;border-radius:50%;background:radial-gradient(ellipse, rgba(0,0,0,.5), transparent 70%);transform:translateX(-50%);animation:heroShadow 0.52s var(--ease-out) 1"></div>
+              <div aria-hidden="true" class="hero-shine"></div>
+              <div aria-hidden="true" class="hero-cast" style="position:absolute;bottom:36px;left:50%;width:128px;height:18px;border-radius:50%;background:radial-gradient(ellipse, rgba(0,0,0,.5), transparent 70%);transform:translateX(-50%);animation:heroShadow 0.52s var(--ease-out) 1"></div>
               <div style="position:absolute;bottom:22px;left:50%;margin-left:-86px;width:172px;height:172px">
                 <div style="width:100%;height:100%;animation:heroPop 0.52s cubic-bezier(.2,.9,.3,1.15) 0.1s backwards">
                   <div style="width:100%;height:100%;animation:heroFloat 0.52s var(--ease-out) 1">
@@ -3578,7 +3617,7 @@
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
           <sc-for list="{{ raidParty }}" as="m" hint-placeholder-count="6">
             <div onClick="{{ m.onClick }}" class="om-tap" style="cursor:pointer;text-align:center;min-width:0">
-              <div style="width:52px;height:52px;margin:0 auto;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden"><span aria-hidden="true" class="su17">{{ m.initial }}</span><img src="{{ m.spriteRef }}" alt="" class="su28"></div>
+              <div style="width:52px;height:52px;margin:0 auto;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden"><span aria-hidden="true" class="su17">{{ m.initial }}</span><img ref="{{ m.spriteRef }}" alt="" class="su28"></div>
               <div class="su80">{{ m.name }}</div>
               <div style="font:600 12px var(--font-body);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ m.dps }}</div>
             </div>
@@ -3942,7 +3981,7 @@
       <sc-if value="{{ dominatedList }}" hint-placeholder-val="{{ true }}">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">
           <sc-for list="{{ dominatedList }}" as="d" hint-placeholder-count="6">
-            <div onClick="{{ d.onClick }}" class="om-stagger om-tap" style="--i:{{ $index }};cursor:pointer;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-md);padding:12px;display:flex;flex-direction:column;gap:8px">
+            <div onClick="{{ d.onClick }}" class="om-stagger om-tap" data-tilt="1" style="--i:{{ $index }};cursor:pointer;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-md);padding:12px;display:flex;flex-direction:column;gap:8px">
               <div class="su6">
                 <div style="width:30px;height:30px;border-radius:50%;background:{{ d.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
                   <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken)">{{ d.initial }}</span>
@@ -3963,7 +4002,7 @@
       <div style="font:13px var(--font-body);color:var(--ink-500);margin-bottom:16px">High league rank, not yet favorited. Invest stardust here first.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
         <sc-for list="{{ powerUpList }}" as="p" hint-placeholder-count="4">
-          <div class="om-stagger" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div class="om-stagger" data-tilt="1" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
             <div class="su6">
               <div style="width:30px;height:30px;border-radius:50%;background:{{ p.badgeColor }};display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
                 <span aria-hidden="true" class="su96">{{ p.initial }}</span>
@@ -3986,7 +4025,7 @@
       <div style="font:13px var(--font-body);color:var(--ink-500);margin-bottom:16px">Low IV, no PvP rank, no raid role, not Lucky, Shadow or Favorite.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
         <sc-for list="{{ transferList }}" as="p" hint-placeholder-count="4">
-          <div class="om-stagger" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div class="om-stagger" data-tilt="1" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
             <div class="su6">
               <div style="width:30px;height:30px;border-radius:50%;background:{{ p.badgeColor }};display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
                 <span aria-hidden="true" class="su96">{{ p.initial }}</span>
@@ -4919,6 +4958,7 @@ class Component extends DCLogic {
     // this entirely, leaving swipe/long-press with no listeners at all.
     try { this.bindRosterSwipe(); } catch (e) { console.error(e); }
     try { this.installCountUp(); } catch (e) { console.error(e); }
+    try { if (typeof this.installPolish === 'function') this.installPolish(); } catch (e) { console.error(e); }
     try { this.installSentenceCase(); } catch (e) { console.error(e); }
     try { if (localStorage.getItem('scout.candyLock') === '1') this.setState({ candyLock: true }); } catch (e) {}
     try {
@@ -12010,6 +12050,54 @@ class Component extends DCLogic {
     };
   }
 
+  // Touch polish: a light haptic on button taps (navigator.vibrate: Android only, iOS Safari has no web haptics and ignores it), a small
+  // pointer tilt on [data-tilt] cards (max 6deg, rAF-throttled, off under Reduce Motion) and a ghost for closing the detail sheet.
+  // Nothing here touches state: the tilt writes style on the card itself.
+  installPolish() {
+    if (this._polishOn || typeof document === 'undefined') return;
+    this._polishOn = true;
+    document.addEventListener('click', e => {
+      const t = e.target && e.target.closest && e.target.closest('button,.om-press,.ui-btn-fill,.ui-btn-tint');
+      if (!t || t.disabled) return;
+      const n = Date.now(); if (n - (this._hapT || 0) < 80) return; this._hapT = n;
+      this.haptic('light');
+    }, true);
+    let el = null, raf = 0, px = 0, py = 0;
+    const lean = e => { const r = el.getBoundingClientRect(); px = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); py = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)); if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (el) el.style.transform = 'perspective(700px) rotateX(' + (py * -6).toFixed(2) + 'deg) rotateY(' + (px * 6).toFixed(2) + 'deg) scale(.985)'; }); };
+    document.addEventListener('pointerdown', e => {
+      if (this.reducedMotion()) return;
+      const c = e.target && e.target.closest && e.target.closest('[data-tilt]');
+      if (!c || e.target.closest('input,select,textarea,a')) return;
+      el = c; el.style.transition = 'none'; lean(e);
+    }, { passive: true });
+    document.addEventListener('pointermove', e => { if (el) lean(e); }, { passive: true });
+    const end = () => { if (!el) return; const c = el; el = null; cancelAnimationFrame(raf); raf = 0; c.style.transition = 'transform .45s cubic-bezier(.32,.72,0,1)'; c.style.transform = ''; setTimeout(() => { if (c.style.transform === '') c.style.transition = ''; }, 480); };
+    document.addEventListener('pointerup', end, { passive: true }); document.addEventListener('pointercancel', end, { passive: true });
+  }
+
+  // Closing the detail sheet: state changes at once (nothing waits on an animation); a throw-away inert copy of the sheet slides away
+  // over the top so the close is not a cut. Skipped under Reduce Motion, or when a swipe already carried the sheet off screen.
+  ghostClose() {
+    try {
+      if (this.reducedMotion() || typeof Element === 'undefined' || !Element.prototype.animate) return;
+      const sh = document.querySelector('[aria-label="Pokemon details"]'); const scrim = sh && sh.parentElement;
+      if (!sh || !scrim || !scrim.isConnected) return;
+      const r = sh.getBoundingClientRect();
+      if (r.top >= innerHeight - 8 || (+getComputedStyle(sh).opacity) < .5) return;
+      const g = scrim.cloneNode(true);
+      g.querySelectorAll('[role],[data-countup],[data-swipe-row],[data-select-bar],[aria-label],[ref]').forEach(n => { n.removeAttribute('role'); n.removeAttribute('data-countup'); n.removeAttribute('data-swipe-row'); n.removeAttribute('aria-label'); });
+      g.removeAttribute('aria-label'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('data-ghost', '1');
+      g.style.cssText += ';pointer-events:none;animation:none;z-index:49';
+      const gs = g.firstElementChild; if (gs) gs.style.animation = 'none';
+      document.body.appendChild(g);
+      const mobile = r.bottom >= innerHeight - 4;
+      const done = () => g.remove();
+      const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+      if (gs) gs.animate(mobile ? [{ transform: 'none' }, { transform: 'translate3d(0,' + Math.round(r.height * .55) + 'px,0)' }] : [{ transform: 'none' }, { transform: 'scale(.97)' }], { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      a.onfinish = done; a.oncancel = done; setTimeout(done, 400);
+    } catch (e) {}
+  }
+
   // Drag the hero to lean it; it springs back on release. Pointer events only (no motion-sensor
   // permission prompt on iOS) and nothing happens under Reduce Motion.
   heroTiltRef(el) {
@@ -12018,9 +12106,25 @@ class Component extends DCLogic {
     const img = () => el.querySelector('.hero-img');
     let x0 = null;
     const set = (dx) => { const i = img(); if (!i) return; const c = Math.max(-40, Math.min(40, dx)); i.style.setProperty('--tx', (c * .35).toFixed(1) + 'px'); i.style.setProperty('--rot', (c * .2).toFixed(1) + 'deg'); };
-    el.addEventListener('pointerdown', e => { if (this.reducedMotion()) return; x0 = e.clientX; el.classList.add('hero-drag'); });
-    el.addEventListener('pointermove', e => { if (x0 != null) set(e.clientX - x0); });
-    const end = () => { if (x0 == null) return; x0 = null; el.classList.remove('hero-drag'); set(0); };
+    // Parallax: --px/--py (-1..1) lean the sprite in 3D and slide its shadow and shine the other way. One rAF write per frame, direct style
+    // writes only (no setState), so the roster memo never sees it.
+    let raf = 0, qx = 0, qy = 0;
+    const par = (x, y) => { qx = x; qy = y; if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.style.setProperty('--px', qx.toFixed(2)); el.style.setProperty('--py', qy.toFixed(2)); }); };
+    const rel = e => { const r = el.getBoundingClientRect(); par(Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)), Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1))); };
+    el.addEventListener('pointerdown', e => { if (this.reducedMotion()) return; x0 = e.clientX; el.classList.add('hero-drag'); rel(e); });
+    el.addEventListener('pointermove', e => { if (x0 != null) { set(e.clientX - x0); rel(e); } });
+    const end = () => { if (x0 == null) return; x0 = null; el.classList.remove('hero-drag'); set(0); par(0, 0); };
+    // Device tilt: only listens (iOS needs a permission this app never asks for, so there the events simply do not arrive).
+    if (typeof window.DeviceOrientationEvent !== 'undefined' && !this.reducedMotion()) {
+      let g0 = null, b0 = null;
+      const on = e => {
+        if (!el.isConnected) { window.removeEventListener('deviceorientation', on); return; }
+        if (x0 != null || e.gamma == null || e.beta == null) return;
+        if (g0 == null) { g0 = e.gamma; b0 = e.beta; }
+        par(Math.max(-1, Math.min(1, (e.gamma - g0) / 25)), Math.max(-1, Math.min(1, (e.beta - b0) / 25)));
+      };
+      window.addEventListener('deviceorientation', on, { passive: true });
+    }
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
   }
 
@@ -22207,7 +22311,7 @@ class Component extends DCLogic {
   // Clears the move-edit draft/picker too \u2014 an abandoned, never-saved pick
   // must not linger and look "selected" the next time this Pokemon's sheet
   // opens. Drafts are meant to be immediate save-or-discard, not a cache.
-  closeDetail() { this.setState({ detailPoke: null, moveDraft: {}, movePicker: null, movePickerFilter: '', pendingTmUse: null, detailNavList: [], detailNavIndex: -1 }); }
+  closeDetail() { if (typeof this.ghostClose === 'function') this.ghostClose(); this.setState({ detailPoke: null, moveDraft: {}, movePicker: null, movePickerFilter: '', pendingTmUse: null, detailNavList: [], detailNavIndex: -1 }); }
 
   startListening() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -23833,7 +23937,7 @@ class Component extends DCLogic {
       // phone); the sheet's controls row must start below that band.
       sheetMaxH: isMobile ? 'calc(100vh - max(env(safe-area-inset-top), 20px) - 64px)' : '90vh',
       sheetAnim: isMobile
-        ? 'sheetUp .36s cubic-bezier(.32,.72,0,1) backwards'
+        ? 'sheetRise3d .44s cubic-bezier(.22,.9,.25,1) backwards'
         : 'sheetRise .36s cubic-bezier(.22,1,.36,1) backwards',
       rootPadding: isMobile ? 'calc(env(safe-area-inset-top) + 10px) 14px calc(96px + env(safe-area-inset-bottom))' : '28px 40px calc(96px + env(safe-area-inset-bottom))',
       rootPadX: isMobile ? '14px' : '40px',
