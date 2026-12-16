@@ -49,6 +49,7 @@ pokemon-mechanics.js (same GENERATED BLOCK convention as the other
 import_*.py scripts in this repo).
 """
 import json
+import re
 import sys
 
 import gm_lib
@@ -73,6 +74,27 @@ CUP_FILES = [
     ("premier", 10000),
 ]
 CUP_TOP = 40
+FEED_PATH = "data/feed.json"
+
+
+def live_cup_files(feed_path=None, known=None):
+    """Cups the live GBL feed names (a league's `pvpoke` key "id@cp", set by update_events_gbl.py) that CUP_FILES does not list, e.g. the
+    Holiday Cup: such a cup keeps its ranking table through the weekly refresh while it is on, and drops out once the feed no longer has it.
+    No feed file or a bad one adds nothing."""
+    known = set(CUP_FILES if known is None else known)
+    try:
+        with open(feed_path or FEED_PATH, encoding="utf-8") as f:
+            weeks = json.load(f).get("gbl") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for w in weeks:
+        for lg in (w.get("leagues") or []) if isinstance(w, dict) else []:
+            m = re.match(r"^([a-z0-9_]+)@(\d+)$", (lg.get("pvpoke") or "") if isinstance(lg, dict) else "")
+            if m and (m.group(1), int(m.group(2))) not in known:
+                known.add((m.group(1), int(m.group(2))))
+                out.append((m.group(1), int(m.group(2))))
+    return out
 
 
 def fetch(url):
@@ -204,7 +226,7 @@ def main():
         extra[key] = {k: extra[key][k] for k in keep}
         print(f"{key}: {len(extra[key])} species")
     cups = {}
-    for cid, cp in CUP_FILES:
+    for cid, cp in CUP_FILES + live_cup_files():
         try:
             rows = sorted((r for r in fetch(_B + f"{cid}/overall/rankings-{cp}.json") if r.get("score") is not None), key=lambda r: -r["score"])
         except Exception as ex:

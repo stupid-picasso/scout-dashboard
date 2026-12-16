@@ -1,0 +1,111 @@
+name: Update Meta List
+
+# The app keeps its own meta list per league and cup (data/meta_signals.json): PvPoke's tier and score, our own 1v1 simulation rank of the
+# same species, and a "PvPoke moved up / down" flag (PvPoke's own score or tier change since last week; NOT player usage, no verified usage
+# source exists). Every Thursday this downloads PvPoke's rankings and game master, rebuilds the list with scripts/build_meta_list.js and
+# opens a pull request for review. It is never auto-merged and never applied by itself: the list only reaches the app when you merge it.
+# If the pull request cannot be opened (for example "Allow GitHub Actions to create and approve pull requests" is off in the repo
+# settings) the step FAILS, so the run is red instead of quietly green.
+
+on:
+  schedule:
+    # Every Thursday at 10:17 UTC, a day after the Update PvPoke Data run
+    - cron: '17 10 * * 4'
+  workflow_dispatch: {}
+
+concurrency:
+  group: update-meta-list
+  cancel-in-progress: false
+
+permissions:
+  contents: read   # default for every job; the job below overrides it
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download PvPoke rankings and game master (3 attempts each)
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/pvpoke"
+          node scripts/build_meta_list.js --urls | while read -r rel url; do
+            mkdir -p "$DIR/$(dirname "$rel")"
+            ok=0
+            for attempt in 1 2 3; do
+              if curl -sS --fail --max-time 120 -o "$DIR/$rel" "$url"; then ok=1; break; fi
+              echo "::warning::download of $rel failed (attempt $attempt of 3)"
+              sleep $((attempt * 15))
+            done
+            if [ "$ok" != 1 ]; then echo "::error::could not download $url after 3 attempts"; exit 1; fi
+          done
+          ls -l "$DIR"
+
+      - name: Build the meta list
+        run: |
+          set -euo pipefail
+          node scripts/build_meta_list.js --src "$RUNNER_TEMP/pvpoke" --report "$RUNNER_TEMP/pr_report.md"
+
+      - name: Run the tests
+        run: |
+          set -euo pipefail
+          node scripts/test_meta_list_builder.js
+          python3 scripts/test_update_meta_list_workflow.py
+
+      - name: Open a pull request if the list changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- data/meta_signals.json)" ]; then
+            echo "Meta list unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          BRANCH="meta-list-$(date -u +%Y%m%d)"
+          TITLE="Refresh meta list ($(date -u +%Y-%m-%d))"
+          git checkout -b "$BRANCH"
+          git add -f data/meta_signals.json
+          git commit -m "Refresh meta list ($(date -u +%Y-%m-%d))"
+          git push origin "$BRANCH" --force
+          jq -n --arg title "$TITLE" --arg head "$BRANCH" --rawfile body "$RUNNER_TEMP/pr_report.md" \
+            '{title: $title, head: $head, base: "main", body: $body}' > "$RUNNER_TEMP/pr.json"
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          CODE=$(curl -sS -o "$RUNNER_TEMP/pr_resp.json" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -d @"$RUNNER_TEMP/pr.json" "$API/pulls")
+          if [ "$CODE" = "201" ]; then
+            echo "Opened $(jq -r .html_url "$RUNNER_TEMP/pr_resp.json")"
+            exit 0
+          fi
+          # A re-run on the same day finds its pull request already open: update that one instead.
+          OWNER="${GITHUB_REPOSITORY%%/*}"
+          NUM=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/pulls?state=open&head=$OWNER:$BRANCH" | jq -r '.[0].number // empty')
+          if [ -n "$NUM" ]; then
+            curl -sS --fail -X PATCH -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -d @"$RUNNER_TEMP/pr.json" "$API/pulls/$NUM" > /dev/null
+            echo "Updated the open pull request #$NUM"
+            exit 0
+          fi
+          echo "::error::Could not open the pull request (HTTP $CODE). Is 'Allow GitHub Actions to create and approve pull requests' off in Settings > Actions > General? The branch $BRANCH is pushed; open the pull request by hand."
+          cat "$RUNNER_TEMP/pr_resp.json" || true
+          exit 1

@@ -24,6 +24,8 @@ data/*.json
 # Max Battle upgrade groups and costs from the game master (weekly Update PvPoke Data workflow); the app fetches it in Refresh everything.
 !data/max_data.json
 !data/promo_codes.json
+# The app's own weekly meta list (sim rank + PvPoke moved flags), built by scripts/build_meta_list.js and reviewed in the Update Meta List PR; the Meta view fetches it.
+!data/meta_signals.json
 # Committed on purpose by workflows: the model benchmark's raw results (benchmark-models.yml) and the new-Pokemon list
 # the weekly refresh puts in its review PR (update-pokemon-data.yml). Allow-listed like the files above so a plain
 # `git add` of them works; with data/*.json ignored, that add fails.
