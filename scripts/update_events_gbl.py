@@ -204,6 +204,8 @@ def pvpoke_table(name, cp, mega):
         table = 'fantasy@2500'
     elif 'retro' in words:
         table = 'retro@1500'
+    elif 'holiday' in words and cp == 1500:
+        table = 'holiday@1500'
     elif 'premier' in words and cp >= 10000:
         table = 'premier@10000'
     return table

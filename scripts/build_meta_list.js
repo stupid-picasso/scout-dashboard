@@ -1,0 +1,279 @@
+#!/usr/bin/env node
+/**
+ * build_meta_list.js - the app's own meta list per league / cup, written to data/meta_signals.json.
+ *
+ * For each open league (Great, Ultra, Little, Master) and each live cup in data/feed.json that has a PvPoke ranking, it takes the
+ * PvPoke ranking (score, tier), narrows it to the cup's eligible species by PvPoke's own cup rules (gamemaster.json `cups`: an
+ * `include` type filter means "has AT LEAST ONE of these types"; `exclude` lists tags / ids / types), fights every pair in the pool with
+ * the app's 1v1 simulator (pokemon-mechanics.js: pvpSimFighter + pvpSimulate) at 0v0, 1v1 and 2v2 shields, and ranks the pool by the
+ * average rating. The result is a SECONDARY hint next to PvPoke's tier, never a replacement: the simulator ignores switching, team
+ * synergy, form changes and IV spreads (about 91% 1v1 agreement with PvPoke, rank correlation of only about 0.6 on a cup).
+ *
+ * "PvPoke moved up / down" is the change of PvPoke's own score / tier since the last committed list (or TIER_TRENDS on the first run).
+ * It is NOT player usage: no verified usage source exists.
+ *
+ * Usage (a PvPoke checkout layout under --src: gamemaster.json and rankings/<cup>/overall/rankings-<cp>.json):
+ *   node scripts/build_meta_list.js --src <dir> [--feed data/feed.json] [--prev data/meta_signals.json] [--out data/meta_signals.json]
+ *                                   [--asof YYYY-MM-DD] [--report body.md]
+ *   node scripts/build_meta_list.js --urls [--feed data/feed.json]     (prints the PvPoke files to download, one "path url" per line)
+ */
+const fs = require('fs');
+const path = require('path');
+const { loadMechanicsContext } = require('./lib/testkit');
+
+const RAW = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/';
+const CAVEAT = 'Sim = our own 1v1 simulation: a hint only, ignores switching, team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage.';
+const OPEN = [['great', 'all', 1500], ['ultra', 'all', 2500], ['little', 'little', 500], ['master', 'all', 10000]];
+const POOL_MAX = 150;        // species fought per list (the app's own sim pools are 150 too); keeps a list at about 4 s
+const TOP_PV = 40, TOP_SIM = 15;   // rows kept: the 40 best by PvPoke rank plus the 15 best by sim rank
+const DISAGREE = 15;         // |sim rank - PvPoke rank| at or above this is a disagreement
+const TREND_MIN = 2;         // PvPoke score points that count as "moved"
+const TREND_DAYS = 28;       // TIER_TRENDS fallback: only changes this recent
+const SHIELDS = [0, 1, 2];
+// Species whose battle form changes mid-fight; the simulator does not model most of them, so they never raise a disagreement.
+const FORM_BASES = ['morpeko', 'aegislash', 'mimikyu', 'minior', 'cramorant', 'darmanitan', 'wishiwashi', 'eiscue', 'palafin', 'meloetta', 'zacian', 'zamazenta', 'terapagos', 'ogerpon', 'dudunsparce', 'castform', 'cherrim', 'shaymin', 'giratina', 'greninja'];
+const TIER_SHARES = [0.04, 0.11, 0.20];
+const TIER_ORDER = { S: 0, A: 1, B: 2, C: 3 };
+
+const baseOf = id => String(id).replace(/_shadow$/, '');
+const r1 = x => Math.round(x * 10) / 10;
+
+// Score cut-offs (S, A, B) of a whole ranking: the lowest score inside each top share of its species (as import_pvp_tier_data.tier_cuts).
+function tierCuts(rows) {
+  const best = new Map();
+  rows.forEach(r => { if (r.score == null) return; const b = baseOf(r.speciesId); best.set(b, Math.max(best.get(b) || 0, r.score)); });
+  const scores = [...best.values()].sort((a, b) => b - a), n = scores.length, cuts = [];
+  if (!n) return [Infinity, Infinity, Infinity];
+  let acc = 0;
+  TIER_SHARES.forEach(sh => { acc += sh; cuts.push(scores[Math.max(1, Math.floor(n * acc + 0.5)) - 1]); });
+  return cuts;
+}
+const tierFor = (score, cuts) => (score >= cuts[0] ? 'S' : score >= cuts[1] ? 'A' : score >= cuts[2] ? 'B' : 'C');
+
+// PvPoke cup rule check. A rule is { filterType, values, leagues? }; `type` matches when the species has AT LEAST ONE listed type.
+// Returns { ok, unknown } where unknown lists filter types this code does not know (treated as "does not match").
+function ruleHit(rule, gmEntry, speciesId, cp) {
+  if (rule.leagues && !rule.leagues.includes(cp)) return false;
+  const v = rule.values || [];
+  switch (rule.filterType) {
+    case 'type': return (gmEntry.types || []).some(t => t !== 'none' && v.includes(t));
+    case 'tag': return (gmEntry.tags || []).some(t => v.includes(t));
+    case 'id': return v.includes(speciesId) || v.includes(gmEntry.speciesId);
+    case 'dex': return v.includes(gmEntry.dex);
+    default: return null;
+  }
+}
+function eligible(cupRule, gmEntry, speciesId, cp) {
+  if (!cupRule || !gmEntry) return { ok: !!gmEntry, unknown: [] };
+  const unknown = [];
+  const hit = r => { const h = ruleHit(r, gmEntry, speciesId, cp); if (h === null) { unknown.push(r.filterType); return false; } return h; };
+  const inc = cupRule.include || [], exc = cupRule.exclude || [];
+  const included = !inc.length || inc.some(hit);
+  const excluded = exc.some(hit);
+  return { ok: included && !excluded, unknown };
+}
+
+function formSpecies(gmBy, id) {
+  const b = baseOf(id), e = gmBy[b];
+  if (e && e.formChange) return true;
+  return FORM_BASES.some(f => b === f || b.indexOf(f + '_') === 0);
+}
+
+// The pool of one list: ranking rows that pass the cup rules, best PvPoke score first, at most POOL_MAX.
+function poolRows(rows, gmBy, cupRule, cp) {
+  const out = [];
+  rows.forEach(r => {
+    if (r.score == null || !r.moveset || r.moveset.length < 2 || !r.stats) return;
+    const e = gmBy[baseOf(r.speciesId)];
+    if (!e) return;
+    if (cupRule && !eligible(cupRule, e, baseOf(r.speciesId), cp).ok) return;
+    out.push(r);
+  });
+  out.sort((a, b) => b.score - a.score || (a.speciesId < b.speciesId ? -1 : a.speciesId > b.speciesId ? 1 : 0));
+  return out.slice(0, POOL_MAX);
+}
+
+// Fighters through the app's own pvpSimFighter (plain stats from the ranking, Shadow bonus applied there); types from the gamemaster so
+// forms and cup-only species that SPECIES_META lacks still get theirs.
+function fighterOf(m, row, gmBy) {
+  const e = gmBy[baseOf(row.speciesId)];
+  const key = x => String(x).toLowerCase();
+  const f = m.pvpSimFighter([row.speciesId, row.stats.atk, row.stats.def, row.stats.hp, key(row.moveset[0]), key(row.moveset[1]), row.moveset[2] ? key(row.moveset[2]) : null]);
+  if (!f) return null;
+  f.types = (e.types || []).filter(t => t !== 'none').map(t => t.charAt(0).toUpperCase() + t.slice(1));
+  return f;
+}
+
+// Round-robin: average rating (0..1000, 500 even) of every fighter against every other, over 0v0, 1v1 and 2v2 shields.
+function roundRobin(m, fighters) {
+  const n = fighters.length, sum = new Float64Array(n);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    for (const sh of SHIELDS) { const r = m.pvpSimulate(fighters[i], fighters[j], sh, sh).rating; sum[i] += r; sum[j] += 1000 - r; }
+  }
+  const den = Math.max(1, (n - 1) * SHIELDS.length);
+  return Array.from(sum, s => s / den);
+}
+
+function spearman(a, b) {   // a, b: rank arrays (1..n, no ties)
+  const n = a.length; if (n < 3) return null;
+  let d2 = 0; for (let i = 0; i < n; i++) d2 += (a[i] - b[i]) * (a[i] - b[i]);
+  return 1 - 6 * d2 / (n * (n * n - 1));
+}
+
+// Trend of one row: tr = score points since the previous list (0 if none), plus a direction from tr or a tier step.
+function trendOf(prev, pv, tier, fallback) {
+  if (prev) {
+    const tr = r1(pv - prev.pv);
+    const step = (TIER_ORDER[prev.t] != null ? TIER_ORDER[prev.t] : 3) - (TIER_ORDER[tier] != null ? TIER_ORDER[tier] : 3);
+    return { tr, dir: step > 0 || tr >= TREND_MIN ? 'up' : step < 0 || tr <= -TREND_MIN ? 'down' : '' };
+  }
+  if (fallback) return { tr: 0, dir: fallback };
+  return { tr: 0, dir: '' };
+}
+
+// One flag per row: a form-change species is only ever 'form' (the simulator cannot judge it), then a disagreement, then PvPoke's own movement.
+function flagOf(form, d, dir) {
+  if (form) return 'form';
+  if (Math.abs(d) >= DISAGREE) return d < 0 ? 'sim-high' : 'sim-low';
+  return dir || '';
+}
+
+// One list. opts: { m, key, rows (the whole PvPoke ranking), gmBy, cupRule, cp, prev (previous rows by id), fallback (id -> 'up'|'down') }
+function buildList(opts) {
+  const { m, rows, gmBy, cupRule, cp } = opts;
+  const cuts = tierCuts(rows);
+  const pool = poolRows(rows, gmBy, cupRule, cp);
+  const fighters = [], used = [];
+  pool.forEach(r => { const f = fighterOf(m, r, gmBy); if (f) { fighters.push(f); used.push(r); } });
+  const avg = roundRobin(m, fighters), n = used.length;
+  const lo = Math.min(...avg), hi = Math.max(...avg), span = hi - lo || 1;
+  const order = avg.map((v, i) => i).sort((a, b) => avg[b] - avg[a] || (used[a].speciesId < used[b].speciesId ? -1 : 1));
+  const simRank = new Array(n); order.forEach((i, k) => { simRank[i] = k + 1; });
+  const pvRank = used.map((_, i) => i + 1);
+  const rho = spearman(pvRank, simRank);
+  const all = used.map((r, i) => {
+    const t = tierFor(r.score, cuts), d = simRank[i] - pvRank[i], form = formSpecies(gmBy, r.speciesId);
+    const prev = opts.prev && opts.prev.get(r.speciesId);
+    const tr = trendOf(prev, r.score, t, !opts.prev && opts.fallback && opts.fallback(r.speciesId));
+    return { s: r.speciesId, pv: r1(r.score), t, sim: simRank[i], ss: r1(100 * (avg[i] - lo) / span), d, tr: tr.tr, f: flagOf(form, d, tr.dir), _pv: pvRank[i] };
+  });
+  const keep = all.filter((x, i) => x._pv <= TOP_PV || x.sim <= TOP_SIM);
+  return { n, rho: rho == null ? null : Math.round(rho * 1000) / 1000, rows: keep.map(x => { const o = Object.assign({}, x); delete o._pv; return o; }) };
+}
+
+// ---- inputs ----
+const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+// The lists to build: the four open leagues, then each distinct PvPoke cup a feed week that has not ended names (league.pvpoke "id@cp").
+function planLists(feed, asof) {
+  const plan = OPEN.map(([key, cup, cp]) => ({ key, cup, cp, rule: null }));
+  const seen = new Set();
+  ((feed && feed.gbl) || []).forEach(w => {
+    if (!w || !w.end || String(w.end).slice(0, 10) < asof) return;
+    (w.leagues || []).forEach(l => {
+      const m = /^([a-z0-9_]+)@(\d+)$/.exec(l.pvpoke || '');
+      if (!m || seen.has(l.pvpoke)) return;
+      seen.add(l.pvpoke);
+      plan.push({ key: 'cup:' + l.pvpoke, cup: m[1], cp: Number(m[2]), rule: m[1], name: l.name });
+    });
+  });
+  return plan;
+}
+const rankingPath = p => 'rankings/' + p.cup + '/overall/rankings-' + p.cp + '.json';
+
+// Everything in one go. src = { gamemaster, rankings: { path -> rows } }, prev = previous output (or null), asof = 'YYYY-MM-DD'.
+function build({ m, src, feed, prev, asof, trends }) {
+  const gm = src.gamemaster, gmBy = {};
+  gm.pokemon.forEach(p => { gmBy[p.speciesId] = p; });
+  const cups = {}; (gm.cups || []).forEach(c => { cups[c.name] = c; });
+  const out = { asof, pvpokeAsOf: String(gm.timestamp || '').slice(0, 10), sources: [], caveat: CAVEAT, leagues: {} };
+  const skipped = [];
+  planLists(feed, asof).forEach(p => {
+    const rows = src.rankings[rankingPath(p)];
+    if (!rows) { skipped.push(p.key + ': no ranking file'); return; }
+    const cupRule = p.rule ? cups[p.rule] : null;
+    if (p.rule && !cupRule) { skipped.push(p.key + ': no cup rule in the gamemaster'); return; }
+    const pl = prev && prev.leagues && prev.leagues[p.key];
+    const prevMap = pl ? new Map(pl.rows.map(r => [r.s, r])) : null;
+    const lk = p.key.indexOf('cup:') === 0 ? null : p.key;
+    const fallback = lk && trends ? (id => {
+      const cutoff = Date.parse(asof) - TREND_DAYS * 864e5;
+      const ch = trends.filter(c => c.l === lk && (c.s === id || c.s + '_shadow' === id) && Date.parse(c.on) >= cutoff).sort((a, b) => (a.on < b.on ? -1 : 1)).pop();
+      if (!ch) return '';
+      const a = TIER_ORDER[ch.t], b = TIER_ORDER[ch.f];
+      return a == null || b == null || a === b ? '' : (a < b ? 'up' : 'down');
+    }) : null;
+    out.leagues[p.key] = buildList({ m, rows, gmBy, cupRule, cp: p.cp, prev: prevMap, fallback });
+  });
+  out.sources = [
+    { id: 'pvpoke-rankings', url: RAW + 'rankings/', fetched: asof },
+    { id: 'pvpoke-gamemaster', url: RAW + 'gamemaster.json', fetched: asof },
+    { id: 'gbl-feed', url: 'data/feed.json', fetched: String((feed && feed.fetchedAt) || '').slice(0, 10) || asof }
+  ];
+  return { out, skipped };
+}
+
+// One row per line keeps the file small and its diffs readable.
+function serialize(o) {
+  const L = Object.keys(o.leagues).sort((a, b) => (a.indexOf('cup:') === 0) - (b.indexOf('cup:') === 0) || (a < b ? -1 : 1));
+  const lines = ['{', '"asof":' + JSON.stringify(o.asof) + ',"pvpokeAsOf":' + JSON.stringify(o.pvpokeAsOf) + ',', '"sources":' + JSON.stringify(o.sources) + ',', '"caveat":' + JSON.stringify(o.caveat) + ',', '"leagues":{'];
+  L.forEach((k, i) => {
+    const l = o.leagues[k];
+    lines.push(JSON.stringify(k) + ':{"n":' + l.n + ',"rho":' + l.rho + ',"rows":[');
+    l.rows.forEach((r, j) => lines.push(JSON.stringify(r) + (j < l.rows.length - 1 ? ',' : '')));
+    lines.push(']}' + (i < L.length - 1 ? ',' : ''));
+  });
+  lines.push('}', '}');
+  return lines.join('\n') + '\n';
+}
+
+// ---- PR body: what changed since the previous list ----
+function report(cur, prev) {
+  const out = ['Weekly refresh of `data/meta_signals.json`: the app’s own meta list. **Review only; nothing is applied until you merge.**', '',
+    '> ' + cur.caveat, '', 'PvPoke data of ' + cur.pvpokeAsOf + ', list built ' + cur.asof + (prev ? ', compared with the list of ' + prev.asof + '.' : '. First list: nothing to compare with.'), ''];
+  Object.keys(cur.leagues).sort().forEach(k => {
+    const c = cur.leagues[k], p = prev && prev.leagues && prev.leagues[k], pm = new Map(p ? p.rows.map(r => [r.s, r]) : []);
+    const tier = [], sim = [], flags = [], dis = [];
+    c.rows.forEach(r => {
+      const o = pm.get(r.s);
+      if (o && o.t !== r.t) tier.push(r.s + ' ' + o.t + '→' + r.t);
+      if (o && Math.abs(o.sim - r.sim) >= 10) sim.push(r.s + ' sim #' + o.sim + '→#' + r.sim);
+      if ((r.f === 'up' || r.f === 'down') && (!o || o.f !== r.f)) flags.push(r.s + ' PvPoke moved ' + r.f + (r.tr ? ' (' + (r.tr > 0 ? '+' : '') + r.tr + ')' : ''));
+      if (r.f === 'sim-high' || r.f === 'sim-low') dis.push(r.s + ' PvPoke #' + (r.sim - r.d) + ', sim #' + r.sim);
+    });
+    out.push('### ' + k + ' (' + c.n + ' species fought, rank correlation ' + c.rho + ')');
+    const line = (t, a) => out.push('- ' + t + ': ' + (a.length ? a.join(', ') : 'none'));
+    line('PvPoke tier moved', tier); line('Sim rank moved by 10 or more', sim); line('New "PvPoke moved" flags', flags); line('Sim and PvPoke disagree by ' + DISAGREE + '+ places', dis);
+    out.push('');
+  });
+  return out.join('\n');
+}
+
+function main() {
+  const a = process.argv.slice(2), arg = n => { const i = a.indexOf('--' + n); return i >= 0 ? a[i + 1] : null; };
+  const root = path.join(__dirname, '..');
+  const feedPath = arg('feed') || path.join(root, 'data', 'feed.json');
+  const feed = fs.existsSync(feedPath) ? readJson(feedPath) : { gbl: [] };
+  const asof = arg('asof') || new Date().toISOString().slice(0, 10);
+  if (a.includes('--urls')) {
+    planLists(feed, asof).forEach(p => console.log(rankingPath(p) + ' ' + RAW + rankingPath(p)));
+    console.log('gamemaster.json ' + RAW + 'gamemaster.json');
+    return;
+  }
+  const dir = arg('src'); if (!dir) { console.error('--src <dir> is required'); process.exit(2); }
+  const { m } = loadMechanicsContext();
+  const src = { gamemaster: readJson(path.join(dir, 'gamemaster.json')), rankings: {} };
+  planLists(feed, asof).forEach(p => { const f = path.join(dir, rankingPath(p)); if (fs.existsSync(f)) src.rankings[rankingPath(p)] = readJson(f); });
+  const outPath = arg('out') || path.join(root, 'data', 'meta_signals.json');
+  const prevPath = arg('prev') || outPath;
+  let prev = null; try { prev = readJson(prevPath); } catch (e) { prev = null; }
+  const { out, skipped } = build({ m, src, feed, prev, asof, trends: (m.TIER_TRENDS && m.TIER_TRENDS.changes) || [] });
+  if (!out.leagues.great || !out.leagues.great.rows.length) { console.error('Great League list is empty: not writing ' + outPath); process.exit(1); }
+  fs.writeFileSync(outPath, serialize(out));
+  if (arg('report')) fs.writeFileSync(arg('report'), report(out, prev));
+  console.log('wrote ' + outPath + ' (' + fs.statSync(outPath).size + ' bytes): ' + Object.keys(out.leagues).map(k => k + ' ' + out.leagues[k].rows.length + ' rows rho ' + out.leagues[k].rho).join('; '));
+  skipped.forEach(s => console.log('skipped ' + s));
+}
+
+module.exports = { flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
+if (require.main === module) main();

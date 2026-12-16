@@ -205,6 +205,18 @@ jobs:
       - name: PvP Meta view
         run: node scripts/test_pvp_meta_view.js
 
+      # The weekly meta list (data/meta_signals.json): the builder's pool rules, flags and file schema, the Meta view's sim / PvPoke-moved hints and Disagreements filter, the Holiday Cup table and the update workflow's shape.
+      - name: Meta list builder
+        run: node scripts/test_meta_list_builder.js
+
+      - name: Meta list view
+        run: node scripts/test_meta_list_view.js
+
+      - name: Meta list workflow and Holiday Cup table
+        run: |
+          python3 scripts/test_update_meta_list_workflow.py
+          python3 scripts/test_feed_holiday_table.py
+
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
         run: node scripts/test_render_loop_guard.js

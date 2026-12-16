@@ -71,6 +71,7 @@ CUP_FILES = [
     ("colormega", 1500), ("laic2027", 1500), ("willpower", 1500), ("catch", 1500),
     ("fantasy", 2500), ("retro", 1500),
     ("premier", 10000),
+    ("holiday", 1500),
 ]
 CUP_TOP = 40
 
