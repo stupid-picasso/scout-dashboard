@@ -1,0 +1,51 @@
+[
+ {
+  "templateId": "V0705_POKEMON_SLIGGOO",
+  "data": {
+   "templateId": "V0705_POKEMON_SLIGGOO",
+   "pokemonSettings": {
+    "pokemonId": "SLIGGOO",
+    "evolutionBranch": [
+     {
+      "evolution": "GOODRA",
+      "candyCost": 100,
+      "lureItemRequirement": "ITEM_TROY_DISK_RAINY"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "templateId": "V0705_POKEMON_SLIGGOO_NORMAL",
+  "data": {
+   "templateId": "V0705_POKEMON_SLIGGOO_NORMAL",
+   "pokemonSettings": {
+    "pokemonId": "SLIGGOO",
+    "evolutionBranch": [
+     {
+      "evolution": "GOODRA",
+      "candyCost": 100,
+      "lureItemRequirement": "ITEM_TROY_DISK_RAINY"
+     }
+    ],
+    "form": "SLIGGOO_NORMAL"
+   }
+  }
+ },
+ {
+  "templateId": "V0349_POKEMON_FEEBAS",
+  "data": {
+   "templateId": "V0349_POKEMON_FEEBAS",
+   "pokemonSettings": {
+    "pokemonId": "FEEBAS",
+    "evolutionBranch": [
+     {
+      "evolution": "MILOTIC",
+      "candyCost": 100,
+      "kmBuddyDistanceRequirement": 20
+     }
+    ]
+   }
+  }
+ }
+]

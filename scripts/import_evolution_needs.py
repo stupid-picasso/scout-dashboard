@@ -9,7 +9,9 @@ without its task), a special task (questDisplay), a time of day only (onlyDaytim
 A species whose next step branches into DIFFERENT species is left to EVOLUTION_BRANCHES (import_evolution_branches.py), and a
 species whose forms of one target have different gates (Rockruff: day for Midday, night for Midnight) has no single need.
 
-Usage: python scripts/import_evolution_needs.py [path-to-latest.json]   (downloads it when no path is given)
+Usage: python scripts/import_evolution_needs.py [--form-only] [path-to-latest.json]   (downloads it when no path is given)
+  --form-only  re-key the needs the game master files under a plain species but that are one form's (FORM_ONLY_NEEDS: the Rainy
+               Lure on Sliggoo is Hisuian Sliggoo's). The weekly workflow always passes it.
 """
 import json, sys
 
@@ -90,9 +92,26 @@ def needs_of(gm):
     return out
 
 
+# The game master has NO Hisuian Sliggoo template: the plain Sliggoo template carries the Rainy Lure branch to Goodra, which in the
+# game is the Hisuian form's only (plain Sliggoo evolves on candy alone). A need read off one of these species' plain template is
+# therefore the named form's: it is re-keyed species|form, so a refresh never shows plain Sliggoo a lure requirement.
+FORM_ONLY_NEEDS = {"sliggoo": "hisuian"}
+
+
+def keep_form_only(table):
+    out = {}
+    for key, text in table.items():
+        form = FORM_ONLY_NEEDS.get(key)
+        out.setdefault(key + "|" + form if form else key, text)
+    return out
+
+
 def main():
-    gm = gm_lib.game_master(sys.argv[1] if len(sys.argv) > 1 else None)
+    args = [a for a in sys.argv[1:] if a != "--form-only"]
+    gm = gm_lib.game_master(args[0] if args else None)
     table = needs_of(gm)
+    if "--form-only" in sys.argv[1:]:   # the weekly workflow passes this; see FORM_ONLY_NEEDS
+        table = keep_form_only(table)
     if len(table) < MIN_NEEDS or "feebas" not in table:
         sys.exit("game master shape changed (%d gated evolutions); keeping old data" % len(table))
     body = "const EVOLUTION_NEEDS = " + json.dumps(dict(sorted(table.items())), separators=(",", ":"), ensure_ascii=False) + ";"
