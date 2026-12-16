@@ -5871,6 +5871,60 @@ function tierDataStatus(today) {
   return { asOf, checkedOn, ageAsOf, ageChecked, missing: ageAsOf == null || ageChecked == null, stale: ageAsOf == null || ageChecked == null || ageAsOf > 21 || ageChecked > 21 };
 }
 
+// ---- PvP Meta view helpers (pure; the PvP tab's Meta section calls them) ----------------------------------------------------
+// How fresh the PvPoke data is: the date the tier tables were imported (PVP_TIER_ASOF), stale past `maxDays` (default 10; the weekly
+// refresh runs every 7). { asOf, age (days or null), stale, label }.
+function metaFreshness(today, asOf, maxDays) {
+  const a = asOf === undefined ? (typeof PVP_TIER_ASOF !== 'undefined' ? PVP_TIER_ASOF : null) : asOf;
+  const now = Date.parse(today || new Date().toISOString().slice(0, 10)), t = Date.parse(a);
+  const age = Number.isFinite(t) && Number.isFinite(now) ? Math.max(0, Math.floor((now - t) / 864e5)) : null;
+  const stale = age == null || age > (maxDays || 10);
+  return { asOf: a || null, age, stale, label: age == null ? 'PvPoke data has no refresh date' : 'PvPoke data refreshed ' + a + ' (' + (age === 0 ? 'today' : age + (age === 1 ? ' day ago' : ' days ago')) + ')' };
+}
+
+// A creator's pasted list (one species per line or comma / semicolon separated; "1. Name", bullets, any case, accents and "Shadow" /
+// "Alolan" words or a "(Alolan)" note are fine) as [{ raw, name, form, shadow }]. At most 100 entries, repeats dropped.
+const _CREATOR_FORM_WORDS = { alolan: 'alolan', alola: 'alolan', galarian: 'galarian', galar: 'galarian', hisuian: 'hisuian', hisui: 'hisuian', paldean: 'paldean', paldea: 'paldean' };
+function parseCreatorList(text) {
+  const out = [], seen = new Set();
+  String(text == null ? '' : text).split(/[\n\r;,]+/).forEach(line => {
+    const raw = line.trim();
+    let s = raw.replace(/^(?:[-*•·▪►>]+|#?\d{1,3}\s*[.):\]-])\s*/, '').replace(/\s+[-–—]\s+.*$/, '').replace(/\(([^)]*)\)/g, ' $1 ');
+    s = s.replace(/[^\p{L}\p{N} .'’:\-♀♂]/gu, ' ');
+    let shadow = false, form = '';
+    const keep = [];
+    s.split(/\s+/).filter(Boolean).forEach(w => {
+      const k = stripAccents(w).toLowerCase().replace(/[^a-z]/g, '');
+      if (k === 'shadow') shadow = true; else if (_CREATOR_FORM_WORDS[k]) form = _CREATOR_FORM_WORDS[k]; else keep.push(w);
+    });
+    const name = keep.join(' ').replace(/[.:\-\s]+$/, '').trim();
+    const key = name.toLowerCase() + '|' + form + '|' + shadow;
+    if (!name || seen.has(key) || out.length >= 100) return;
+    seen.add(key); out.push({ raw, name, form, shadow });
+  });
+  return out;
+}
+
+// Parsed creator names against a PvPoke table (a league key or 'cup:<id>@<cp>'): each with our tier there, a flag ('low' = below B,
+// 'unranked' = a species we know that PvPoke does not rank, 'unknown' = a name that is not a species), and our S-tier species the list
+// did not mention (best score first). null when there is no table.
+function compareCreatorList(entries, tableKey) {
+  const table = pvpTableFor(tableKey);
+  if (!table) return null;
+  const seen = new Set();
+  const pretty = id => String(id).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const rows = (entries || []).map(e => {
+    const key = pvpRowKeyFor(e.name, tableKey, e.form), r = key ? table[key] : null;
+    const tier = r ? ((e.shadow && r.shadowTier != null) ? r.shadowTier : (r.tier != null ? r.tier : (r.shadowTier != null ? r.shadowTier : null))) : null;
+    if (key) seen.add(key);
+    const known = !!key || resolveDexByName(e.name) != null;
+    return { raw: e.raw, name: e.name, form: e.form, shadow: !!e.shadow, id: key, label: pretty(key || e.name), tier, flag: !tier ? (known ? 'unranked' : 'unknown') : (TIER_RANK[tier] > TIER_RANK.B ? 'low' : '') };
+  });
+  const missingS = Object.keys(table).filter(k => !seen.has(k) && (table[k].tier === 'S' || table[k].shadowTier === 'S'))
+    .sort((a, b) => (Math.max(table[b].score || 0, table[b].shadowScore || 0) - Math.max(table[a].score || 0, table[a].shadowScore || 0)) || (a < b ? -1 : 1)).map(pretty);
+  return { rows, missingS };
+}
+
 function pvpFastMoveFor(id) {
   const r = PVP_FAST_MOVES[String(id || '').toLowerCase().replace(/\+$/, '').replace(/[\s]+/g, '_')];
   return r ? { type: r[0], power: r[1], turns: r[2], energyGain: r[3] } : null;
@@ -6343,6 +6397,6 @@ if (typeof window !== 'undefined') {
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
     setPvpMaxLevel, getPvpMaxLevel, withPvpMaxLevel, bestSpreadUnderCap,
-    speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
+    speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, metaFreshness, parseCreatorList, compareCreatorList, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
   window.dispatchEvent(new Event('scout-mechanics-ready'));
 }
