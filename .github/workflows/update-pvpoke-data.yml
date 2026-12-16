@@ -69,7 +69,7 @@ jobs:
           retry python scripts/import_size_data.py
           retry python scripts/import_species_class.py
           retry python scripts/import_evolution_branches.py
-          retry python scripts/import_evolution_needs.py
+          retry python scripts/import_evolution_needs.py --form-only
           retry python scripts/import_evolution_costs.py
           retry python scripts/import_max_data.py
 
@@ -86,7 +86,7 @@ jobs:
         run: |
           {
             echo '```'
-            for t in "node scripts/test_ranking.js" "node scripts/test_rank_reference.js" "node scripts/test_roster_logic.js" "node scripts/test_pvp_sim.js" "node scripts/test_pvp_fixes.js" "node scripts/test_pvp_round2.js" "node scripts/test_tier_data_integrity.js" "python3 scripts/test_bundles_current.py"; do
+            for t in "node scripts/test_ranking.js" "node scripts/test_rank_reference.js" "node scripts/test_roster_logic.js" "node scripts/test_pvp_sim.js" "node scripts/test_pvp_fixes.js" "node scripts/test_pvp_round2.js" "node scripts/test_tier_data_integrity.js" "python3 scripts/test_bundles_current.py" "python3 scripts/test_evolution_needs.py" "python3 scripts/test_evolution_needs_forms.py"; do
               echo "\$ $t"
               if $t > /tmp/one_test.out 2>&1; then tail -2 /tmp/one_test.out; else tail -6 /tmp/one_test.out; echo "FAILED: $t"; echo "failed=1" >> "$GITHUB_OUTPUT"; fi
             done
@@ -121,9 +121,13 @@ jobs:
             cat /tmp/test_report.md
             echo
             echo "Review the diff in pokemon-mechanics.js before merging."
+            echo
+            echo "Note: a PR opened by this workflow with the built-in token does not start the Tests or QA workflows, so this PR has no checks of its own; the results above are the only ones. To run them on this branch: Actions tab, pick the workflow (Tests or QA), Run workflow, choose branch \`$BRANCH\`."
           } > /tmp/pr_body.md
-          gh pr create --title "$TITLE" --body-file /tmp/pr_body.md --base main --head "$BRANCH" \
-            || echo "::warning::Could not open the PR (is 'Allow GitHub Actions to create pull requests' off?). The branch $BRANCH is pushed; open the PR by hand."
+          if ! gh pr create --title "$TITLE" --body-file /tmp/pr_body.md --base main --head "$BRANCH"; then
+            echo "::error::Could not open the PR for branch $BRANCH (is 'Allow GitHub Actions to create pull requests' off?). The branch is pushed; open the PR by hand."
+            exit 1
+          fi
         env:
           IN_STEPS_TESTS_OUTPUTS_FAILED: ${{ steps.tests.outputs.failed }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
