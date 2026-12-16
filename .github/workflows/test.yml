@@ -64,6 +64,7 @@ jobs:
           node scripts/test_bulk_misread_copies.js
           node scripts/test_trade_mark.js
           node scripts/test_trade_tag_group.js
+          node scripts/test_trade_suggestions.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_pvp_round4.js
@@ -200,6 +201,10 @@ jobs:
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
+
+      # Suggest trades on the Tags screen: opens the review, marks the ticked extras, the Trade group appears and the render count settles.
+      - name: Suggest trades smoke
+        run: node scripts/test_trade_suggestions_ui.js
 
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
