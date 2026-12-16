@@ -101,8 +101,8 @@ const mt = n => typeof m.pvpMoveTypeFor === 'function' ? m.pvpMoveTypeFor(n) : '
   const c = cover(fairy3);
   t.ok('3 three Fairy chargers: Fairy is flagged', c.groups.length === 1 && c.groups[0].type === 'Fairy', c.line);
   const ids = c.groups[0] ? c.groups[0].picks.map(k => k.id) : [];
-  t.ok('3 Melmetal (Steel) and Ninetales (Fire) resist it and nothing answers them', ids.includes('melmetal') && ids.includes('ninetales'), ids);
-  t.ok('3 the line names the resisting types and the picks', /^Fairy moves hit poorly into .*Steel.*\(.*Melmetal.*\)$/.test(c.line) && /Fire/.test(c.line), c.line);
+  t.ok('3 Melmetal (Steel) and Clodsire (Poison) resist it and nothing answers them', ids.includes('melmetal') && ids.includes('clodsire'), ids);
+  t.ok('3 the line names the resisting types and the picks', /^Fairy moves hit poorly into .*Steel.*\(.*Melmetal.*\)$/.test(c.line) && /Poison/.test(c.line), c.line);
   t.ok('3 the penalty is positive and capped', c.penalty > 0 && c.penalty <= probe.teamQualityRules().coverCap + 1e-9, c.penalty);
   // Two members are enough; one is not.
   t.ok('3 two members sharing Fairy is flagged', cover([{ name: 'A', charged: ['Fairy'] }, { name: 'B', charged: ['Fairy', 'Fire'] }, { name: 'C', charged: ['Ghost'] }]).groups.some(g => g.type === 'Fairy'));
@@ -113,9 +113,9 @@ const mt = n => typeof m.pvpMoveTypeFor === 'function' ? m.pvpMoveTypeFor(n) : '
   // A charged move of another type that hits the resister super effectively answers it: Fighting hits Melmetal / Tinkaton / Corviknight (Steel), so Steel drops out.
   const withFight = cover([{ name: 'A', charged: ['Fairy', 'Fighting'] }, { name: 'B', charged: ['Fairy'] }, { name: 'C', charged: ['Fairy'] }]);
   const wIds = withFight.groups[0] ? withFight.groups[0].picks.map(k => k.id) : [];
-  t.ok('3 a Fighting charged move answers the Steel picks', !wIds.includes('melmetal') && ids.includes('melmetal') && wIds.includes('ninetales'), wIds);
-  // A fast move only chips: Water fast (Bubble) hits Fire hard but does not answer Ninetales.
-  t.ok('3 a fast move does not answer a resist', ids.includes('ninetales'), ids);
+  t.ok('3 a Fighting charged move answers the Steel picks', !wIds.includes('melmetal') && ids.includes('melmetal') && wIds.includes('clodsire'), wIds);
+  // A fast move only chips: Water fast (Bubble) hits Clodsire (Poison/Ground) super effectively but does not answer it.
+  t.ok('3 a fast move does not answer a resist', ids.includes('clodsire'), ids);
   // A resisted type nobody shares is not flagged however many picks resist it.
   t.eq('3 a type only one member relies on is never flagged', cover([{ name: 'A', charged: ['Fairy'] }, { name: 'B', charged: ['Steel'] }, { name: 'C', charged: ['Poison'] }]).groups, []);
   // Scale: more weighted resisters cost more.

@@ -163,11 +163,11 @@ const rowOf = (rows, name) => rows.find(r => r.name === name);
 
 // ---- 6: a regional copy is not offered a Mega -----------------------------------------------------------------------------------------------
 {
-  const mega = roster => makeCtx(roster).megaReadyData(10, 2500);
-  const plain = mon('Raichu', [15, 15, 15], { cp: 2000 });
-  t.ok('6 fixture: a Kanto Raichu is offered Raichu X', mega([plain]).some(x => /^Raichu/.test(x.name)), mega([plain]).map(x => x.name));
-  t.eq('6 an Alolan Raichu is not', mega([mon('Raichu', [15, 15, 15], { cp: 2000, form: 'Alolan' })]).filter(x => /^Raichu/.test(x.name)), []);
-  t.ok('6 with both, the Kanto copy is the one offered', mega([mon('Raichu', [15, 15, 15], { cp: 2000, form: 'Alola' }), mon('Raichu', [0, 0, 0], { cp: 2000 })]).some(x => /^Raichu/.test(x.name)));
+  const mega = roster => makeCtx(roster).megaReadyData(10, 10000);
+  const plain = mon('Slowbro', [15, 15, 15], { cp: 2000 });
+  t.ok('6 fixture: a Kanto Slowbro is offered Slowbro', mega([plain]).some(x => /^Slowbro/.test(x.name)), mega([plain]).map(x => x.name));
+  t.eq('6 a Galarian Slowbro is not', mega([mon('Slowbro', [15, 15, 15], { cp: 2000, form: 'Galarian' })]).filter(x => /^Slowbro/.test(x.name)), []);
+  t.ok('6 with both, the Kanto copy is the one offered', mega([mon('Slowbro', [15, 15, 15], { cp: 2000, form: 'Galar' }), mon('Slowbro', [15, 14, 14], { cp: 2000 })]).some(x => /^Slowbro/.test(x.name)));
 }
 
 // ---- 7: Little 'PvP ready' uses the tags' bar; 'needs a move' -----------------------------------------------------------------------------------

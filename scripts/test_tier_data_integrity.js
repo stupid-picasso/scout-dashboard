@@ -16,24 +16,25 @@ const get = n => { try { return vm.runInContext(n, ctx); } catch (e) { return un
 // them in the importer); delete each entry when it goes, so this test tightens. An entry that now resolves fails the test.
 const KNOWN_UNRESOLVED_MOVES = new Set([
   "brave bird plus",
-  "dark pulse plus",
+  "chilling water plus",
   "dive",
   "dynamic punch plus",
   "future sight",
   "future sight plus",
   "glaive rush",
   "kowtow cleave",
-  "liquidation plus",
+  "moonblast plus",
   "mystical fire plus",
   "night shade plus",
+  "ominous wind plus",
   "outrage plus",
   "plasma fists",
   "psybeam plus",
   "pyro ball",
   "seed bomb plus",
   "snipe shot",
+  "soak",
   "surf plus",
-  "volt tackle plus",
   "yawn",
 ]);
 

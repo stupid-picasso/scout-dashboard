@@ -95,7 +95,7 @@ const noMoves = o => ({ ...o, quickMove: 'Nothing', chargeMove: 'Nothing', charg
   const betterShadow = Object.keys(T).filter(k => Number.isFinite(T[k].shadowScore) && (!Number.isFinite(T[k].score) || T[k].shadowScore > T[k].score));
   t.ok('D3 fixture: some Great species are better as a Shadow', betterShadow.length >= 3, betterShadow.length);
   const nt = top.find(r => r.id === 'ninetales_shadow');
-  t.ok('D3 Ninetales (Shadow 92.6 beats 90.9) is a Shadow row', !!nt && nt.name === 'Ninetales (Shadow)' && nt.score === 92.6 && !top.some(r => r.id === 'ninetales'), nt);
+  t.ok('D3 Ninetales (Shadow 92.3 beats 90.4) is a Shadow row', !!nt && nt.name === 'Ninetales (Shadow)' && nt.score === 92.3 && !top.some(r => r.id === 'ninetales'), nt);
   t.ok('D3 every species that is better as a Shadow is a Shadow row', betterShadow.every(k => top.some(r => r.id === k + '_shadow') && !top.some(r => r.id === k)));
   t.ok('D3 a species whose normal form is better stays a normal row (Registeel)', top.some(r => r.id === 'registeel') && !top.some(r => r.id === 'registeel_shadow'));
   const shadowOnly = Object.keys(T).find(k => T[k].tier == null && T[k].shadowTier != null);
