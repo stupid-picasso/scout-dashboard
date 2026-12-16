@@ -3561,7 +3561,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.492 &middot; built 2026-12-16{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.494 &middot; built 2026-12-16{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5587,7 +5587,7 @@
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
         <div data-trade-suggest="1" style="background:var(--surface-card);border-radius:20px;padding:16px;color:var(--ink-900)">
           <div class="su11"><div style="font:700 15px var(--font-display)">Suggest trades</div><button type="button" onClick="{{ tsToggle }}" aria-expanded="{{ tsOpen }}" class="om-tap ui-btn-tint">{{ tsBtnLabel }}</button></div>
-          <div class="su63">Finds the extra copies of a species you could offer for a trade, and keeps your best one. Nothing is marked until you tap the mark button.</div>
+          <div class="su63">Lists only the extra copies worth trading: shiny, hundo / 98%+, Legendary or regional, and spares of PvP meta species. Your best copy is always kept. Nothing is ticked or marked until you do it.</div>
           <sc-if value="{{ tsDone }}" hint-placeholder-val="{{ false }}">
             <div role="status" style="font:600 13px/1.45 var(--font-body);color:var(--ink-900);background:var(--surface-muted);border-radius:10px;padding:12px;margin-top:10px">{{ tsDone.text }}<button type="button" onClick="{{ tsDone.onGo }}" class="om-tap ui-btn-tint" style="margin-top:8px;display:flex">Go to the Trade group</button></div>
           </sc-if>
@@ -5602,16 +5602,13 @@
             <div class="su33">Older catches are the usual lucky-trade fodder; check the odds in the game. Favourites, lucky, shadow, purified and any copy with a keep reason are never suggested.</div>
             <div class="su33">Mythical Pokemon are left out: they cannot be traded.</div>
             <sc-if value="{{ tsEmpty }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 14px/1.45 var(--font-body);color:var(--ink-700);margin-top:12px">No extras: every species has just the copies you keep.</div></sc-if>
+            <sc-if value="{{ tsNoWorth }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 14px/1.45 var(--font-body);color:var(--ink-700);margin-top:12px">{{ tsNoWorthText }}</div></sc-if>
             <sc-if value="{{ tsHasRows }}" hint-placeholder-val="{{ false }}">
-              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px"><span style="font:700 13px var(--font-display)">{{ tsCountLine }}</span><button type="button" onClick="{{ tsAll }}" class="om-tap ui-btn-tint">Select all</button><button type="button" onClick="{{ tsNone }}" class="om-tap ui-btn-tint">Select none</button></div>
-              <sc-for list="{{ tsGroups }}" as="g" hint-placeholder-count="0">
-                <div style="margin-top:12px;border-top:1px solid var(--line-300);padding-top:8px">
-                  <div style="font:700 15px var(--font-display)">{{ g.title }}</div>
-                  <div class="su33">{{ g.keepLine }}</div>
-                  <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="0">
-                    <label style="display:flex;gap:12px;align-items:center;min-height:44px;font:13px/1.35 var(--font-body);color:var(--ink-900)"><input type="checkbox" checked="{{ r.on }}" onChange="{{ r.onToggle }}" aria-label="{{ r.label }}" style="width:20px;height:20px;flex-shrink:0" /><span>{{ r.text }}</span></label>
-                  </sc-for>
-                </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px" role="group" aria-label="Filter by reason"><sc-for list="{{ tsChips }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" class="om-tap" style="min-height:36px;padding:0 14px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};font:700 13px var(--font-body)">{{ c.label }}</button></sc-for></div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px"><span style="font:700 13px var(--font-display)">{{ tsCountLine }}</span><button type="button" onClick="{{ tsAll }}" class="om-tap ui-btn-tint">Tick all shown</button><button type="button" onClick="{{ tsNone }}" class="om-tap ui-btn-tint">Clear</button></div>
+              <div class="su33">{{ tsNote }}</div>
+              <sc-for list="{{ tsRows }}" as="r" hint-placeholder-count="0">
+                <label style="display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;border-top:1px solid var(--line-300);font:13px/1.35 var(--font-body);color:var(--ink-900)"><input type="checkbox" checked="{{ r.on }}" onChange="{{ r.onToggle }}" aria-label="{{ r.label }}" style="width:20px;height:20px;flex-shrink:0" /><span><b style="font:700 14px var(--font-display)">{{ r.title }}</b> <span style="color:var(--ink-700);font-weight:700">{{ r.tags }}</span><br />{{ r.text }}<br /><span style="color:var(--ink-500);font-size:12px">{{ r.keepLine }}</span></span></label>
               </sc-for>
               <sc-if value="{{ tsMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ tsShowMore }}" class="om-tap ui-btn-tint" style="margin-top:8px">Show more ({{ tsLeft }} left)</button></sc-if>
               <button type="button" onClick="{{ tsMark }}" disabled="{{ tsMarkOff }}" class="om-tap" style="margin-top:12px;width:100%;min-height:40px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 14px var(--font-body);opacity:{{ tsMarkOpacity }}">{{ tsMarkLabel }}</button>
@@ -5902,7 +5899,7 @@ class Component extends DCLogic {
     importSheetOpen: false,
     bulkTypePick: {},
     toolsMode: 'rename',
-    tradeSugOpen: false, tradeSugKeep: 1, tradeSugLegend: true, tradeSugOldest: false, tradeSugOff: [], tradeSugShown: 60, tradeSugDone: null,
+    tradeSugOpen: false, tradeSugKeep: 1, tradeSugLegend: true, tradeSugOldest: false, tradeSugOff: [], tradeSugShown: 30, tradeSugDone: null, tradeSugOn: [], tradeSugWhy: '',
     keepGrade: 'excellent',
     pvpView: 'teams', metaFilter: 'all', metaShow: 20, metaPaste: '', metaSignals: null,
     megaMarks: {}, pvpMegaMode: false, keeperOverrides: {}, importHold: [], krVisible: 12, ocrTick: 0, themePref: 'auto', themeToast: '',
@@ -19325,7 +19322,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'metaPaste', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -20232,51 +20229,86 @@ class Component extends DCLogic {
     return this.tradeSuggestions(this.effectiveRosterForMatch(), { keep: st.tradeSugKeep, legend: st.tradeSugLegend !== false, oldest: !!st.tradeSugOldest });
   }
 
+  // Which of those extras are worth offering. Plain extras (no reason) are never listed. Reasons, strongest first: a shiny extra, a hundo / 98%+
+  // extra (known IVs only), a Legendary or region-locked species, a spare of an S / A tier PvP species (Great, Ultra or Master). The app has no
+  // region-lock table, so the small list below is a hand list (dex numbers, plain form only: a Galarian Corsola is not locked; Mythical stays excluded by tradeSuggestions). Pure and cached on the
+  // suggestion result.
+  tradeWorth(roster, opts) {
+    const o = opts || {}, sug = this.tradeSuggestions(roster, o), oldest = !!o.oldest;
+    const hit = this._twCache;
+    if (hit && hit.sug === sug && hit.oldest === oldest) return hit.val;
+    const m = this.mechanics, has = f => !!m && typeof m[f] === 'function';
+    const byIdx = new Map((Array.isArray(roster) ? roster : []).map(p => [String(p.idx), p]));
+    const REGION = new Set([83, 115, 122, 128, 214, 222, 313, 314, 324, 335, 336, 337, 338, 357, 369, 417, 441, 455, 511, 513, 515, 538, 539, 556, 561, 618, 626, 631, 632]);
+    const KEYS = ['shiny', 'hundo', 'legend', 'meta'];
+    const metaOk = p => has('pvpTierFor') && !!m.TIER_RANK && ['great', 'ultra', 'master'].some(lk => { const t = m.pvpTierFor(p.name, false, lk, p.form); return !!t && m.TIER_RANK[t.tier] <= 1; });
+    const pctOf = p => { const a = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null; if (!a || (typeof this.needsAppraisal === 'function' && this.needsAppraisal(p))) return null; return Math.round((a[0] + a[1] + a[2]) / 45 * 100); };
+    const rows = [];
+    sug.groups.forEach(g => g.rows.forEach(r => {
+      const p = byIdx.get(String(r.idx)); if (!p) return;
+      const pct = pctOf(p), why = [], tags = [];
+      if (r.shiny) { why.push('shiny'); tags.push('Shiny'); }
+      if (pct != null && pct >= 98) { why.push('hundo'); tags.push(pct >= 100 ? 'Hundo' : 'IV ' + pct + '%'); }
+      if (r.legend || (REGION.has(Number(p.dex)) && (!p.form || String(p.form).toLowerCase() === 'normal'))) { why.push('legend'); tags.push(r.legend ? 'Legendary' : 'Regional'); }
+      if (metaOk(p)) { why.push('meta'); tags.push('PvP meta'); }
+      if (!why.length) return;
+      rows.push({ ...r, why, tags: tags.join(' · '), pct, rank: KEYS.indexOf(why[0]), title: String(r.name) + (r.form && r.form !== 'normal' ? ' (' + r.form + ')' : ''), keepLine: g.keepLine });
+    }));
+    const tie = (a, b) => (String(a.idx) < String(b.idx) ? -1 : 1);
+    rows.sort((a, b) => a.rank - b.rank || b.why.length - a.why.length || (oldest ? (a.ms == null ? Infinity : a.ms) - (b.ms == null ? Infinity : b.ms) : 0) || (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || (b.cp || 0) - (a.cp || 0) || tie(a, b));
+    const counts = {}; KEYS.forEach(k => { counts[k] = rows.filter(r => r.why.indexOf(k) >= 0).length; });
+    const val = { rows, counts, worth: rows.length, extras: sug.total, plain: sug.total - rows.length, already: sug.already, anyLegend: rows.some(r => r.legend), noDates: rows.some(r => r.ms == null) };
+    this._twCache = { sug, oldest, val };
+    return val;
+  }
+
+  tradeWorthCurrent() {
+    const st = this.state;
+    return this.tradeWorth(this.effectiveRosterForMatch(), { keep: st.tradeSugKeep, legend: st.tradeSugLegend !== false, oldest: !!st.tradeSugOldest });
+  }
+
   tradeSugVals() {
     const st = this.state, open = !!st.tradeSugOpen, done = st.tradeSugDone;
     const out = { tsOpen: open, tsBtnLabel: open ? 'Hide suggestions' : 'Suggest trades',
-      tsToggle: () => this.setState({ tradeSugOpen: !this.state.tradeSugOpen, tradeSugDone: null, tradeSugShown: 60 }),
+      tsToggle: () => this.setState({ tradeSugOpen: !this.state.tradeSugOpen, tradeSugDone: null, tradeSugShown: 30, tradeSugOn: [], tradeSugWhy: '' }),
       tsDone: done ? { text: 'Marked ' + done.n + ' for trade. Now paste the Trade tag string in the game search and tag them.', onGo: () => this.tradeSugGoToGroup() } : null };
     if (!open) return out;
-    const sug = this.tradeSugCurrent(), off = new Set((st.tradeSugOff || []).map(String)), cap = Math.max(60, st.tradeSugShown || 60);
-    const on = i => !off.has(String(i));
-    let shown = 0, picked = 0, anyLegend = false;
-    const gs = sug.groups.map(g => {
-      const rows = [];
-      g.rows.forEach(r => {
-        if (on(r.idx)) picked++;
-        if (r.legend) anyLegend = true;
-        if (shown >= cap) return;
-        shown++;
-        const text = 'CP ' + (r.cp == null ? '?' : r.cp) + (r.ivs ? ' · IV ' + r.ivs : '') + (r.shiny ? ' · ★ shiny' : '') + (r.legend ? ' · Legendary' : '') + (r.date ? ' · caught ' + r.date : '');
-        rows.push({ on: on(r.idx), text, label: 'Offer ' + r.name + ' ' + r.cp + ' CP' + (r.shiny ? ' shiny' : '') + ' for trade', onToggle: () => this.tradeSugToggle(r.idx) });
-      });
-      return { title: g.name + (g.form && g.form !== 'normal' ? ' (' + g.form + ')' : '') + (g.shiny ? ' ★ shiny' : '') + ' · ' + g.rows.length + (g.rows.length === 1 ? ' extra' : ' extras'), keepLine: g.keepLine + (g.already ? ' · ' + g.already + ' already marked' : ''), rows };
-    }).filter(g => g.rows.length);
-    return { ...out, tsGroups: gs, tsEmpty: sug.total === 0, tsHasRows: sug.total > 0,
-      tsKeepChips: [1, 2, 3].map(n => ({ label: String(n), on: (st.tradeSugKeep || 1) === n, bg: (st.tradeSugKeep || 1) === n ? 'var(--ios-blue-fill)' : 'var(--ios-fill)', fg: (st.tradeSugKeep || 1) === n ? '#fff' : 'var(--ink-700)', onClick: () => this.setState({ tradeSugKeep: n, tradeSugOff: [], tradeSugShown: 60 }) })),
-      tsLegend: st.tradeSugLegend !== false, tsLegendToggle: () => this.setState({ tradeSugLegend: this.state.tradeSugLegend === false, tradeSugOff: [], tradeSugShown: 60 }),
-      tsOldest: !!st.tradeSugOldest, tsOldestToggle: () => this.setState({ tradeSugOldest: !this.state.tradeSugOldest, tradeSugShown: 60 }),
-      tsCountLine: sug.total + (sug.total === 1 ? ' extra' : ' extras') + ' · ' + picked + ' ticked' + (anyLegend ? ' · Legendary trades cost more Stardust' : '') + (sug.already ? ' · ' + sug.already + ' already marked' : '') + (sug.noDates && st.tradeSugOldest ? ' · copies with no catch date go last' : ''),
-      tsAll: () => this.setState({ tradeSugOff: [] }), tsNone: () => this.setState({ tradeSugOff: sug.groups.reduce((a, g) => a.concat(g.rows.map(r => String(r.idx))), []) }),
-      tsMore: sug.total > shown, tsLeft: sug.total - shown, tsShowMore: () => this.setState({ tradeSugShown: cap + 60 }),
-      tsMark: () => this.tradeSugMark(), tsMarkOff: picked === 0, tsMarkOpacity: picked === 0 ? 0.5 : 1, tsMarkLabel: 'Mark ' + picked + ' for trade' };
+    const w = this.tradeWorthCurrent(), cap = Math.max(30, st.tradeSugShown || 30), why = st.tradeSugWhy || '';
+    const all = new Set(w.rows.map(r => String(r.idx))), on = new Set((st.tradeSugOn || []).map(String).filter(i => all.has(i)));
+    const list = why ? w.rows.filter(r => r.why.indexOf(why) >= 0) : w.rows, vis = list.slice(0, cap);
+    const rows = vis.map(r => ({ on: on.has(String(r.idx)), title: r.title, tags: r.tags, keepLine: r.keepLine,
+      text: 'CP ' + (r.cp == null ? '?' : r.cp) + (r.ivs ? ' \u00b7 IV ' + r.ivs : '') + (r.date ? ' \u00b7 caught ' + r.date : ''),
+      label: 'Offer ' + r.name + ' ' + r.cp + ' CP' + (r.shiny ? ' shiny' : '') + ' for trade', onToggle: () => this.tradeSugToggle(r.idx) }));
+    const chip = (k, label, n) => ({ label: label + ' ' + n, on: why === k, bg: why === k ? 'var(--ios-blue-fill)' : 'var(--ios-fill)', fg: why === k ? '#fff' : 'var(--ink-700)', onClick: () => this.setState({ tradeSugWhy: this.state.tradeSugWhy === k ? '' : k, tradeSugShown: 30 }) });
+    const chips = [chip('', 'All', w.worth)].concat([['shiny', 'Shiny'], ['hundo', 'Hundo / 98%+'], ['legend', 'Legendary / regional'], ['meta', 'PvP meta']].filter(x => w.counts[x[0]] > 0).map(x => chip(x[0], x[1], w.counts[x[0]])));
+    const ids = vis.map(r => String(r.idx));
+    return { ...out, tsRows: rows, tsChips: chips, tsEmpty: w.extras === 0, tsNoWorth: w.extras > 0 && w.worth === 0, tsHasRows: w.worth > 0,
+      tsNoWorthText: 'None of your ' + w.extras + (w.extras === 1 ? ' extra is' : ' extras are') + ' worth trading by these reasons. They stay transfer candidates.',
+      tsKeepChips: [1, 2, 3].map(n => ({ label: String(n), on: (st.tradeSugKeep || 1) === n, bg: (st.tradeSugKeep || 1) === n ? 'var(--ios-blue-fill)' : 'var(--ios-fill)', fg: (st.tradeSugKeep || 1) === n ? '#fff' : 'var(--ink-700)', onClick: () => this.setState({ tradeSugKeep: n, tradeSugOn: [], tradeSugShown: 30 }) })),
+      tsLegend: st.tradeSugLegend !== false, tsLegendToggle: () => this.setState({ tradeSugLegend: this.state.tradeSugLegend === false, tradeSugOn: [], tradeSugShown: 30 }),
+      tsOldest: !!st.tradeSugOldest, tsOldestToggle: () => this.setState({ tradeSugOldest: !this.state.tradeSugOldest, tradeSugShown: 30 }),
+      tsCountLine: w.worth + (w.worth === 1 ? ' extra is' : ' extras are') + ' worth trading \u00b7 ' + on.size + ' ticked \u00b7 showing ' + vis.length + (why ? ' of ' + list.length + ' in this filter' : ''),
+      tsNote: 'The other ' + w.plain + ' plain ' + (w.plain === 1 ? 'extra is' : 'extras are') + ' not suggested and stay transfer candidates.' + (w.anyLegend ? ' Legendary trades cost more Stardust.' : '') + (w.already ? ' ' + w.already + ' already marked.' : '') + (w.noDates && st.tradeSugOldest ? ' Copies with no catch date go last.' : ''),
+      tsAll: () => this.setState({ tradeSugOn: [...new Set([...(this.state.tradeSugOn || []).map(String), ...ids])] }),
+      tsNone: () => { const drop = new Set(ids); this.setState({ tradeSugOn: (this.state.tradeSugOn || []).map(String).filter(i => !drop.has(i)) }); },
+      tsMore: list.length > vis.length, tsLeft: list.length - vis.length, tsShowMore: () => this.setState({ tradeSugShown: cap + 30 }),
+      tsMark: () => this.tradeSugMark(), tsMarkOff: on.size === 0, tsMarkOpacity: on.size === 0 ? 0.5 : 1, tsMarkLabel: 'Mark ' + on.size + ' for trade' };
   }
 
   tradeSugToggle(idx) {
-    const off = new Set((this.state.tradeSugOff || []).map(String)), k = String(idx);
-    if (off.has(k)) off.delete(k); else off.add(k);
-    this.setState({ tradeSugOff: [...off] });
+    const on = new Set((this.state.tradeSugOn || []).map(String)), k = String(idx);
+    if (on.has(k)) on.delete(k); else on.add(k);
+    this.setState({ tradeSugOn: [...on] });
   }
 
-  // The only place that changes the roster: the ticked rows, re-read from the suggestions at the moment of the tap.
+  // The only place that changes the roster: the ticked rows, re-read from the worth list at the moment of the tap (a row that no longer qualifies is dropped).
   tradeSugMark() {
-    const off = new Set((this.state.tradeSugOff || []).map(String));
-    const ids = this.tradeSugCurrent().groups.reduce((a, g) => a.concat(g.rows.map(r => r.idx)), []).filter(i => !off.has(String(i)));
+    const on = new Set((this.state.tradeSugOn || []).map(String));
+    const ids = this.tradeWorthCurrent().rows.map(r => r.idx).filter(i => on.has(String(i)));
     if (!ids.length) return;
     this.haptic('light');
     this.offerUndo('Marked ' + ids.length + ' for trade', ['ivOverrides']);
-    this.patchEach(ids, { forTrade: true }, { state: { tradeSugOpen: false, tradeSugOff: [], tradeSugShown: 60, tradeSugDone: { n: ids.length } } });
+    this.patchEach(ids, { forTrade: true }, { state: { tradeSugOpen: false, tradeSugOn: [], tradeSugWhy: '', tradeSugShown: 30, tradeSugDone: { n: ids.length } } });
   }
 
   tradeSugGoToGroup() {
