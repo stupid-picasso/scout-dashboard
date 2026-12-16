@@ -201,6 +201,10 @@ jobs:
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
 
+      # The PvP tab's Meta view: meta rows with your best copy, ideal vs best squad, freshness, creator-list compare, and a Chromium smoke (capped list, no render-phase setState, render count settles).
+      - name: PvP Meta view
+        run: node scripts/test_pvp_meta_view.js
+
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
         run: node scripts/test_render_loop_guard.js
