@@ -60,7 +60,7 @@ const greatRows = ctx => ctx.cupBuildRows('great', null, 'great', 1500, false);
 
 // ---- 1: costume / cosmetic forms match their top row -----------------------------------------------------------------------------------------
 {
-  for (const [n, form, lk, cp] of [['Florges', 'red', 'great', 1495], ['Mimikyu', 'disguised', 'great', 1495], ['Mimikyu', 'busted', 'great', 1495], ['Snorlax', 'wildarea_2024', 'ultra', 2495]]) {
+  for (const [n, form, lk, cp] of [['Florges', 'red', 'great', 1495], ['Mimikyu', 'disguised', 'great', 1495], ['Mimikyu', 'busted', 'great', 1495], ['Mimikyu', 'busted', 'ultra', 2495]]) {
     const p = withRanks(n, bestIvs(n, lk, form), { cp, form });
     const rows = makeCtx([p]).cupBuildRows(lk, null, lk, m.LEAGUES[lk].gmCp, false);
     const r = rowOf(rows, n);
