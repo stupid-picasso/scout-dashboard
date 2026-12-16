@@ -40,7 +40,9 @@ const t = checker();
   t.ok('a Keeping line is shown per species', info.total === 0 || (await page.getByText(/^Keeping: CP /).count()) > 0);
   if (process.env.TS_SHOTS) { for (const th of ['dark', 'light']) { await page.evaluate(x => document.documentElement.setAttribute('data-theme', x), th); await s.settled(); await page.locator('[data-trade-suggest]').screenshot({ path: path.join(process.env.TS_SHOTS, 'suggest-390-' + th + '.png') }); } await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); }
   if (info.total > 0) {
-    const before = await s.logic(l => l.tradeSugCurrent().total);
+    const before = await s.logic(l => l.tradeWorthCurrent().worth);
+    t.ok('nothing is ticked at first', (await page.getByRole('button', { name: 'Mark 0 for trade' }).count()) === 1);
+    await page.getByRole('button', { name: 'Tick all shown' }).click();
     await page.locator('[data-trade-suggest] label input[type=checkbox]').nth(2).uncheck();
     const picked = await page.getByRole('button', { name: /^Mark \d+ for trade$/ }).textContent();
     t.eq('unticking one row lowers the mark count by one', picked, 'Mark ' + (before - 1) + ' for trade');
