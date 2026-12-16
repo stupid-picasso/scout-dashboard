@@ -126,7 +126,7 @@ const names = tm => tm ? tm.members.map(c => c.p.megaOf ? c.p.megaLabel : c.p.na
     const B = makeCtx(roster, {}, { megaMarks: marks }).pvpTeamFor('great', null, TABLE, { mega: true });
     t.ok('2 Mode B takes the marked Sableye as Mega Sableye', !!B && B.members.some(c => c.p.megaOf && c.p.megaLabel === 'Mega Sableye'), names(B));
     const ms = B && B.members.find(c => c.p.megaOf);
-    t.ok('2 the Mega member is rated on PvPoke\'s Mega row (tier S, score 94)', !!ms && ms.a.tier === 'S' && Math.abs(ms.a.tierScore - 94) < 0.01, ms && [ms.a.tier, ms.a.tierScore]);
+    t.ok('2 the Mega member is rated on PvPoke\'s Mega row (tier S, score 94.2)', !!ms && ms.a.tier === 'S' && Math.abs(ms.a.tierScore - 94.2) < 0.01, ms && [ms.a.tier, ms.a.tierScore]);
     t.ok('2 its rank is worked out on the Mega base stats, not the plain Sableye', !!ms && Math.abs(ms.a.rank - m.rankPctForLeague(megaBase, sabIvs, 'great', false)) < 1e-6 && Math.abs(ms.a.rank - rankOf('Sableye', sabIvs, 'great')) > 0.01, ms && ms.a.rank);
     t.ok('2 its CP is the Mega CP at the same level (higher than the plain CP) and it is typed by the Mega form', !!ms && ms.p.cp === m.cpFor(megaBase, sabIvs, lvl) && ms.p.cp > sab.cp && ms.tys.join() === 'Dark,Ghost', ms && [ms.p.cp, sab.cp, ms.tys]);
     t.ok('2 it takes the species slot: the plain Sableye is not also on the squad', !!B && B.members.filter(c => (c.p.megaOf || c.p).name === 'Sableye').length === 1);

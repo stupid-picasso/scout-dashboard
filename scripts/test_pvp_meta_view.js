@@ -47,7 +47,7 @@ const method = name => { const b = body(name); return b ? new Function(...b.args
   const c = m.compareCreatorList(e, 'great');
   const by = n => c.rows.find(r => r.name === n);
   t.eq('compare: our tier for a ranked name', [by('Dunsparce').tier, by('Dunsparce').flag], [m.pvpTierFor('dunsparce', false, 'great').tier, '']);
-  t.eq('compare: below B is flagged low', [by('Pyroar').tier, by('Pyroar').flag], [m.pvpTierFor('pyroar', false, 'great').tier, 'low']);
+  t.eq('compare: below B is flagged low', [by('mr. mime').tier, by('mr. mime').flag], [m.pvpTierFor('mr_mime', false, 'great').tier, 'low']);
   t.eq('compare: an accented name matches', by('Flabébé').id, 'flabebe');
   t.eq('compare: Alolan Ninetales reaches its own row', by('Ninetales').id, 'ninetales_alolan');
   t.eq('compare: a non-species is unknown', by('notamon').flag, 'unknown');
