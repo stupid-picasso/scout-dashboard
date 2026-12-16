@@ -32,9 +32,8 @@ const sg = (o) => Object.assign({ s: 'x', pv: 90, t: 'A', sim: 5, ss: 80, d: 0, 
 {
   const I = m.metaSignalInfo;
   t.eq('hint: the sim rank reads "Sim #N"', I(sg({ sim: 12 })).simText, 'Sim #12');
-  t.eq('hint: ranks within 14 places are no disagreement', [I(sg({ d: 14 })).dis, I(sg({ d: -14 })).dis], ['', '']);
-  t.eq('hint: 15 or more places is a disagreement, high when the sim ranks it better', [I(sg({ d: 15 })).dis, I(sg({ d: -15 })).dis], ['low', 'high']);
-  t.eq('hint: the text says how far and which way', [I(sg({ d: -22 })).disText, I(sg({ d: 30 })).disText], ['Sim ranks it 22 places higher', 'Sim ranks it 30 places lower']);
+  t.eq('hint: a disagreement is what the builder flagged (sim-high / sim-low), nothing else', [I(sg({ d: 40 })).dis, I(sg({ d: 15, f: 'sim-low' })).dis, I(sg({ d: -15, f: 'sim-high' })).dis], ['', 'low', 'high']);
+  t.eq('hint: the text says how far and which way', [I(sg({ d: -22, f: 'sim-high' })).disText, I(sg({ d: 30, f: 'sim-low' })).disText], ['Sim ranks it 22 places higher', 'Sim ranks it 30 places lower']);
   t.eq('hint: a form-change species never shows a disagreement', I(sg({ d: -40, f: 'form' })).dis, '');
   t.eq('hint: PvPoke moved up / down from the score change, labelled as PvPoke', [I(sg({ tr: 3.2 })).moveText, I(sg({ tr: -2.5 })).moveText], ['PvPoke moved up +3.2', 'PvPoke moved down -2.5']);
   t.eq('hint: a flag without a score change still says PvPoke moved', [I(sg({ f: 'up' })).moveText, I(sg({ f: 'down' })).move], ['PvPoke moved up', 'down']);

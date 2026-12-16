@@ -5892,7 +5892,7 @@ function metaSignalsValid(s) {
 function metaSignalInfo(r) {
   if (!r || typeof r !== 'object' || !Number.isFinite(r.sim)) return null;
   const d = Number.isFinite(r.d) ? r.d : 0, tr = Number.isFinite(r.tr) ? r.tr : 0;
-  const dis = r.f !== 'form' && Math.abs(d) >= META_DISAGREE ? (d < 0 ? 'high' : 'low') : '';
+  const dis = r.f === 'sim-high' ? 'high' : r.f === 'sim-low' ? 'low' : '';   // the builder flags only the biggest gaps among real meta picks (top 25 of either ranking, 15+ places, at most 10% of a list)
   const move = tr >= META_TREND_MIN ? 'up' : tr <= -META_TREND_MIN ? 'down' : (r.f === 'up' || r.f === 'down' ? r.f : '');
   const simText = 'Sim #' + r.sim;
   const disText = dis ? 'Sim ranks it ' + Math.abs(d) + ' places ' + (dis === 'high' ? 'higher' : 'lower') : '';

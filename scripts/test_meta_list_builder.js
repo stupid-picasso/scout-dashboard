@@ -53,6 +53,8 @@ const row = (L, s) => L.rows.find(r => r.s === s);
 t.ok('forms: Mimikyu, Morpeko, Cramorant, Aegislash are flagged form and never a disagreement', ['mimikyu', 'morpeko_full_belly', 'cramorant', 'aegislash_shield'].every(s => row(L1, s) && row(L1, s).f === 'form'), L1.rows.filter(r => r.f === 'form').map(r => r.s));
 t.ok('forms: species without a form change are not flagged form', row(L1, 'lopunny').f !== 'form' && !B.formSpecies(gmBy, 'lopunny') && B.formSpecies(gmBy, 'minior_core') && B.formSpecies(gmBy, 'morpeko_hangry'));
 t.eq('flags: a form species stays form however far apart the ranks are', [B.flagOf(true, -40, 'up'), B.flagOf(true, 40, '')], ['form', 'form']);
+t.eq('flags: a gap needs a real meta pick: top 25 of either ranking (numbers: 15+ places, top 25, at most 10% of rows; measured on 9 lists, the plain 15-place rule flagged 31 to 58% of rows)', [B.flagOf(false, 30, '', 60, 30), B.flagOf(false, -30, '', 26, 56), B.flagOf(false, 30, '', 40, 10), B.flagOf(false, -30, '', 10, 40)], ['', '', 'sim-low', 'sim-high']);
+t.ok('flags: a list flags at most 10% of its rows, the biggest gaps first', (() => { const n = L1.rows.filter(r => r.f === 'sim-high' || r.f === 'sim-low').length; return n <= Math.floor(L1.rows.length * B.DISAGREE_SHARE); })(), L1.rows.map(r => r.f));
 t.eq('flags: |d| below 15 is no disagreement, 15 and above is, by sign', [B.flagOf(false, 14, ''), B.flagOf(false, -14, ''), B.flagOf(false, 15, ''), B.flagOf(false, -15, '')], ['', '', 'sim-low', 'sim-high']);
 t.eq('flags: a disagreement outranks the PvPoke-moved flag; the moved flag shows when ranks agree', [B.flagOf(false, 20, 'up'), B.flagOf(false, 3, 'up'), B.flagOf(false, 3, 'down')], ['sim-low', 'up', 'down']);
 {
@@ -95,14 +97,15 @@ let bad = [];
 Object.keys(D.leagues).forEach(k => {
   const l = D.leagues[k];
   if (l.rows.length > 60) bad.push(k + ' has ' + l.rows.length + ' rows (top 40 by PvPoke plus top 15 by sim at most)');
+  const flagged = l.rows.filter(r => r.f === 'sim-high' || r.f === 'sim-low').length;
+  if (flagged > Math.floor(l.rows.length * B.DISAGREE_SHARE)) bad.push(k + ' flags ' + flagged + ' of ' + l.rows.length + ' rows (cap 10%)');
   const seen = new Set();
   l.rows.forEach((r, i) => {
     if (JSON.stringify(Object.keys(r).sort()) !== JSON.stringify(KEYS)) bad.push(k + ' ' + r.s + ' keys ' + Object.keys(r));
     if (seen.has(r.s)) bad.push(k + ' repeats ' + r.s); seen.add(r.s);
     if (!FLAGS.includes(r.f) || !'SABC'.includes(r.t) || !(r.ss >= 0 && r.ss <= 100) || !Number.isInteger(r.sim) || !Number.isInteger(r.d)) bad.push(k + ' ' + r.s + ' bad value ' + JSON.stringify(r));
     if (i && r.pv > l.rows[i - 1].pv) bad.push(k + ' ' + r.s + ' not sorted by PvPoke score');
-    if (r.f !== 'form' && Math.abs(r.d) >= B.DISAGREE && r.f !== (r.d < 0 ? 'sim-high' : 'sim-low')) bad.push(k + ' ' + r.s + ' disagreement not flagged ' + r.d + ' ' + r.f);
-    if (r.f !== 'form' && Math.abs(r.d) < B.DISAGREE && (r.f === 'sim-high' || r.f === 'sim-low')) bad.push(k + ' ' + r.s + ' flagged without a gap');
+    if ((r.f === 'sim-high' || r.f === 'sim-low') && (Math.abs(r.d) < B.DISAGREE || Math.min(r.sim, r.sim - r.d) > B.DISAGREE_TOP || r.f !== (r.d < 0 ? 'sim-high' : 'sim-low'))) bad.push(k + ' ' + r.s + ' flagged without a real gap among top-' + B.DISAGREE_TOP + ' picks ' + r.d);
     if (B.formSpecies({}, r.s) && r.f !== 'form') bad.push(k + ' ' + r.s + ' is a form species but flag ' + r.f);
   });
 });

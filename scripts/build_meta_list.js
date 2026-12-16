@@ -26,7 +26,9 @@ const CAVEAT = 'Sim = our own 1v1 simulation: a hint only, ignores switching, te
 const OPEN = [['great', 'all', 1500], ['ultra', 'all', 2500], ['little', 'little', 500], ['master', 'all', 10000]];
 const POOL_MAX = 150;        // species fought per list (the app's own sim pools are 150 too); keeps a list at about 4 s
 const TOP_PV = 40, TOP_SIM = 15;   // rows kept: the 40 best by PvPoke rank plus the 15 best by sim rank
-const DISAGREE = 15;         // |sim rank - PvPoke rank| at or above this is a disagreement
+const DISAGREE = 15;         // |sim rank - PvPoke rank| at or above this, with the species in the top DISAGREE_TOP of either ranking, is a candidate
+const DISAGREE_TOP = 25;     // a real meta pick: top 25 by PvPoke or by sim
+const DISAGREE_SHARE = 0.1;  // at most this share of a list's rows is flagged (the biggest gaps first): the sim is weak (rank correlation 0.27 to 0.83)
 const TREND_MIN = 2;         // PvPoke score points that count as "moved"
 const TREND_DAYS = 28;       // TIER_TRENDS fallback: only changes this recent
 const SHIELDS = [0, 1, 2];
@@ -132,9 +134,10 @@ function trendOf(prev, pv, tier, fallback) {
 }
 
 // One flag per row: a form-change species is only ever 'form' (the simulator cannot judge it), then a disagreement, then PvPoke's own movement.
-function flagOf(form, d, dir) {
+function flagOf(form, d, dir, simRank, pvRank) {
   if (form) return 'form';
-  if (Math.abs(d) >= DISAGREE) return d < 0 ? 'sim-high' : 'sim-low';
+  const top = simRank == null || pvRank == null || Math.min(simRank, pvRank) <= DISAGREE_TOP;
+  if (Math.abs(d) >= DISAGREE && top) return d < 0 ? 'sim-high' : 'sim-low';
   return dir || '';
 }
 
@@ -155,10 +158,13 @@ function buildList(opts) {
     const t = tierFor(r.score, cuts), d = simRank[i] - pvRank[i], form = formSpecies(gmBy, r.speciesId);
     const prev = opts.prev && opts.prev.get(r.speciesId);
     const tr = trendOf(prev, r.score, t, !opts.prev && opts.fallback && opts.fallback(r.speciesId));
-    return { s: r.speciesId, pv: r1(r.score), t, sim: simRank[i], ss: r1(100 * (avg[i] - lo) / span), d, tr: tr.tr, f: flagOf(form, d, tr.dir), _pv: pvRank[i] };
+    return { s: r.speciesId, pv: r1(r.score), t, sim: simRank[i], ss: r1(100 * (avg[i] - lo) / span), d, tr: tr.tr, f: flagOf(form, d, tr.dir, simRank[i], pvRank[i]), _dir: tr.dir, _pv: pvRank[i] };
   });
   const keep = all.filter((x, i) => x._pv <= TOP_PV || x.sim <= TOP_SIM);
-  return { n, rho: rho == null ? null : Math.round(rho * 1000) / 1000, rows: keep.map(x => { const o = Object.assign({}, x); delete o._pv; return o; }) };
+  // Only the biggest gaps stay flagged, at most DISAGREE_SHARE of the listed rows; the rest fall back to the PvPoke-moved flag.
+  const cap = Math.floor(keep.length * DISAGREE_SHARE);
+  keep.filter(x => x.f === 'sim-high' || x.f === 'sim-low').sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a._pv - b._pv).slice(cap).forEach(x => { x.f = x._dir || ''; });
+  return { n, rho: rho == null ? null : Math.round(rho * 1000) / 1000, rows: keep.map(x => { const o = Object.assign({}, x); delete o._pv; delete o._dir; return o; }) };
 }
 
 // ---- inputs ----
@@ -275,5 +281,5 @@ function main() {
   skipped.forEach(s => console.log('skipped ' + s));
 }
 
-module.exports = { flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
+module.exports = { DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
 if (require.main === module) main();
