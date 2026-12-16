@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.487 &middot; built 2026-12-16{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.490 &middot; built 2026-12-16{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3299,6 +3299,11 @@
     <sc-if value="{{ tierStale }}" hint-placeholder-val="{{ false }}">
       <div data-tier-stale="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 10px">{{ tierStaleLine }}</div>
     </sc-if>
+    <div data-pvp-view="1" role="group" aria-label="PvP view" style="display:flex;gap:8px;margin:0 0 12px">
+      <sc-for list="{{ pvpViewChips }}" as="vc" hint-placeholder-count="2">
+        <button type="button" onClick="{{ vc.onClick }}" aria-pressed="{{ vc.pressed }}" aria-label="{{ vc.aria }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);border:0;background:{{ vc.bg }};color:{{ vc.fg }};font:700 12px var(--font-display);min-height:36px">{{ vc.label }}</button>
+      </sc-for>
+    </div>
     <div data-scroller="1" class="om-scroll" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
       <sc-for list="{{ leagueList }}" as="lg" hint-placeholder-count="3">
         <div onClick="{{ lg.onClick }}" style="cursor:pointer;flex-shrink:0;padding:8px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap;background:{{ lg.bg }};color:{{ lg.fg }}">{{ lg.label }}</div>
@@ -3314,6 +3319,7 @@
     <sc-if value="{{ hasSeasonLine }}" hint-placeholder-val="{{ false }}">
       <div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 10px">{{ seasonLine }}</div>
     </sc-if>
+    <sc-if value="{{ pvpTeamsView }}" hint-placeholder-val="{{ true }}">
     <sc-if value="{{ hasMegaPicks }}" hint-placeholder-val="{{ false }}">
       <div class="go-sec" style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin:0 0 6px">MEGA-READY PICKS FROM YOUR ROSTER</div>
       <div class="go-list" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;overflow:hidden">
@@ -3522,6 +3528,75 @@
           </sc-for>
         </div>
       </div>
+    </sc-if>
+    </sc-if>
+    <sc-if value="{{ pvpMetaView }}" hint-placeholder-val="{{ false }}">
+    <div data-pvp-meta="1">
+      <div role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 4px">{{ pvpMetaFreshLine }}</div>
+      <sc-if value="{{ pvpMetaStale }}" hint-placeholder-val="{{ false }}"><div data-meta-stale="1" role="alert" style="font:600 13px/1.45 var(--font-body);color:var(--type-electric);margin:0 0 8px">{{ pvpMetaStaleLine }}</div></sc-if>
+      <sc-if value="{{ pvpMetaNote }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 8px">{{ pvpMetaNote }}</div></sc-if>
+      <div role="group" aria-label="Meta filter" style="display:flex;gap:8px;margin:8px 0 8px;flex-wrap:wrap">
+        <sc-for list="{{ pvpMetaFilters }}" as="mf" hint-placeholder-count="3">
+          <button type="button" onClick="{{ mf.onClick }}" aria-pressed="{{ mf.pressed }}" aria-label="{{ mf.aria }}" class="om-press" style="padding:8px 14px;border-radius:var(--r-pill);border:0;background:{{ mf.bg }};color:{{ mf.fg }};font:700 12px var(--font-display);min-height:36px">{{ mf.label }}</button>
+        </sc-for>
+      </div>
+      <div class="go-sec" style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin:0 0 6px">META SPECIES AND YOUR BEST COPY</div>
+      <div class="go-list" role="list" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;overflow:hidden">
+        <sc-for list="{{ pvpMetaRows }}" as="r" hint-placeholder-count="6">
+          <div role="listitem" aria-label="{{ r.aria }}" onClick="{{ r.onClick }}" class="om-tap go-row" style="display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:12px;border-bottom:1px solid var(--surface-muted);align-items:center">
+            <span aria-hidden="true" style="width:20px;height:20px;border-radius:6px;background:{{ r.tierColor }};color:var(--surface-page);font:700 12px var(--font-display);display:flex;align-items:center;justify-content:center">{{ r.tier }}</span>
+            <div style="min-width:0">
+              <div style="font:700 13px var(--font-body);overflow-wrap:anywhere">{{ r.name }} <span role="img" aria-label="{{ r.trendLabel }}" title="{{ r.trendLabel }}" style="font-size:11px;color:{{ r.trendColor }}">{{ r.trendGlyph }}</span></div>
+              <sc-if value="{{ r.owned }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-500)">{{ r.copyLine }}</div></sc-if>
+            </div>
+            <sc-if value="{{ r.owned }}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="Open {{ r.name }}: {{ r.label }}" style="all:unset;cursor:pointer;font:700 12px var(--font-display);color:{{ r.labelColor }};text-align:right;padding:6px 0;max-width:110px">{{ r.label }}</button></sc-if>
+            <sc-if value="{{ r.notOwned }}" hint-placeholder-val="{{ false }}"><span style="font:700 12px var(--font-display);color:{{ r.labelColor }};text-align:right">{{ r.label }}</span></sc-if>
+          </div>
+        </sc-for>
+        <sc-if value="{{ pvpMetaEmpty }}" hint-placeholder-val="{{ false }}"><div class="su59">{{ pvpMetaEmpty }}</div></sc-if>
+      </div>
+      <div style="font:12px var(--font-body);color:var(--ink-500);margin:6px 0 0;text-align:center">{{ pvpMetaCount }}</div>
+      <sc-if value="{{ pvpMetaMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onMetaMore }}" class="om-press ui-btn-plain" style="display:flex;width:fit-content;margin:4px auto 0">{{ pvpMetaMoreLabel }}</button></sc-if>
+
+      <div style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
+        <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:8px">Squads</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+          <div>
+            <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-bottom:4px">YOUR BEST 3</div>
+            <sc-for list="{{ pvpMetaYours }}" as="y" hint-placeholder-count="3"><div style="margin-bottom:6px"><div style="font:700 13px var(--font-body)">{{ y.name }}</div><div style="font:12px var(--font-body);color:var(--ink-500)">{{ y.line }}</div></div></sc-for>
+            <sc-if value="{{ pvpMetaYoursNone }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-500)">{{ pvpMetaYoursNone }}</div></sc-if>
+          </div>
+          <div>
+            <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-bottom:4px">IDEAL 3 FROM THE META</div>
+            <sc-for list="{{ pvpMetaIdeal }}" as="im" hint-placeholder-count="3"><div style="margin-bottom:6px"><div style="font:700 13px var(--font-body)">{{ im.name }}</div><div style="font:12px var(--font-body);color:var(--ink-500)">{{ im.line }}</div></div></sc-for>
+            <sc-if value="{{ pvpMetaIdealNone }}" hint-placeholder-val="{{ false }}"><div style="font:12px var(--font-body);color:var(--ink-500)">{{ pvpMetaIdealNone }}</div></sc-if>
+          </div>
+        </div>
+        <sc-if value="{{ pvpMetaMissingLine }}" hint-placeholder-val="{{ false }}"><div data-meta-missing="1" style="font:600 13px/1.4 var(--font-body);color:var(--ink-700);margin-top:8px">{{ pvpMetaMissingLine }}</div></sc-if>
+        <sc-if value="{{ pvpMetaNotReady }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ pvpMetaNotReady }}</div></sc-if>
+        <sc-if value="{{ pvpMetaIdealLine }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ pvpMetaIdealLine }}</div></sc-if>
+        <sc-for list="{{ pvpMetaWhyLines }}" as="w" hint-placeholder-count="0"><div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ w }}</div></sc-for>
+      </div>
+
+      <div style="margin-top:16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
+        <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">Compare a creator&rsquo;s list</div>
+        <label for="meta-paste" style="display:block;font:12px var(--font-body);color:var(--ink-500);margin-bottom:8px">Paste a creator&rsquo;s list: one species per line or separated by commas. Nothing leaves this device.</label>
+        <textarea id="meta-paste" placeholder="1. Dunsparce&#10;2. Lickilicky&#10;Annihilape" aria-label="Paste a creator's list" value="{{ metaPaste }}" onInput="{{ onMetaPaste }}" spellcheck="false" autocapitalize="off" autocorrect="off" style="width:100%;box-sizing:border-box;min-height:96px;background:var(--surface-sunken);border:1px solid var(--line-300);color:var(--ink-900);padding:8px 12px;border-radius:10px;font:16px var(--font-body);resize:vertical"></textarea>
+        <sc-if value="{{ pvpMetaCmpHas }}" hint-placeholder-val="{{ false }}">
+          <div style="font:600 13px var(--font-body);color:var(--ink-700);margin:8px 0 4px">{{ pvpMetaCmpSummary }}</div>
+          <div role="list" style="border:1px solid var(--line-200);border-radius:10px;overflow:hidden">
+            <sc-for list="{{ pvpMetaCmp }}" as="c" hint-placeholder-count="3">
+              <div role="listitem" aria-label="{{ c.aria }}" style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--surface-muted);font:13px var(--font-body)">
+                <span aria-hidden="true" style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:{{ c.tierColor }};color:var(--surface-page);font:700 12px var(--font-display);display:flex;align-items:center;justify-content:center">{{ c.tier }}</span>
+                <span style="flex:1;min-width:0;overflow-wrap:anywhere">{{ c.label }}</span>
+                <span style="font:600 12px var(--font-display);color:var(--type-electric);text-align:right">{{ c.flag }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:8px">{{ pvpMetaCmpMissing }}</div>
+        </sc-if>
+      </div>
+    </div>
     </sc-if>
   </div>
   </sc-if>
@@ -4766,6 +4841,7 @@ class Component extends DCLogic {
     bulkTypePick: {},
     toolsMode: 'rename',
     keepGrade: 'excellent',
+    pvpView: 'teams', metaFilter: 'all', metaShow: 20, metaPaste: '',
     megaMarks: {}, pvpMegaMode: false, keeperOverrides: {}, importHold: [], krVisible: 12, ocrTick: 0, themePref: 'auto', themeToast: '',
     bestIvQuery: '', bestIvSel: null, bestIvForm: 'normal', bestIvShadow: false, bestIvVisible: 60, dtQuery: '', dtSel: null, dtForm: 'normal', dtShadow: false, dtVisible: 60,
     transferHold: [],
@@ -18186,7 +18262,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaPaste']);
   }
 
   memoDeps() {
@@ -21229,12 +21305,16 @@ class Component extends DCLogic {
 
   // "What to build for this cup": the cup's strongest species, each matched against the copies you own (judged as the form they would be played
   // as), with the next concrete step: play it, power it up, evolve, appraise, find a better spread, or catch one (with the IVs to look for).
-  cupBuildRows(league, cup, tableKey, cp, mega) {
+  // opts (the PvP Meta view only; omitted everywhere else, which keeps the behaviour above): { n, tiers } lists the cup's best n species of those tiers
+  // ('SAB') instead of the top 10, and each row also carries id, score and rank. Copies are bucketed by species name first so a long list stays fast.
+  cupBuildRows(league, cup, tableKey, cp, mega, opts) {
     const m = this.mechanics;
     if (!m || !league || mega || !m.leagueOf || !m.leagueOf(league)) return [];
-    const top = this.leagueTopSpecies(cp, 10, cup, false, tableKey) || [];
+    let top = this.leagueTopSpecies(cp, opts && opts.n ? opts.n : 10, cup, false, tableKey) || [];
+    if (opts && opts.tiers) top = top.filter(t => opts.tiers.indexOf(t.tier) >= 0);
     if (!top.length) return [];
     const roster = this.effectiveRosterForMatch();
+    const near = opts ? new Map(roster.map(p => { const mf = league === 'master' && typeof this.masterFormFor === 'function' ? this.masterFormFor(p) : null; return [p, [this.squashPvpId(this.pvpFormName(p, league) || p.name), this.squashPvpId(p.name), mf && mf.name ? this.squashPvpId(mf.name) : '~']]; })) : null;
     const cap = m.leagueOf(league).cap;
     const rankOf = p => { const f = this.freshRank(p, league); return f != null ? f : (p[league] && Number.isFinite(p[league].rankPct) ? p[league].rankPct : null); };
     return top.map(t => {
@@ -21263,11 +21343,12 @@ class Component extends DCLogic {
       };
       // A copy of the other variant (a normal Ninetales on the Shadow row, a Shadow Altaria on the Altaria row) counts when its own tier here is S, A or B.
       const otherOk = p => { const nm = this.pvpFormName(p, league) || p.name; const x = m.pvpTierFor ? m.pvpTierFor(nm, !wantShadow, tableKey || league, p.form) : null; return !!x && (x.tier === 'S' || x.tier === 'A' || x.tier === 'B'); };
-      const copies = roster.filter(p => (isRow(this.pvpFormName(p, league) || p.name, p.form) || !!mfOf(p)) && (!!this.isShadow(p) === wantShadow || otherOk(p)) && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
+      const copies = (near ? roster.filter(p => { const k = near.get(p); return rid.indexOf(k[0]) === 0 || rid.indexOf(k[1]) === 0 || rid.indexOf(k[2]) === 0; }) : roster).filter(p => (isRow(this.pvpFormName(p, league) || p.name, p.form) || !!mfOf(p)) && (!!this.isShadow(p) === wantShadow || otherOk(p)) && (!cup || this.cupAllows(cup, p)) && this.leagueUsable(p, league));
       const rankFor = p => { const f = mfOf(p); return f && Number.isFinite(f.rank) ? f.rank : rankOf(p); };
       copies.sort((a, b) => ((!this.needsAppraisal(b)) - (!this.needsAppraisal(a))) || ((mfOf(b) ? +!!mfOf(b).spreadOk : 0) - (mfOf(a) ? +!!mfOf(a).spreadOk : 0)) || ((rankFor(b) || 0) - (rankFor(a) || 0)));
       const best = copies[0] || null;
       const row = { name: t.name, tier: t.tier, dex: t.dex, p: best };
+      if (opts) { row.id = t.id; row.score = t.score; }
       if (!best) {
         const dex = t.dex != null ? t.dex : (m.resolveDexByName ? m.resolveDexByName(sp) : null);
         const idParts = String(t.id || '').replace(/_shadow$/, '').split('_');
@@ -21277,10 +21358,11 @@ class Component extends DCLogic {
           const fb = m.BASE_STATS_BY_FORM[dex + '_' + a];
           if (fb) { base = fb; break; }
         }
-        const sb = base && m.bestSpreadUnderCap ? m.bestSpreadUnderCap(base, cap, wantShadow) : null;
+        const sb = !opts && base && m.bestSpreadUnderCap ? m.bestSpreadUnderCap(base, cap, wantShadow) : null;   // the Meta view has no use for the IV hint, and it costs ~5 ms a species
         return { ...row, status: 'GET', color: 'var(--ink-500)', detail: 'Not in your box' + (sb ? '. Look for IVs near ' + sb.ivs.join('/') + ' (level ' + sb.level + ').' : '.') };
       }
       const bestMf = mfOf(best), rank = rankFor(best);
+      if (opts) row.rank = rank;
       // The copy is the other variant of this row (a normal copy on the Shadow row or the reverse): say so, with the Shadow score gap when the table has both.
       let variantNote = '';
       if (!!this.isShadow(best) !== wantShadow) {
@@ -21339,6 +21421,136 @@ class Component extends DCLogic {
     });
     this._slotCache = { deps, groups };
     return groups;
+  }
+
+  // ---- PvP Meta view -------------------------------------------------------------------------------------------------------------------
+  // The cup's S/A/B species (PvPoke tier order) with the best copy you own under the cap: the same matching as the "what to build" rows
+  // (cupBuildRows), cached on the memo deps (UI-only state such as the filter or the pasted list never rebuilds it). A state per row:
+  // ready / power (needs power-up) / evolve / tm (ready but missing a recommended move) / appraise / weak / decent / none (not owned).
+  pvpMetaRows(league, cup, tableKey, cp) {
+    const m = this.mechanics;
+    if (!m || !m.leagueOf || !m.leagueOf(league)) return [];
+    const deps = this.memoDeps(), key = league + '|' + (tableKey || '') + '|' + cp + '|' + (cup ? JSON.stringify(cup) : '');
+    const hit = this._metaRowsCache;
+    if (hit && hit.key === key && this.sameDeps(hit.deps, deps)) return hit.rows;
+    const LABEL = { READY: 'Ready', 'POWER UP': 'Needs power-up', EVOLVE: 'Needs evolve', APPRAISE: 'Needs appraisal', WEAK: 'Weak spread', DECENT: 'Decent', GET: 'Not owned' };
+    const STATE = { READY: 'ready', 'POWER UP': 'power', EVOLVE: 'evolve', APPRAISE: 'appraise', WEAK: 'weak', DECENT: 'decent', GET: 'none' };
+    const rows = this.cupBuildRows(league, cup, tableKey, cp, false, { n: 5000, tiers: 'SAB' }).map(r => {
+      const a = r.p && typeof this.pvpAssess === 'function' ? this.pvpAssess(r.p, league, tableKey) : null;
+      const tm = !!a && a.movesOk === false && (r.status === 'READY' || r.status === 'POWER UP' || r.status === 'DECENT');
+      const iv = r.p && !this.needsAppraisal(r.p) && typeof this.ivsOf === 'function' ? this.ivsOf(r.p) : null;
+      // Tier moves PvPoke made lately (TIER_TRENDS): only for the open leagues, where the table is the one the changes were recorded against.
+      let trend = null;
+      if (!tableKey && m.tierTrendsFor && r.id) {
+        const ch = m.tierTrendsFor(String(r.id).replace(/_shadow$/, ''), league).slice().sort((x, y) => (x.on < y.on ? -1 : 1)).pop();
+        const rk = v => (v in m.TIER_RANK ? m.TIER_RANK[v] : m.UNRANKED_TIER_RANK);
+        if (ch && rk(ch.t) !== rk(ch.f)) trend = { dir: rk(ch.t) < rk(ch.f) ? 'up' : 'down', text: (rk(ch.t) < rk(ch.f) ? 'Rising' : 'Falling') + ': ' + ch.f + ' to ' + ch.t + ' on ' + ch.on };
+      }
+      return { id: r.id, name: r.name, tier: r.tier, score: r.score, dex: r.dex, p: r.p || null, rank: r.rank != null ? r.rank : null, cp: r.p ? r.p.cp : null, iv: iv ? iv.join('/') : '',
+        state: tm && r.status === 'READY' ? 'tm' : STATE[r.status] || 'none', tm, label: tm && r.status === 'READY' ? 'Needs TM' : (LABEL[r.status] || r.status) + (tm ? ' + TM' : ''), color: r.color, trend };
+    });
+    this._metaRowsCache = { key, deps, rows };
+    return rows;
+  }
+
+  // Filter and cap the Meta rows: 'owned' = a copy exists, 'build' = a copy that is one step from ready (power-up, evolve, TM, appraisal), 'all'.
+  // `shown` caps what is drawn, so a 1,500-Pokemon roster never draws hundreds of rows.
+  metaPick(rows, filter, shown) {
+    const keep = filter === 'owned' ? r => !!r.p : filter === 'build' ? r => !!r.p && (r.state === 'power' || r.state === 'evolve' || r.state === 'tm' || r.state === 'appraise' || r.tm) : () => true;
+    const all = (rows || []).filter(keep);
+    const n = Math.max(20, shown | 0);
+    return { list: all.slice(0, n), total: all.length, more: Math.max(0, all.length - n) };
+  }
+
+  // "Ideal 3 from the meta": the best three of the cup's top 16 species, ignoring what you own. Same team score as pvpTeamFor (species score less the shared-type
+  // and shared-move-type penalties; then fewest shared weaknesses, then most threats answered), so the move-coverage rule applies.
+  pvpIdealSquad(league, cup, tableKey, cp) {
+    const m = this.mechanics;
+    if (!m || !m.pvpMatchupsFor || !m.speciesInfo || !m.leagueOf(league)) return null;
+    const deps = this.memoDeps(), key = league + '|' + (tableKey || '') + '|' + cp + '|' + (cup ? JSON.stringify(cup) : '');
+    const hit = this._idealCache;
+    if (hit && hit.key === key && this.sameDeps(hit.deps, deps)) return hit.val;
+    const tk = tableKey || league;
+    const cands = (this.leagueTopSpecies(cp, 24, cup, false, tableKey) || []).filter(t => t.tier === 'S' || t.tier === 'A' || t.tier === 'B').map(t => {
+      const base = t.id.replace(/_shadow$/, ''), sh = /_shadow$/.test(t.id), info = m.speciesInfo(base, ''), mu = m.pvpMatchupsFor(base, sh, tk, undefined), ms = m.pvpMovesetFor ? m.pvpMovesetFor(base, sh, tk, undefined) : null;
+      const ty = n => (m.pvpMoveTypeFor ? m.pvpMoveTypeFor(n) : null);
+      return mu && info && info.types && info.types.length ? { id: t.id, name: t.name, tier: t.tier, score: t.score, tys: info.types.slice(), mu, fast: ms ? ty(ms.fast) : null, charged: ms ? ms.charged.map(ty).filter(Boolean) : [] } : null;
+    }).filter(Boolean).slice(0, 16);
+    let best = null;
+    const typeShare = typeof this.squadTypeShare === 'function' ? ms => this.squadTypeShare(ms.map(c => ({ name: c.name, types: c.tys }))) : () => ({ penalty: 0, line: '' });
+    const cover = typeof this.squadMoveCoverage === 'function' ? ms => this.squadMoveCoverage(ms.map(c => ({ name: c.name, fast: c.fast, charged: c.charged })), tk) : () => ({ penalty: 0, line: '' });
+    for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
+      const members = [cands[i], cands[j], cands[k]], weak = new Map();
+      members.forEach(c => c.mu.counters.forEach(t => { if (t.rating < 500) weak.set(t.id, (weak.get(t.id) || 0) + 1); }));
+      const threats = [...weak.keys()], shared = threats.filter(id => weak.get(id) >= 2);
+      const covered = threats.filter(id => members.some(c => c.mu.matchups.some(t => t.id === id && t.rating > 500)));
+      const ts = typeShare(members), mc = cover(members);
+      const score = Math.round((members.reduce((a, c) => a + c.score, 0) / 3 - ts.penalty - mc.penalty) * 100) / 100;
+      if (!best || score > best.score || (score === best.score && (shared.length < best.shared.length || (shared.length === best.shared.length && covered.length > best.covered.length)))) best = { members, score, shared, covered, typeLine: ts.line || '', moveLine: mc.line || '' };
+    }
+    this._idealCache = { key, deps, val: best };
+    return best;
+  }
+
+  // Which of the ideal three you lack or hold below `minRank` (default 90) IV rank: [{ name, text }] (text says why).
+  metaMissing(ideal, rows, minRank) {
+    const lim = minRank == null ? 90 : minRank, byId = new Map((rows || []).map(r => [r.id, r]));
+    return ((ideal && ideal.members) || []).map(c => {
+      const r = byId.get(c.id);
+      if (!r || !r.p) return { name: c.name, text: c.name + ' (not owned)' };
+      if (r.rank == null) return { name: c.name, text: c.name + ' (IVs not measured)' };
+      return r.rank < lim ? { name: c.name, text: c.name + ' (best ' + r.rank.toFixed(0) + '%)' } : null;
+    }).filter(Boolean);
+  }
+
+  // Everything the Meta section draws. d = { leagueKey, cupRule, tableKey, cp, megaMode, teamRaw, eligibleFn, cupName }. Reads the memoized rows; no setState.
+  pvpMetaVals(d) {
+    const m = this.mechanics, st = this.state;
+    const filter = st.metaFilter === 'owned' || st.metaFilter === 'build' ? st.metaFilter : 'all';
+    const rows = d.megaMode ? [] : this.pvpMetaRows(d.leagueKey, d.cupRule, d.tableKey, d.cp);
+    const pick = this.metaPick(rows, filter, st.metaShow);
+    const tcolor = t => (typeof this.tierColor === 'function' ? this.tierColor(t) : 'var(--ink-400)');
+    const stateColor = { ready: 'var(--grass-700)', tm: 'var(--type-electric)', power: 'var(--ios-blue)', evolve: 'var(--ios-blue)', appraise: 'var(--ios-yellow)', weak: 'var(--type-fighting)', decent: 'var(--type-electric)', none: 'var(--ink-500)' };
+    const list = pick.list.map(r => ({
+      key: r.id, name: r.name, tier: r.tier, tierColor: tcolor(r.tier), spriteRef: r.dex != null ? this.makeSpriteRefByDex(r.dex, null) : null, initial: String(r.name).charAt(0),
+      trendGlyph: r.trend ? (r.trend.dir === 'up' ? '▲' : '▼') : '', trendLabel: r.trend ? r.trend.text : '', trendColor: r.trend && r.trend.dir === 'up' ? 'var(--grass-700)' : 'var(--type-fighting)',
+      copyLine: r.p ? 'Best ' + (r.rank != null ? r.rank.toFixed(1) + '% rank' : 'copy') + ' · ' + r.cp + ' CP' + (r.iv ? ' · IV ' + r.iv : '') : '',
+      owned: !!r.p, notOwned: !r.p, label: r.label, labelColor: stateColor[r.state] || 'var(--ink-500)',
+      aria: r.name + ', tier ' + r.tier + (r.trend ? ', ' + r.trend.text : '') + ', ' + (r.p ? r.label + ', ' + (r.rank != null ? r.rank.toFixed(0) + ' percent rank, ' : '') + r.cp + ' CP' : 'not owned'),
+      onClick: () => { if (r.p) this.openDetail(r.p); }
+    }));
+    const chips = (items, cur, on) => items.map(([k, label]) => ({ label, aria: label + (cur === k ? ', selected' : ''), pressed: cur === k, bg: cur === k ? 'var(--brand-primary-strong)' : 'var(--surface-card)', fg: cur === k ? 'var(--ink-900)' : 'var(--ink-500)', onClick: () => on(k) }));
+    const ideal = d.megaMode ? null : this.pvpIdealSquad(d.leagueKey, d.cupRule, d.tableKey, d.cp);
+    const missing = this.metaMissing(ideal, rows, 90);
+    const byId = new Map(rows.map(r => [r.id, r]));
+    const team = d.teamRaw;
+    const fr = m && m.metaFreshness ? m.metaFreshness() : null;
+    const pasted = typeof st.metaPaste === 'string' ? st.metaPaste : '';
+    const cmp = pasted.trim() && m && m.parseCreatorList && m.compareCreatorList ? m.compareCreatorList(m.parseCreatorList(pasted), d.tableKey || d.leagueKey) : null;
+    const FLAG = { low: 'we rank it below B', unranked: 'we do not rank it', unknown: 'not a species we recognise' };
+    return {
+      pvpMetaFreshLine: fr ? fr.label : '', pvpMetaStale: !!(fr && fr.stale),
+      pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
+      pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
+      pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']], filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
+      pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
+      pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : ' species you can build'),
+      pvpMetaEmpty: d.megaMode || list.length ? '' : (filter === 'all' ? 'No S, A or B species are ranked for this league.' : filter === 'owned' ? 'You own none of this league’s S, A or B species under the cap.' : 'Nothing is one step from ready. Switch to All to see what is missing.'),
+      pvpMetaMore: pick.more > 0, pvpMetaMoreLabel: 'Show ' + Math.min(20, pick.more) + ' more (' + pick.more + ' left)', onMetaMore: () => this.setState({ metaShow: Math.max(20, st.metaShow | 0) + 20 }),
+      pvpMetaYours: team ? team.members.map(c => ({ name: c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''), line: (c.a.tier || '') + ' · ' + c.a.rank.toFixed(0) + '% IV' })) : [],
+      pvpMetaYoursNone: team ? '' : 'No squad yet: it needs three S/A/B species at 90%+ IV rank with measured IVs.',
+      pvpMetaIdeal: ideal ? ideal.members.map(c => { const r = byId.get(c.id); return { name: c.name, line: c.tier + ' · ' + (r && r.p ? (r.rank != null ? r.rank.toFixed(0) + '% yours' : 'owned') : 'not owned') }; }) : [],
+      pvpMetaIdealNone: ideal ? '' : (d.megaMode ? '' : 'Not enough ranked species for a squad.'),
+      pvpMetaIdealLine: ideal ? [ideal.typeLine, ideal.moveLine].filter(Boolean).join(' ') : '',
+      pvpMetaMissingLine: !ideal ? '' : (missing.length ? 'Missing: ' + missing.map(x => x.text).join('; ') : 'You have all three at 90%+ rank.'),
+      pvpMetaNotReady: ideal ? (nr => nr.length ? 'Not ready today: ' + nr.join('; ') + '.' : '')(ideal.members.map(c => { const r = byId.get(c.id); return r && r.p && r.rank != null && r.rank >= 90 && r.state !== 'ready' && r.state !== 'tm' && r.state !== 'decent' ? c.name + ' (' + r.label.toLowerCase() + ')' : null; }).filter(Boolean)) : '',
+      pvpMetaWhyLines: ideal && team && typeof this.squadWhy === 'function' ? ideal.members.filter(c => { const r = byId.get(c.id); return r && r.p && (r.state === 'ready' || r.state === 'tm' || r.state === 'decent') && !team.members.some(t => t.p === r.p); }).map(c => c.name + ': ' + this.squadWhy(d.leagueKey, d.eligibleFn, d.tableKey, c.name.replace(/ \(Shadow\)$/, ''), team)) : [],
+      metaPaste: pasted, onMetaPaste: e => this.setState({ metaPaste: e && e.target ? String(e.target.value || '').slice(0, 4000) : '' }),
+      pvpMetaCmp: cmp ? cmp.rows.slice(0, 40).map(r => ({ label: r.label + (r.shadow ? ' (Shadow)' : ''), tier: r.tier || '—', tierColor: r.tier ? tcolor(r.tier) : 'var(--ink-300)', flag: r.flag ? FLAG[r.flag] : '', aria: r.label + ', ' + (r.tier ? 'tier ' + r.tier : 'unranked') + (r.flag ? ', ' + FLAG[r.flag] : '') })) : [],
+      pvpMetaCmpHas: !!cmp && cmp.rows.length > 0,
+      pvpMetaCmpMissing: cmp ? (cmp.missingS.length ? 'Our S tier they did not mention: ' + cmp.missingS.slice(0, 12).join(', ') + (cmp.missingS.length > 12 ? ' and ' + (cmp.missingS.length - 12) + ' more' : '') + '.' : 'They mentioned every S-tier species we rank.') : '',
+      pvpMetaCmpSummary: cmp ? cmp.rows.length + ' names, ' + cmp.rows.filter(r => r.flag).length + ' flagged' : ''
+    };
   }
 
   // Current and next GBL week: rules, top species and a squad from the user's
@@ -24187,6 +24399,9 @@ class Component extends DCLogic {
       pvpShowAllLabel: showAll ? 'Show top 20' : 'Show all ' + readyPool.length, hasShowAll: readyPool.length > 20, onShowAll: () => this.setState({ pvpShowAll: !showAll }),
       seasonLine, hasSeasonLine: !!seasonLine, seasonPills, hasSeasonPills: seasonPills.length > 0,
       pvpTeam, metaTeam, hasMegaEdition: megaEdition, megaSwitch, megaModeLine,
+      pvpMetaView: this.state.pvpView === 'meta', pvpTeamsView: this.state.pvpView !== 'meta',
+      pvpViewChips: [['teams', 'Teams'], ['meta', 'Meta']].map(([k, label]) => { const on = (this.state.pvpView === 'meta') === (k === 'meta'); return { label, aria: label + (on ? ', selected' : ''), pressed: on, bg: on ? 'var(--brand-primary-strong)' : 'var(--surface-card)', fg: on ? 'var(--ink-900)' : 'var(--ink-500)', onClick: () => this.setState({ pvpView: k }) }; }),
+      ...(tab === 'pvp' && this.state.pvpView === 'meta' && typeof this.pvpMetaVals === 'function' ? this.pvpMetaVals({ leagueKey, cupRule, tableKey, cp: seasonDef ? seasonDef.cp : (((this.mechanics && this.mechanics.leagueOf(leagueKey)) || {}).gmCp || 1500), megaMode, teamRaw, eligibleFn }) : {}),
       savedTeamRows: (this.state.savedTeams || []).map(t => ({
         name: t.name,
         members: t.members.map(x => x.name).join(' \u00b7 '),
