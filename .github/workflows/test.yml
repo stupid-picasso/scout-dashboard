@@ -210,6 +210,10 @@ jobs:
       - name: Suggest trades smoke
         run: node scripts/test_trade_suggestions_ui.js
 
+      # Search strings for the ticked rows in Suggest trades: modelled game search selects exactly the ticked rows, by-hand leftovers, cap, and the block in the real page.
+      - name: Suggest trades search strings
+        run: node scripts/test_trade_search_strings.js
+
       # The PvP tab's Meta view: meta rows with your best copy, ideal vs best squad, freshness, creator-list compare, and a Chromium smoke (capped list, no render-phase setState, render count settles).
       - name: PvP Meta view
         run: node scripts/test_pvp_meta_view.js

@@ -3561,7 +3561,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.494 &middot; built 2026-12-16{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.496 &middot; built 2026-12-17{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5611,6 +5611,22 @@
                 <label style="display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;border-top:1px solid var(--line-300);font:13px/1.35 var(--font-body);color:var(--ink-900)"><input type="checkbox" checked="{{ r.on }}" onChange="{{ r.onToggle }}" aria-label="{{ r.label }}" style="width:20px;height:20px;flex-shrink:0" /><span><b style="font:700 14px var(--font-display)">{{ r.title }}</b> <span style="color:var(--ink-700);font-weight:700">{{ r.tags }}</span><br />{{ r.text }}<br /><span style="color:var(--ink-500);font-size:12px">{{ r.keepLine }}</span></span></label>
               </sc-for>
               <sc-if value="{{ tsMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ tsShowMore }}" class="om-tap ui-btn-tint" style="margin-top:8px">Show more ({{ tsLeft }} left)</button></sc-if>
+              <sc-if value="{{ tsStrOn }}" hint-placeholder-val="{{ false }}">
+                <div data-trade-strings="1" style="margin-top:12px">
+                  <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em">{{ tsStrTitle }}</div>
+                  <sc-for list="{{ tsStrBatches }}" as="b" hint-placeholder-count="1">
+                    <div style="background:var(--surface-field);border:1.5px solid var(--line-300);border-radius:14px;padding:12px 12px;margin-top:8px">
+                      <div style="font:600 15px var(--font-display);word-break:break-all">{{ b.text }}</div>
+                      <div class="su33">{{ b.expect }} {{ b.names }}</div>
+                      <button type="button" onClick="{{ b.onCopy }}" class="su89 om-press ui-btn-tint">{{ b.copyLabel }}</button>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ tsStrManual }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ tsStrManual }}</div></sc-if>
+                  <sc-if value="{{ tsStrCap }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ tsStrCap }}</div></sc-if>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><span style="font:600 13px var(--font-body);color:var(--ink-700)">Tag name: <b style="font:700 14px var(--font-display);color:var(--ink-900)">{{ tsStrTagName }}</b></span><button type="button" onClick="{{ tsStrNameCopy }}" class="om-tap ui-btn-tint">{{ tsStrNameLabel }}</button></div>
+                  <div class="su33">{{ tsStrHint }}</div>
+                </div>
+              </sc-if>
               <button type="button" onClick="{{ tsMark }}" disabled="{{ tsMarkOff }}" class="om-tap" style="margin-top:12px;width:100%;min-height:40px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 14px var(--font-body);opacity:{{ tsMarkOpacity }}">{{ tsMarkLabel }}</button>
             </sc-if>
           </sc-if>
@@ -20267,6 +20283,22 @@ class Component extends DCLogic {
     return this.tradeWorth(this.effectiveRosterForMatch(), { keep: st.tradeSugKeep, legend: st.tradeSugLegend !== false, oldest: !!st.tradeSugOldest });
   }
 
+  // In-game search strings for the ticked rows, from the same isolationStrings the Tags groups use. Ticked rows, plus any Pokemon already marked
+  // For trade, may be caught by a string. Capped at 60 ticked rows (the string builder re-checks the whole roster per trial). Pure: no setState, cached on
+  // the tick set, the roster and the memo deps.
+  tradeSugStrings(ids) {
+    const MAXN = 60, roster = this.effectiveRosterForMatch(), key = (ids || []).map(String).join('|');
+    const deps = typeof this.memoDeps === 'function' ? this.memoDeps() : null, hit = this._tsStrCache;
+    if (deps && hit && hit.roster === roster && hit.key === key && this.sameDeps(hit.deps, deps)) return hit.val;
+    const byIdx = new Map(roster.map(p => [String(p.idx), p])), all = (ids || []).map(String);
+    const members = all.slice(0, MAXN).map(i => byIdx.get(i)).filter(Boolean);
+    const ok = new Set(all); roster.forEach(p => { if (p.forTrade) ok.add(String(p.idx)); });
+    const r = this.isolationStrings(members, ok);
+    const val = { batches: r.batches, manual: r.manual, total: all.length, shown: members.length };
+    if (deps) this._tsStrCache = { roster, key, deps, val };
+    return val;
+  }
+
   tradeSugVals() {
     const st = this.state, open = !!st.tradeSugOpen, done = st.tradeSugDone;
     const out = { tsOpen: open, tsBtnLabel: open ? 'Hide suggestions' : 'Suggest trades',
@@ -20292,7 +20324,24 @@ class Component extends DCLogic {
       tsAll: () => this.setState({ tradeSugOn: [...new Set([...(this.state.tradeSugOn || []).map(String), ...ids])] }),
       tsNone: () => { const drop = new Set(ids); this.setState({ tradeSugOn: (this.state.tradeSugOn || []).map(String).filter(i => !drop.has(i)) }); },
       tsMore: list.length > vis.length, tsLeft: list.length - vis.length, tsShowMore: () => this.setState({ tradeSugShown: cap + 30 }),
-      tsMark: () => this.tradeSugMark(), tsMarkOff: on.size === 0, tsMarkOpacity: on.size === 0 ? 0.5 : 1, tsMarkLabel: 'Mark ' + on.size + ' for trade' };
+      tsMark: () => this.tradeSugMark(), tsMarkOff: on.size === 0, tsMarkOpacity: on.size === 0 ? 0.5 : 1, tsMarkLabel: 'Mark ' + on.size + ' for trade', ...(typeof this.tradeSugStrVals === 'function' ? this.tradeSugStrVals(w, on) : { tsStrOn: false, tsStrBatches: [] }) };
+  }
+
+  // The "Search strings for the N ticked" block. Empty when nothing is ticked or when the string helper is missing.
+  tradeSugStrVals(w, on) {
+    const none = { tsStrOn: false, tsStrBatches: [], tsStrTitle: '', tsStrManual: '', tsStrCap: '', tsStrTagName: '', tsStrNameLabel: 'Copy name', tsStrNameCopy: () => {}, tsStrHint: '' };
+    if (!on.size || typeof this.tradeSugStrings !== 'function' || typeof this.isolationStrings !== 'function') return none;
+    let r = null;
+    try { r = this.tradeSugStrings(w.rows.map(x => String(x.idx)).filter(i => on.has(i))); } catch (e) { r = null; }
+    if (!r) return none;
+    const copied = this.state.copiedKey, nm = this.tagNameOf('TRADE');
+    return { tsStrOn: true, tsStrTitle: 'Search strings for the ' + on.size + ' ticked',
+      tsStrBatches: r.batches.map((b, i) => ({ text: b.text, expect: 'The game should show ' + b.n + ' Pokemon.', names: b.names.slice(0, 6).join(' \u00b7 ') + (b.names.length > 6 ? ' \u00b7 and ' + (b.names.length - 6) + ' more' : ''),
+        copyLabel: copied === 'tsstr' + i ? 'Copied' : 'Copy string', onCopy: () => this.copyText(b.text, 'tsstr' + i) })),
+      tsStrManual: r.manual.length ? 'By hand (a search would catch others): ' + r.manual.slice(0, 6).map(p => p.name + ' ' + p.cp + ' CP').join(', ') : '',
+      tsStrCap: r.total > r.shown ? 'Strings cover the first ' + r.shown + ' of ' + r.total + ' ticked. Mark these, then tag the rest from the Trade group below.' : '',
+      tsStrTagName: nm, tsStrNameLabel: copied === 'tagnametsstr' ? 'Copied' : 'Copy name', tsStrNameCopy: () => this.copyText(nm, 'tagnametsstr'),
+      tsStrHint: 'Paste a string in the game search, check the count, select all, add the tag, then tap Mark here so the app remembers.' };
   }
 
   tradeSugToggle(idx) {
