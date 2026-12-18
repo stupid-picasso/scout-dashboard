@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.498 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.499 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10227,12 +10227,14 @@ class Component extends DCLogic {
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
     // A marked Mega copy takes its species' slot first (it is the Pokemon that is Mega evolved now); in the Meta team the copy with the fewest gaps comes next.
     const gapN = c => (c.a.movesOk === false ? 1 : 0) + (this.inBand(c.p, leagueKey) ? 0 : 1) + (c.a.rank < R.pvpReady.rank || (c.grade && (c.grade.grade === 'junk' || c.grade.grade === 'ok')) ? 1 : 0);
-    pool.sort((x, y) => (wantMega ? (!!y.p.megaOf - !!x.p.megaOf) : 0) || (meta ? gapN(x) - gapN(y) : 0) || ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))));
+    // Final tie-break on every squad sort: species dex, then form, then roster idx, so equal scores never follow the roster order.
+    const copyOrder = (u, v) => { const c = (q, r) => (q < r ? -1 : q > r ? 1 : 0); return c(u.dex == null ? -1 : u.dex, v.dex == null ? -1 : v.dex) || c(String(u.form || ''), String(v.form || '')) || c(u.idx == null ? '' : u.idx, v.idx == null ? '' : v.idx); };
+    pool.sort((x, y) => (wantMega ? (!!y.p.megaOf - !!x.p.megaOf) : 0) || (meta ? gapN(x) - gapN(y) : 0) || ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))) || copyOrder(x.p, y.p));
     const bySpecies = new Map();
     pool.forEach(c => { if (!bySpecies.has(c.sp)) bySpecies.set(c.sp, c); });
     // A Pokemon missing its recommended moves is rated on moves it does not have, so Pokemon that already have them come first (the Meta team ranks on the species score alone).
-    const cands = (meta ? [...bySpecies.values()].sort((x, y) => (y.a.tierScore || 0) - (x.a.tierScore || 0))
-      : [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0)))).slice(0, 16);
+    const cands = (meta ? [...bySpecies.values()].sort((x, y) => (y.a.tierScore || 0) - (x.a.tierScore || 0) || copyOrder(x.p, y.p))
+      : [...bySpecies.values()].sort((x, y) => ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.tierScore || 0) - (x.a.tierScore || 0)) || copyOrder(x.p, y.p))).slice(0, 16);
     if (cands.length < 3) return null;
     let best = null;
     // A page without the quality helpers (older tests stub this) keeps the plain average and a type line of nothing.
