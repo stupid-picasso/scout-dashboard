@@ -1877,6 +1877,9 @@
     <sc-if value="{{ tagsNotice }}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{ tagsNotice.onOpen }}" class="om-press" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-radius:var(--r-pill);background:var(--surface-card);color:var(--ink-900);font:600 13px var(--font-body);text-align:left"><span>{{ tagsNotice.text }}</span><span style="color:var(--accent-text);font:700 12px var(--font-display);letter-spacing:.04em">OPEN TAGS</span></button>
     </sc-if>
+    <sc-if value="{{ dataStale }}" hint-placeholder-val="{{ false }}">
+      <div data-stale-banner style="display:flex;border-radius:14px;background:var(--surface-card);font:600 13px var(--font-body)"><button type="button" onClick="{{ dataStale.onOpen }}" style="flex:1;min-height:44px;padding-left:14px;text-align:left"><span style="color:{{ dataStale.color }}">●</span> {{ dataStale.text }}</button><button onClick="{{ dataStale.onDismiss }}" aria-label="Dismiss" style="width:44px;height:44px;font-size:17px">&times;</button></div>
+    </sc-if>
     <sc-if value="{{ briefingCanAsk }}" hint-placeholder-val="{{ false }}">
       <section aria-label="Morning briefing" style="background:linear-gradient(135deg,color-mix(in oklab, var(--ios-blue) 22%, var(--surface-card)),var(--surface-card));border-radius:20px;padding:16px 16px;display:flex;flex-direction:column;gap:8px">
         <div class="su20">
@@ -2493,6 +2496,7 @@
     </section>
 
     <div onClick="{{ openFirstRun }}" role="button" class="om-press ui-row-link" style="padding:0 16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;margin-bottom:12px"><span>Welcome tour</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></div>
+    <div data-fresh-line style="font:12px var(--font-body);color:var(--ink-500);margin:0 4px 12px">{{ dataFreshLine }}</div>
     <sc-if value="{{ loopReportText }}" hint-placeholder-val="{{ false }}"><div data-loop-report style="font:12px var(--font-body);color:var(--ink-500);margin:0 4px 12px;overflow-wrap:anywhere">{{ loopReportText }}</div></sc-if>
 
     <div data-push-alerts style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
@@ -3561,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.503 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.505 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19386,7 +19390,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -24104,6 +24108,21 @@ class Component extends DCLogic {
     try { localStorage.setItem('scout.loopReport.v1', JSON.stringify(rep)); } catch (e) {}
   }
 
+  // Freshness of the feed, tiers and meta list from data the app already holds (no network); cached per object and minute.
+  dataFreshList() {
+    const m = this.mechanics, st = this.state, f = this.validFeed(st.feed) ? st.feed : null, ml = st.metaSignals;
+    const k = [f && f.fetchedAt, ml && ml.asof, Math.floor(Date.now() / 6e4), !!m].join('|'), c = this._dfCache;
+    if (c && c.k === k) return c.out;
+    return (this._dfCache = { k, out: m && typeof m.dataFreshness === 'function' ? m.dataFreshness(Date.now(), { feedFetchedAt: f && f.fetchedAt, tierAsOf: m.PVP_TIER_ASOF, metaBuiltOn: ml && ml.asof }) : [] }).out;
+  }
+
+  // Today notice: only when a source is stale; a tap opens the Settings line.
+  dataStaleVals() {
+    const st = this.dataFreshList().filter(x => x.level === 'stale');
+    if (!st.length || this.state.dataStaleDismissed) return null;
+    return { text: 'Stale: ' + st.map(x => x.short).join(', '), color: st.length > 1 ? 'var(--ios-red)' : 'var(--ios-yellow)', onOpen: () => this.setState({ tab: 'home' }, () => { const e = document.querySelector('[data-fresh-line]'); this.scrollToY(e ? e.getBoundingClientRect().top + this.scrollTopNow() - 99 : 0); }), onDismiss: () => this.setState({ dataStaleDismissed: 1 }) };
+  }
+
   loopReportText() {
     try {
       let r = this._loopReport;
@@ -25609,6 +25628,7 @@ class Component extends DCLogic {
       isRecommend: tab === 'recommend',
       isIntel: tab === 'intel',
       isToday: tab === 'today',
+      ...(tab === 'today' ? { dataStale: this.dataStaleVals() } : {}),
       ...(tab === 'today' ? (() => { const n = this.tagsPendingCount(); return { tagsNotice: n > 0 ? { text: n + (n === 1 ? ' tag group needs' : ' tag groups need') + ' updating in the game', onOpen: () => { this.setState({ toolsMode: 'tags' }); this.goToTab('tools'); } } : null }; })() : {}),
       isProgress: tab === 'progress',
       isRaid: tab === 'raid',
@@ -26809,6 +26829,7 @@ class Component extends DCLogic {
       carryBackup: () => this.carryBackup(),
       syncStatusLabel: this.state.syncStatus || 'idle',
       loopReportText: this.loopReportText(),
+      dataFreshLine: this.dataFreshList().map(x => x.text).join(', '),
       measuredIvLine: (() => {
         let measured = 0, solved = 0;
         mergedForCounts.forEach(p => {

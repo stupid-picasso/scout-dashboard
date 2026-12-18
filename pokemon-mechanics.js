@@ -5915,6 +5915,23 @@ function metaSignalsFreshness(s, today, maxDays) {
   return { age, stale, line: 'Meta list built ' + s.asof + (s.pvpokeAsOf ? ' from PvPoke ' + s.pvpokeAsOf : ''), staleLine: stale ? 'The sim and trend hints are over 10 days old.' : '' };
 }
 
+// Data freshness per source; level ok | old | stale | unknown (no date: no alarm).
+const DATA_FRESH_LIMITS = [['feed', 'Events feed', 'h', 12, 48], ['tiers', 'PvPoke tiers', 'd', 9, 21], ['meta', 'Meta list', 'd', 10, 24]];
+function dataFreshness(now, src) {
+  const s = src || {};
+  const n = now == null ? Date.now() : typeof now === 'number' ? now : +new Date(now);
+  const vals = { feed: s.feedFetchedAt, tiers: s.tierAsOf, meta: s.metaBuiltOn };
+  return DATA_FRESH_LIMITS.map(([key, label, unit, oldAt, staleAt]) => {
+    const v = vals[key], t = typeof v === 'number' ? v : (typeof v === 'string' && v ? Date.parse(v) : NaN);
+    if (!Number.isFinite(t) || !Number.isFinite(n)) { const short = label + ' no date'; return { key, label, ageDays: null, ageHours: null, level: 'unknown', short, text: short }; }
+    const ms = Math.max(0, n - t), ageHours = Math.floor(ms / 36e5), ageDays = Math.floor(ms / 864e5);
+    const short = label + ' ' + (unit === 'h' && ageHours < 48 ? ageHours + ' h' : ageDays + ' d');
+    const age = unit === 'h' ? ms / 36e5 : ageDays;
+    const level = age > staleAt ? 'stale' : age > oldAt ? 'old' : 'ok';
+    return { key, label, ageDays, ageHours, level, short, text: short + (level === 'ok' ? '' : ' (' + level + ')') };
+  });
+}
+
 // A creator's pasted list (one species per line or comma / semicolon separated; "1. Name", bullets, any case, accents and "Shadow" /
 // "Alolan" words or a "(Alolan)" note are fine) as [{ raw, name, form, shadow }]. At most 100 entries, repeats dropped.
 const _CREATOR_FORM_WORDS = { alolan: 'alolan', alola: 'alolan', galarian: 'galarian', galar: 'galarian', hisuian: 'hisuian', hisui: 'hisuian', paldean: 'paldean', paldea: 'paldean' };
@@ -6430,6 +6447,6 @@ if (typeof window !== 'undefined') {
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
     setPvpMaxLevel, getPvpMaxLevel, withPvpMaxLevel, bestSpreadUnderCap,
-    speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, metaFreshness, metaSignalsValid, metaSignalInfo, metaSignalsApply, metaSignalsFreshness, META_DISAGREE, parseCreatorList, compareCreatorList, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
+    speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, metaFreshness, metaSignalsValid, metaSignalInfo, metaSignalsApply, metaSignalsFreshness, dataFreshness, META_DISAGREE, parseCreatorList, compareCreatorList, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
   window.dispatchEvent(new Event('scout-mechanics-ready'));
 }
