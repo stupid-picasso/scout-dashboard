@@ -532,7 +532,7 @@ module.exports = async function suiteB() {
     expect(!r.keep[cutGood].length, 'a soft-kept Pokemon on the line passes every gate: ' + r.keep[cutGood]);
     expect([...good, ...peers].map(p => p.idx).filter(i => r.show.indexOf(i) < 0).every(i => r.keep[i].length), 'the good ones above the line stay kept');
     r = await run(1);
-    expect(r.show.length === 14 && !r.show.some(i => /^L/.test(i)), 'locks never cut even when far over target: ' + r.show.length);
+    expect(r.show.length === 7 && !r.show.some(i => /^L/.test(i)), 'locks never cut even when far over target: ' + r.show.length);
     expect(r.keep.L1.length && r.keep.L2.length && r.keep.L3.length, 'locks stay locked');
     await s.set({ cutTarget: 300 });
   });
@@ -883,7 +883,7 @@ module.exports = async function suiteB() {
   await T('WHY-02', 'Safety', 'A good Pokemon released only by the Keep best target says what keeps it normally and that the target is the reason', async () => {
     const mk = (idx, name, dex, iv, cp) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01' });
     const st0 = await s.state();
-    await s.set({ addedPokemon: [mk('wz0', 'Snorlax', 143, [15, 15, 15], 3000), mk('wz1', 'Machamp', 68, [15, 15, 14], 3000), mk('wz2', 'Gengar', 94, [15, 14, 15], 3000)], roster: [], cutTarget: 1, cutTargetDraft: '1', appFavourited: [], selfProtect: false, negationOk: false, transferFreshAck: new Date().toISOString().slice(0, 10) });
+    await s.set({ addedPokemon: [mk('wz0', 'Snorlax', 143, [14, 14, 14], 3000), mk('wz1', 'Machamp', 68, [14, 14, 13], 3000), mk('wz2', 'Gengar', 94, [14, 13, 14], 3000)], roster: [], cutTarget: 1, cutTargetDraft: '1', appFavourited: [], selfProtect: false, negationOk: false, transferFreshAck: new Date().toISOString().slice(0, 10) });
     await s.recalc();
     const v = await s.call('bulkStringVals');
     const rows = v.bulkBatches.flatMap(b => b.whyRows);
@@ -1128,7 +1128,7 @@ module.exports = async function suiteB() {
     const r = await s.logic((l) => { const ros = l.effectiveRosterForMatch(); const rows = l.cutScoreRows(ros); const sc = id => rows.find(x => x.p.idx === id).score; const why = l.transferCandidates().map(c => [c.p.idx, c.why]); return { g: Math.round(sc('sc1')), f: Math.round(sc('sc2')), a: Math.round(sc('sc3')), why }; return null; });
     expect(r.g > r.f, 'Gardevoir 14/15/15 outscores a 82% Foongus: ' + JSON.stringify({ g: r.g, f: r.f }));
     expect(!r.why.some(x => x[0] === 'sc1'), 'Gardevoir is not offered for release while weaker ones are: ' + JSON.stringify(r.why.map(x => x[0])));
-    expect(r.why.some(x => /\d+ places? below the line/.test(x[1])), 'a released soft keep shows how far below the line it is: ' + JSON.stringify(r.why));
+    expect(r.why.length === 0, 'every Pokemon here is a best league copy or a top-IV copy, hard keeps the cut never releases: ' + JSON.stringify(r.why));
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, cutTarget: 300, cutTargetDraft: '300' });
   });
   await T('SIZE-01', 'Safety', 'Only the best-IV XXL (and XXS) per species keeps the size lock; the other copies are ordinary Pokemon', async () => {

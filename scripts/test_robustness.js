@@ -122,8 +122,8 @@ function generated(n, o) {
 
 // only soft keeps remain: the target is reached
 (function softOnly() {
-  const roster = generated(120, () => ({ lucky: false, shiny: false, favorite: false, costume: false, background: false, shadowPurified: '0', form: '', name: 'Pikachu', dex: 25, atkIV: 14, defIV: 14, staIV: 14, ivAvg: 93.3, ivMeasured: true, great: { rankPct: 99 }, cp: 1500 }));
-  roster.forEach((p, i) => { const sta = 11 + (i % 4); p.atkIV = 15; p.defIV = 15; p.staIV = sta; p.ivAvg = (30 + sta) / 45 * 100; });   // IV 91-98%: soft keeps, none a 15/15/15
+  const roster = generated(120, () => ({ lucky: false, shiny: false, favorite: false, costume: false, background: false, shadowPurified: '0', form: '', name: 'Pikachu', dex: 25, atkIV: 14, defIV: 14, staIV: 14, ivAvg: 93.3, ivMeasured: true, great: { rankPct: 40 }, cp: 1500 }));
+  roster.forEach((p, i) => { const sta = 11 + (i % 3); p.dex = 1 + (i % 60); p.name = 'Mon' + p.dex; p.atkIV = 15; p.defIV = 15; p.staIV = sta; p.ivAvg = (30 + sta) / 45 * 100; });   // IV 91-98%: soft keeps, none a 15/15/15
   const s = suite('soft-only roster', roster, 40);
   if (s) {
     check('soft-only roster: every Pokemon has a soft keep and no hard one', roster.every(p => { const f = s.ctx.keepFull(p, s.c); return f.soft.length && !f.hard.length; }));
