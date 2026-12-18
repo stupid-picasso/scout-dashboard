@@ -240,6 +240,7 @@ jobs:
         run: |
           python3 scripts/test_update_meta_list_workflow.py
           python3 scripts/test_feed_holiday_table.py
+          python3 scripts/test_data_workflows_robust.py
 
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
