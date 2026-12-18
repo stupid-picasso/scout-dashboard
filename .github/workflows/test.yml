@@ -68,6 +68,7 @@ jobs:
           node scripts/test_trade_suggestions.js
           node scripts/test_trade_worth.js
           node scripts/test_trade_protect_best.js
+          node scripts/test_csv_roundtrip.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_pvp_round4.js

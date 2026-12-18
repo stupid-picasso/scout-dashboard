@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.499 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.500 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8201,15 +8201,37 @@ class Component extends DCLogic {
     const named = header.map(h => map[norm(h)]);
     // Poke Genie's own layout is positional (47 columns, and its header has "Pokemon Number");
     // anything else with recognisable column names is read by name.
-    const genie = header.length >= 40 || header.some(h => norm(h) === 'pokemonnumber') && header.length >= 40;
-    const mapped = !genie && named.filter(Boolean).length >= 3 && named.indexOf('name') >= 0;
+    // The app's OWN export has 48 columns and also carries "Pokemon Number", so the column count cannot tell it
+    // from Poke Genie (47, positional). Its signature is by NAME: Index, Name, Form and IV Source (Genie has no
+    // "IV Source") plus Shiny or Shadow/Purified. It is read by name, below.
+    const hn = header.map(norm);
+    const own = ['index', 'name', 'form', 'ivsource'].every(k => hn.indexOf(k) >= 0) && (hn.indexOf('shiny') >= 0 || hn.indexOf('shadowpurified') >= 0);
+    const genie = !own && header.length >= 40;
+    const mapped = !own && !genie && named.filter(Boolean).length >= 3 && named.indexOf('name') >= 0;
     const pct = v => (v && v.trim() !== '') ? parseFloat(v.replace('%', '')) : null;
     const num = v => { if (v === '' || v === undefined || v === null) return null; const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+    const ownCol = Object.create(null); header.forEach((h, i) => { const k = String(h || '').trim().toLowerCase(); if (!(k in ownCol)) ownCol[k] = i; });
     const emptyLeague = () => ({ rankPct: null, rankNum: null, statProd: null, dustCost: null, candyCost: null, evolvesTo: null });
     const rows = lines.slice(1).map((l, ri) => {
       const cols = this.splitCsvLine(l);
       let rec;
-      if (mapped) {
+      if (own) {
+        // exportCsv() writes these exact header texts; Rank/Dust/Candy columns repeat per league, so look up by the full text.
+        const g = h => { const i = ownCol[h]; return i !== undefined && cols[i] !== undefined && cols[i].trim() !== '' ? cols[i].trim() : null; };
+        const yes = v => ['1', 'true', 'yes', 'y'].indexOf(String(v || '').toLowerCase()) >= 0;
+        const sp = String(g('shadow/purified') || '0').toLowerCase();
+        const src = String(g('iv source') || '').toLowerCase();
+        const lg = k => ({ rankPct: pct(g('rank % (' + k + ')')), rankNum: num(g('rank # (' + k + ')')), statProd: pct(g('stat prod (' + k + ')')), dustCost: num(g('dust cost (' + k + ')')), candyCost: num(g('candy cost (' + k + ')')), evolvesTo: g('evolves to (' + k + ')') });
+        rec = { idx: num(g('index')) != null ? num(g('index')) : ri, name: g('name'), form: g('form'), dex: num(g('pokemon number')), gender: g('gender'),
+          cp: num(g('cp')), hp: num(g('hp')), ivAvg: num(g('iv avg')),
+          lvlMin: num(g('level min')), lvlMax: num(g('level max')), quickMove: g('quick move'), chargeMove: g('charge move'), chargeMove2: g('charge move 2'),
+          scanDate: g('scan date'), catchDate: g('catch date'), weight: g('weight'), height: g('height'),
+          lucky: yes(g('lucky')), shadowPurified: sp === 'shadow' ? '1' : sp === 'purified' ? '2' : (sp === '1' || sp === '2' ? sp : '0'),
+          favorite: yes(g('favorite')), shiny: yes(g('shiny')), dust: num(g('dust')), candy: num(g('candy')), xlCandy: num(g('xl candy')),
+          type1: g('type 1'), type2: g('type 2'), ivManual: src === 'manual', ivMeasured: src === 'manual' || src === 'appraisal',
+          great: lg('g'), ultra: lg('u'), little: lg('l') };
+        ['atk', 'def', 'sta'].forEach(k => { rec[k + 'IV'] = num(g(k + ' iv')); });
+      } else if (mapped) {
         const g = f => { const i = named.indexOf(f); return i >= 0 && cols[i] !== undefined && cols[i].trim() !== '' ? cols[i].trim() : null; };
         const tf = v => ['1', 'true', 'yes', 'y'].indexOf(String(v || '').toLowerCase()) >= 0;
         rec = { idx: ri, name: g('name'), form: g('form'), dex: num(g('dex')), gender: g('gender'), cp: num(g('cp')), hp: num(g('hp')),
@@ -8234,7 +8256,8 @@ class Component extends DCLogic {
       rec._row = ri + 2;
       return rec;
     });
-    this._csvMode = mapped ? 'columns matched by name' : 'Poke Genie layout';
+    this._csvMode = own ? 'Scout export, columns matched by name' : mapped ? 'columns matched by name' : 'Poke Genie layout';
+    this._csvOwn = !!own;
     return rows;
   }
 
@@ -8252,7 +8275,8 @@ class Component extends DCLogic {
       ['atkIV', 'defIV', 'staIV'].forEach(k => { if (out[k] != null && !(Number.isInteger(out[k]) && out[k] >= 0 && out[k] <= 15)) clear(k, 'is not a whole number 0-15'); });
       if (out.atkIV == null || out.defIV == null || out.staIV == null) { if (r.atkIV != null || r.defIV != null || r.staIV != null) { out.atkIV = out.defIV = out.staIV = null; out.ivAvg = null; } }
       // A Poke Genie / CSV row carries IVs read from the appraisal screen: measured, not guessed.
-      if ([out.atkIV, out.defIV, out.staIV].every(Number.isFinite)) out.ivMeasured = true;
+      // (The app's own export says where each IV came from: an "estimated from CP/HP" row stays unmeasured.)
+      if ([out.atkIV, out.defIV, out.staIV].every(Number.isFinite) && r.ivMeasured !== false) out.ivMeasured = true;
       ['lvlMin', 'lvlMax'].forEach(k => { if (out[k] != null && !(out[k] >= 1 && out[k] <= 51)) clear(k, 'is outside level 1-51'); });
       if (out.dex != null && !(Number.isInteger(out.dex) && out.dex >= 1 && out.dex <= 1200)) clear('dex', 'is not a valid Pokedex number');
       valid.push(out);
@@ -8265,6 +8289,7 @@ class Component extends DCLogic {
     let parsed;
     try { parsed = this.parseCSV(text); } catch (err) { this.setState({ csvError: 'Could not read that CSV: ' + ((err && err.message) || err), csvNotice: '' }); return; }
     if (!Array.isArray(parsed) || !parsed.length) { this.setState({ csvError: 'No rows found \u2014 is this a Poke Genie CSV export?', csvNotice: '' }); return; }
+    const own = !!this._csvOwn;
     const { valid, issues } = this.validateImportRows(parsed);
     if (!valid.length) {
       this.setState({ csvError: 'No usable rows in ' + filename + '. ' + (issues[0] ? issues[0].text : ''), csvNotice: '', importReport: issues.slice(0, 40) });
@@ -8272,12 +8297,12 @@ class Component extends DCLogic {
     }
     const prev = (this.state.roster || []).length;
     const skipped = issues.filter(x => x.fatal).length;
-    const apply = () => this.applyCsvImport(valid, issues, filename, prev);
+    const apply = () => this.applyCsvImport(valid, issues, filename, prev, own);
     if (prev > 0) {
       const delta = valid.length - prev;
       this.askConfirm({
         title: 'Replace your roster?',
-        message: 'Your roster has ' + prev + ' Pokemon. ' + filename + ' has ' + valid.length + ' (' + (delta >= 0 ? '+' : '') + delta + ')'
+        message: 'Your roster has ' + prev + ' Pokemon. ' + filename + (own ? ' is your own Scout export (read column by column) and has ' : ' has ') + valid.length + ' (' + (delta >= 0 ? '+' : '') + delta + ')'
           + (skipped ? ', and ' + skipped + ' row' + (skipped > 1 ? 's were' : ' was') + ' skipped' : '') + '. You can undo right after.',
         actions: [{ label: 'REPLACE', style: 'primary', run: () => { this.closeConfirm(); apply(); } }]
       });
@@ -8286,7 +8311,7 @@ class Component extends DCLogic {
     apply();
   }
 
-  applyCsvImport(valid, issues, filename, prev) {
+  applyCsvImport(valid, issues, filename, prev, own) {
     const undo = { roster: this.state.roster || [], removedIds: this.state.removedIds || [], ivOverrides: this.state.ivOverrides || {}, at: Date.now(), label: 'Import of ' + filename };
     this._importUndo = undo;
     // A CSV numbers its rows, so "idx 1" in the new file is a different Pokemon from "idx 1" in the old one.
@@ -8304,7 +8329,7 @@ class Component extends DCLogic {
       transferQueue: (this.state.transferQueue || []).filter(k => !staleKey(k)),
       roster: this.sanitizeRoster(valid),
       syncedFrom: filename,
-      csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (prev ? ' (replaced ' + prev + ')' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
+      csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (own ? ' (your own Scout export, read column by column)' : '') + (prev ? ' (replaced ' + prev + ')' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
       csvError: '', importReport: issues.slice(0, 40), importUndoable: prev > 0
     });
     clearTimeout(this._csvNoticeTimer);
