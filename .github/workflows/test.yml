@@ -209,6 +209,10 @@ jobs:
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
 
+      # Numbers that roll to a new value (installCountUp): one roll, exact end, retarget mid-roll, no overshoot, hidden page and Reduce Motion jump. Frames are played by hand.
+      - name: Count-up roll guard
+        run: node scripts/test_countup_roll.js
+
       # Suggest trades on the Tags screen: opens the review, marks the ticked extras, the Trade group appears and the render count settles.
       - name: Suggest trades smoke
         run: node scripts/test_trade_suggestions_ui.js

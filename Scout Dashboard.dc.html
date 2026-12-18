@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.501 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.502 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6716,40 +6716,51 @@ class Component extends DCLogic {
       const t = v.toFixed(dec);
       return comma ? Number(t).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : t;
     };
+    const parse = s => { const a = (String(s == null ? '' : s).match(num) || [])[0]; return a ? parseFloat(a.replace(/,/g, '')) : NaN; };
+    // One roll per text node (node.__cu). `self` is the last text the roll itself wrote, so the observer can tell its own writes from a
+    // render's: its own final write never starts a second roll, and a render that lands mid-roll retargets the roll (from the number on
+    // screen to the new one) instead of being overwritten by the old target.
     const run = (node, from, to, refText) => {
-      const t0 = performance.now(), dur = Math.min(420, 160 + Math.abs(to - from) * 6);
-      node.__cuBusy = true;
+      const st = node.__cu || (node.__cu = { raf: 0, self: null });
+      st.from = from; st.to = to; st.ref = refText; st.t0 = performance.now(); st.dur = Math.min(420, 160 + Math.abs(to - from) * 6);
       const root = node.parentElement && node.parentElement.closest('[data-countup]');
       if (root) { root.classList.remove('cu-up', 'cu-down'); root.classList.add(to > from ? 'cu-up' : 'cu-down'); clearTimeout(root.__cuT); root.__cuT = setTimeout(() => root.classList.remove('cu-up', 'cu-down'), 900); }
-      // Numbers drawn by the CSS counter (om-count: the real text is hidden) roll through the registered
-      // --n property instead of their text.
+      // Numbers drawn by the CSS counter (om-count: the real text is hidden) roll through the registered --n property instead of their text.
       const host = node.parentElement && node.parentElement.classList.contains('om-count-real') ? node.parentElement.parentElement : null;
       if (host && host.animate && getComputedStyle(node.parentElement).display === 'none') {
-        node.data = refText; node.__cuBusy = false;
-        try { host.animate([{ '--n': from }, { '--n': to }], { duration: dur, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) {}
+        try { host.animate([{ '--n': from }, { '--n': to }], { duration: st.dur, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) {}
         return;
       }
+      if (st.raf) return;   // already rolling: the running loop picks up the new target
+      const write = text => { if (node.data !== text) { st.self = text; node.data = text; } };
       const tick = now => {
-        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-        const text = k >= 1 ? refText : refText.replace(num, fmt(from + (to - from) * e, (refText.match(num) || ['0'])[0]));
-        if (node.data !== text) node.data = text;
-        if (k < 1) requestAnimationFrame(tick); else node.__cuBusy = false;
+        // A frame stamped before the roll started (rAF times are frame starts) counts as its start, never as a value beyond `from`.
+        const k = Math.max(0, Math.min(1, (now - st.t0) / st.dur)), e = 1 - Math.pow(1 - k, 3);
+        if (k >= 1 || document.hidden) { st.raf = 0; write(st.ref); return; }
+        write(st.ref.replace(num, fmt(st.from + (st.to - st.from) * e, (st.ref.match(num) || ['0'])[0])));
+        st.raf = requestAnimationFrame(tick);
       };
-      requestAnimationFrame(tick);
+      st.raf = requestAnimationFrame(tick);
     };
     this._countUp = new MutationObserver(list => {
-      if (this.reducedMotion()) return;
+      // Under Reduce Motion, or on a hidden page (no frames arrive), nothing rolls: a roll in flight is dropped so the render's number stays.
+      if (this.reducedMotion() || document.hidden) {
+        list.forEach(m => { const n = m.type === 'characterData' ? m.target : m.addedNodes && m.addedNodes[0], st = n && n.__cu; if (st && st.raf) { try { cancelAnimationFrame(st.raf); } catch (e) {} st.raf = 0; } });
+        return;
+      }
+      const last = new Map();   // the newest record per node: node.data is what the screen holds now
       list.forEach(m => {
-        let node = null, oldText = null;
-        if (m.type === 'characterData' && m.target.nodeType === 3) { node = m.target; oldText = m.oldValue; }
-        else if (m.type === 'childList' && m.addedNodes.length === 1 && m.addedNodes[0].nodeType === 3 && m.removedNodes.length === 1) { node = m.addedNodes[0]; oldText = m.removedNodes[0].data; }
-        if (!node || node.__cuBusy || oldText == null) return;
+        if (m.type === 'characterData' && m.target.nodeType === 3) { if (!last.has(m.target)) last.set(m.target, m.oldValue); }
+        else if (m.type === 'childList' && m.addedNodes.length === 1 && m.addedNodes[0].nodeType === 3 && m.removedNodes.length === 1) last.set(m.addedNodes[0], m.removedNodes[0].data);
+      });
+      last.forEach((oldText, node) => {
+        if (oldText == null || !node.isConnected) return;
+        const st = node.__cu;
+        if (st && node.data === st.self) return;   // the roll's own write
         const el = node.parentElement;
         if (!el || !el.closest('[data-countup]')) return;
-        const a = (oldText.match(num) || [])[0], b = (node.data.match(num) || [])[0];
-        if (!a || !b || a === b) return;
-        const from = parseFloat(a.replace(/,/g, '')), to = parseFloat(b.replace(/,/g, ''));
-        if (!isFinite(from) || !isFinite(to) || Math.abs(to - from) < 1e-9 || Math.abs(to - from) > 1e7) return;
+        const from = parse(st && st.raf ? st.self : oldText), to = parse(node.data);
+        if (!isFinite(from) || !isFinite(to) || Math.abs(to - from) < 1e-9 || Math.abs(to - from) > 1e7) { if (st && st.raf) { st.ref = node.data; st.to = to; } return; }
         run(node, from, to, node.data);
       });
     });
