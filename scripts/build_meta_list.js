@@ -5,9 +5,11 @@
  * For each open league (Great, Ultra, Little, Master) and each live cup in data/feed.json that has a PvPoke ranking, it takes the
  * PvPoke ranking (score, tier), narrows it to the cup's eligible species by PvPoke's own cup rules (gamemaster.json `cups`: an
  * `include` type filter means "has AT LEAST ONE of these types"; `exclude` lists tags / ids / types), fights every pair in the pool with
- * the app's 1v1 simulator (pokemon-mechanics.js: pvpSimFighter + pvpSimulate) at 0v0, 1v1 and 2v2 shields, and ranks the pool by the
- * average rating. The result is a SECONDARY hint next to PvPoke's tier, never a replacement: the simulator ignores switching, team
- * synergy, form changes and IV spreads (about 91% 1v1 agreement with PvPoke, rank correlation of only about 0.6 on a cup).
+ * the app's 1v1 simulator (pokemon-mechanics.js: pvpSimFighter + pvpSimulate) and ranks the 150 best of them by a meta-weighted rating
+ * (see roundRobin: four shield cases, the 250 best PvPoke species as opponents, weight 1/sqrt(PvPoke rank)). The result is a SECONDARY
+ * hint next to PvPoke's tier, never a replacement: the simulator ignores switching, team synergy, form changes and IV spreads (about 91%
+ * 1v1 agreement with PvPoke; rank correlation 0.3 to 0.9 per list). PvPoke's own six score parts explain its top-150 order only to
+ * about 0.5 (Great) and 0.7 (Ultra), so a much higher correlation is not reachable with a 1v1 model.
  *
  * "PvPoke moved up / down" is the change of PvPoke's own score / tier since the last committed list (or TIER_TRENDS on the first run).
  * It is NOT player usage: no verified usage source exists.
@@ -24,14 +26,18 @@ const { loadMechanicsContext } = require('./lib/testkit');
 const RAW = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/';
 const CAVEAT = 'Sim = our own 1v1 simulation: a hint only, ignores switching, team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage.';
 const OPEN = [['great', 'all', 1500], ['ultra', 'all', 2500], ['little', 'little', 500], ['master', 'all', 10000]];
-const POOL_MAX = 150;        // species fought per list (the app's own sim pools are 150 too); keeps a list at about 4 s
+const POOL_MAX = 150;        // species ranked per list (the app's own sim pools are 150 too)
+const OPP_MAX = 250;         // opponents fought: the 250 best PvPoke species (a wider meta than the ranked 150; 400 gave no gain)
+const OPP_EXP = 0.5;         // an opponent counts 1 / (PvPoke rank) ^ OPP_EXP: PvPoke scores against the meta, not 150 equal species
 const TOP_PV = 40, TOP_SIM = 15;   // rows kept: the 40 best by PvPoke rank plus the 15 best by sim rank
 const DISAGREE = 15;         // |sim rank - PvPoke rank| at or above this, with the species in the top DISAGREE_TOP of either ranking, is a candidate
 const DISAGREE_TOP = 25;     // a real meta pick: top 25 by PvPoke or by sim
-const DISAGREE_SHARE = 0.1;  // at most this share of a list's rows is flagged (the biggest gaps first): the sim is weak (rank correlation 0.27 to 0.83)
+const DISAGREE_SHARE = 0.1;  // at most this share of a list's rows is flagged (the biggest gaps first): the sim is only a hint (rank correlation 0.3 to 0.9)
 const TREND_MIN = 2;         // PvPoke score points that count as "moved"
 const TREND_DAYS = 28;       // TIER_TRENDS fallback: only changes this recent
-const SHIELDS = [0, 1, 2];
+// Shield cases, from the ranked Pokemon's side (mine, theirs): PvPoke's own score parts are closers 0v0, leads 1v1, attackers 0v1 and
+// chargers/switches 2v1 (each matched its part best in the simulator, 0.5 to 0.9); the plain 0v0/1v1/2v2 mix ranked Great at 0.27.
+const CASES = [[0, 0], [1, 1], [0, 1], [2, 1]];
 // Species whose battle form changes mid-fight; the simulator does not model most of them, so they never raise a disagreement.
 const FORM_BASES = ['morpeko', 'aegislash', 'mimikyu', 'minior', 'cramorant', 'darmanitan', 'wishiwashi', 'eiscue', 'palafin', 'meloetta', 'zacian', 'zamazenta', 'terapagos', 'ogerpon', 'dudunsparce', 'castform', 'cherrim', 'shaymin', 'giratina', 'greninja'];
 const TIER_SHARES = [0.04, 0.11, 0.20];
@@ -82,7 +88,7 @@ function formSpecies(gmBy, id) {
 }
 
 // The pool of one list: ranking rows that pass the cup rules, best PvPoke score first, at most POOL_MAX.
-function poolRows(rows, gmBy, cupRule, cp) {
+function poolRows(rows, gmBy, cupRule, cp, max) {
   const out = [];
   rows.forEach(r => {
     if (r.score == null || !r.moveset || r.moveset.length < 2 || !r.stats) return;
@@ -92,7 +98,7 @@ function poolRows(rows, gmBy, cupRule, cp) {
     out.push(r);
   });
   out.sort((a, b) => b.score - a.score || (a.speciesId < b.speciesId ? -1 : a.speciesId > b.speciesId ? 1 : 0));
-  return out.slice(0, POOL_MAX);
+  return out.slice(0, max || POOL_MAX);
 }
 
 // Fighters through the app's own pvpSimFighter (plain stats from the ranking, Shadow bonus applied there); types from the gamemaster so
@@ -102,18 +108,27 @@ function fighterOf(m, row, gmBy) {
   const key = x => String(x).toLowerCase();
   const f = m.pvpSimFighter([row.speciesId, row.stats.atk, row.stats.def, row.stats.hp, key(row.moveset[0]), key(row.moveset[1]), row.moveset[2] ? key(row.moveset[2]) : null]);
   if (!f) return null;
+  if (f.atk !== row.stats.atk) f.cmp = f.atk;   // PvPoke breaks a Charged Move tie by the effective Attack, Shadow bonus included
   f.types = (e.types || []).filter(t => t !== 'none').map(t => t.charAt(0).toUpperCase() + t.slice(1));
   return f;
 }
 
-// Round-robin: average rating (0..1000, 500 even) of every fighter against every other, over 0v0, 1v1 and 2v2 shields.
-function roundRobin(m, fighters) {
-  const n = fighters.length, sum = new Float64Array(n);
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    for (const sh of SHIELDS) { const r = m.pvpSimulate(fighters[i], fighters[j], sh, sh).rating; sum[i] += r; sum[j] += 1000 - r; }
+// Meta-weighted rating (0..1000, 500 even) of the first `ranked` fighters (the PvPoke order): each is fought against every other fighter
+// in the opponent pool at the CASES shield cases, and the results are averaged with weight 1 / (PvPoke rank) ^ OPP_EXP per opponent.
+// A pair costs 6 fights when both are ranked (the other side's 0v1 and 2v1 are the fights with the shields swapped), else 4.
+function roundRobin(m, fighters, ranked) {
+  const n = fighters.length, R = Math.min(ranked || n, n), sum = new Float64Array(R), wsum = new Float64Array(R);
+  const w = j => 1 / Math.pow(j + 1, OPP_EXP), sim = (a, b, sa, sb) => m.pvpSimulate(fighters[a], fighters[b], sa, sb).rating;
+  for (let i = 0; i < R; i++) for (let j = i + 1; j < n; j++) {
+    let ri = 0, rj = 0;
+    for (const [sa, sb] of CASES) {
+      const r = sim(i, j, sa, sb); ri += r;
+      if (j < R) rj += sa === sb ? 1000 - r : 1000 - sim(i, j, sb, sa);
+    }
+    sum[i] += w(j) * ri / CASES.length; wsum[i] += w(j);
+    if (j < R) { sum[j] += w(i) * rj / CASES.length; wsum[j] += w(i); }
   }
-  const den = Math.max(1, (n - 1) * SHIELDS.length);
-  return Array.from(sum, s => s / den);
+  return Array.from(sum, (s, i) => s / (wsum[i] || 1));
 }
 
 function spearman(a, b) {   // a, b: rank arrays (1..n, no ties)
@@ -145,10 +160,10 @@ function flagOf(form, d, dir, simRank, pvRank) {
 function buildList(opts) {
   const { m, rows, gmBy, cupRule, cp } = opts;
   const cuts = tierCuts(rows);
-  const pool = poolRows(rows, gmBy, cupRule, cp);
-  const fighters = [], used = [];
-  pool.forEach(r => { const f = fighterOf(m, r, gmBy); if (f) { fighters.push(f); used.push(r); } });
-  const avg = roundRobin(m, fighters), n = used.length;
+  const pool = poolRows(rows, gmBy, cupRule, cp, OPP_MAX);
+  const fighters = [], all0 = [];
+  pool.forEach(r => { const f = fighterOf(m, r, gmBy); if (f) { fighters.push(f); all0.push(r); } });
+  const used = all0.slice(0, POOL_MAX), avg = roundRobin(m, fighters, POOL_MAX), n = used.length;
   const lo = Math.min(...avg), hi = Math.max(...avg), span = hi - lo || 1;
   const order = avg.map((v, i) => i).sort((a, b) => avg[b] - avg[a] || (used[a].speciesId < used[b].speciesId ? -1 : 1));
   const simRank = new Array(n); order.forEach((i, k) => { simRank[i] = k + 1; });
@@ -281,5 +296,5 @@ function main() {
   skipped.forEach(s => console.log('skipped ' + s));
 }
 
-module.exports = { DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
+module.exports = { OPP_MAX, OPP_EXP, POOL_MAX, CASES, roundRobin, fighterOf, DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
 if (require.main === module) main();

@@ -237,6 +237,10 @@ jobs:
       - name: Meta list builder
         run: node scripts/test_meta_list_builder.js
 
+      # How the sim rank is scored (four PvPoke-like shield cases, 250 opponents weighted by PvPoke rank, Shadow Attack in the tie-break) and the rank agreement it reached.
+      - name: Meta list weighting
+        run: node scripts/test_meta_list_weighting.js
+
       - name: Meta list view
         run: node scripts/test_meta_list_view.js
 
