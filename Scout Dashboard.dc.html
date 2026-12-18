@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.498 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.499 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9129,6 +9129,16 @@ class Component extends DCLogic {
     // A copy picked as the best-IV copy for an event evolve is held like a kept one (never offered for transfer).
     if (!r.length && typeof this.eventPickReason === 'function') { const x = this.eventPickReason(p, c); if (x) return [x]; }
     return r;
+  }
+
+  // Every reason the app would keep p if no Keep-best cut applied (hard and soft, keepFull(p).all, plus an event-evolve pick). Trade code uses this, never the
+  // cut-aware keepReasons: a copy with any reason is never offered for trade, whatever the cut target. "Marked for trade" is not a reason to keep.
+  tradeKeepReasons(p, ctx) {
+    const c = ctx || this.keepContext(this.effectiveRosterForMatch());
+    const f = typeof this.keepFull === 'function' ? this.keepFull(p, c) : null;
+    let r = f && Array.isArray(f.all) ? f.all : (this.keepReasons(p, c) || []);
+    if (!r.length && typeof this.eventPickReason === 'function') { const x = this.eventPickReason(p, c); if (x) r = [x]; }
+    return r.filter(x => x !== 'Marked for trade');
   }
 
   // "Evolve at an event": for an event move that is worth it, the best-IV copies of the line (appraised, Attack IV first, then IV
@@ -18450,12 +18460,32 @@ class Component extends DCLogic {
     this.patchEach([...sel], { favorite: makeFav }, { state: { selectedIdx: [], selectMode: false } });
   }
 
+  // Marking for trade skips any Pokemon the app would keep (hard or soft reason, whatever the Keep best cut): the sheet says how many and why, and
+  // "mark them too" is an explicit second choice. Unmarking is never held back.
   bulkForTrade() {
     const sel = new Set(this.state.selectedIdx || []);
     if (!sel.size) return;
-    const on = this.effectiveRosterForMatch().filter(p => sel.has(p.idx)).some(p => !p.forTrade);
-    this.offerUndo((on ? 'Marked ' : 'Unmarked ') + sel.size + ' for trade', ['ivOverrides']);
-    this.patchEach([...sel], { forTrade: on }, { state: { selectedIdx: [], selectMode: false } });
+    const picked = this.effectiveRosterForMatch().filter(p => sel.has(p.idx));
+    const on = picked.some(p => !p.forTrade);
+    let held = [];
+    if (on && typeof this.keepContext === 'function' && typeof this.tradeKeepReasons === 'function') {
+      try { const ctx = this.keepContext(this.effectiveRosterForMatch()); held = picked.filter(p => !p.forTrade).map(p => ({ p, why: this.tradeKeepReasons(p, ctx) })).filter(x => x.why.length); } catch (e) { held = []; }
+    }
+    const apply = (ids, skipped) => {
+      if (typeof this.closeConfirm === 'function') this.closeConfirm();
+      this.offerUndo((on ? 'Marked ' : 'Unmarked ') + ids.length + ' for trade' + (skipped.length ? ', skipped ' + skipped.length + ' you would keep (' + [...new Set(skipped.map(x => x.why[0]))].slice(0, 2).join(', ') + ')' : ''), ['ivOverrides']);
+      this.patchEach(ids, { forTrade: on }, { state: { selectedIdx: [], selectMode: false } });
+    };
+    if (!held.length) { apply([...sel], []); return; }
+    const hold = new Set(held.map(x => x.p.idx)), safe = picked.filter(p => !hold.has(p.idx)).map(p => p.idx);
+    this.askConfirm({
+      title: held.length + ' of ' + picked.length + ' selected are ones you would keep',
+      message: held.slice(0, 5).map(x => x.p.name + ' (' + x.why[0] + ')').join('; ') + (held.length > 5 ? '; and ' + (held.length - 5) + ' more' : '') + '. ' + (safe.length ? 'They are skipped unless you mark them too.' : 'Nothing else is selected.'),
+      actions: [
+        ...(safe.length ? [{ label: 'MARK THE ' + safe.length + ' OTHERS', style: 'primary', run: () => apply(safe, held) }] : []),
+        { label: 'MARK ALL ' + picked.length + ' ANYWAY', run: () => apply([...sel], []) }
+      ]
+    });
   }
 
   // Saved views: a named combination of filter, search and sort, kept on this device.
@@ -19092,7 +19122,7 @@ class Component extends DCLogic {
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
     const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || t.S.has(r.stars))); };
+    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
     const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : ''); };
     const clean = it => matched(it).every(r => okIdx.has(r.idx));
     const batches = [];
@@ -19161,7 +19191,7 @@ class Component extends DCLogic {
   // ---- Suggest trades -------------------------------------------------------------------------------------------------------
   // Extra copies you could offer for a trade. Per species + form (keepKey) the shiny copies and the normal copies are separate groups
   // (a costume copy is its own group too); lucky, shadow and purified copies are never touched. The best `keep` copies of a group stay
-  // (league rank, then IV, then CP); a later copy is suggested only when keepReasons has nothing to say about it (a shiny's own "Shiny"
+  // (league rank, then IV, then CP); a later copy is suggested only when it has no keep reason at all (tradeKeepReasons: hard or soft, whatever the Keep best cut) (a shiny's own "Shiny"
   // reason is the one exception: its group is handled here). Copies already marked for trade are left out and counted. Pure: it reads the
   // roster and the keep check, never calls setState, and the result is cached against the roster and the memo deps.
   tradeSuggestions(roster, opts) {
@@ -19178,7 +19208,7 @@ class Component extends DCLogic {
     const num = v => (Number.isFinite(v) ? v : 0);
     const score = p => [typeof this.bestRank === 'function' ? num(this.bestRank(p)) : 0, num(p.ivAvg), num(p.cp)];
     const better = (a, b) => { const x = score(a), y = score(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return String(a.idx) < String(b.idx) ? -1 : String(a.idx) > String(b.idx) ? 1 : 0; };
-    const reasonsOf = p => (this.keepReasons(p, ctx) || []).filter(r => !(p.shiny && r === 'Shiny'));
+    const reasonsOf = p => (typeof this.tradeKeepReasons === 'function' ? this.tradeKeepReasons(p, ctx) : (this.keepReasons(p, ctx) || [])).filter(r => !(p.shiny && r === 'Shiny'));   // the full reasons, not the cut-aware ones
     const msOf = p => { const t = p.catchDate ? Date.parse(p.catchDate) : NaN; return Number.isFinite(t) ? t : null; };
     const dayOf = ms => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
     const ivLine = p => { const a = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null; return a ? a.join('/') : ''; };
@@ -19196,8 +19226,8 @@ class Component extends DCLogic {
       // Trade path only: also protect the highest-IV copy when it is 98%+ (your only hundo when it is 100%), whatever its league rank. A shiny group always keeps at least one shiny.
       const known = p => { const v = ivSum(p); return v == null ? -1 : v; }, prot = new Map();
       const hi = pool.filter(p => known(p) >= 0).sort((a, b) => known(b) - known(a) || better(a, b));
-      const nTop = hi.length ? hi.filter(p => known(p) === known(hi[0])).length : 0;   // a tie for the top IV protects nothing extra, except hundos
-      if (hi.length && Math.round(known(hi[0]) / 45 * 100) >= 98 && (nTop === 1 || known(hi[0]) === 45)) prot.set(hi[0], known(hi[0]) === 45 && nTop === 1 ? 'Your only hundo' : 'Highest IV copy');
+      const nTop = hi.length ? hi.filter(p => known(p) === known(hi[0])).length : 0;   // a tie for the top IV at 98%+ still protects one copy: the best by better() (league rank, IV, CP, then idx), the same copy on every run
+      if (hi.length && Math.round(known(hi[0]) / 45 * 100) >= 98) prot.set(hi[0], known(hi[0]) === 45 && nTop === 1 ? 'Your only hundo' : 'Highest IV copy');
       const extraKeep = pool.filter(p => prot.has(p) && kept.indexOf(p) < 0);
       const why = (() => { const r = rs.get(kept[0])[0]; return r ? r : kept[0].shiny ? 'Best shiny copy' : 'Best copy by league rank and IV' + (Number.isFinite(kept[0].ivAvg) ? ' (' + Math.round(kept[0].ivAvg) + '%)' : ''); })();
       const rows = [];
@@ -19335,10 +19365,16 @@ class Component extends DCLogic {
   // The only place that changes the roster: the ticked rows, re-read from the worth list at the moment of the tap (a row that no longer qualifies is dropped).
   tradeSugMark() {
     const on = new Set((this.state.tradeSugOn || []).map(String));
-    const ids = this.tradeWorthCurrent().rows.map(r => r.idx).filter(i => on.has(String(i)));
+    let ids = this.tradeWorthCurrent().rows.map(r => r.idx).filter(i => on.has(String(i)));
+    let skipped = 0;
+    if (typeof this.tradeKeepReasons === 'function') {   // last check at the tap: a row the app would keep is dropped, and the toast says so
+      try { const ros = this.effectiveRosterForMatch(), ctx = this.keepContext(ros), byI = new Map(ros.map(p => [String(p.idx), p]));
+        const ok = ids.filter(i => { const p = byI.get(String(i)); return !p || this.tradeKeepReasons(p, ctx).filter(r => !(p.shiny && r === 'Shiny')).length === 0; });
+        skipped = ids.length - ok.length; ids = ok; } catch (e) { /* keep the list as is */ }
+    }
     if (!ids.length) return;
     this.haptic('light');
-    this.offerUndo('Marked ' + ids.length + ' for trade', ['ivOverrides']);
+    this.offerUndo('Marked ' + ids.length + ' for trade' + (skipped ? ', skipped ' + skipped + ' you would keep' : ''), ['ivOverrides']);
     this.patchEach(ids, { forTrade: true }, { state: { tradeSugOpen: false, tradeSugOn: [], tradeSugWhy: '', tradeSugShown: 30, tradeSugDone: { n: ids.length } } });
   }
 
