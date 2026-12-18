@@ -1,0 +1,38 @@
+name: Data health
+
+# Daily check that the data jobs are alive and the data is fresh. A problem makes
+# this run FAIL, and GitHub e-mails the repo owner about failed workflow runs: no
+# secrets, issues or chat hooks. Stale feed / tier stamps / meta list or a failing
+# or silent data workflow = red. Old unmerged data-bot PRs and old data files are
+# warnings only (listed in the run summary). Thresholds live in scripts/data_health.py.
+
+on:
+  schedule:
+    - cron: '43 7 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: data-health
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read          # list the data workflows' runs
+  pull-requests: read    # list open data-bot PRs
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check data health
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/data_health.py
