@@ -42,8 +42,10 @@ const idxs = r => r.groups.reduce((a, g) => a.concat(g.rows.map(x => x.idx)), []
   t.ok('P2 the other hundo is the extra', idxs(r)[0] === h1.idx || idxs(r)[0] === h2.idx, idxs(r)); }
 { const e = mon({ cp: 3052, atk: 15, def: 15, sta: 15, est: true, rank: 0 }), a = mon({ rank: 80 }), b = mon({ rank: 90 });
   t.eq('P3 estimated IVs do not protect', idxs(mk().tradeSuggestions([e, a, b], { keep: 2 })), [e.idx]); }
-{ const hi = mon({ cp: 2000, atk: 14, def: 14, sta: 14, rank: 0 }), a = mon({ atk: 5, def: 5, sta: 5, rank: 80 }), b = mon({ atk: 6, def: 6, sta: 6, rank: 90 });
-  t.eq('P4 the highest-IV copy is protected', idxs(mk().tradeSuggestions([hi, a, b], { keep: 2 })), []); }
+{ const hi = mon({ cp: 2000, atk: 15, def: 14, sta: 15, rank: 0 }), a = mon({ atk: 5, def: 5, sta: 5, rank: 80 }), b = mon({ atk: 6, def: 6, sta: 6, rank: 90 });
+  t.eq('P4 the highest-IV copy at 98%+ is protected', idxs(mk().tradeSuggestions([hi, a, b], { keep: 2 })), []); }
 { const s = mon({ shiny: true, atk: 15, def: 15, sta: 15 }), n1 = mon({ rank: 80 }), n2 = mon({ rank: 90 });
   t.eq('P5 a lone shiny is never suggested (shiny copies are their own group)', idxs(mk().tradeSuggestions([s, n1, n2], { keep: 1 })).includes(s.idx), false); }
+{ const lo = mon({ cp: 2000, atk: 14, def: 14, sta: 14, rank: 0 }), a = mon({ atk: 5, def: 5, sta: 5, rank: 80 }), b = mon({ atk: 6, def: 6, sta: 6, rank: 90 });
+  t.eq('P7 a best copy below 98% is not protected', idxs(mk().tradeSuggestions([lo, a, b], { keep: 2 })), [lo.idx]); }
 t.exit();
