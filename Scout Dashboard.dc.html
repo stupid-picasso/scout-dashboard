@@ -2535,7 +2535,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.503 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.510 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7133,11 +7133,20 @@ class Component extends DCLogic {
     return { line, notes, sections: sections.filter(s => s.rows.length), strings: st.batches, toFind: res.find.length };
   }
 
+  // The "Remove (mistake)" paths skip the keep check on purpose (they remove mistaken scan rows), but they must not do it silently: this names every
+  // reason the app would keep a Pokemon (the Keep best cut ignored), for the confirm text. '' when there is none.
+  removeKeepNote(ids) {
+    try {
+      const ctx = this.keepContext(this.effectiveRosterForMatch()), set = new Set(ids), held = ctx.roster.filter(p => set.has(p.idx)).map(p => ({ p, why: this.tradeKeepReasons(p, ctx) })).filter(x => x.why.length);
+      return held.length ? 'The app would keep: ' + held.slice(0, 4).map(x => x.p.name + ' (' + x.why[0] + ')').join('; ') + '. ' : '';
+    } catch (e) { return ''; }
+  }
+
   // Remove from the check sheet: asks first, then removes ONE roster row (undoable) and takes it off the sheet too.
   askRemoveGridExtra(it) {
     const roster = this.effectiveRosterForMatch(), row = roster.find(p => p.idx === it.idx);
     if (!row) return;
-    const msg = it.name + ' CP ' + it.cp + ' will be removed from your list.'
+    const msg = (this.removeKeepNote ? this.removeKeepNote([row.idx]) : '') + it.name + ' CP ' + it.cp + ' will be removed from your list.'
       + (it.twins > 1 ? ' You have ' + it.twins + ' of them. Only one is removed, the one with the fewest details.' : '')
       + (it.incomplete ? ' The scan was incomplete, so this Pokemon may just be unread. Search it in the game before removing.' : '');
     this.askConfirm({ title: 'Remove this entry?', message: msg, actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.closeConfirm(); this.removeGridExtra(it); } }] });
@@ -7750,9 +7759,11 @@ class Component extends DCLogic {
   misreadCopyCount() { return this.misreadCopyPlan().length; }
 
   // Plain removal (no candy, it is not a transfer), one undo for the whole batch.
-  misreadCopyRemove(idxs) {
+  misreadCopyRemove(idxs, confirmed) {
     const ids = (idxs || []).filter(i => i != null);
     if (!ids.length) return;
+    const note = confirmed || !this.removeKeepNote ? '' : this.removeKeepNote(ids);   // a row the app would keep (favourite, hundo...) is named first, then removed on a second tap
+    if (note) { this.askConfirm({ title: 'Remove this entry?', message: note, actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.closeConfirm(); this.misreadCopyRemove(ids, true); } }] }); return; }
     const names = this.misreadCopyPlan().filter(x => ids.indexOf(x.idx) >= 0).map(x => x.name);
     this.offerUndo('Removed ' + (ids.length === 1 ? (names[0] || 'Pokemon') : ids.length + ' misread copies'), ['removedIds']);
     if (ids.length === 1) { this.removePokemon(ids[0]); return; }
@@ -7766,9 +7777,9 @@ class Component extends DCLogic {
     const n = list.length;
     this.askConfirm({
       title: 'Remove ' + n + ' misread cop' + (n === 1 ? 'y' : 'ies') + '?',
-      message: 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
+      message: (this.removeKeepNote ? this.removeKeepNote(list.map(x => x.idx)) : '') + 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
       actions: [
-        { label: 'REMOVE ' + n, style: 'primary', run: () => { this.closeConfirm(); this.bulkAnimateOut('dup-mc', () => this.misreadCopyRemove(list.map(x => x.idx))); } },
+        { label: 'REMOVE ' + n, style: 'primary', run: () => { this.closeConfirm(); this.bulkAnimateOut('dup-mc', () => this.misreadCopyRemove(list.map(x => x.idx), true)); } },
         { label: 'NOT NOW', style: 'neutral', run: () => this.closeConfirm() }
       ]
     });
@@ -9345,6 +9356,21 @@ class Component extends DCLogic {
     return c.tierNote;
   }
 
+  // HARD protections (owner policy): the top-IV copy of a species when it is 98%+, the best copy per league, and a Master League tier S copy are never
+  // offered for transfer or trade, whatever the Keep best target says. This picks the top-IV copy per species and form (normal and shadow apart): the highest
+  // measured IV sum, ties by league rank, CP, then idx, so the same copy wins whatever the roster order.
+  protectedTopIv(c) {
+    if (c.topIvSet) return c.topIvSet;
+    const out = c.topIvSet = new Set(), best = new Map();
+    c.roster.forEach(q => {
+      const v = this.needsAppraisal(q) ? null : this.ivsOf(q); if (!v) return;
+      const k = this.keepKey(q) + '|' + this.isShadow(q), o = { q, sum: v[0] + v[1] + v[2], rk: this.bestRank(q), cp: q.cp || 0 }, b = best.get(k);
+      if (!b || (o.sum - b.sum || o.rk - b.rk || o.cp - b.cp || (b.q.idx < o.q.idx ? -1 : 1)) > 0) best.set(k, o);
+    });
+    best.forEach(b => { if (Math.round(b.sum / 45 * 100) >= 98) out.add(b.q); });
+    return out;
+  }
+
   keepFull(p, c) {
     const m = this.mechanics;
     const R = this.keepRules();
@@ -9357,6 +9383,8 @@ class Component extends DCLogic {
     // "skip favourites" option on, or for any favourite the trainer made, it is a hard lock.
     if (p.favorite) out.push(!this.state.selfProtect && (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0 ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
+    // A copy in one of your saved teams is a hard lock (saved teams point at copies by idx; the name must still fit, so a stale idx after a re-import protects nothing).
+    (this.state.savedTeams || []).forEach(t => (t.members || []).some(x => x && x.idx == p.idx && String(x.name).toLowerCase().includes(String(p.name).toLowerCase())) && out.push('In your saved team ' + t.name));
     if (p.forTrade) out.push('Marked for trade');
     const isShadowP = this.isShadow(p);
     const iv = Number.isFinite(p.ivAvg) ? p.ivAvg : null;
@@ -9429,11 +9457,14 @@ class Component extends DCLogic {
     if (ov === 'keep') out.push('You chose to keep it');
     const extra = ov === 'keep' ? null : this.extraCopyOf(p, c);
     const generic = /^(IV \d|Raid attacker role|Good IV with known moves|Mega-capable with good IVs|Master League tier|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy)/;
-    const outKept = extra ? out.filter(x => !generic.test(x)) : out;
-    const soft = outKept.filter(x => this.isSoftKeep(x));
+    // The policy protections survive the spare-copy rule (the best copy per league and the top IV copy are not spares).
+    let top = false; try { top = this.protectedTopIv(c).has(p); } catch (e) {}   // a stubbed test context may lack the helper
+    const prot = out.filter(x => /^(Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier S\b)/.test(x) || (top && /^IV \d/.test(x)));
+    const outKept = extra ? out.filter(x => !generic.test(x) || prot.includes(x)) : out;
+    const soft = outKept.filter(x => this.isSoftKeep(x) && !prot.includes(x));
     const notes = this.tierStaleNote(c);
-    let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), extra, notes };
-    if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, released: true, extra, notes };
+    let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), prot, extra, notes };
+    if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, prot, released: true, extra, notes };
     c.cacheFull.set(p, res);
     return res;
   }
@@ -18728,7 +18759,7 @@ class Component extends DCLogic {
     });
     items.sort((a, b) => (a.soft - b.soft) || (b.chosen - a.chosen) || a.name.localeCompare(b.name) || a.cp - b.cp);
     const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || t.S.has(r.stars))); };
+    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
     const textOf = it => {
       const t = sets(it);
       return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + SUFFIX;
@@ -19473,7 +19504,7 @@ class Component extends DCLogic {
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
     const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || t.S.has(r.stars))); };
+    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
     const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : ''); };
     const clean = it => matched(it).every(r => keepSet.has(r.idx) || r.fav);
     const batches = [];
@@ -19601,8 +19632,9 @@ class Component extends DCLogic {
         const all = this.transferCandidates(), soft = all.filter(c => c.soft && c.soft.length).length, junk = all.length - soft;
         const overBy = Math.max(0, this.effectiveRosterForMatch().length - target);
         const need = Math.max(0, overBy - junk);
+        const kc = this.keepContext(this.effectiveRosterForMatch()), protN = kc.roster.filter(p => { const f = this.keepFull(p, kc); return f.prot.length && f.hard.length === f.prot.length; }).length;   // held only by the three policy protections
         return {
-          bulkSplitText: all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '',
+          bulkSplitText: (all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '') + (protN ? ' ' + protN + ' more are protected: top IV 98%+, best league copy, Master S.' : ''),
           junkOnlyOn: !!this.state.transferJunkOnly, junkOnlyLabel: this.state.transferJunkOnly ? 'JUNK ONLY: ON' : 'JUNK ONLY: OFF', onJunkOnlyToggle: () => this.setState({ transferJunkOnly: !this.state.transferJunkOnly }),
           bulkNeedMoreText: this.state.transferJunkOnly && need > 0 ? 'To reach your Keep best target of ' + target + ' you need ' + need + ' more slots than the junk gives. They would have to come from normally kept Pokemon: raise the target, or buy more storage.' : ''
         };
@@ -22813,7 +22845,7 @@ class Component extends DCLogic {
           this.closeConfirm();
           this.askConfirm({
             title: 'Remove this entry?',
-            message: 'Use this only for a mistaken duplicate \u2014 it will NOT grant a transfer candy. For a real transfer, use Transfer instead.',
+            message: this.removeKeepNote([p.idx]) + 'Use this only for a mistaken duplicate \u2014 it will NOT grant a transfer candy. For a real transfer, use Transfer instead.',
             actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.offerUndo('Removed ' + (p.name || 'Pokemon'), ['removedIds']); this.removePokemon(p.idx); this.closeConfirm(); } }]
           });
         } }
@@ -22833,7 +22865,10 @@ class Component extends DCLogic {
     this.setState({ detailPoke: p, detailNavList: list, detailNavIndex: idx });
   }
 
-  toggleTradeOf(p) {
+  toggleTradeOf(p, ok) {
+    // Marking a copy the app would keep (any reason, the Keep best cut ignored) asks first, as bulkForTrade does. Unmarking is never held back.
+    const note = ok || p.forTrade || !this.askConfirm || !this.removeKeepNote ? '' : this.removeKeepNote([p.idx]);
+    if (note) { this.askConfirm({ title: 'You would keep this one', message: note + 'It is skipped unless you mark it too.', actions: [{ label: 'MARK IT ANYWAY', style: 'primary', run: () => { this.closeConfirm(); this.toggleTradeOf(p, true); } }] }); return; }
     this.haptic('light');
     this.offerUndo(p.name + (p.forTrade ? ' no longer for trade' : ' marked for trade'), ['ivOverrides']);
     this.patchMon(p.idx, { forTrade: !p.forTrade });
@@ -23255,7 +23290,7 @@ class Component extends DCLogic {
           if (e && e.stopPropagation) e.stopPropagation();
           this.askConfirm({
             title: 'Remove this entry?',
-            message: 'Use this only for a mistaken duplicate \u2014 it will NOT grant a transfer candy. For a real transfer, use the transfer button instead.',
+            message: this.removeKeepNote([p.idx]) + 'Use this only for a mistaken duplicate \u2014 it will NOT grant a transfer candy. For a real transfer, use the transfer button instead.',
             actions: [{ label: 'REMOVE', style: 'danger', run: () => { this.offerUndo('Removed ' + (p.name || 'Pokemon'), ['removedIds']); this.removePokemon(p.idx); this.closeConfirm(); } }]
           });
         }
