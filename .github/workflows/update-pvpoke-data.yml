@@ -28,19 +28,20 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write   # only to start Tests and QA on the PR branch (workflow_dispatch); the PR itself starts neither
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
 
@@ -95,6 +96,7 @@ jobs:
           cat /tmp/test_report.md
 
       - name: Open a PR if anything changed
+        id: pr
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -122,12 +124,44 @@ jobs:
             echo
             echo "Review the diff in pokemon-mechanics.js before merging."
             echo
-            echo "Note: a PR opened by this workflow with the built-in token does not start the Tests or QA workflows, so this PR has no checks of its own; the results above are the only ones. To run them on this branch: Actions tab, pick the workflow (Tests or QA), Run workflow, choose branch \`$BRANCH\`."
+            echo "Note: a PR opened with the built-in token does not start the Tests or QA workflows by itself. This workflow starts both by hand (workflow_dispatch) on branch \`$BRANCH\` right after opening the PR. A dispatched run tests the branch head, the same commit as this PR head, so its checks should show here; they are separate runs from the usual pull_request ones, so if they do not show on this PR, open the branch's runs: Actions tab, pick the workflow (Tests or QA), Run workflow, choose branch \`$BRANCH\`."
           } > /tmp/pr_body.md
-          if ! gh pr create --title "$TITLE" --body-file /tmp/pr_body.md --base main --head "$BRANCH"; then
-            echo "::error::Could not open the PR for branch $BRANCH (is 'Allow GitHub Actions to create pull requests' off?). The branch is pushed; open the PR by hand."
+          # A re-run on the same day finds its PR already open: update that one instead of failing.
+          NUM=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty') || {
+            echo "::error::Could not look up open PRs for branch $BRANCH"
             exit 1
+          }
+          if [ -n "$NUM" ]; then
+            gh pr edit "$NUM" --title "$TITLE" --body-file /tmp/pr_body.md
+            echo "Updated the open PR #$NUM"
+          else
+            if ! gh pr create --title "$TITLE" --body-file /tmp/pr_body.md --base main --head "$BRANCH"; then
+              echo "::error::Could not open the PR for branch $BRANCH (is 'Allow GitHub Actions to create pull requests' off?). The branch is pushed; open the PR by hand."
+              exit 1
+            fi
           fi
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
         env:
           IN_STEPS_TESTS_OUTPUTS_FAILED: ${{ steps.tests.outputs.failed }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # PRs opened with the built-in token do not start Tests or QA (GitHub suppresses pull_request events from GITHUB_TOKEN), but the token
+      # CAN start workflow_dispatch runs, so start both by hand on the pushed branch. A dispatched run checks out the branch head, the same
+      # commit as the PR head, so its check runs are reported on that commit (and so on the PR). An API error fails this step (and the run).
+      - name: Start Tests and QA on the PR branch
+        if: steps.pr.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IN_PR_BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for wf in test.yml qa.yml; do
+            if gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/dispatches" -f ref="$IN_PR_BRANCH"; then
+              echo "Started $wf on $IN_PR_BRANCH"
+            else
+              echo "::error::Could not start $wf on branch $IN_PR_BRANCH (needs 'actions: write'; see the API error above). Run it by hand: Actions tab, pick the workflow, Run workflow, choose the branch."
+              failed=1
+            fi
+          done
+          exit "$failed"

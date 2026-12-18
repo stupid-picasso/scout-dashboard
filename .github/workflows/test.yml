@@ -240,6 +240,7 @@ jobs:
         run: |
           python3 scripts/test_update_meta_list_workflow.py
           python3 scripts/test_feed_holiday_table.py
+          python3 scripts/test_data_workflows_robust.py
 
       # The daily data health check (scripts/data_health.py): thresholds, the verdict of each check, and the workflow's pins.
       - name: Data health check
