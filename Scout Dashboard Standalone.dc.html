@@ -3565,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.512 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.513 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8170,7 +8170,7 @@ class Component extends DCLogic {
   removeKeepNote(ids) {
     try {
       const ctx = this.keepContext(this.effectiveRosterForMatch()), set = new Set(ids), held = ctx.roster.filter(p => set.has(p.idx)).map(p => ({ p, why: this.tradeKeepReasons(p, ctx) })).filter(x => x.why.length);
-      return held.length ? 'The app would keep: ' + held.slice(0, 4).map(x => x.p.name + ' (' + x.why[0] + ')').join('; ') + '. ' : '';
+      return held.length ? 'The app would keep' + (held.length > 1 ? ' ' + held.length + ' of these' : '') + ': ' + held.slice(0, 4).map(x => x.p.name + ' (' + x.why[0] + ')').join('; ') + (held.length > 4 ? '; and ' + (held.length - 4) + ' more' : '') + '. ' : '';
     } catch (e) { return ''; }
   }
 
@@ -8809,7 +8809,7 @@ class Component extends DCLogic {
     const n = list.length;
     this.askConfirm({
       title: 'Remove ' + n + ' misread cop' + (n === 1 ? 'y' : 'ies') + '?',
-      message: 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
+      message: (typeof this.removeKeepNote === 'function' ? this.removeKeepNote(list.map(x => x.idx)) : '') + 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
       actions: [
         { label: 'REMOVE ' + n, style: 'primary', run: () => { this.closeConfirm(); this.bulkAnimateOut('dup-mc', () => this.misreadCopyRemove(list.map(x => x.idx), true)); } },
         { label: 'NOT NOW', style: 'neutral', run: () => this.closeConfirm() }
