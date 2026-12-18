@@ -6436,8 +6436,27 @@ function pvpMovesetFor(name, isShadow, leagueKey, form) {
   return { fast: parts[0], charged: parts.slice(1) };
 }
 
+// ---- Lazy data ----------------------------------------------------------------------------------------------------------------
+// LAZY-BLOCKS: PVP_CUP_TABLES SIZE_DATA PVP_SIM_GREAT PVP_SIM_ULTRA
+// The deployed bundle embeds this file with the constants named above emptied (scripts/build_bundles.py) and serves their content as
+// pokemon-lazy.js, fetched after the first paint and kept offline by the service worker. loadLazy fills the empty tables IN PLACE, so every holder
+// of a reference (LEAGUES, window.PokemonMechanics) sees the rows. A table that already has rows is left alone: a full copy of this file (Node, the
+// source page) is unaffected. Returns how many tables it filled.
+function loadLazy(d) {
+  if (!d || typeof d !== 'object') return 0;
+  const into = { PVP_CUP_TABLES, SIZE_DATA, PVP_SIM_GREAT, PVP_SIM_ULTRA };
+  let n = 0;
+  Object.keys(into).forEach(k => {
+    const t = into[k], v = d[k];
+    if (!v || typeof v !== 'object' || Array.isArray(t) !== Array.isArray(v)) return;
+    if (Array.isArray(t)) { if (!t.length && v.length) { t.push(...v); n++; } }
+    else if (!Object.keys(t).length && Object.keys(v).length) { Object.assign(t, v); n++; }
+  });
+  return n;
+}
+
 if (typeof window !== 'undefined') {
-  window.PokemonMechanics = { CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
+  window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,

@@ -52,7 +52,7 @@ jobs:
         run: |
           scripts/ci_push.sh --regen scripts/refresh_pokemon_data.sh \
             "Auto-update Pokemon data from pogoapi.net ($IN_BASE_STAT_FIXES base-stat correction(s), $IN_TABLE_FIXES table refresh(es)) [skip ci]" \
-            pokemon-mechanics.js "Scout Dashboard.dc.html" "Scout Dashboard Standalone.dc.html" "Scout Dashboard.html" index.html sw.js
+            pokemon-mechanics.js pokemon-lazy.js "Scout Dashboard.dc.html" "Scout Dashboard Standalone.dc.html" "Scout Dashboard.html" index.html sw.js
         env:
           CI_PUSH_BRANCH: ${{ github.ref_name }}
           IN_BASE_STAT_FIXES: ${{ steps.refresh.outputs.base_stat_fixes }}
@@ -66,7 +66,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           BRANCH="new-pokemon-$(date +%Y%m%d)"
           git checkout -b "$BRANCH"
-          git add pokemon-mechanics.js data/new_pokemon.json sprites/ "Scout Dashboard.dc.html" "Scout Dashboard Standalone.dc.html" "Scout Dashboard.html" index.html sw.js
+          git add pokemon-mechanics.js pokemon-lazy.js data/new_pokemon.json sprites/ "Scout Dashboard.dc.html" "Scout Dashboard Standalone.dc.html" "Scout Dashboard.html" index.html sw.js
           if git diff --cached --quiet; then
             echo "::warning::The refresh reported $IN_STEPS_REFRESH_OUTPUTS_NEW_POKEMON new Pokemon but nothing is staged, so no PR was opened. Check the refresh step's log."
             exit 0

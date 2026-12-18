@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout-v573';
+const CACHE_NAME = 'scout-v574';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST.
 const SHELL_ASSETS = [
@@ -6,6 +6,7 @@ const SHELL_ASSETS = [
   './index.html',
   './support.js',
   './pokemon-mechanics.js',
+  './pokemon-lazy.js',
   './Scout%20Dashboard.dc.html',
   './IV%20CP%20HP%20Guide.dc.html',
   './manifest.json'
