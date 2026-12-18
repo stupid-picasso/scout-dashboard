@@ -3561,7 +3561,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.496 &middot; built 2026-12-17{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.497 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -20208,6 +20208,7 @@ class Component extends DCLogic {
     const msOf = p => { const t = p.catchDate ? Date.parse(p.catchDate) : NaN; return Number.isFinite(t) ? t : null; };
     const dayOf = ms => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
     const ivLine = p => { const a = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null; return a ? a.join('/') : ''; };
+    const ivSum = p => { const a = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null; return !a || (typeof this.needsAppraisal === 'function' && this.needsAppraisal(p)) ? null : a[0] + a[1] + a[2]; };
     const buckets = new Map();
     list.forEach(p => { if (p.lucky || shadowish(p)) return; const k = keyOf(p); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(p); });
     let already = 0, noDates = false;
@@ -20218,9 +20219,16 @@ class Component extends DCLogic {
       already += g.length - pool.length;
       if (pool.length <= keepN) return;
       const kept = pool.slice(0, keepN);
+      // Trade path only: also protect the highest-IV copy (your only hundo when it is 100%), whatever its league rank. A shiny group always keeps at least one shiny.
+      const known = p => { const v = ivSum(p); return v == null ? -1 : v; }, prot = new Map();
+      const hi = pool.filter(p => known(p) >= 0).sort((a, b) => known(b) - known(a) || better(a, b));
+      const nTop = hi.length ? hi.filter(p => known(p) === known(hi[0])).length : 0;   // a tie for the top IV protects nothing extra, except hundos
+      if (hi.length && (nTop === 1 || known(hi[0]) === 45)) prot.set(hi[0], known(hi[0]) === 45 && nTop === 1 ? 'Your only hundo' : 'Highest IV copy');
+      const extraKeep = pool.filter(p => prot.has(p) && kept.indexOf(p) < 0);
       const why = (() => { const r = rs.get(kept[0])[0]; return r ? r : kept[0].shiny ? 'Best shiny copy' : 'Best copy by league rank and IV' + (Number.isFinite(kept[0].ivAvg) ? ' (' + Math.round(kept[0].ivAvg) + '%)' : ''); })();
       const rows = [];
       pool.slice(keepN).forEach(p => {
+        if (extraKeep.indexOf(p) >= 0) return;
         const c = cls(p);
         if (p.favorite || c === 'M' || (c === 'L' && !legend)) return;
         if (rs.get(p).length) return;
@@ -20231,7 +20239,7 @@ class Component extends DCLogic {
       const k0 = kept[0], tie = (a, b) => String(a.idx) < String(b.idx) ? -1 : 1;
       rows.sort(oldest ? (a, b) => (a.ms == null ? Infinity : a.ms) - (b.ms == null ? Infinity : b.ms) || tie(a, b) : (a, b) => num(a.cp) - num(b.cp) || tie(a, b));
       groups.push({ key: keyOf(k0), name: k0.name, form: k0.form || '', shiny: !!k0.shiny, rows, already: g.length - pool.length,
-        keepLine: 'Keeping: ' + kept.map(q => 'CP ' + (q.cp == null ? '?' : q.cp)).join(', ') + ' · ' + why, minMs: rows[0].ms == null ? Infinity : rows[0].ms });
+        keepLine: 'Keeping: ' + kept.concat(extraKeep).map(q => 'CP ' + (q.cp == null ? '?' : q.cp)).join(', ') + ' · ' + why + extraKeep.map(q => ' · CP ' + (q.cp == null ? '?' : q.cp) + ': ' + prot.get(q)).join(''), minMs: rows[0].ms == null ? Infinity : rows[0].ms });
     });
     const nm = x => String(x.name) + (x.form ? ' ' + x.form : '') + (x.shiny ? ' shiny' : '');
     groups.sort(oldest ? (a, b) => a.minMs - b.minMs || (nm(a) < nm(b) ? -1 : 1) : (a, b) => b.rows.length - a.rows.length || (nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : 0));
