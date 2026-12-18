@@ -71,6 +71,7 @@ jobs:
           node scripts/test_keep_hard_protect.js
           node scripts/test_cut_monotonic.js
           node scripts/test_removal_keep_warning.js
+          node scripts/test_removal_keep_bulk.js
           node scripts/test_csv_roundtrip.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
