@@ -30,8 +30,12 @@ src = open(os.path.join(os.path.dirname(HERE), 'pokemon-mechanics.js'), encoding
 m = re.search(r'const PVP_CUP_TABLES = (\{.*?\});\n', src)
 tabs = json.loads(m.group(1))
 h = tabs.get('holiday@1500') or {}
-check('app: PVP_CUP_TABLES holds holiday@1500', len(h) >= 40, len(h))
-check('app: the Holiday table has cup-only species the open Great table lacks at that rank (lopunny, pyroar)', 'lopunny' in h and 'pyroar' in h and h['lopunny'].get('tier') and h['pyroar'].get('tier'))
+live = {lg.get('pvpoke') for wk_ in (json.load(open(os.path.join(os.path.dirname(HERE), 'data', 'feed.json'))).get('gbl') or []) for lg in (wk_.get('leagues') or [])}
+if 'holiday@1500' in live:
+    check('app: PVP_CUP_TABLES holds holiday@1500', len(h) >= 40, len(h))
+    check('app: the Holiday table has cup-only species the open Great table lacks at that rank (lopunny, pyroar)', 'lopunny' in h and 'pyroar' in h and h['lopunny'].get('tier') and h['pyroar'].get('tier'))
+else:
+    print('note: the Holiday Cup is not in data/feed.json; its table is not required (' + str(len(h)) + ' species stored)')
 if fail:
     sys.exit(1)
 print('ok: Holiday Cup table checks passed')
