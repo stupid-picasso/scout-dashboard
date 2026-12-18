@@ -76,9 +76,10 @@ cc = len(re.findall(r'continue-on-error: true', evc))
 ids = re.findall(r'id: (moves|promo|verify)\b', evc)
 check('R5 every continue-on-error step has an id the last step reports', cc == 3 and sorted(ids) == ['moves', 'promo', 'verify'], (cc, ids))
 last = evc[evc.rindex('      - name:'):]
-check('R5 the last step fails the run when an optional step failed',
-      "steps.moves.outcome == 'failure'" in last and "steps.promo.outcome == 'failure'" in last and "steps.verify.outcome == 'failure'" in last
-      and 'always()' in last and '::error::' in last and re.search(r'^\s*exit 1\s*$', last, re.M) is not None)
+check('R5 the last step reports all three optional steps', all("steps.%s.outcome == 'failure'" % k in last for k in ('moves', 'promo', 'verify')) and 'always()' in last)
+check('R5 promo and cross-check failures only warn (summary line), exit 0', '::warning::Promo codes' in last and '::warning::Official cross-check' in last and last.count('GITHUB_STEP_SUMMARY') >= 3)
+mv = last[last.index('"$IN_MOVES" = "failure"'):]
+check('R5 only a failed event-moves step is an ::error:: and exit 1', '::error::' in mv and re.search(r'^\s*exit 1\s*$', mv, re.M) is not None and last.count('exit 1') == 1 and last.count('::error::') == 1)
 check('R5 the refresh step is not continue-on-error', 'continue-on-error' not in step(ev, 'Refresh feed'))
 check('R5 the commit step is not masked', not re.search(r'ci_push\.sh[^\n]*(\|\||;)', evc))
 

@@ -57,12 +57,25 @@ jobs:
         run: scripts/ci_push.sh "Refresh events and GBL feed ($(date -u +%Y-%m-%d))" data/feed.json data/feed_check.json data/event_moves.json data/promo_codes.json
         env:
           CI_PUSH_BRANCH: main
-      - name: Fail the run if an optional step failed
+      # Promo codes and the official cross-check depend on third-party pages that flake: they only warn (and go in the run summary), so the
+      # 6-hourly run does not turn red for them. A failed event-moves step is ours to fix and fails the run.
+      - name: Report optional step failures
         if: ${{ always() && (steps.moves.outcome == 'failure' || steps.promo.outcome == 'failure' || steps.verify.outcome == 'failure') }}
         env:
           IN_MOVES: ${{ steps.moves.outcome }}
           IN_PROMO: ${{ steps.promo.outcome }}
           IN_VERIFY: ${{ steps.verify.outcome }}
         run: |
-          echo "::error::An optional data step failed (event moves: $IN_MOVES, promo codes: $IN_PROMO, official cross-check: $IN_VERIFY). The feed commit is not blocked by it, and the failed step's file keeps its previous content. See that step's log."
-          exit 1
+          if [ "$IN_PROMO" = "failure" ]; then
+            echo "::warning::Promo codes step failed; data/promo_codes.json keeps its previous content."
+            echo "- Promo codes step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$IN_VERIFY" = "failure" ]; then
+            echo "::warning::Official cross-check step failed; data/feed_check.json keeps its previous content."
+            echo "- Official cross-check step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$IN_MOVES" = "failure" ]; then
+            echo "::error::Event-day moves step failed; data/event_moves.json keeps its previous content. See that step's log."
+            echo "- Event-day moves step FAILED (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
