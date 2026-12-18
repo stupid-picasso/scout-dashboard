@@ -22,7 +22,7 @@ async function waitPage(sx, cond, arg, hang) {
   for (;;) {
     if (await sx.page.evaluate(cond, arg)) return;
     if (hang && hang.ms && hang.g.hung() > handled) { handled = hang.g.hung(); await sx.page.clock.fastForward(hang.ms); }
-    if (hang && hang.tick && ticked < (hang.budget !== undefined ? hang.budget : 20000)) { ticked += hang.tick; await sx.page.clock.fastForward(hang.tick); }   // retry and pacing waits are played out, not slept; the budget keeps the jump far below any cooldown under test (60 s and up)
+    if (hang && hang.tick && (!hang.after || hang.after()) && ticked < (hang.budget !== undefined ? hang.budget : 20000)) { ticked += hang.tick; await sx.page.clock.fastForward(hang.tick); }   // retry and pacing waits are played out, not slept; the budget keeps the jump far below any cooldown under test (60 s and up)
     if (Date.now() - t0 > 90000) throw new Error('timed out waiting for the page');
     await new Promise(r => setTimeout(r, 40));
   }
@@ -2400,7 +2400,7 @@ module.exports = async function suiteB() {
       await useKey(sx, gkey('V1')); await fixClock(sx);
       const frames = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(c => c.repeat(8));   // seven frames: a batch of five and a batch of two
       await sx.logic((l, f) => { l.runVideoPipeline(f); return true; }, frames);
-      await waitPage(sx, () => { const l = window.__qaFindLogic(); const v = l && l.state.videoImport; return !!v && (v.stage === 'done' || v.stage === 'error'); }, null, { g, ms: 0, tick: 8000, budget: Infinity });
+      await waitPage(sx, () => { const l = window.__qaFindLogic(); const v = l && l.state.videoImport; return !!v && (v.stage === 'done' || v.stage === 'error'); }, null, { g, ms: 0, tick: 8000, budget: Infinity, after: () => g.generated().length > 0 });
       const st = await sx.state(); await sx.go('HOME');
       // KNOWN-BUG (P25, stage 6d): the receipt rows are copies taken before the merge, so they never show the solved or recovered CP
       // (the covered-CP Gengar stays cp null here) and _solvedCount is always null. The golden records that.
