@@ -217,6 +217,10 @@ jobs:
       - name: Suggest trades search strings
         run: node scripts/test_trade_search_strings.js
 
+      # Suggest trades ignores the Keep best cut (a copy with any keep reason is never offered), a 98%+ IV tie keeps one copy, strings never select unticked rows, For trade skips what you would keep.
+      - name: Suggest trades keep cut
+        run: node scripts/test_trade_keep_cut.js
+
       # The PvP tab's Meta view: meta rows with your best copy, ideal vs best squad, freshness, creator-list compare, and a Chromium smoke (capped list, no render-phase setState, render count settles).
       - name: PvP Meta view
         run: node scripts/test_pvp_meta_view.js
