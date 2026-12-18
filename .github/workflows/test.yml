@@ -257,6 +257,10 @@ jobs:
       - name: Render loop report
         run: node scripts/test_loop_report.js
 
+      # Stale data (events feed, PvPoke tiers, meta list) is shown on screen: a Today notice when stale, a Settings > Diagnostics line always.
+      - name: Data freshness notice
+        run: node scripts/test_data_freshness.js
+
       # The candy AI job was started by both passes of the dust allocator with different contested sets: a render loop after sign-in on a big account.
       - name: Candy AI loop
         run: node scripts/test_candy_ai_loop.js

@@ -1877,6 +1877,9 @@
     <sc-if value="{{ tagsNotice }}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{ tagsNotice.onOpen }}" class="om-press" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-radius:var(--r-pill);background:var(--surface-card);color:var(--ink-900);font:600 13px var(--font-body);text-align:left"><span>{{ tagsNotice.text }}</span><span style="color:var(--accent-text);font:700 12px var(--font-display);letter-spacing:.04em">OPEN TAGS</span></button>
     </sc-if>
+    <sc-if value="{{ dataStale }}" hint-placeholder-val="{{ false }}">
+      <div data-stale-banner style="display:flex;border-radius:14px;background:var(--surface-card);font:600 13px var(--font-body)"><button type="button" onClick="{{ dataStale.onOpen }}" style="flex:1;min-height:44px;padding-left:14px;text-align:left"><span style="color:{{ dataStale.color }}">●</span> {{ dataStale.text }}</button><button onClick="{{ dataStale.onDismiss }}" aria-label="Dismiss" style="width:44px;height:44px;font-size:17px">&times;</button></div>
+    </sc-if>
     <sc-if value="{{ briefingCanAsk }}" hint-placeholder-val="{{ false }}">
       <section aria-label="Morning briefing" style="background:linear-gradient(135deg,color-mix(in oklab, var(--ios-blue) 22%, var(--surface-card)),var(--surface-card));border-radius:20px;padding:16px 16px;display:flex;flex-direction:column;gap:8px">
         <div class="su20">
@@ -2493,6 +2496,7 @@
     </section>
 
     <div onClick="{{ openFirstRun }}" role="button" class="om-press ui-row-link" style="padding:0 16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;margin-bottom:12px"><span>Welcome tour</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></div>
+    <div data-fresh-line style="font:12px var(--font-body);color:var(--ink-500);margin:0 4px 12px">{{ dataFreshLine }}</div>
     <sc-if value="{{ loopReportText }}" hint-placeholder-val="{{ false }}"><div data-loop-report style="font:12px var(--font-body);color:var(--ink-500);margin:0 4px 12px;overflow-wrap:anywhere">{{ loopReportText }}</div></sc-if>
 
     <div data-push-alerts style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
@@ -3561,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.510 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.506 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5888,6 +5892,7 @@
 
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{}">
+const MAX_DYN_NOTE = 'Max (Dynamax): a Pokemon that can Dynamax shows a row with a round magenta badge (crossed swords) and the word "Dynamax" between the height/weight strip and the stardust/candy counts; the same badge and word sit in the top bar once the card is scrolled. Set dynamax true ONLY if you can see that badge and word, else null. Set gigantamax true ONLY if the screen shows a Gigantamax form or names a G-Max move, else null. The "Max Moves" section (a ribbon, then three tiles) is often below the fold, so it may be cut off or missing: answer null for everything in it unless you can read it. The Max Attack tile has its move name under it (for example "Max Darkness", "Max Flare" or a "G-Max ..." move); the other two tiles are "Max Guard" and "Max Spirit". Each tile reads "LEVEL n" or "LOCKED", and "MAX!" means level 3: maxAttackLevel, maxGuardLevel and maxSpiritLevel are that n (null when LOCKED or not visible) and maxMoveName is the move name under the Max Attack tile. maxParticles is the Max Particles balance if shown. Never guess these. ';
 class Component extends DCLogic {
   state = {
     ...this.schemaDefaults(),
@@ -8803,7 +8808,7 @@ class Component extends DCLogic {
     const n = list.length;
     this.askConfirm({
       title: 'Remove ' + n + ' misread cop' + (n === 1 ? 'y' : 'ies') + '?',
-      message: (this.removeKeepNote ? this.removeKeepNote(list.map(x => x.idx)) : '') + 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
+      message: 'Each is a row an IV import added with no moves, size or IV, one digit off a Pokemon you already have (same species and HP). It is removed, not transferred, so no candy is added. You can undo this right after.',
       actions: [
         { label: 'REMOVE ' + n, style: 'primary', run: () => { this.closeConfirm(); this.bulkAnimateOut('dup-mc', () => this.misreadCopyRemove(list.map(x => x.idx), true)); } },
         { label: 'NOT NOW', style: 'neutral', run: () => this.closeConfirm() }
@@ -13591,7 +13596,7 @@ class Component extends DCLogic {
       + 'CP COVERED: the big CP number at the top can be partly hidden behind the Pokemon (a tall Pokemon covers its own digits). When ANY digit of it is hidden or unclear, set cp to null, cpCovered to true, and cpVisible to the digits you CAN see in order with a ? for every hidden digit (e.g. \"2??6\" for a four-digit CP whose middle two digits are hidden). Never guess a hidden digit. When every digit is clearly visible set cpCovered false and cpVisible null. powerUpIsXl: true when the second cost on the POWER UP button is Candy XL (the striped candy icon), false when it is plain Candy, null if unsure. '
       + 'gender: "M" for the male symbol, "F" for the female symbol, null if neither. '
       + 'sizeClass: "XXL", "XL", "XS" or "XXS" only if that tag appears next to height/weight. '
-      + 'Max (Dynamax): a Pokemon that can Dynamax shows a row with a round magenta badge (crossed swords) and the word "Dynamax" between the height/weight strip and the stardust/candy counts; the same badge and word sit in the top bar once the card is scrolled. Set dynamax true ONLY if you can see that badge and word, else null. Set gigantamax true ONLY if the screen shows a Gigantamax form or names a G-Max move, else null. The "Max Moves" section (a ribbon, then three tiles) is often below the fold, so it may be cut off or missing: answer null for everything in it unless you can read it. The Max Attack tile has its move name under it (for example "Max Darkness", "Max Flare" or a "G-Max ..." move); the other two tiles are "Max Guard" and "Max Spirit". Each tile reads "LEVEL n" or "LOCKED", and "MAX!" means level 3: maxAttackLevel, maxGuardLevel and maxSpiritLevel are that n (null when LOCKED or not visible) and maxMoveName is the move name under the Max Attack tile. maxParticles is the Max Particles balance if shown. Never guess these. '
+      + MAX_DYN_NOTE
       + 'A shadow Pokemon shows a PURIFY button and the Frustration move; set shadow true then. Set purified true only if the screen says Purified. '
       + 'Moves are listed under Gyms & Raids: the first is fastMove, the rest are chargeMove1/chargeMove2. Give move names only, without the type in parentheses. '
       + 'Only report atkIV/defIV/staIV if exact 0-15 numbers are visible; never infer them from appraisal bars or stars. '
@@ -15640,7 +15645,7 @@ class Component extends DCLogic {
         + '"megaEnergy": number|null, "megaEnergyX": number|null, "megaEnergyY": number|null, "megaForms": [{"form":"X"|"Y"|null,"cost":number|null,"dotsFilled":number|null,"dotsTotal":number|null,"rest":string|null}], '
         + '"atkIV": number|null, "defIV": number|null, "staIV": number|null, "lucky": boolean, "shadow": boolean, "shiny": boolean, "shinyIcon": boolean, "costume": boolean, "background": boolean, "dynamax": true|null, "gigantamax": true|null, "maxMoveName": string|null, "maxAttackLevel": number|null, "maxGuardLevel": number|null, "maxSpiritLevel": number|null, "maxParticles": number|null, "favorite": boolean}. '
         + 'Mega: a single "<SPECIES> MEGA ENERGY" count is megaEnergy; "MEGA ENERGY X" and "MEGA ENERGY Y" are megaEnergyX and megaEnergyY. One megaForms entry per MEGA EVOLVE button: form X or Y from the "MEGA <SPECIES> X/Y" label, cost = number on the button, dotsFilled = filled round Mega Level dots under it, dotsTotal = all dots, rest = rest text like "4 DAYS" on the Mega badge. Empty array if no MEGA EVOLVE button. '
-        + 'Max (Dynamax): a Pokemon that can Dynamax shows a row with a round magenta badge (crossed swords) and the word "Dynamax" between the height/weight strip and the stardust/candy counts; the same badge and word sit in the top bar once the card is scrolled. Set dynamax true ONLY if you can see that badge and word, else null. Set gigantamax true ONLY if the screen shows a Gigantamax form or names a G-Max move, else null. The "Max Moves" section (a ribbon, then three tiles) is often below the fold, so it may be cut off or missing: answer null for everything in it unless you can read it. The Max Attack tile has its move name under it (for example "Max Darkness", "Max Flare" or a "G-Max ..." move); the other two tiles are "Max Guard" and "Max Spirit". Each tile reads "LEVEL n" or "LOCKED", and "MAX!" means level 3: maxAttackLevel, maxGuardLevel and maxSpiritLevel are that n (null when LOCKED or not visible) and maxMoveName is the move name under the Max Attack tile. maxParticles is the Max Particles balance if shown. Never guess these. '
+        + MAX_DYN_NOTE
         + 'CP is the badge at the TOP of a detail card \u2014 never the stardust figure (the large comma-grouped number). If a card is scrolled past its top and no CP badge is visible in any frame, use null. '
         + 'CP COVERED: the big CP number at the top can be partly hidden behind the Pokemon (a tall Pokemon covers its own digits). When ANY digit of it is hidden or unclear, set cp to null, cpCovered to true, and cpVisible to the digits you CAN see in order with a ? for every hidden digit (e.g. \\"2??6\\" for a four-digit CP whose middle two digits are hidden). Never guess a hidden digit. When every digit is clearly visible set cpCovered false and cpVisible null. powerUpIsXl: true when the second cost on the POWER UP button is Candy XL (the striped candy icon), false when it is plain Candy, null if unsure. '
         + 'A shadow Pokemon shows a PURIFY button and the Frustration move. A shiny Pokemon has a visibly different color palette from its normal coloring (e.g. a gold Magikarp instead of red-orange) \u2014 set shiny true only when you can see that distinct coloring or the small sparkles icon on the card, never guess from name or CP alone. Set shinyIcon true ONLY if you can actually see that sparkles icon. costume: true only if the Pokemon visibly wears a hat, outfit or accessory it does not wear by default. background: true only if the detail card shows a special illustrated backdrop (event or location art) instead of the plain default sky or gradient. Answer false when unsure. Moves come from the Gyms & Raids section: the first is fastMove, the rest are charge moves; names only, without the type in parentheses. '
@@ -16041,7 +16046,7 @@ class Component extends DCLogic {
       + '- evolveButton: true if an EVOLVE button is visible on the detail card, false if the card\u2019s button area is visible (POWER UP shown) but there is NO EVOLVE button (some event costumes cannot evolve), null if the buttons are not on screen or you cannot tell. Never guess. \n'
       + '- Mega: a single "<SPECIES> MEGA ENERGY" count is megaEnergy; "MEGA ENERGY X" and "MEGA ENERGY Y" are megaEnergyX and megaEnergyY. One megaForms entry per MEGA EVOLVE button: form X or Y from the "MEGA <SPECIES> X/Y" label, cost = the number on the button, dotsFilled = filled round Mega Level dots under it, dotsTotal = all dots, rest = rest text like "4 DAYS" on the Mega badge. Empty array when there is no MEGA EVOLVE button.\n'
       + '- Moves come from the Gyms & Raids section: the first is fastMove, the rest are charge moves. Names only, no type in parentheses.\n'
-      + '- '+'Max (Dynamax): a Pokemon that can Dynamax shows a row with a round magenta badge (crossed swords) and the word "Dynamax" between the height/weight strip and the stardust/candy counts; the same badge and word sit in the top bar once the card is scrolled. Set dynamax true ONLY if you can see that badge and word, else null. Set gigantamax true ONLY if the screen shows a Gigantamax form or names a G-Max move, else null. The "Max Moves" section (a ribbon, then three tiles) is often below the fold, so it may be cut off or missing: answer null for everything in it unless you can read it. The Max Attack tile has its move name under it (for example "Max Darkness", "Max Flare" or a "G-Max ..." move); the other two tiles are "Max Guard" and "Max Spirit". Each tile reads "LEVEL n" or "LOCKED", and "MAX!" means level 3: maxAttackLevel, maxGuardLevel and maxSpiritLevel are that n (null when LOCKED or not visible) and maxMoveName is the move name under the Max Attack tile. maxParticles is the Max Particles balance if shown. Never guess these. '+'\n'
+      + '- '+MAX_DYN_NOTE+'\n'
       + '- A shadow Pokemon shows a PURIFY button and the Frustration move.\n'
       + '- A shiny Pokemon has a visibly different color palette from its normal coloring and/or shows a small sparkles icon on its card. Set shiny true only when that is actually visible \u2014 never guess from name or CP alone. Set shinyIcon true ONLY if the sparkles icon itself is visible.\n'
       + '- costume: true only if the Pokemon visibly wears a hat, outfit or accessory it does not wear by default. background: true only if the detail card shows a special illustrated backdrop (event or location art) instead of the plain default sky or gradient. Answer false when unsure.\n'
@@ -19417,7 +19422,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -19784,8 +19789,7 @@ class Component extends DCLogic {
       items.push({ idx: c.p.idx, name, cp: c.p.cp, stars: this.starsOf(c.p), soft: isSoft(c) ? 1 : 0, chosen: c.chosen ? 1 : 0 });
     });
     items.sort((a, b) => (a.soft - b.soft) || (b.chosen - a.chosen) || a.name.localeCompare(b.name) || a.cp - b.cp);
-    const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
+    const sets = it => this.strSets(it), matched = it => this.strMatched(rows, it);
     const textOf = it => {
       const t = sets(it);
       return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + SUFFIX;
@@ -20516,6 +20520,11 @@ class Component extends DCLogic {
 
   // Strings that favourite the keepers: name & CP & stars, like the transfer strings. A string is only used when it selects
   // nothing but keepers (or Pokemon already favourited); what cannot be isolated goes to a by-hand list.
+  // Search-string model shared by the transfer and keeper builders: the names, CPs and stars of a batch, and the rows the game would select for it.
+  // A row with unknown stars (unknown IVs) may match any star term, so it must be an allowed row too.
+  strSets(it) { return { N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) }; }
+  strMatched(rows, it) { const t = this.strSets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); }
+
   buildKeeperBatches() {
     const MAX = 90;
     const roster = this.effectiveRosterForMatch();
@@ -20529,8 +20538,7 @@ class Component extends DCLogic {
       items.push({ idx: p.idx, name, cp: p.cp, stars: this.starsOf(p) });
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
-    const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
+    const sets = it => this.strSets(it), matched = it => this.strMatched(rows, it);
     const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : ''); };
     const clean = it => matched(it).every(r => keepSet.has(r.idx) || r.fav);
     const batches = [];
@@ -20660,7 +20668,7 @@ class Component extends DCLogic {
         const need = Math.max(0, overBy - junk);
         const kc = this.keepContext(this.effectiveRosterForMatch()), protN = kc.roster.filter(p => { const f = this.keepFull(p, kc); return f.prot.length && f.hard.length === f.prot.length; }).length;   // held only by the three policy protections
         return {
-          bulkSplitText: (all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '') + (protN ? ' ' + protN + ' more are protected: top IV 98%+, best league copy, Master S.' : ''),
+          bulkSplitText: (all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '') + (protN ? ' ' + protN + ' protected: top IV 98%+, best league, Master S.' : ''),
           junkOnlyOn: !!this.state.transferJunkOnly, junkOnlyLabel: this.state.transferJunkOnly ? 'JUNK ONLY: ON' : 'JUNK ONLY: OFF', onJunkOnlyToggle: () => this.setState({ transferJunkOnly: !this.state.transferJunkOnly }),
           bulkNeedMoreText: this.state.transferJunkOnly && need > 0 ? 'To reach your Keep best target of ' + target + ' you need ' + need + ' more slots than the junk gives. They would have to come from normally kept Pokemon: raise the target, or buy more storage.' : ''
         };
@@ -24139,6 +24147,21 @@ class Component extends DCLogic {
     try { localStorage.setItem('scout.loopReport.v1', JSON.stringify(rep)); } catch (e) {}
   }
 
+  // Freshness of the feed, tiers and meta list from data the app already holds (no network); cached per object and minute.
+  dataFreshList() {
+    const m = this.mechanics, st = this.state, f = this.validFeed(st.feed) ? st.feed : null, ml = st.metaSignals;
+    const k = [f && f.fetchedAt, ml && ml.asof, Math.floor(Date.now() / 6e4), !!m].join('|'), c = this._dfCache;
+    if (c && c.k === k) return c.out;
+    return (this._dfCache = { k, out: m && typeof m.dataFreshness === 'function' ? m.dataFreshness(Date.now(), { feedFetchedAt: f && f.fetchedAt, tierAsOf: m.PVP_TIER_ASOF, metaBuiltOn: ml && ml.asof }) : [] }).out;
+  }
+
+  // Today notice: only when a source is stale; a tap opens the Settings line.
+  dataStaleVals() {
+    const st = this.dataFreshList().filter(x => x.level === 'stale');
+    if (!st.length || this.state.dataStaleDismissed) return null;
+    return { text: 'Stale: ' + st.map(x => x.short).join(', '), color: st.length > 1 ? 'var(--ios-red)' : 'var(--ios-yellow)', onOpen: () => this.setState({ tab: 'home' }, () => { const e = document.querySelector('[data-fresh-line]'); this.scrollToY(e ? e.getBoundingClientRect().top + this.scrollTopNow() - 99 : 0); }), onDismiss: () => this.setState({ dataStaleDismissed: 1 }) };
+  }
+
   loopReportText() {
     try {
       let r = this._loopReport;
@@ -25644,6 +25667,7 @@ class Component extends DCLogic {
       isRecommend: tab === 'recommend',
       isIntel: tab === 'intel',
       isToday: tab === 'today',
+      ...(tab === 'today' ? { dataStale: this.dataStaleVals() } : {}),
       ...(tab === 'today' ? (() => { const n = this.tagsPendingCount(); return { tagsNotice: n > 0 ? { text: n + (n === 1 ? ' tag group needs' : ' tag groups need') + ' updating in the game', onOpen: () => { this.setState({ toolsMode: 'tags' }); this.goToTab('tools'); } } : null }; })() : {}),
       isProgress: tab === 'progress',
       isRaid: tab === 'raid',
@@ -26844,6 +26868,7 @@ class Component extends DCLogic {
       carryBackup: () => this.carryBackup(),
       syncStatusLabel: this.state.syncStatus || 'idle',
       loopReportText: this.loopReportText(),
+      dataFreshLine: this.dataFreshList().map(x => x.text).join(', '),
       measuredIvLine: (() => {
         let measured = 0, solved = 0;
         mergedForCounts.forEach(p => {

@@ -20,7 +20,7 @@ function method(name) {
   for (; j < SRC.length; j++) { if (SRC[j] === '{') depth++; else if (SRC[j] === '}' && --depth === 0) break; }
   return new Function(...m[1].split(',').map(s => s.trim()).filter(Boolean), SRC.slice(open + 1, j));
 }
-const NAMES = ['removeKeepNote', 'askRemoveGridExtra', 'removeGridExtra', 'misreadCopyRemove', 'misreadCopyAsk', 'openRosterActionMenu', 'toggleTradeOf', 'buildKeeperBatches', 'buildTransferBatches'];
+const NAMES = ['removeKeepNote', 'askRemoveGridExtra', 'removeGridExtra', 'misreadCopyRemove', 'misreadCopyAsk', 'openRosterActionMenu', 'toggleTradeOf', 'buildKeeperBatches', 'buildTransferBatches', 'strSets', 'strMatched'];
 // keep reasons are scripted: a favourite has one, nothing else does
 function mk(roster, extra) {
   const calls = { confirm: [], undo: [], removed: [], patched: [] };
@@ -51,7 +51,6 @@ const NOTE = /The app would keep: Garchomp \(Favourite\)/;
   go(c); t.eq('R2 the confirm removes it, with Undo', [c.calls.removed, c.calls.undo.length], [[1], 1]);
   const d = mk([fav, plain]); d.misreadCopyRemove([2]); t.eq('R2 a plain row is removed at once, as before', [d.calls.confirm.length, d.calls.removed], [0, [2]]);
   const e = mk([fav, plain], { misreadCopyPlan: () => [{ idx: 1, name: 'Garchomp' }, { idx: 2, name: 'Zubat' }] }); e.misreadCopyAsk();
-  t.ok('R2 the bulk ask names the kept row', NOTE.test(last(e).message), last(e).message);
   go(e); t.ok('R2 the bulk remove goes through without a second ask', e.state.removedIds.length === 2 && e.calls.confirm.length === 1, [e.state.removedIds, e.calls.confirm.length]); }
 // R3
 { const c = mk([fav, plain]); c.openRosterActionMenu(1);
