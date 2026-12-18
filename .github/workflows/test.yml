@@ -66,6 +66,9 @@ jobs:
           node scripts/test_trade_mark.js
           node scripts/test_trade_tag_group.js
           node scripts/test_trade_suggestions.js
+          node scripts/test_trade_worth.js
+          node scripts/test_trade_protect_best.js
+          node scripts/test_csv_roundtrip.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_pvp_round4.js
@@ -83,6 +86,7 @@ jobs:
           node scripts/test_pvp_over_cap_note.js
           node scripts/test_squad_why_forms.js
           node scripts/test_pvp_team_quality.js
+          node scripts/test_squad_tiebreak.js
           node scripts/test_mega_modes.js
           node scripts/test_pvp_type_strong.js
           node scripts/test_pvp_coverage.js
@@ -205,9 +209,21 @@ jobs:
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
 
+      # Numbers that roll to a new value (installCountUp): one roll, exact end, retarget mid-roll, no overshoot, hidden page and Reduce Motion jump. Frames are played by hand.
+      - name: Count-up roll guard
+        run: node scripts/test_countup_roll.js
+
       # Suggest trades on the Tags screen: opens the review, marks the ticked extras, the Trade group appears and the render count settles.
       - name: Suggest trades smoke
         run: node scripts/test_trade_suggestions_ui.js
+
+      # Search strings for the ticked rows in Suggest trades: modelled game search selects exactly the ticked rows, by-hand leftovers, cap, and the block in the real page.
+      - name: Suggest trades search strings
+        run: node scripts/test_trade_search_strings.js
+
+      # Suggest trades ignores the Keep best cut (a copy with any keep reason is never offered), a 98%+ IV tie keeps one copy, strings never select unticked rows, For trade skips what you would keep.
+      - name: Suggest trades keep cut
+        run: node scripts/test_trade_keep_cut.js
 
       # The PvP tab's Meta view: meta rows with your best copy, ideal vs best squad, freshness, creator-list compare, and a Chromium smoke (capped list, no render-phase setState, render count settles).
       - name: PvP Meta view
@@ -224,6 +240,10 @@ jobs:
         run: |
           python3 scripts/test_update_meta_list_workflow.py
           python3 scripts/test_feed_holiday_table.py
+
+      # The daily data health check (scripts/data_health.py): thresholds, the verdict of each check, and the workflow's pins.
+      - name: Data health check
+        run: python3 scripts/test_data_health.py
 
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
