@@ -2539,7 +2539,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.511 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.512 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5178,6 +5178,7 @@ class Component extends DCLogic {
       const mechanics = await this.waitForGlobal('PokemonMechanics', 'scout-mechanics-ready');
       this.mechanics = mechanics;
       try { this.loadMaxData(); } catch (e) {}
+      try { this.loadLazyMech(); } catch (e) {}
       try { const ci = this.normalizeCandyInventory(this.state.candyInventory || {}); if (ci !== this.state.candyInventory) this.setState({ candyInventory: ci }); } catch (e) {}
       this.setState({ roster: [], loaded: true, checklistDate: new Date().toISOString().slice(0, 10), checklistDone: {} });
     } catch (e) {
@@ -11443,6 +11444,31 @@ class Component extends DCLogic {
       if (c && m.applyMaxData(c)) this.setState({ maxData: { generatedAt: c.generatedAt || null } });
     } catch (e) {}
     this.reloadMaxDataNow().catch(() => {});
+  }
+
+  // The big PvPoke cup tables, size cut-offs and simulator pool ride in pokemon-lazy.js, not in the page (the bundle embeds PokemonMechanics with those tables
+  // empty). Loaded once at mount (the first paint is already on screen; a script tag never blocks it) through a script tag (works from file:// and under the service worker, which keeps it for offline use), then
+  // filled in place by loadLazy. Until it lands the screens show what they show with no cup table or size data; the setState afterwards (a non-UI key) re-derives
+  // them. Never called from render. A failed load (offline, file missing) leaves the app as it was and is tried again when the browser goes online.
+  loadLazyMech() {
+    const m = this.mechanics;
+    if (!m || typeof m.loadLazy !== 'function' || this._lazyMechBusy || this.state.lazyMech || typeof document === 'undefined' || !document.createElement) return;
+    this._lazyMechBusy = true;
+    const done = ok => {
+      this._lazyMechBusy = false;
+      if (ok) { const n = m.loadLazy(window.PokemonLazy); this.setState({ lazyMech: n || 1 }); return; }
+      if (!this._lazyMechRetry && window.addEventListener) { this._lazyMechRetry = true; window.addEventListener('online', () => this.loadLazyMech(), { once: true }); }
+    };
+    const go = () => {
+      try {
+        const sc = document.createElement('script');
+        sc.src = 'pokemon-lazy.js';
+        sc.onload = () => done(!!window.PokemonLazy);
+        sc.onerror = () => { try { sc.remove(); } catch (e) {} done(false); };
+        document.head.appendChild(sc);
+      } catch (e) { done(false); }
+    };
+    go();
   }
 
   async refreshEverything() {
