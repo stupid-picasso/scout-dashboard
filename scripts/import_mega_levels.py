@@ -23,6 +23,11 @@ import json, re, sys
 import gm_lib
 
 MECH_PATH = "pokemon-mechanics.js"
+# Fewer than these (live: 1024 species, 1024 families, 31 species with their own levels, 56 species with Mega forms) means the game master lost
+# its pokemonSettings or tempEvoOverrides: writing the blocks anyway would wipe BASE_STATS overrides, candy families and Mega forms.
+MIN_SPECIES = 800
+MIN_LEVELED = 10
+MIN_FORMS = 20
 
 
 def main():
@@ -107,6 +112,9 @@ def main():
         ps = x.get("data", {}).get("pokemonSettings")
         if mm and ps and ps.get("familyId"):
             fam.setdefault(str(int(mm.group(1))), re.sub(r"^FAMILY_", "", ps["familyId"]).lower())
+    if len(sp_rows) < MIN_SPECIES or len(fam) < MIN_SPECIES or len(out["species"]) < MIN_LEVELED or len(forms) < MIN_FORMS:
+        sys.exit("game master shape changed (%d species, %d families, %d species with levels, %d with Mega forms); keeping old data"
+                 % (len(sp_rows), len(fam), len(out["species"]), len(forms)))
     fam_block = gm_lib.block_text("SPECIES_FAMILY", "import_mega_levels.py", "const SPECIES_FAMILY = " + json.dumps(fam, separators=(",", ":")) + ";")
     gen_block = gm_lib.block_text("SPECIES_GM", "import_mega_levels.py",
                                   "const SPECIES_GM = " + json.dumps(sp_rows, separators=(",", ":")) + ";\n"

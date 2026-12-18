@@ -57,6 +57,8 @@ import gm_lib
 GREAT_URL = "https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/all/overall/rankings-1500.json"
 ULTRA_URL = "https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/all/overall/rankings-2500.json"
 MECH_PATH = "pokemon-mechanics.js"
+MIN_RANKED = 100   # fewer species than this in the Great or Ultra table means the ranking file is empty or changed shape (live: about 790 / 600)
+MIN_EXTRA = 20     # same for the Little / Master / Mega tables (kept to the best 80)
 _B = "https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/"
 # Smaller tables: only the top species per format (the rest is never fielded).
 EXTRA = [
@@ -216,6 +218,8 @@ def add_tier_only_rows(table, rows, cuts):
 def main():
     great = build_table(fetch(GREAT_URL))
     ultra = build_table(fetch(ULTRA_URL))
+    if len(great) < MIN_RANKED or len(ultra) < MIN_RANKED:
+        sys.exit(f"PvPoke rankings changed shape ({len(great)} Great, {len(ultra)} Ultra species); keeping old data")
     extra = {}
     for key, url in EXTRA:
         rows = sorted((r for r in fetch(url) if r.get("score") is not None), key=lambda r: -r["score"])
@@ -225,6 +229,8 @@ def main():
         keep = sorted(extra[key], key=lambda k: -best(extra[key][k]))[:EXTRA_TOP]
         extra[key] = {k: extra[key][k] for k in keep}
         print(f"{key}: {len(extra[key])} species")
+        if len(extra[key]) < MIN_EXTRA:
+            sys.exit(f"PvPoke {key} ranking changed shape ({len(extra[key])} species); keeping old data")
     cups = {}
     for cid, cp in CUP_FILES + live_cup_files():
         try:

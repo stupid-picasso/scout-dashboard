@@ -27,7 +27,8 @@ def main():
     today = args[0] if args else datetime.date.today().isoformat()
     datetime.date.fromisoformat(today)
     src = open(MECH_PATH, encoding="utf-8").read()
-    open(MECH_PATH, "w", encoding="utf-8").write(stamp(src, today, "--checked-only" in sys.argv))
+    out = stamp(src, today, "--checked-only" in sys.argv)   # built before the file is opened for writing: open(..., "w") empties it, and a failure here must not leave it empty
+    open(MECH_PATH, "w", encoding="utf-8").write(out)
     print("tier data stamped: " + today)
 
 
