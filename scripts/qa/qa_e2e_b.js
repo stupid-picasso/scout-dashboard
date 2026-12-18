@@ -383,13 +383,29 @@ module.exports = async function suiteB() {
     await s.call('openDetail', p); await s.page.waitForTimeout(900);
     const seen = await s.logic(async logic => {
       const el = [...document.querySelectorAll('[data-countup]')].find(e => /^\s*100\s*$/.test(e.textContent)); if (!el) return { err: 'no candy tile' };
-      logic.setState({ candyInventory: { pidgey: { name: 'Pidgey', candy: 40, xlCandy: 0, at: Date.now(), source: 'manual' } } });
-      const vals = []; for (let i = 0; i < 14; i++) { await new Promise(r => setTimeout(r, 40)); vals.push(el.textContent.trim()); }
-      return { vals, cls: el.className };
+      // Frames are played by hand on the test's own clock, so a slow runner (WebKit on CI can go 400 ms without a frame) cannot change
+      // what is seen. The uneven gaps are the ones that showed a finished roll starting over.
+      const realNow = performance.now, realRaf = window.requestAnimationFrame, q = []; let now = realNow.call(performance);
+      performance.now = () => now; window.requestAnimationFrame = cb => q.push(cb);
+      const vals = [], mo = new MutationObserver(() => vals.push(el.textContent.trim())); mo.observe(el, { subtree: true, characterData: true, childList: true });
+      const settle = () => new Promise(r => setTimeout(r, 30));
+      const play = async gaps => { for (const g of gaps) { if (!q.length) break; now += g; q.splice(0).forEach(cb => cb(now)); await settle(); } };
+      const candy = n => logic.setState({ candyInventory: { pidgey: { name: 'Pidgey', candy: n, xlCandy: 0, at: Date.now(), source: 'manual' } } });
+      try {
+        candy(40); await settle();
+        await play([250, 15, 300, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]);
+        const first = vals.slice(), left1 = q.length;
+        vals.length = 0; candy(70); await settle(); await play([60]); candy(20); await settle();   // a second change while the first roll runs
+        await play(new Array(40).fill(20));
+        return { first, left1, second: vals.slice(), left2: q.length, final: el.textContent.trim() };
+      } finally { mo.disconnect(); performance.now = realNow; window.requestAnimationFrame = realRaf; }
     });
     expect(!seen.err, seen.err);
-    const mids = seen.vals.filter(v => v !== '100' && v !== '40'); expect(mids.length > 0, 'no in-between values: ' + seen.vals.join(','));
-    expect(seen.vals[seen.vals.length - 1] === '40', 'must end exactly on 40: ' + seen.vals.join(','));
+    const roll = seen.first.slice(1).map(Number);   // [0] is the render's own write of the new number
+    expect(roll.some(v => v > 40 && v < 100), 'no in-between values: ' + seen.first.join(','));
+    expect(seen.first[seen.first.length - 1] === '40' && seen.left1 === 0, 'must end exactly on 40: ' + seen.first.join(','));
+    expect(roll.every((v, i) => v <= 100 && (i === 0 || v <= roll[i - 1])), 'must roll one way and never start over: ' + seen.first.join(','));
+    expect(seen.final === '20' && seen.left2 === 0, 'a change during a roll must land on the newest number: ' + seen.second.join(','));
     await s.call('closeDetail');
     // flash: an import marks the rows it touched
     await s.set({ search: 'pidgey', tab: 'roster' }); await s.page.waitForTimeout(300);
