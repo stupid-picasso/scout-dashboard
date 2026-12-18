@@ -72,7 +72,8 @@ def main():
         sys.exit("tier tables not found; keeping old trends")
     rows = diff(old, new, today)
     trends = merge(new_src, rows, today)
-    open(MECH_PATH, "w", encoding="utf-8").write(write_block(new_src, trends))
+    out = write_block(new_src, trends)   # built before the file is opened for writing: open(..., "w") empties it, and a failure here must not leave it empty
+    open(MECH_PATH, "w", encoding="utf-8").write(out)
     print("tier changes recorded: %d (kept in history: %d)" % (len(rows), len(trends["changes"])))
 
 
