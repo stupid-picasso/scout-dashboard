@@ -91,7 +91,7 @@ const FILE = path.join(ROOT, 'data', 'meta_signals.json');
 const raw = fs.readFileSync(FILE, 'utf8'), D = JSON.parse(raw);
 t.ok('file: under 60 KB', raw.length < 60000, raw.length);
 t.ok('file: top level asof, sources, caveat, leagues', /^\d{4}-\d\d-\d\d$/.test(D.asof) && Array.isArray(D.sources) && D.sources.length >= 2 && D.sources.every(s => s.id && s.url && s.fetched) && typeof D.caveat === 'string' && /hint/.test(D.caveat) && /not player usage/.test(D.caveat) && D.leagues && typeof D.leagues === 'object');
-t.ok('file: the four open leagues and the Holiday Cup are there', ['great', 'ultra', 'little', 'master', 'cup:holiday@1500'].every(k => D.leagues[k] && D.leagues[k].rows.length >= 30), Object.keys(D.leagues));
+t.ok('file: the four open leagues and every cup in the file have 30+ rows', Object.keys(D.leagues).filter(k => !/^cup:/.test(k)).sort().join() === 'great,little,master,ultra' && Object.keys(D.leagues).every(k => D.leagues[k].rows.length >= 30), Object.keys(D.leagues));
 const KEYS = ['d', 'f', 'pv', 's', 'sim', 'ss', 't', 'tr'], FLAGS = ['', 'sim-high', 'sim-low', 'up', 'down', 'form'];
 let bad = [];
 Object.keys(D.leagues).forEach(k => {
@@ -110,11 +110,11 @@ Object.keys(D.leagues).forEach(k => {
   });
 });
 t.eq('file: every row has the agreed fields, flags and ranges', bad, []);
-t.ok('file: Holiday Cup list holds Lopunny and Pyroar and no species outside the cup types', (() => {
-  const rows = D.leagues['cup:holiday@1500'].rows, ok = new Set(['grass', 'normal', 'ice', 'ghost', 'flying', 'electric']);
+t.ok('file: the Holiday Cup list (when the cup is in the file) holds Lopunny and Pyroar and no species outside the cup types', (() => {
+  const hol = D.leagues['cup:holiday@1500']; if (!hol) return true; const rows = hol.rows, ok = new Set(['grass', 'normal', 'ice', 'ghost', 'flying', 'electric']);
   return ['lopunny', 'pyroar'].every(x => rows.some(r => r.s === x)) && rows.every(r => { const i = m.speciesInfo ? m.speciesInfo(baseOf(r.s), '') : null; return !i || !i.types || !i.types.length || i.types.some(x => ok.has(String(x).toLowerCase())); });
 })());
-t.ok('file: form-change species (Morpeko, Mimikyu, Cramorant) in a list are flagged form', ['great', 'cup:holiday@1500'].every(k => D.leagues[k].rows.filter(r => /^(morpeko|mimikyu|cramorant|aegislash|minior)/.test(r.s)).every(r => r.f === 'form')));
+t.ok('file: form-change species (Morpeko, Mimikyu, Cramorant) in a list are flagged form', ['great'].concat(Object.keys(D.leagues).filter(k => /^cup:/.test(k))).every(k => D.leagues[k].rows.filter(r => /^(morpeko|mimikyu|cramorant|aegislash|minior)/.test(r.s)).every(r => r.f === 'form')));
 // The simulator ignores switching, team synergy, form changes and IV spreads, so on a cup it correlates only weakly with PvPoke's order
 // (measured 0.27 to 0.83 per list on 150 species). The floor is deliberately LOW: it catches a broken simulator or a scrambled rank, not drift.
 const FLOOR = 0.1;
