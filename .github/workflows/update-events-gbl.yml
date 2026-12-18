@@ -7,7 +7,12 @@ name: Update Events & GBL
 on:
   schedule:
     - cron: '15 */6 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: 'Commit the feed even if events or GBL weeks shrank by more than 50% (a real clear-out). An empty list is still refused.'
+        type: boolean
+        default: false
 
 concurrency:
   group: update-events-gbl
@@ -22,24 +27,55 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Refresh feed
         run: python scripts/update_events_gbl.py
+      # The three optional steps below must not block the feed commit, but a failure must not pass silently either: each has an id and the
+      # last step turns a failed outcome into a red run (after the commit).
       - name: Event-day moves (evolve during an event to learn a move)
+        id: moves
         continue-on-error: true
         run: python scripts/update_event_moves.py
       - name: Promo codes (LeekDuck, plus Pocket Gamer as unverified extras)
+        id: promo
         continue-on-error: true
         run: python scripts/update_promo_codes.py
-      - name: Cross-check against the official season page (never fails the run)
+      - name: Cross-check against the official season page (the script reports unreachable pages in data/feed_check.json and exits 0)
+        id: verify
         continue-on-error: true
         run: python scripts/verify_feed_official.py
+      - name: Guard - refuse an empty or shrunken feed
+        env:
+          FEED_GUARD_ALLOW_SHRINK: ${{ inputs.allow_shrink && '1' || '' }}
+        run: python3 scripts/check_feed_guard.py
       - name: Commit if changed
         run: scripts/ci_push.sh "Refresh events and GBL feed ($(date -u +%Y-%m-%d))" data/feed.json data/feed_check.json data/event_moves.json data/promo_codes.json
         env:
           CI_PUSH_BRANCH: main
+      # Promo codes and the official cross-check depend on third-party pages that flake: they only warn (and go in the run summary), so the
+      # 6-hourly run does not turn red for them. A failed event-moves step is ours to fix and fails the run.
+      - name: Report optional step failures
+        if: ${{ always() && (steps.moves.outcome == 'failure' || steps.promo.outcome == 'failure' || steps.verify.outcome == 'failure') }}
+        env:
+          IN_MOVES: ${{ steps.moves.outcome }}
+          IN_PROMO: ${{ steps.promo.outcome }}
+          IN_VERIFY: ${{ steps.verify.outcome }}
+        run: |
+          if [ "$IN_PROMO" = "failure" ]; then
+            echo "::warning::Promo codes step failed; data/promo_codes.json keeps its previous content."
+            echo "- Promo codes step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$IN_VERIFY" = "failure" ]; then
+            echo "::warning::Official cross-check step failed; data/feed_check.json keeps its previous content."
+            echo "- Official cross-check step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$IN_MOVES" = "failure" ]; then
+            echo "::error::Event-day moves step failed; data/event_moves.json keeps its previous content. See that step's log."
+            echo "- Event-day moves step FAILED (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

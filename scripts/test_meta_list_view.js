@@ -126,7 +126,7 @@ const D = (o) => Object.assign({ leagueKey: 'great', cupRule: null, tableKey: 'c
     t.eq(label + ': no setState while rendering', await s.page.evaluate(() => window.__bad), 0);
     t.ok(label + ': the list itself and the freshness line draw', (await s.page.locator('[data-pvp-meta] [role=listitem]').count()) > 0 && /PvPoke data refreshed/.test(txt));
     if (present) {
-      t.ok(label + ': hints draw on the rows that have a signal, the legend and the built-from line show', hints > 0 && /Sim #\d+/.test(txt) && /Sim = our own 1v1 simulation: a hint only/.test(txt) && /Meta list built 2026-12-16 from PvPoke 2026-12-13/.test(txt), [hints, txt.slice(0, 300)]);
+      t.ok(label + ': hints draw on the rows that have a signal, the legend and the built-from line show', hints > 0 && /Sim #\d+/.test(txt) && /Sim = our own 1v1 simulation: a hint only/.test(txt) && /Meta list built \d{4}-\d{2}-\d{2} from PvPoke \d{4}-\d{2}-\d{2}/.test(txt), [hints, txt.slice(0, 300)]);
       t.ok(label + ': the hint carries the caveat as its tooltip', /hint only/.test((await s.page.locator('[data-meta-hint]').first().getAttribute('title')) || ''));
       const chip = s.page.getByRole('button', { name: 'Disagreements' });
       t.eq(label + ': a Disagreements chip is offered', await chip.count(), 1);
