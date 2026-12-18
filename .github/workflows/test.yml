@@ -241,6 +241,10 @@ jobs:
           python3 scripts/test_update_meta_list_workflow.py
           python3 scripts/test_feed_holiday_table.py
 
+      # The daily data health check (scripts/data_health.py): thresholds, the verdict of each check, and the workflow's pins.
+      - name: Data health check
+        run: python3 scripts/test_data_health.py
+
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
         run: node scripts/test_render_loop_guard.js
