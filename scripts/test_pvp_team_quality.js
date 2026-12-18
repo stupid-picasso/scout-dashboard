@@ -168,7 +168,8 @@ const share = es => has('squadTypeShare') ? probe.squadTypeShare(es) : { groups:
   const B = mk('Mimikyu'), C = mk('Clodsire'), D = mk('Azumarill');
   Object.assign(SCORES, { Altaria: 92.0, Mimikyu: 91.8, Clodsire: 91.8, Azumarill: 91.8 });
   t.eq('4 spread: a close species with an ok spread loses to Excellent copies', pick([A, B, C, D], noShare), 'Azumarill + Clodsire + Mimikyu');
-  t.eq('4 spread control: the same four with an Excellent Altaria keeps the Altaria (it is the best score)', pick([mk('Altaria'), B, C, D], noShare), 'Altaria + Clodsire + Mimikyu');
+  // Clodsire and Azumarill tie at 91.8; the dex-number tie-break decides.
+  t.eq('4 spread control: the same four with an Excellent Altaria keeps the Altaria (it is the best score)', pick([mk('Altaria'), B, C, D], noShare), 'Altaria + Azumarill + Mimikyu');
   SCORES.Altaria = 97;
   t.eq('4 spread: a big strength gap is not flipped by the ok-spread penalty', (pick([A, B, C, D], noShare) || '').indexOf('Altaria') >= 0, true);
 
