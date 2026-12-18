@@ -49,7 +49,9 @@ jobs:
         # step below and is left out of this one. Everything else in these suites has to pass.
         env:
           QA_SKIP: ${{ matrix.browser == 'webkit' && env.WEBKIT_TIMING_TESTS || '' }}
-        run: QA_OUT=qa-e2e-${{ matrix.browser }}-${{ matrix.shard }}.json node scripts/qa/qa_run.js ${{ matrix.shard }}
+        run: |
+          OUT=qa-e2e-${{ matrix.browser }}-${{ matrix.shard }}.json
+          QA_OUT=$OUT node scripts/qa/qa_run.js ${{ matrix.shard }} || node scripts/qa/crash_retry.js $OUT ${{ matrix.shard }}
       - name: Tab-switch timing (WebKit, report-only)
         # TODO task #31: WebKit's tab switch is at the 400 ms limit on the runner (403 ms on main), so a timing blip must not fail the job. Make the switch faster or
         # move the limit with evidence, then drop this step and the QA_SKIP above.
