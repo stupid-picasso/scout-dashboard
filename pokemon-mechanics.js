@@ -1999,6 +1999,7 @@ const PURIFY_COST_TABLE = {
   "hitmonlee": { stardust: 5000, candy: 5 },
   "hitmontop": { stardust: 5000, candy: 5 },
   "ho-oh": { stardust: 20000, candy: 20 },
+  "ho-oh|s": { stardust: 5000, candy: 5 },
   "honchkrow": { stardust: 3000, candy: 3 },
   "honedge": { stardust: 5000, candy: 5 },
   "hoopa": { stardust: 20000, candy: 20 },
@@ -2103,6 +2104,7 @@ const PURIFY_COST_TABLE = {
   "lucario": { stardust: 5000, candy: 5 },
   "ludicolo": { stardust: 3000, candy: 3 },
   "lugia": { stardust: 20000, candy: 20 },
+  "lugia|s": { stardust: 5000, candy: 5 },
   "lumineon": { stardust: 3000, candy: 3 },
   "lunala": { stardust: 20000, candy: 20 },
   "lunatone": { stardust: 3000, candy: 3 },
@@ -2627,8 +2629,10 @@ const PURIFY_COST_TABLE = {
 };
 
 // Real-data lookup by lowercase species name. Returns null if uncovered.
-function purifyCostFor(name) {
-  return PURIFY_COST_TABLE[String(name || '').toLowerCase()] || null;
+// A form with its own cost (Apex Shadow Lugia / Ho-Oh: "lugia|s", 5000/5) wins over the species row when `form` names it.
+function purifyCostFor(name, form) {
+  const n = String(name || '').toLowerCase(), f = String(form || '').toLowerCase().trim();
+  return (f && PURIFY_COST_TABLE[n + '|' + f]) || PURIFY_COST_TABLE[n] || null;
 }
 
 const MOVEPOOL_TABLE = {
@@ -5222,6 +5226,9 @@ const AUTHORITATIVE_MOVES = {
   "zap cannon": { type: "Electric", power: 140, energy: 100, durationMs: 3500, kind: "charged" },
   "zen headbutt": { type: "Psychic", power: 11, energy: 9, durationMs: 1000, kind: "fast" },
 };
+// Hidden Power takes the type of the Pokemon's own IV-less roll in game, which the app cannot know, so the record's Normal type is a
+// placeholder: it must never earn the same-type bonus (it gave Regigigas and the Porygon line a false +20%).
+if (AUTHORITATIVE_MOVES["hidden power"]) AUTHORITATIVE_MOVES["hidden power"].noStab = true;
 
 const STAB_MULTIPLIER = 1.2;
 // Ranking DPS with no particular defender in mind still needs a defence number
@@ -5253,7 +5260,7 @@ const WEATHER_TYPES = {
 
 function moveDamage(move, attackStat, ownTypes, defenderTypes, defenceStat, weatherTypes) {
   if (!move || !(move.power > 0)) return 0;
-  const stab = Array.isArray(ownTypes) && ownTypes.indexOf(move.type) >= 0 ? STAB_MULTIPLIER : 1;
+  const stab = !move.noStab && Array.isArray(ownTypes) && ownTypes.indexOf(move.type) >= 0 ? STAB_MULTIPLIER : 1;
   const eff = typeMultiplier(move.type, defenderTypes);
   const wx = Array.isArray(weatherTypes) && weatherTypes.indexOf(move.type) >= 0 ? WEATHER_BOOST : 1;
   const def = defenceStat > 0 ? defenceStat : REFERENCE_DEFENCE;
@@ -6480,6 +6487,11 @@ function ivBreakpoints(base, ivs, leagueKey, isShadow, fastMoveId, ownTypes) {
   return { league: leagueKey, fast: fastMoveId, metaSize: meta.length, atk, def };
 }
 
+// The Hidden Power type PvPoke's ranking (rankings-1500 / -2500 JSON, first move "HIDDEN_POWER_<TYPE>") gives these species. The tier text
+// collapses it to "hidden power" (import_pvp_tier_data.py, pinned by test_pvp_fixes), so the typed id is kept here for the simulator. Hand-kept:
+// the importer's PVP_TIER block is byte-pinned by test_gm_lib's golden. Re-check against the ranking JSON when PvPoke changes these sets.
+const PVP_HIDDEN_POWER = {"duosion":"psychic","regigigas":"ice","reuniclus":"fighting","solosis":"psychic","unown":"psychic"};
+
 // PvPoke's simulated best moveset for a species in a league, as
 // { fast, charged: [a, b] } in this app's move naming (lowercase, spaces), or
 // null when PvPoke does not rank the species there.
@@ -6491,7 +6503,13 @@ function pvpMovesetFor(name, isShadow, leagueKey, form) {
   if (!raw) return null;
   const parts = raw.split('|').filter(Boolean);
   if (parts.length < 2) return null;
-  return { fast: parts[0], charged: parts.slice(1) };
+  const res = { fast: parts[0], charged: parts.slice(1) };
+  // The tier text keeps "hidden power" collapsed; the simulator needs the typed move PvPoke ranks the species with ("hidden_power_ice").
+  if (parts[0] === 'hidden power') {
+    const keys = _speciesKeys(name, form || '');
+    for (const k of keys.strict ? keys.slice(0, 1) : keys) { if (PVP_HIDDEN_POWER[k]) { res.fastId = 'hidden_power_' + PVP_HIDDEN_POWER[k]; break; } }
+  }
+  return res;
 }
 
 // ---- Lazy data ----------------------------------------------------------------------------------------------------------------

@@ -80,7 +80,7 @@ def extract_purify_costs(gamemaster):
     """name -> {stardust, candy}. The game master's own purification fields win; km * 1000 / km (the buddy-distance tier the costs
     mostly follow) is only the fallback for a species whose templates carry no shadow block. The first template of a species that
     has the explicit fields decides (the base template comes first); the fallback uses the first template with a buddy distance."""
-    explicit, fallback = {}, {}
+    explicit, fallback, forms = {}, {}, {}
     for entry in gamemaster:
         template_id = entry.get("templateId", "")
         if "COPY" in template_id:
@@ -93,6 +93,11 @@ def extract_purify_costs(gamemaster):
             continue
         name = pretty_name(pokemon_id).lower()
         ex = explicit_cost(ps)
+        # A form with its own cost (Apex Shadow Lugia / Ho-Oh: 5000/5, the plain shadow is 20000/20) is keyed "name|form" like the movepool table.
+        form = ps.get("form")
+        if ex and form and not form.endswith("_NORMAL"):
+            suffix = form[len(pokemon_id) + 1:].lower() if form.startswith(pokemon_id + "_") else form.lower()
+            forms.setdefault(name + "|" + suffix, {"stardust": ex[0], "candy": ex[1]})
         if ex and name not in explicit:
             explicit[name] = {"stardust": ex[0], "candy": ex[1]}
         km = ps.get("kmBuddyDistance")
@@ -100,6 +105,9 @@ def extract_purify_costs(gamemaster):
             fallback[name] = {"stardust": int(km * 1000), "candy": int(km)}
     found = dict(fallback)
     found.update(explicit)
+    for k, v in forms.items():
+        if v != found.get(k.split("|")[0]):
+            found[k] = v
     return found
 
 

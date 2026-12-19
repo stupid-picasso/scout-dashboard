@@ -105,6 +105,8 @@ jobs:
           node scripts/test_pvp_round2.js
           node scripts/test_tier_data_integrity.js
           node scripts/test_pvp_fixes.js
+          node scripts/test_hidden_power_raid.js
+          node scripts/test_hidden_power_sim.js
           node scripts/test_pvp_form_feasible.js
           node scripts/test_pvp_special_evo.js
           node scripts/test_pvp_over_cap_note.js
@@ -203,6 +205,7 @@ jobs:
           python3 scripts/test_updater_fail_loud.py
           python3 scripts/test_updater_clean_main.py
           python3 scripts/test_purify_master_fields.py
+          python3 scripts/test_apex_purify.py
           python3 scripts/test_reader_contract.py
           python3 scripts/test_extract_round4.py
           python3 scripts/test_appraisal_nodedup.py
