@@ -75,6 +75,7 @@ jobs:
           node scripts/test_csv_roundtrip.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
+          node scripts/test_form_label_check.js
           node scripts/test_pvp_round4.js
           node scripts/test_round5_slots.js
           node scripts/test_round6_pvp.js
@@ -179,6 +180,8 @@ jobs:
           python3 scripts/test_gm_lib.py
           python3 scripts/test_importer_dryrun.py
           python3 scripts/test_import_candy.py
+          python3 scripts/test_species_gm_matches_literal.py
+          python3 scripts/test_updater_fail_loud.py
           python3 scripts/test_reader_contract.py
           python3 scripts/test_extract_round4.py
           python3 scripts/test_appraisal_nodedup.py

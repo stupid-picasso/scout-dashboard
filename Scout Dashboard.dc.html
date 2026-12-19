@@ -2539,7 +2539,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.514 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.515 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2815,6 +2815,12 @@
               <div style="font:700 12px var(--font-display);color:var(--type-electric);letter-spacing:.05em">FORM MAY BE WRONG</div>
               <div class="su79">{{ detail.formFix.text }}</div>
               <div onClick="{{ detail.formFix.onFix }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;align-self:flex-start">{{ detail.formFix.label }}</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ detail.formLabel }}" hint-placeholder-val="{{ false }}">
+            <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px;display:flex;flex-direction:column;gap:8px">
+              <div style="font:700 12px var(--font-display);color:var(--type-electric);letter-spacing:.05em">FORM LABEL MAY BE WRONG</div>
+              <div class="su79">{{ detail.formLabel.text }}</div>
             </div>
           </sc-if>
           <details style="margin-top:2px">
@@ -7422,6 +7428,18 @@ class Component extends DCLogic {
     return res;
   }
 
+  // A forme / size label the stats contradict (Deoxys labelled attack that fits defense, a Pumpkaboo labelled large that fits super). Only
+  // reported, never changed. Needs measured IVs (guessed ones are solved from the same CP and HP, so they would always fit). Pure and
+  // memoized in the mechanics module; regional forms stay formMismatchOf's job.
+  formLabelOf(p) {
+    const m = this.mechanics;
+    if (!m || typeof m.formLabelCheck !== 'function' || !p || p.dex == null || !p.cp || !p.hp || !p.ivMeasured) return null;
+    const ivs = this.ivsOf(p);
+    if (!ivs) return null;
+    if (typeof this.formMismatchOf === 'function' && this.formMismatchOf(p)) return null;
+    return m.formLabelCheck(p.dex, p.form, p.cp, p.hp, ivs, p.lvlMin, p.lvlMax);
+  }
+
   // Sets the forms the stats prove, after one confirmation. Only the form, its type and the reviewed flag change: the
   // IVs are measured, so they stay.
   fixFormMismatches() {
@@ -10649,7 +10667,12 @@ class Component extends DCLogic {
   diagnosticsText() {
     const errs = (this._diag || []).map(d => d.at + ' [' + d.kind + '] ' + d.msg).join('\n');
     const calls = (this._aiLog || []).map(a => a.at + ' [ai] ' + a.model + ' ' + a.ms + ' ms HTTP ' + a.status + (a.image ? ' image' : ' text') + ' thinking ' + a.thinking).join('\n');
-    return errs + (calls ? '\n--- AI calls (newest first) ---\n' + calls : '');
+    let checks = '';
+    try {
+      const n = typeof this.formLabelOf === 'function' && typeof this.effectiveRosterForMatch === 'function' ? this.effectiveRosterForMatch().filter(p => this.formLabelOf(p)).length : 0;
+      if (n) checks = '\n--- Data checks ---\nform label may be wrong: ' + n + ' Pokemon (CP/HP fit another form; see Review)';
+    } catch (e) {}
+    return errs + (calls ? '\n--- AI calls (newest first) ---\n' + calls : '') + checks;
   }
 
   copyDiagnostics() {
@@ -10805,6 +10828,9 @@ class Component extends DCLogic {
       mk('form', 'Form may be wrong', 'The Pokemon carries one form but its measured IVs, CP and HP fit only another (an Alolan Ninetales read as Ninetales). Its rank, tier and types are for the wrong form. They are locked from every transfer list meanwhile.',
         'Tap SET to correct them (or use Bulk, Regional form, to choose one by one).',
         p => !!this.formMismatchOf(p)),
+      mk('formlabel', 'Form label may be wrong', 'The size or forme on the Pokemon (Pumpkaboo large, Deoxys attack) is not one its CP, HP and measured IVs fit, but another is. Its rank and tier are for the label it carries. Nothing is changed for you.',
+        'Check the form in the game and correct it on the Pokemon.',
+        p => typeof this.formLabelOf === 'function' && !!this.formLabelOf(p)),
       mk('noiv', 'No IVs at all', 'These are excluded from every ranking, the evolve queue and raid counters.',
         'Appraise in game, then run the IV import.',
         p => !Number.isFinite(p.atkIV)),
@@ -24287,6 +24313,10 @@ class Component extends DCLogic {
           return blocked
             ? { text: 'Marked as unable to evolve' + (screen ? ' (the game screen showed no Evolve button)' : '') + '. It is left out of the evolve lists and ranked as it is, not as ' + rec.to + '.', label: 'MARK AS CAN EVOLVE', onToggle: () => this.setNoEvolve(p, false) }
             : { text: 'No Evolve button on this Pokemon in the game? Some event costumes cannot evolve. Mark it and it leaves the evolve lists and is ranked as it is, so no stardust goes into a ' + rec.to + ' that cannot happen.', label: "MARK AS CAN'T EVOLVE", onToggle: () => this.setNoEvolve(p, true) };
+        })(),
+        formLabel: (() => {
+          const fl = typeof this.formLabelOf === 'function' ? this.formLabelOf(p) : null;
+          return fl ? { text: fl.note.charAt(0).toUpperCase() + fl.note.slice(1) + '. It is ranked as ' + (fl.shown ? fl.shown : 'the default form') + '. Nothing was changed: check the form in the game.' } : null;
         })(),
         formFix: (() => {
           const fm = this.formMismatchOf(p);
