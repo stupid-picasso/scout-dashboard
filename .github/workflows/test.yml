@@ -65,6 +65,9 @@ jobs:
           node scripts/test_bulk_misread_copies.js
           node scripts/test_trade_mark.js
           node scripts/test_trade_tag_group.js
+          node scripts/test_ics_utc.js
+          node scripts/test_feed_window_all.js
+          node scripts/test_species_label.js
           node scripts/test_trade_suggestions.js
           node scripts/test_trade_worth.js
           node scripts/test_trade_protect_best.js
