@@ -67,9 +67,9 @@ guarded('C1', () => {
   const c = mk([row(1)]);
   const sum = c.mergeAppraisalImport([read(B)]);
   const o = ov(c, 1), want = near(B)[0];
-  t.eq('C1 the one near spread is applied', o && [o.atkIV, o.defIV, o.staIV], want);
+  t.eq('C1 the one near spread is NOT applied', o, undefined);
   t.eq('C1 estimated: not measured, not manual', [!!(o && o.ivMeasured), !!(o && o.ivManual)], [false, false]);
-  t.eq('C1 counts + candMatched', [sum.applied, sum.contradiction, sum.candMatched && sum.candMatched.length, sum._review[0]._status], [1, 0, 1, 'applied']);
+  t.eq('C1 counts + candMatched', [sum.applied, sum.contradiction, sum.candMatched && sum.candMatched.length, sum._review[0]._status], [0, 0, 1, 'unsure']);
   const txt = c.rcText([], { rows: [], counts: { appraisal: 0, manual: 0, estimated: 0, none: 0 }, total: 0 });
   t.ok('C1 report text exists', typeof txt === 'string');
 });
@@ -105,13 +105,13 @@ guarded('C5', () => {
   t.eq('C5 a high-confidence unflagged read one digit off: not applied', [ov(c, 1), sum.candMatched], [undefined, undefined]);
   c = mk([row(1)]);
   sum = c.mergeAppraisalImport([read(B), { ...real, barConfidence: 'low' }]);
-  t.eq('C5 a low-confidence near read does not block', [!!ov(c, 1), sum.applied], [true, 1]);
+  t.eq('C5 a low-confidence near read does not block', [!!ov(c, 1), sum.applied, sum.candMatched && sum.candMatched.length], [false, 0, 1]);
   c = mk([row(1)]);
   sum = c.mergeAppraisalImport([read(B), { ...real, hp: 99 }]);
-  t.eq('C5 a near-CP read of another HP does not block', [!!ov(c, 1), sum.applied], [true, 1]);
+  t.eq('C5 a near-CP read of another HP does not block', [!!ov(c, 1), sum.applied, sum.candMatched && sum.candMatched.length], [false, 0, 1]);
   c = mk([row(1)]);
   sum = c.mergeAppraisalImport([read(B), { ...real, ['iv' + 'Suspect']: true }]);
-  t.eq('C5 a suspect near read does not block', [!!ov(c, 1), sum.applied], [true, 1]);
+  t.eq('C5 a suspect near read does not block', [!!ov(c, 1), sum.applied, sum.candMatched && sum.candMatched.length], [false, 0, 1]);
 });
 guarded('C4', () => {
   const c = mk([row(1)], ['candFitPick']);

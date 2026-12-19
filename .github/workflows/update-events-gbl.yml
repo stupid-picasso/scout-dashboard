@@ -45,10 +45,10 @@ jobs:
         id: promo
         continue-on-error: true
         run: python scripts/update_promo_codes.py
-      - name: Cross-check against the official season page (the script reports unreachable pages in data/feed_check.json and exits 0)
+      - name: Cross-check against the official season page (--strict, exit 1 when the feed names a cup the page does not and 2 when the page is unreachable; both only warn below)
         id: verify
         continue-on-error: true
-        run: python scripts/verify_feed_official.py
+        run: python scripts/verify_feed_official.py --strict
       - name: Guard - refuse an empty or shrunken feed
         env:
           FEED_GUARD_ALLOW_SHRINK: ${{ inputs.allow_shrink && '1' || '' }}
@@ -71,8 +71,14 @@ jobs:
             echo "- Promo codes step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$IN_VERIFY" = "failure" ]; then
-            echo "::warning::Official cross-check step failed; data/feed_check.json keeps its previous content."
-            echo "- Official cross-check step failed (file kept as it was)" >> "$GITHUB_STEP_SUMMARY"
+            CHECK=$(python3 -c "import json,os;p='data/feed_check.json';print(json.load(open(p)).get('status','unknown') if os.path.exists(p) else 'unknown')")
+            if [ "$CHECK" = "mismatch" ]; then
+              echo "::warning::Official cross-check: the feed names a cup the official season page does not (see data/feed_check.json notOnOfficialPage)."
+              echo "- Official cross-check: MISMATCH, the feed names a cup the official page does not" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Official cross-check step failed (status $CHECK, usually the page is unreachable); data/feed_check.json says what it saw."
+              echo "- Official cross-check step failed (status $CHECK)" >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
           if [ "$IN_MOVES" = "failure" ]; then
             echo "::error::Event-day moves step failed; data/event_moves.json keeps its previous content. See that step's log."

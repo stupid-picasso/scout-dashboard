@@ -2539,7 +2539,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.516 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.517 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2815,6 +2815,12 @@
               <div style="font:700 12px var(--font-display);color:var(--type-electric);letter-spacing:.05em">FORM MAY BE WRONG</div>
               <div class="su79">{{ detail.formFix.text }}</div>
               <div onClick="{{ detail.formFix.onFix }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;align-self:flex-start">{{ detail.formFix.label }}</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ detail.formLabel }}" hint-placeholder-val="{{ false }}">
+            <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px;display:flex;flex-direction:column;gap:8px">
+              <div style="font:700 12px var(--font-display);color:var(--type-electric);letter-spacing:.05em">FORM LABEL MAY BE WRONG</div>
+              <div class="su79">{{ detail.formLabel.text }}</div>
             </div>
           </sc-if>
           <details style="margin-top:2px">
@@ -7423,6 +7429,18 @@ class Component extends DCLogic {
     return res;
   }
 
+  // A forme / size label the stats contradict (Deoxys labelled attack that fits defense, a Pumpkaboo labelled large that fits super). Only
+  // reported, never changed. Needs measured IVs (guessed ones are solved from the same CP and HP, so they would always fit). Pure and
+  // memoized in the mechanics module; regional forms stay formMismatchOf's job.
+  formLabelOf(p) {
+    const m = this.mechanics;
+    if (!m || typeof m.formLabelCheck !== 'function' || !p || p.dex == null || !p.cp || !p.hp || !p.ivMeasured) return null;
+    const ivs = this.ivsOf(p);
+    if (!ivs) return null;
+    if (typeof this.formMismatchOf === 'function' && this.formMismatchOf(p)) return null;
+    return m.formLabelCheck(p.dex, p.form, p.cp, p.hp, ivs, p.lvlMin, p.lvlMax);
+  }
+
   // Sets the forms the stats prove, after one confirmation. Only the form, its type and the reviewed flag change: the
   // IVs are measured, so they stay.
   fixFormMismatches() {
@@ -8351,14 +8369,15 @@ class Component extends DCLogic {
   }
 
   applyCsvImport(valid, issues, filename, prev, own) {
-    const undo = { roster: this.state.roster || [], removedIds: this.state.removedIds || [], ivOverrides: this.state.ivOverrides || {}, at: Date.now(), label: 'Import of ' + filename };
+    const undo = { roster: this.state.roster || [], removedIds: this.state.removedIds || [], ivOverrides: this.state.ivOverrides || {}, addedPokemon: this.state.addedPokemon || [], at: Date.now(), label: 'Import of ' + filename };
     this._importUndo = undo;
     // A CSV numbers its rows, so "idx 1" in the new file is a different Pokemon from "idx 1" in the old one.
     // Removed marks and saved overrides that belonged to the old roster must not follow the numbers onto
     // strangers (a transferred #1 would hide a brand-new Gyarados; an old 0/0/0 pin would label a 100% Pidgey).
     // Entries for Pokemon added by scans keep their own ids and stay.
     const oldIdx = new Set((this.state.roster || []).map(q => String(q.idx)));
-    const addedIdx = new Set((this.state.addedPokemon || []).map(q => String(q.idx)));
+    // The app's own export lists the added Pokemon as rows too, so loading it replaces them as well (else each would show twice, and their pins would follow the renumbered rows).
+    const addedIdx = new Set(own ? [] : (this.state.addedPokemon || []).map(q => String(q.idx)));
     const staleKey = k => oldIdx.has(String(k)) && !addedIdx.has(String(k));
     const keptOverrides = {}; Object.keys(this.state.ivOverrides || {}).forEach(k => { if (!staleKey(k)) keptOverrides[k] = this.state.ivOverrides[k]; });
     this.setState({
@@ -8367,6 +8386,7 @@ class Component extends DCLogic {
       completedIds: (this.state.completedIds || []).filter(k => !staleKey(k)),
       transferQueue: (this.state.transferQueue || []).filter(k => !staleKey(k)),
       roster: this.sanitizeRoster(valid),
+      ...(own ? { addedPokemon: [] } : {}),
       syncedFrom: filename,
       csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (own ? ' (your own Scout export, read column by column)' : '') + (prev ? ' (replaced ' + prev + ')' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
       csvError: '', importReport: issues.slice(0, 40), importUndoable: prev > 0
@@ -8379,7 +8399,7 @@ class Component extends DCLogic {
     const u = this._importUndo;
     if (!u) return;
     this._importUndo = null;
-    this.setState({ roster: this.sanitizeRoster(u.roster), ...(u.removedIds ? { removedIds: u.removedIds } : {}), ...(u.ivOverrides ? { ivOverrides: u.ivOverrides } : {}), csvNotice: 'Restored your previous roster.', importUndoable: false, importReport: [] });
+    this.setState({ roster: this.sanitizeRoster(u.roster), ...(u.addedPokemon ? { addedPokemon: u.addedPokemon } : {}), ...(u.removedIds ? { removedIds: u.removedIds } : {}), ...(u.ivOverrides ? { ivOverrides: u.ivOverrides } : {}), csvNotice: 'Restored your previous roster.', importUndoable: false, importReport: [] });
     clearTimeout(this._csvNoticeTimer);
     this._csvNoticeTimer = setTimeout(() => this.setState({ csvNotice: '' }), 3200);
   }
@@ -10660,7 +10680,12 @@ class Component extends DCLogic {
   diagnosticsText() {
     const errs = (this._diag || []).map(d => d.at + ' [' + d.kind + '] ' + d.msg).join('\n');
     const calls = (this._aiLog || []).map(a => a.at + ' [ai] ' + a.model + ' ' + a.ms + ' ms HTTP ' + a.status + (a.image ? ' image' : ' text') + ' thinking ' + a.thinking).join('\n');
-    return errs + (calls ? '\n--- AI calls (newest first) ---\n' + calls : '');
+    let checks = '';
+    try {
+      const n = typeof this.formLabelOf === 'function' && typeof this.effectiveRosterForMatch === 'function' ? this.effectiveRosterForMatch().filter(p => this.formLabelOf(p)).length : 0;
+      if (n) checks = '\n--- Data checks ---\nform label may be wrong: ' + n + ' Pokemon (CP/HP fit another form; see Review)';
+    } catch (e) {}
+    return errs + (calls ? '\n--- AI calls (newest first) ---\n' + calls : '') + checks;
   }
 
   copyDiagnostics() {
@@ -10816,6 +10841,9 @@ class Component extends DCLogic {
       mk('form', 'Form may be wrong', 'The Pokemon carries one form but its measured IVs, CP and HP fit only another (an Alolan Ninetales read as Ninetales). Its rank, tier and types are for the wrong form. They are locked from every transfer list meanwhile.',
         'Tap SET to correct them (or use Bulk, Regional form, to choose one by one).',
         p => !!this.formMismatchOf(p)),
+      mk('formlabel', 'Form label may be wrong', 'The size or forme on the Pokemon (Pumpkaboo large, Deoxys attack) is not one its CP, HP and measured IVs fit, but another is. Its rank and tier are for the label it carries. Nothing is changed for you.',
+        'Check the form in the game and correct it on the Pokemon.',
+        p => typeof this.formLabelOf === 'function' && !!this.formLabelOf(p)),
       mk('noiv', 'No IVs at all', 'These are excluded from every ranking, the evolve queue and raid counters.',
         'Appraise in game, then run the IV import.',
         p => !Number.isFinite(p.atkIV)),
@@ -12513,8 +12541,7 @@ class Component extends DCLogic {
     if (!Array.isArray(roster)) return roster;
     const NUM_KEYS = ['cp', 'hp', 'atkIV', 'defIV', 'staIV', 'ivAvg', 'lvlMin', 'lvlMax', 'dust', 'candy', 'xlCandy', 'dex'];
     const LEAGUE_KEYS = ['rankPct', 'rankNum', 'statProd', 'dustCost', 'candyCost'];
-    return roster.map(p => {
-      if (!p || typeof p !== 'object') return p;
+    return roster.filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
       const out = { ...p };
       NUM_KEYS.forEach(k => { if (typeof out[k] === 'number' && !Number.isFinite(out[k])) out[k] = null; });
       // Guarantee the league objects exist. Video/OCR imports can insert rows
@@ -13446,10 +13473,11 @@ class Component extends DCLogic {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        const data = this.unpackCloudBlob(parsed && parsed.data ? parsed.data : parsed);
-        const count = (Array.isArray(data && data.roster) ? data.roster.length : 0) +
-          (Array.isArray(data && data.addedPokemon) ? data.addedPokemon.length : 0);
-        if (!data || (!Array.isArray(data.roster) && !Array.isArray(data.addedPokemon))) throw new Error('no roster or addedPokemon array in that file');
+        const chk = this.restoreClean(this.unpackCloudBlob(parsed && parsed.data ? parsed.data : parsed));
+        if (chk.error) throw new Error(chk.error);
+        const data = chk.data;
+        const count = (Array.isArray(data.roster) ? data.roster.length : 0) + (Array.isArray(data.addedPokemon) ? data.addedPokemon.length : 0);
+        if (!Array.isArray(data.roster) && !Array.isArray(data.addedPokemon)) throw new Error('no roster or addedPokemon array in that file');
         this.setState({ restorePending: { data, count, filename: file.name }, backupError: '' });
       } catch (err) {
         this.setState({ backupError: 'Could not read that backup: ' + ((err && err.message) || err) });
@@ -13459,6 +13487,30 @@ class Component extends DCLogic {
     e.target.value = '';
   }
 
+  // A backup is checked before anything is applied: every key it holds must have the shape the app stores it in, and roster rows that are not
+  // objects are dropped. -> { data } (a cleaned copy) or { error } (a message for the owner; nothing is applied).
+  restoreClean(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return { error: 'that file is not a backup (expected an object)' };
+    const out = { ...d }, skip = this.RESTORE_EXCLUDED_KEYS;
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    let dropped = 0;
+    for (const f of this.dataFields()) {
+      const k = f.key, v = d[k];
+      if (v === undefined || skip.indexOf(k) >= 0) continue;
+      const num = f.kind === 'num' || typeof f.def === 'number';
+      if (v === null && !num) { delete out[k]; continue; }
+      const ok = Array.isArray(f.def) ? Array.isArray(v) : isObj(f.def) ? isObj(v) : num ? (v === null || (typeof v === 'number' && Number.isFinite(v))) : typeof f.def === 'string' ? typeof v === 'string' : true;
+      if (!ok) return { error: '"' + k + '" in that file is not a ' + (Array.isArray(f.def) ? 'list' : isObj(f.def) ? 'table' : num ? 'number' : 'text') + ', so it was not restored and nothing was changed' };
+    }
+    ['roster', 'addedPokemon'].forEach(k => {
+      if (!Array.isArray(out[k])) return;
+      const rows = out[k].filter(p => isObj(p));
+      dropped += out[k].length - rows.length;
+      out[k] = rows;
+    });
+    return { data: out, dropped };
+  }
+
   cancelRestore() {
     this.setState({ restorePending: null });
   }
@@ -13466,10 +13518,12 @@ class Component extends DCLogic {
   confirmRestore() {
     const p = this.state.restorePending;
     if (!p) return;
+    const chk = typeof this.restoreClean === 'function' ? this.restoreClean(p.data) : null;
+    if (chk && chk.error) { this.setState({ restorePending: null, backupError: 'Could not restore: ' + chk.error }); return; }
+    const d = chk ? chk.data : p.data;
     // Snapshot what is about to be replaced, so a wrong restore is undoable.
     if (typeof this.allowErase === 'function') this.allowErase();   // a restore is the user's own word, even a restore of a smaller roster
     this.autoSnapshot('before restore', { force: true });
-    const d = p.data;
     const next = { restorePending: null, backupError: '' };
     this.SYNCED_STATE_KEYS.forEach(k => {
       if (k === 'roster') return; // sanitized below
@@ -16504,6 +16558,7 @@ class Component extends DCLogic {
   // that cannot reproduce them means the frame was matched to the wrong
   // Pokemon (or a bar was occluded), and that is worth surfacing.
   applyMeasuredIv(rec, item, overrides) {
+    const opts = arguments[3];   // { keepTyped, pinned } from a video import (the three-name signature is what the fake-context tests load by)
     const mechanics = this.mechanics;
     const bases = this.baseStatCandidates({ name: rec.name, dex: rec.dex, form: rec.form });
     // The measurer's first choice, then its ranked alternates (emitted only when
@@ -16526,6 +16581,14 @@ class Component extends DCLogic {
     if (!usedBase) {
       const first = spreads[0] || [item.atkIV, item.defIV, item.staIV];
       return { contradiction: true, review: this.reviewRow(rec, item, first.join('/') + ' \u2014 does not fit this CP/HP', 0) };
+    }
+    // opts.keepTyped (a video import, never the owner's own pick): a spread the owner typed, or one already pinned to this row (earlier, or by another read of this same import) that differs from this read is kept and listed in review, not overwritten.
+    if (opts && opts.keepTyped && item['iv' + 'Source'] !== 'owner-confirmed' && !item.ownerPicked) {
+      const cur = { ...rec, ...overrides[rec.idx] }, was = ['atk', 'def', 'sta'].map(k => cur[k + 'IV']), pinned = opts.pinned;
+      if (was.every(Number.isFinite) && was.join() !== ivs.join() && (cur.ivManual || (cur.ivMeasured && (!cur.ivArbitrated || (pinned && pinned.has(rec.idx)))))) {
+        return { kept: true, review: this.reviewRow(rec, item, 'kept ' + (cur.ivManual ? 'your typed' : 'the earlier') + ' IVs ' + was.join('/') + '; the video read ' + ivs.join('/'), 0) };
+      }
+      if (pinned) pinned.add(rec.idx);
     }
     const base = usedBase.base;
     overrides[rec.idx] = {
@@ -17085,8 +17148,8 @@ class Component extends DCLogic {
         const ch = typeof this.unsureSpreadChoices === 'function' ? this.unsureSpreadChoices(p, item2) : [];
         if (ch.length !== 1) return false;
       }
-      const res = this.applyMeasuredIv(p, item2, overrides);
-      if (res.contradiction) return false;
+      const res = this.applyMeasuredIv(p, item2, overrides, { keepTyped: true, pinned: this._pinnedNow });
+      if (res.contradiction || res.kept) return false;
       claimed.add(p.idx);
       out.matched.push({ item: it, row: p, kind, res, rid });
       return true;
@@ -17138,7 +17201,8 @@ class Component extends DCLogic {
     const items = (rawItems || []).filter(it => it && it.name && it.cp != null && it.hp != null);
     const overrides = { ...this.state.ivOverrides };
     const records = this.effectiveRosterForMatch();
-    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0, approx = 0, autoPicked = 0, folded = 0;
+    let applied = 0, collided = 0, unmatched = 0, contradiction = 0, unsure = 0, approx = 0, autoPicked = 0, folded = 0, kept = 0;
+    const pinned = new Set(); this._pinnedNow = pinned;   // rows a read of this import has pinned
     const review = [];
     const foldedRid = {};   // review id -> the row it filled
     const foldedIdx = [];   // CP-less rows an IV read gave their CP to
@@ -17202,7 +17266,8 @@ class Component extends DCLogic {
           // CP/HP and the star badge leave exactly one of the spreads the bars allowed: that one is the answer, no pick needed.
           const sp = choices[0].spread;
           const one = { ...item, atkIV: sp[0], defIV: sp[1], staIV: sp[2], ivCandidateSets: [[sp[0]], [sp[1]], [sp[2]]], ivConflict: false, barConfidence: 'high' };
-          const res1 = this.applyMeasuredIv(matches[0], one, overrides);
+          const res1 = this.applyMeasuredIv(matches[0], one, overrides, { keepTyped: true, pinned });
+          if (res1.kept) { kept++; review.push({ _rid: rid, _status: 'kept', read: readLabel, name: item.name, ...res1.review }); return; }
           if (!res1.contradiction) {
             applied++; autoPicked++;
             review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res1.review, iv: res1.review.iv + ' \u00b7 the only spread CP/HP allows' + approxNote });
@@ -17220,7 +17285,8 @@ class Component extends DCLogic {
       }
       // A measured spread needs no solving at all — pin it and move on.
       if (item.ivSource === 'bar-measure' || item.ivSource === 'owner-confirmed') {
-        const res = this.applyMeasuredIv(matches[0], item, overrides);
+        const res = this.applyMeasuredIv(matches[0], item, overrides, { keepTyped: true, pinned });
+        if (res.kept) { kept++; review.push({ _rid: rid, _status: 'kept', read: readLabel, name: item.name, ...res.review }); return; }
         if (res.contradiction) { contradiction++; review.push({ _rid: rid, _status: 'contradiction', name: item.name, read: readLabel, ...res.review }); }
         else { applied++; review.push({ _rid: rid, _status: 'applied', read: readLabel, ...res.review, ...(approxNote ? { iv: res.review.iv + approxNote } : {}) }); }
         return;
@@ -17252,7 +17318,7 @@ class Component extends DCLogic {
         (r.kind === 'approx' ? approxMatched : noCpMatched).push({ name: nm, cp: row.cp, hp: row.hp, ivs, ...(r.kind === 'approx' ? { readCp: r.item.cp } : {}) });
       });
     }
-    // A suspect read refused for contradicting the one open row it matches exactly: apply the one near spread CP/HP leave (candFitPick) as an ESTIMATED IV.
+    // A suspect read refused for contradicting the one open row it matches exactly: offer the one near spread CP/HP leave (candFitPick) in review, never apply it.
     const candMatched = [];
     if (typeof this.candFitPick === 'function') items.forEach((item, i) => {
       const k = review.findIndex(x => x._rid === 'a' + i && x._status === 'contradiction'), rows = exactOf(item), row = rows[0];
@@ -17260,10 +17326,9 @@ class Component extends DCLogic {
         || this.ivsOf({ ...row, ...overrides[row.idx] })) return;
       const pick = this.candFitPick(row, item, items);
       if (!pick) return;
-      overrides[row.idx] = { ...overrides[row.idx], ...this.mechanics.spreadFields(row, pick.base, pick.ivs, { level: pick.level, shadow: this.isShadow(row), littleEligible: this.littleCupEligible(row) }),
-        ivRange: null, ivSolved: true, ivCandidates: 1 };
-      review[k] = { ...this.reviewRow(row, item, pick.ivs.join('/') + ' \u00b7 estimated (bars disagreed)', 1), _rid: 'a' + i, _status: 'applied', read: review[k].read };
-      contradiction--; applied++;
+      // A guess is never written: on the owner's roster 3 of 10 such picks were wrong. The row stays in review with the spread CP/HP leave, for the owner to confirm.
+      review[k] = { ...this.reviewRow(row, item, 'maybe ' + pick.ivs.join('/') + ' \u00b7 CP/HP fit it, the bars disagreed: confirm or type it', 1), _rid: 'a' + i, _status: 'unsure', read: review[k].read };
+      contradiction--; unsure++;
       candMatched.push({ name: row.name, cp: row.cp, hp: row.hp, ivs: pick.ivs });
     });
     // An IV-only read that, once every read of this import is placed, equals a row's species + HP + IVs is that row seen again, not a new Pokemon.
@@ -17285,7 +17350,7 @@ class Component extends DCLogic {
     const measuredCount = Object.keys(overrides).filter(k => overrides[k] && overrides[k].ivMeasured).length;
     console.log('[Scout] appraisal import: ' + applied + ' applied, ' + measuredCount + ' measured pins now held locally');
     // updated/inserted/total keys keep bumpImportProgress happy.
-    return { applied, collided, unsure, unmatched, contradiction, total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
+    return { applied, collided, unsure, unmatched, contradiction, ...(kept ? { kept } : {}), total: items.length, updated: applied, inserted: 0, solved: applied, _review: review,
       ...(approx ? { approx } : {}), ...(folded > 0 ? { folded } : {}), ...(autoPicked ? { autoPicked } : {}), ...(ivOnly.length ? { _ivOnly: ivOnly } : {}),
       ...(noCpMatched.length ? { noCpMatched } : {}), ...(approxMatched.length ? { approxMatched } : {}), ...(candMatched.length ? { candMatched } : {}), ...(noCpLeft ? { noCpLeft } : {}) };   // only when there is something to say: the summary of an import with none reads as before
   }
@@ -19188,7 +19253,7 @@ class Component extends DCLogic {
           // Master tags use the evolved form (a Beldum is judged as Metagross), the same Excellent grade as the other leagues, and the
           // Master spread gate (Attack IV 14+ and the best 10% of spreads, see MASTER_SPREAD_GATE in pokemon-mechanics.js).
           const mf = this.masterFormFor(p);
-          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase() });
+          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase(), evo: String(p.name).toLowerCase() === String(mf.name).toLowerCase() });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
@@ -19198,7 +19263,8 @@ class Component extends DCLogic {
         if (!inBand) return;
         if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false });
       });
-      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank));
+      // Equal rank (a Beldum and a Metagross with the same IVs): the already-evolved copy, then the higher CP, is the one tagged, not whichever comes first in the roster.
+      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank) || ((y.evo === true) - (x.evo === true)) || ((y.p.cp || 0) - (x.p.cp || 0)));
       const per = {}, members = [], needsTm = [];
       rows.forEach(r => { const k = (r.sp || r.p.dex) + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
       // needsTm: members still missing their recommended moves (they stay in the tag; the tag text says a TM is needed).
@@ -24305,6 +24371,10 @@ class Component extends DCLogic {
             ? { text: 'Marked as unable to evolve' + (screen ? ' (the game screen showed no Evolve button)' : '') + '. It is left out of the evolve lists and ranked as it is, not as ' + rec.to + '.', label: 'MARK AS CAN EVOLVE', onToggle: () => this.setNoEvolve(p, false) }
             : { text: 'No Evolve button on this Pokemon in the game? Some event costumes cannot evolve. Mark it and it leaves the evolve lists and is ranked as it is, so no stardust goes into a ' + rec.to + ' that cannot happen.', label: "MARK AS CAN'T EVOLVE", onToggle: () => this.setNoEvolve(p, true) };
         })(),
+        formLabel: (() => {
+          const fl = typeof this.formLabelOf === 'function' ? this.formLabelOf(p) : null;
+          return fl ? { text: fl.note.charAt(0).toUpperCase() + fl.note.slice(1) + '. It is ranked as ' + (fl.shown ? fl.shown : 'the default form') + '. Nothing was changed: check the form in the game.' } : null;
+        })(),
         formFix: (() => {
           const fm = this.formMismatchOf(p);
           return fm ? { text: 'Its measured IVs, CP and HP fit only the ' + fm.label + ' form, not ' + this.bulkFormLabel(fm.from) + (fm.reviewed ? ' (you set that by hand)' : '') + '. Ranks, types and tiers here are for the wrong form until it is set. It is locked from transfer lists meanwhile.', label: 'SET ' + String(fm.label).toUpperCase(), onFix: () => { this.bulkPickFormNow(p, fm.form); this.closeDetail(); } } : null;
@@ -25259,13 +25329,14 @@ class Component extends DCLogic {
       hasAppraisalReview: !!(this.state.videoImport && this.state.videoImport.mode === 'appraisal' && this.state.videoImport.review && this.state.videoImport.review.length),
       appraisalCountLine: (() => {
         const rev = (this.state.videoImport && this.state.videoImport.review) || [];
-        const c = { applied: 0, collision: 0, unsure: 0, unmatched: 0, contradiction: 0, skipped: 0 };
+        const c = { applied: 0, collision: 0, unsure: 0, unmatched: 0, contradiction: 0, skipped: 0, kept: 0 };
         rev.forEach(r => { if (c[r._status] != null) c[r._status]++; });
         const parts = [rev.length + ' read', c.applied + ' pinned'];
         if (c.collision) parts.push(c.collision + ' need a pick');
         if (c.unsure) parts.push(c.unsure + ' IV unsure');
         if (c.unmatched) parts.push(c.unmatched + ' unmatched');
         if (c.contradiction) parts.push(c.contradiction + ' contradicted CP/HP');
+        if (c.kept) parts.push(c.kept + ' kept your IVs');
         return parts.join(' \u00b7 ');
       })(),
       appraisalReviewRows: ((this.state.videoImport && this.state.videoImport.mode === 'appraisal' && this.state.videoImport.review) || []).map(r => {
@@ -25276,12 +25347,14 @@ class Component extends DCLogic {
           unsure: { label: 'IV UNSURE', color: 'var(--type-electric)', border: 'var(--brand-primary-strong)', bg: 'color-mix(in oklab, var(--brand-primary-strong) 16%, var(--surface-card))' },
           unmatched: { label: 'UNMATCHED', color: 'var(--ink-500)', border: 'var(--line-200)', bg: 'transparent' },
           contradiction: { label: 'CP/HP MISMATCH', color: 'var(--type-fighting)', border: 'var(--type-fighting)', bg: 'color-mix(in oklab, var(--type-fighting) 16%, var(--surface-card))' },
+          kept: { label: 'KEPT YOURS', color: 'var(--ink-500)', border: 'var(--line-200)', bg: 'transparent' },
           skipped: { label: 'SKIPPED', color: 'var(--ink-400)', border: 'var(--line-200)', bg: 'transparent' }
         })[S] || { label: '', color: 'var(--ink-500)', border: 'var(--line-200)', bg: 'transparent' };
         let detail = r.read || '';
         if (S === 'applied') detail = (r.iv ? 'IV ' + r.iv + (r.ivCount > 1 ? ' (' + r.ivCount + ' fit)' : '') + ' \u2192 ' + (r.matchName || '') : '') + ' \u00b7 ' + (r.read || '');
         else if (S === 'contradiction') detail = 'The star/bar reading can\u2019t coexist with CP ' + r.cp + ' / ' + r.hp + ' HP \u2014 a bar or star was misread. ' + (r.read || '');
         else if (S === 'unsure') detail = 'Not applied. ' + (r.read || '');
+        else if (S === 'kept') detail = (r.iv || '') + ' \u00b7 ' + (r.read || '');
         else if (S === 'unmatched') detail = 'No imported Pokemon at ' + (r.read || '') + '. Import its detail screen first.';
         return {
           name: r.name,
