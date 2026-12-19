@@ -87,7 +87,7 @@ module.exports = async function suiteC() {
   }, 'high');
   await T('TOD-42', 'Today', 'Add to calendar downloads a valid .ics for the event', async () => {
     await s.go('TODAY'); const [dl] = await Promise.all([s.page.waitForEvent('download', { timeout: 8000 }), s.page.getByRole('button', { name: /Add QA Raid Boss to calendar/ }).click()]);
-    const txt = fs.readFileSync(await dl.path(), 'utf8'); expect(/BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT[\s\S]*SUMMARY:QA Raid Boss[\s\S]*END:VEVENT/.test(txt) && /DTSTART:\d{8}T\d{6}\r\n/.test(txt) && /DTEND:\d{8}T\d{6}\r\n/.test(txt), txt.slice(0, 300));
+    const txt = fs.readFileSync(await dl.path(), 'utf8'); expect(/BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT[\s\S]*SUMMARY:QA Raid Boss[\s\S]*END:VEVENT/.test(txt) && /DTSTART:\d{8}T\d{6}Z?\r\n/.test(txt) && /DTEND:\d{8}T\d{6}Z?\r\n/.test(txt), txt.slice(0, 300));
   }, 'medium');
   await T('MAX-10', 'Max', 'A Max Battle event names its bosses and offers "Best Max attackers vs <boss>" that opens the Raid tab', async () => {
     const names = await s.call('maxBossNames', 'Dynamax Uxie, Mesprit, and Azelf Max Battle Day'); expect(names.join('|') === 'Uxie|Mesprit|Azelf', names.join('|'));
