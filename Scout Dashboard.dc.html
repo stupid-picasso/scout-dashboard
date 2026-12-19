@@ -2546,7 +2546,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.527 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.528 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6615,29 +6615,7 @@ class Component extends DCLogic {
     clearTimeout(this._pushTimer);
     // The save guard: see saveGuardCheck. Nothing is written, and nothing on screen is touched.
     if (typeof this.saveGuardCheck === 'function' && this.saveGuardCheck()) return;
-    // The page is hidden, so the cloud listener is off and the other device's changes to the shared lists have not been seen: read the
-    // document once and merge before writing, so this save cannot replace newer lists with older ones.
-    if (this._freshOk) this._freshOk = false;
-    else if (typeof document !== 'undefined' && document.hidden && !this._unsubDoc && this._syncBase) {
-      const uid0 = this.state.cloudUser.uid;
-      let ref0 = null; try { ref0 = this.db.collection('scoutUsers').doc(uid0); } catch (e) {}
-      if (ref0 && typeof ref0.get === 'function') {
-        const go = () => { this._freshOk = true; this.pushCloud(); };
-        ref0.get().then(snap => {
-          if (this._cloudUid === uid0 && snap && snap.exists) {
-            try {
-              const rem = this.unpackCloudBlob(snap.data()), base = this._syncBase, sg = o => { try { return JSON.stringify(o); } catch (e) { return ''; } };
-              // A shared list this device did not touch takes the other device's copy as its new baseline, so it is not written back.
-              const same = this.SYNC_MERGE_KEYS.filter(k => Array.isArray(rem[k]) && sg(this.state[k]) === sg(base[k]));
-              this.mergeRemoteWhileDirty(rem);
-              same.forEach(k => { const f = this.dataFields().find(x => x.key === k); if (f) base[k] = f.norm ? f.norm(rem[k], this) : rem[k]; });
-            } catch (e) {}
-          }
-          setTimeout(go, 60);
-        }).catch(() => { setTimeout(go, 0); });
-        return;
-      }
-    }
+    // A hidden page saves but never reads (SYNC-08, the Firestore read quota): its write carries only what this device holds.
     const blob = this.buildCloudBlob();
     let safeBlob = blob;
     try { safeBlob = JSON.parse(JSON.stringify(blob)); } catch (e) { /* fall back to raw blob */ }
