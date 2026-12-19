@@ -61,6 +61,9 @@ jobs:
       - name: Content-Security-Policy over http://localhost
         if: matrix.shard == 'a'
         run: CSP_REQUIRE_WEBKIT=1 node scripts/test_csp.js
+      - name: QA browser relaunch after a crash
+        if: matrix.shard == 'a'
+        run: node scripts/qa_relaunch_check.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

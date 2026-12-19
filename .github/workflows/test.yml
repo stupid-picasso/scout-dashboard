@@ -65,6 +65,9 @@ jobs:
           node scripts/test_bulk_misread_copies.js
           node scripts/test_trade_mark.js
           node scripts/test_trade_tag_group.js
+          node scripts/test_ics_utc.js
+          node scripts/test_feed_window_all.js
+          node scripts/test_species_label.js
           node scripts/test_trade_suggestions.js
           node scripts/test_trade_worth.js
           node scripts/test_trade_protect_best.js
@@ -76,8 +79,11 @@ jobs:
           node scripts/test_removal_keep_warning.js
           node scripts/test_removal_keep_bulk.js
           node scripts/test_csv_roundtrip.js
+          node scripts/test_import_no_overwrite.js
+          node scripts/test_restore_hardening.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
+          node scripts/test_form_label_check.js
           node scripts/test_pvp_round4.js
           node scripts/test_round5_slots.js
           node scripts/test_round6_pvp.js
@@ -118,6 +124,8 @@ jobs:
           node scripts/test_gmax_round8.js
           node scripts/test_leagues.js
           node scripts/test_lazy_mechanics.js
+          node scripts/test_master_tag_evolved.js
+          node scripts/test_crash_retry.js
           node scripts/test_powerup_table.js
           node scripts/test_cp_recovery.js
           node scripts/test_cp_covered_keep.js
@@ -180,6 +188,8 @@ jobs:
           python3 scripts/test_gm_lib.py
           python3 scripts/test_importer_dryrun.py
           python3 scripts/test_import_candy.py
+          python3 scripts/test_species_gm_matches_literal.py
+          python3 scripts/test_updater_fail_loud.py
           python3 scripts/test_reader_contract.py
           python3 scripts/test_extract_round4.py
           python3 scripts/test_appraisal_nodedup.py
