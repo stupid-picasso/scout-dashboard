@@ -88,18 +88,37 @@ def final_base_stats(content):
     return final
 
 
+# Species whose form-less game-master row is ONE specific forme of several (pokemon-mechanics.js keeps the others in BASE_STATS_BY_FORM). For
+# these the conflict check below accepts a row that equals ANY forme pogoapi.net lists; every other dex must equal the single primary row.
+FORME_SPECIES = frozenset({681, 710, 711, 718, 745, 746, 774, 876, 888, 889, 964})
+# Formes the game has but pogoapi.net does not list: Minior's Meteor forme (the form-less row) is 116/194/155; the API only has the Core colours.
+EXTRA_FORME_STATS = {774: [[116, 194, 155]]}
+# dex -> every distinct [atk,def,sta] pogoapi.net lists for it, filled by build_authoritative() (empty when that is stubbed out).
+ALL_FORM_STATS = {}
+
+
 def build_authoritative():
-    """dex -> (name, [atk,def,sta]), preferring the Normal form entry."""
+    """dex -> (name, [atk,def,sta]), preferring the Normal form entry. Also fills ALL_FORM_STATS (every forme's stats per dex)."""
     raw = fetch_json(POGOAPI_STATS_URL)
     by_dex = {}
+    ALL_FORM_STATS.clear()
     for entry in raw:
         dex = entry["pokemon_id"]
         stats = [entry["base_attack"], entry["base_defense"], entry["base_stamina"]]
+        if stats not in ALL_FORM_STATS.setdefault(dex, []):
+            ALL_FORM_STATS[dex].append(stats)
         form = entry.get("form") or ""
         is_normal = form.lower() in ("normal", "")
         if dex not in by_dex or is_normal:
             by_dex[dex] = (entry["pokemon_name"], stats, is_normal)
     return {dex: (name, stats) for dex, (name, stats, _) in by_dex.items()}
+
+
+def stats_agree(dex, in_use, primary):
+    """True when the base stats in use for `dex` are what pogoapi.net says: the primary row, or (FORME_SPECIES only) any of its formes."""
+    if in_use == primary:
+        return True
+    return dex in FORME_SPECIES and (in_use in ALL_FORM_STATS.get(dex, []) or in_use in EXTRA_FORME_STATS.get(dex, []))
 
 
 def _max_level_search():
@@ -259,7 +278,7 @@ def main():
 
     for dex, (name, stats) in authoritative.items():
         if dex in base_stats:
-            if base_stats[dex] != stats:
+            if not stats_agree(dex, base_stats[dex], stats):
                 stat_fixes[dex] = stats
         else:
             new_pokemon[dex] = {"name": name, "stats": stats}
@@ -270,7 +289,7 @@ def main():
     # Base stats the app really uses (SPECIES_GM written over the literal table) against pogoapi.net. A dex they disagree on is a failure
     # even when the literal table agrees: patching the literal would change nothing, because SPECIES_GM overwrites it.
     final = final_base_stats(content)
-    conflicts = sorted(dex for dex, (_, stats) in authoritative.items() if dex in final and final[dex] != stats)
+    conflicts = sorted(dex for dex, (_, stats) in authoritative.items() if dex in final and not stats_agree(dex, final[dex], stats))
     for dex in conflicts:
         print(f"ERROR: dex {dex} base stats in use are {final[dex]} but pogoapi.net says {authoritative[dex][1]} "
               f"(fix the importer that wrote the SPECIES_GM row, scripts/import_mega_levels.py)", file=sys.stderr)

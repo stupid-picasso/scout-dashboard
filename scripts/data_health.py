@@ -95,21 +95,34 @@ def _day_age(stamp, now):
 
 
 # ---------------------------------------------------------------- a. feed
-def check_feed(feed, now, th=THRESHOLDS):
+def feed_heartbeat(feed, check, now):
+    """Latest proof that the refresh job ran OK. feed.fetchedAt only moves when the data changes (an unchanged fetch is not
+    rewritten), so the heartbeat is the newer of it and data/feed_check.json checkedAt, which every successful run of the job writes
+    (the cross-check step only runs after the refresh step succeeded). A stamp more than an hour in the future is ignored."""
+    stamps = []
+    for src in (feed, check):
+        key = "fetchedAt" if src is feed else "checkedAt"
+        t = parse_ts(src.get(key)) if isinstance(src, dict) else None
+        if t is not None and (t - now).total_seconds() <= 3600:
+            stamps.append(t)
+    return max(stamps) if stamps else None
+
+
+def check_feed(feed, now, th=THRESHOLDS, check=None):
     c, subj = "a", "data/feed.json"
     if feed is None:
         return [err(c, subj, "file is missing or not valid JSON (first run? the Update Events & GBL workflow has never committed it)")]
     out = []
-    t = parse_ts(feed.get("fetchedAt"))
+    t = feed_heartbeat(feed, check, now)
     if t is None:
         out.append(err(c, subj, "fetchedAt is missing or unreadable"))
     else:
         age_h = (now - t).total_seconds() / 3600
         lim = th["feed_max_age_hours"]
         if age_h > lim:
-            out.append(err(c, subj, "fetchedAt %s is %.1f h old (limit %s h): the 6-hourly feed job is not updating it" % (feed.get("fetchedAt"), age_h, lim)))
+            out.append(err(c, subj, "last successful refresh %s is %.1f h old (limit %s h; fetchedAt %s, feed_check checkedAt %s): the 6-hourly feed job is not running" % (t.strftime("%Y-%m-%dT%H:%MZ"), age_h, lim, feed.get("fetchedAt"), (check or {}).get("checkedAt"))))
         else:
-            out.append(ok(c, subj, "fetchedAt %.1f h old (limit %s h)" % (age_h, lim)))
+            out.append(ok(c, subj, "last successful refresh %.1f h ago (limit %s h)" % (age_h, lim)))
     ev = feed.get("events")
     if not isinstance(ev, list) or not ev:
         out.append(err(c, subj, "events list is empty or missing"))
@@ -316,7 +329,7 @@ def main(argv=None):
     use_api = not a.no_api and bool(repo)
 
     findings = []
-    findings += check_feed(_read_json(os.path.join(root, "data/feed.json")), now)
+    findings += check_feed(_read_json(os.path.join(root, "data/feed.json")), now, check=_read_json(os.path.join(root, "data/feed_check.json")))
     findings += check_tiers(_read_text(os.path.join(root, "pokemon-mechanics.js")), now)
     findings += check_meta(_read_json(os.path.join(root, "data/meta_signals.json")), now)
     if use_api:
