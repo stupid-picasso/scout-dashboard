@@ -3565,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.513 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.515 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5578,6 +5578,7 @@
           <div style="flex:1;min-width:0;font:600 15px var(--font-display);color:var(--ink-900);word-break:break-all">{{ searchOut }}</div>
           <button type="button" onClick="{{ onSearchCopy }}" class="om-press" aria-label="Copy search string" style="min-width:64px;min-height:36px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 13px var(--font-body)">{{ searchCopyLabel }}</button>
         </div>
+        <sc-if value="{{ searchWarn }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 12px/1.45 var(--font-body);color:var(--ink-900);background:var(--surface-muted);border-radius:10px;padding:8px 12px;margin-top:6px">{{ searchWarn }}</div></sc-if>
         <div style="font:12px var(--font-body);color:var(--ink-500);margin-top:6px">{{ searchMatches }} (counts what this app can evaluate; the game has the final say)</div>
         <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">QUICK SEARCHES</div><div class="su45"><sc-for list="{{ presetChips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" class="om-press" style="padding:8px 12px;min-height:36px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};border:1.5px solid {{ c.bd }};font:600 13px var(--font-body)">{{ c.label }}</button></sc-for></div><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">NAME (COMMA = OR)</div><input value="{{ srchName }}" onInput="{{ onSrchName }}" aria-label="Name filter" autocapitalize="off" placeholder="ninetales, vulpix" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:14px;border:1.5px solid var(--line-300);background:var(--surface-field);color:var(--ink-900);font:500 17px var(--font-body)" /><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">TYPE</div><div class="su45"><sc-for list="{{ typeChips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" class="om-press" style="padding:8px 12px;min-height:36px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};border:1.5px solid {{ c.bd }};font:600 13px var(--font-body)">{{ c.label }}</button></sc-for></div><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">REGIONAL FORM</div><div class="su45"><sc-for list="{{ formChips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" class="om-press" style="padding:8px 12px;min-height:36px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};border:1.5px solid {{ c.bd }};font:600 13px var(--font-body)">{{ c.label }}</button></sc-for></div><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">STATUS (TAP ONCE = HAS, TWICE = NOT)</div><div class="su45"><sc-for list="{{ flagChips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" class="om-press" style="padding:8px 12px;min-height:36px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};border:1.5px solid {{ c.bd }};font:600 13px var(--font-body)">{{ c.label }}</button></sc-for></div><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">APPRAISAL STARS</div><div class="su45"><sc-for list="{{ starChips }}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" class="om-press" style="padding:8px 12px;min-height:36px;border-radius:999px;background:{{ c.bg }};color:{{ c.fg }};border:1.5px solid {{ c.bd }};font:600 13px var(--font-body)">{{ c.label }}</button></sc-for></div><div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:16px 0 8px">CP RANGE</div><div class="su70"><input value="{{ srchCpMin }}" onInput="{{ onCpMin }}" inputmode="numeric" placeholder="min" aria-label="Minimum CP" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:14px;border:1.5px solid var(--line-300);background:var(--surface-field);color:var(--ink-900);font:500 17px var(--font-body)" /><span class="su74">to</span><input value="{{ srchCpMax }}" onInput="{{ onCpMax }}" inputmode="numeric" placeholder="max" aria-label="Maximum CP" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:14px;border:1.5px solid var(--line-300);background:var(--surface-field);color:var(--ink-900);font:500 17px var(--font-body)" /></div>
       </div>
@@ -9058,24 +9059,33 @@ class Component extends DCLogic {
     const st = this.state, parts = [];
     // Verified in the game: a comma joins alternatives first (OR) and "&" then joins the groups (AND), so
     // "pikachu,charmander & cp84,cp566" means (pikachu or charmander) and (cp84 or cp566).
-    const names = String(st.srchName || '').split(/[,\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    // "&" and "!" are the game's AND / NOT operators and cannot be escaped, so a name keeps neither.
+    const names = String(st.srchName || '').split(/[,\n]+/).map(x => x.replace(/[&!]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()).filter(Boolean);
     if (names.length) parts.push(names.join(','));
     if ((st.srchTypes || []).length) parts.push(st.srchTypes.map(t => t.toLowerCase()).join(','));
     if (st.srchForm) parts.push(st.srchForm);
     const flags = st.srchFlags || {};
     Object.keys(flags).forEach(k => { if (flags[k] === 1) parts.push(k); else if (flags[k] === -1) parts.push('!' + k); });
     if ((st.srchStars || []).length) parts.push([...st.srchStars].sort().map(n => n + '*').join(','));
-    const lo = String(st.srchCpMin || '').trim(), hi = String(st.srchCpMax || '').trim();
+    let lo = String(st.srchCpMin || '').trim(), hi = String(st.srchCpMax || '').trim();
+    if (lo && hi && +lo > +hi) { const sw = lo; lo = hi; hi = sw; }   // a reversed range would match nothing: read it the right way round
     if (lo || hi) parts.push('cp' + lo + '-' + hi);
     return parts.join('&');
+  }
+
+  // The app keeps pasted search strings to 90 characters (gridStrings); a longer builder string gets a warning.
+  searchWarnFor(out) {
+    const n = String(out || '').length;
+    return n > 90 ? 'This search is ' + n + ' characters. Long searches can be cut off when pasted into the game; split it into shorter ones (about 90 characters each).' : '';
   }
 
   // Which roster rows the builder's selection would catch. Only filters this app can evaluate
   // are counted; the game's own evaluation is the final word.
   searchMatchCount() {
     const st = this.state, flags = st.srchFlags || {};
-    const names = String(st.srchName || '').split(/[,\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
-    const lo = parseInt(st.srchCpMin, 10), hi = parseInt(st.srchCpMax, 10);
+    const names = String(st.srchName || '').split(/[,\n]+/).map(x => x.replace(/[&!]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()).filter(Boolean);
+    let lo = parseInt(st.srchCpMin, 10), hi = parseInt(st.srchCpMax, 10);
+    if (Number.isFinite(lo) && Number.isFinite(hi) && lo > hi) { const sw = lo; lo = hi; hi = sw; }
     const formKey = { alola: 'alola', galar: 'galarian', hisui: 'hisuian', paldea: 'paldea' }[st.srchForm];
     const get = { xxl: p => this.sizeTagOf(p) === 'XXL', xxs: p => this.sizeTagOf(p) === 'XXS', xl: p => this.sizeTagOf(p) === 'XL', xs: p => this.sizeTagOf(p) === 'XS', shadow: p => this.isShadow(p), lucky: p => !!p.lucky, shiny: p => !!p.shiny, favorite: p => !!p.favorite, background: p => !!p.background };
     return this.effectiveRosterForMatch().filter(p => {
@@ -9170,6 +9180,7 @@ class Component extends DCLogic {
       srchCpMin: st.srchCpMin, srchCpMax: st.srchCpMax,
       onCpMin: e => this.setState({ srchCpMin: e.target.value.replace(/\D/g, '') }), onCpMax: e => this.setState({ srchCpMax: e.target.value.replace(/\D/g, '') }),
       searchOut: out || '(nothing selected)', hasSearchOut: !!out,
+      searchWarn: typeof this.searchWarnFor === 'function' ? this.searchWarnFor(out) : '',
       searchMatches: out ? this.searchMatchCount() + ' of your Pokemon match' : 'Pick filters above',
       searchCopyLabel: st.copiedKey === 'search' ? 'Copied' : 'Copy',
       onSearchCopy: () => out && this.copyText(out, 'search')
@@ -23065,13 +23076,17 @@ class Component extends DCLogic {
     const t = now || Date.now();
     const horizon = t + 14 * 86400000;
     const fmt = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    const hm = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const timed = { 'raid-hour': 1, 'pokemon-spotlight-hour': 1, 'community-day': 1 };
+    // A month-long event must not push the short ones off the top: events longer than 14 days sort after the rest.
+    const long = e => new Date(e.end) - new Date(e.start) > 14 * 86400000;
     const bare = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').trim();
     return f.events.filter(e => e.type !== 'season' && new Date(e.end).getTime() > t && new Date(e.start).getTime() < horizon)
-      .sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 10).map(e => {
+      .sort((a, b) => (long(a) ? 1 : 0) - (long(b) ? 1 : 0) || new Date(a.start) - new Date(b.start)).map(e => {
         const names = [...new Set([...(e.spawns || []), ...(e.bosses || []), ...(e.spotlight && e.spotlight.name ? [e.spotlight.name] : [])].map(bare).filter(Boolean))].slice(0, 4);
         const live = new Date(e.start).getTime() <= t;
         return {
-          title: e.name, when: (live ? 'LIVE · until ' + fmt(e.end) : fmt(e.start) + ' – ' + fmt(e.end)),
+          title: e.name, when: timed[e.type] ? (live ? 'LIVE · until ' + hm(e.end) : fmt(e.start) + ' · ' + hm(e.start) + '–' + hm(e.end)) : (live ? 'LIVE · until ' + fmt(e.end) : fmt(e.start) === fmt(e.end) ? fmt(e.start) : fmt(e.start) + ' – ' + fmt(e.end)),
           bonus: [e.spotlight && e.spotlight.bonus, ...(e.bonuses || [])].filter(Boolean).join(' · '),
           species: names.map(n => this.eventSpeciesVerdict(n)),
           raidActions: e.type === 'raid-battles' ? (e.bosses || []).map(b => ({ b, t: this.raidBossTarget(b) })).filter(x => x.t).slice(0, 2).map(x => ({ label: 'Best six vs ' + x.t.name, run: () => this.openRaidVs(x.t) })) : [],
@@ -23105,6 +23120,8 @@ class Component extends DCLogic {
     const m = this.mechanics;
     const lower = String(name || '').toLowerCase();
     const tidy = n => String(n).replace(/\b\w/g, c => c.toUpperCase());
+    // Species names: capitalise only after a space or hyphen (Farfetch'd, Mr. Mime, Ho-Oh, Porygon-Z, Type: Null).
+    const label = n => String(n).replace(/(^|[\s-])(\S)/g, (m0, a, c) => a + c.toUpperCase());
     const owned = this.effectiveRosterForMatch().filter(p => String(p.name || '').toLowerCase() === lower);
     const lines = [];
     let verdict = 'SKIP', color = 'var(--ink-400)';
@@ -23130,7 +23147,7 @@ class Component extends DCLogic {
       else if (goodSpecies) { verdict = 'POWER UP'; color = 'var(--type-electric)'; lines.push('You already have a strong one \u2014 spend the event on candy and moves.'); }
       else if (elite.length) { verdict = 'MOVES ONLY'; color = 'var(--type-electric)'; }
     }
-    return { name: tidy(lower), verdict, color, lines };
+    return { name: label(lower), verdict, color, lines };
   }
 
   // ---- Saved teams ---------------------------------------------------------
