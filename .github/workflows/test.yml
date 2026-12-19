@@ -75,6 +75,8 @@ jobs:
           node scripts/test_search_substring_isolation.js
           node scripts/test_dominated_moves.js
           node scripts/test_replacedby_moves.js
+          node scripts/test_unknown_moves_replaced.js
+          node scripts/test_cut_wipes_species.js
           node scripts/test_tag_ties_build_slots.js
           node scripts/test_cut_monotonic.js
           node scripts/test_removal_keep_warning.js
