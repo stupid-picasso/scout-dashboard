@@ -2635,6 +2635,11 @@ function purifyCostFor(name, form) {
   return (f && PURIFY_COST_TABLE[n + '|' + f]) || PURIFY_COST_TABLE[n] || null;
 }
 
+// The Apex Shadow price for a species that has one (Lugia, Ho-Oh), or null. No Apex form is ever stored on a Pokemon, so the card shows it beside the normal price.
+function purifyApexCostFor(name) {
+  return PURIFY_COST_TABLE[String(name || '').toLowerCase() + '|s'] || null;
+}
+
 const MOVEPOOL_TABLE = {
   "abomasnow": { fast: ["leafage", "powder snow", "razor leaf"], charge: ["blizzard", "energy ball", "icy wind", "outrage", "weather ball ice"], fastLegacy: [], chargeLegacy: [] },
   "abra": { fast: ["charge beam", "zen headbutt"], charge: ["psyshock", "shadow ball", "signal beam"], fastLegacy: [], chargeLegacy: [] },
@@ -6490,7 +6495,7 @@ function ivBreakpoints(base, ivs, leagueKey, isShadow, fastMoveId, ownTypes) {
 // The Hidden Power type PvPoke's ranking (rankings-1500 / -2500 JSON, first move "HIDDEN_POWER_<TYPE>") gives these species. The tier text
 // collapses it to "hidden power" (import_pvp_tier_data.py, pinned by test_pvp_fixes), so the typed id is kept here for the simulator. Hand-kept:
 // the importer's PVP_TIER block is byte-pinned by test_gm_lib's golden. Re-check against the ranking JSON when PvPoke changes these sets.
-const PVP_HIDDEN_POWER = {"duosion":"psychic","regigigas":"ice","reuniclus":"fighting","solosis":"psychic","unown":"psychic"};
+const PVP_HIDDEN_POWER = {"duosion":"psychic","petilil":"grass","regigigas":"ice","reuniclus":"fighting","solosis":"psychic","unown":"psychic"};
 
 // PvPoke's simulated best moveset for a species in a league, as
 // { fast, charged: [a, b] } in this app's move naming (lowercase, spaces), or
@@ -6538,7 +6543,7 @@ if (typeof window !== 'undefined') {
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
     MOVEPOOL_TABLE, movepoolFor,
-    PURIFY_COST_TABLE, purifyCostFor,
+    PURIFY_COST_TABLE, purifyCostFor, purifyApexCostFor,
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
     setPvpMaxLevel, getPvpMaxLevel, withPvpMaxLevel, bestSpreadUnderCap,
