@@ -2322,6 +2322,7 @@
           </div>
         </div>
         <div style="font:13px var(--font-body);color:var(--ink-500);line-height:1.4">{{ cutPlan.headline }}</div>
+        <sc-if value="{{ cutPlan.wipeWarning }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 13px var(--font-body);color:var(--type-fighting);line-height:1.4">{{ cutPlan.wipeWarning }}</div></sc-if>
         <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--surface-muted);padding-top:12px">
           <div class="su2">KEEPER GRADE</div>
           <div class="su5">
@@ -2542,7 +2543,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.523 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.524 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9346,6 +9347,7 @@ class Component extends DCLogic {
     const set = x => new Set([x.quickMove, x.chargeMove, x.chargeMove2].filter(Boolean).map(nk));
     const w = set(winner);
     const lm = [...set(loser)];
+    if (!lm.length && w.size) return false;   // the loser's moves are unknown but the winner's are known: the unknown ones may include a legacy/elite move, so check before transferring
     return lm.every(k => w.has(k));   // a winner with no moves on file covers a loser with none either (nothing is known to be lost); it never covers a loser that has some
   }
 
@@ -11367,6 +11369,15 @@ class Component extends DCLogic {
       });
     });
     return out.sort((x, y) => (x.loser.ivAvg || 0) - (y.loser.ivAvg || 0));
+  }
+
+  // Species (2 or more copies) whose every copy sits in the Keep-best cut: [{ name, n }], most copies first. Display only.
+  cutWipedSpecies(roster, shown) {
+    const gone = new Set((shown || []).map(r => r && r.p && r.p.idx));
+    const by = {};
+    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || ''); (by[k] = by[k] || []).push(p); });
+    return Object.values(by).filter(a => a.length > 1 && a.every(p => gone.has(p.idx)))
+      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : ''), n: a.length })).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
   }
 
   onResourceChange(field, value) {
@@ -25316,7 +25327,9 @@ class Component extends DCLogic {
             : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, or IVs not measured). Raise the target, or appraise more Pokemon, to cut further.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
-        return { target, overBy, headline, buttonLabel };
+        const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, sum.show) : [];
+        const wipeWarning = wiped.length ? 'Warning: this cut releases every copy of ' + wiped.length + (wiped.length === 1 ? ' species: ' : ' species: ') + wiped.slice(0, 8).map(w => 'all ' + w.n + ' of your ' + w.name).join(', ') + (wiped.length > 8 ? ', and ' + (wiped.length - 8) + ' more' : '') + '. Favourite one of each, or raise the target, to keep it.' : '';
+        return { target, overBy, headline, buttonLabel, wipeWarning };
       })(),
       cutList: (() => {
         if (!this.state.cutListRevealed) return null;
