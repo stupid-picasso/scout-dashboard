@@ -3,9 +3,10 @@
 
 The feed comes from community mirrors; this fetches the season announcement on
 pokemongo.com (reachable from GitHub runners, not from every sandbox) and records
-whether the cups it names match the feed. It NEVER fails the workflow and never
-edits feed.json: it only writes data/feed_check.json, which the app shows as a
-line under the GBL card:
+whether the cups it names match the feed. It never edits feed.json: it only writes data/feed_check.json, which the app shows as a
+line under the GBL card. Without arguments it ALWAYS exits 0. With --strict the exit code says what was found:
+  0 ok                       1 mismatch (the feed names a cup the official page does not)
+  2 unreachable / unreadable (a network or page problem: callers treat it as a warning, not a failure of ours)
 
   status "ok"           every feed cup is named on the official page (cups only the
                         page names are listed as later-season, not an error)
@@ -55,7 +56,7 @@ def main():
     res = {'checkedAt': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'status': 'unreachable', 'url': None,
            'feedCups': [], 'notOnOfficialPage': [], 'onlyOnOfficialPage': []}
     if not seasons:
-        return finish(res)
+        return finish(res)  # nothing to check: status stays "unreachable"
     url = 'https://pokemongo.com/news/go-battle-league-' + slug(seasons[-1])
     res['url'] = url
     cups = sorted({c for w in feed['gbl'] for l in w['leagues'] for c in [cup_core(l['name'])] if c})
@@ -75,17 +76,25 @@ def main():
     # Cups only the official page names are usually later weeks the mirrors have not
     # published yet, so they are reported but do not make the check a mismatch.
     res['status'] = 'ok' if not miss_off else 'mismatch'
-    finish(res)
+    return finish(res)
 
 
 def finish(res):
     json.dump(res, open(OUT, 'w'), indent=1)
     print(json.dumps(res))
+    return res['status']
+
+
+def exit_code(status):
+    """--strict exit code for a status: mismatch 1, unreachable / unreadable 2, ok 0."""
+    return {'ok': 0, 'mismatch': 1}.get(status, 2)
 
 
 if __name__ == '__main__':
+    strict = '--strict' in sys.argv[1:]
     try:
-        main()
-    except Exception as ex:  # never break the workflow
+        st = main()
+    except Exception as ex:
         print('check failed:', ex)
-        sys.exit(0)
+        sys.exit(1 if strict else 0)  # without --strict never break the workflow
+    sys.exit(exit_code(st) if strict else 0)
