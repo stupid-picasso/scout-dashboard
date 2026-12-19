@@ -57,7 +57,7 @@ async function withLogic(page, fn, arg) {
 
 let browser;
 async function launch() {
-  if (browser) return browser;
+  if (browser && browser.isConnected()) return browser;
   const o = {};
   if ((process.env.QA_BROWSER || 'chromium') === 'chromium') o.args = ['--no-sandbox'];   // WebKit rejects Chromium flags and fails to launch
   if (process.env.PW_CHROMIUM) o.executablePath = process.env.PW_CHROMIUM;
