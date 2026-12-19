@@ -2539,7 +2539,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.515 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.516 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -17673,13 +17673,14 @@ class Component extends DCLogic {
     this.setState({ raidBossName: target.name, raidBossTypes: target.types, moreOpen: false }, () => this.goToTab('raid'));
   }
 
-  // Calendar file for one event. Feed times are the local wall-clock times the event
-  // runs at, so they are written as floating times (no zone).
+  // Calendar file for one event. Feed times without a zone are the local wall-clock times the event
+  // runs at, so they are written as floating times; times ending in Z (Go Tour) are written as UTC.
   // The calendar text for one event. Every field loses line breaks (a CR/LF in a name or id could add an ICS property), and the
   // link is kept only when it is an https URL without spaces or control characters.
   icsLines(e) {
     const one = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
-    const f = iso => one(iso).replace(/[-:]/g, '').replace(/\.\d+$/, '').slice(0, 15);
+    // A time with a Z or an offset is a real instant: it is written as UTC with its Z. A bare local time stays floating.
+    const f = iso => { const v = one(iso); if (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(v)) { const d = new Date(v); if (!isNaN(d.getTime())) return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); } return v.replace(/[-:]/g, '').replace(/\.\d+$/, '').slice(0, 15); };
     const esc = v => one(v).replace(/([,;\\])/g, '\\$1');
     const link = one(e.link);
     const okLink = /^https:\/\/[^\s<>"\\]+$/i.test(link) ? link : '';
