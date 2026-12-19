@@ -82,6 +82,13 @@ jobs:
           node scripts/test_csv_roundtrip_fields.js
           node scripts/test_import_no_overwrite.js
           node scripts/test_restore_hardening.js
+          node scripts/test_restore_element_shapes.js
+          node scripts/test_feed_validation.js
+          node scripts/test_save_flush_on_hide.js
+          node scripts/test_event_verdict_mega.js
+          node scripts/test_roster_search_normalise.js
+          node scripts/test_cloud_merge.js
+          node scripts/test_input_guards_n9.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
           node scripts/test_form_label_check.js
