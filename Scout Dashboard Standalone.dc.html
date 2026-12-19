@@ -3565,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.514 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.515 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -20228,7 +20228,7 @@ class Component extends DCLogic {
           // Master tags use the evolved form (a Beldum is judged as Metagross), the same Excellent grade as the other leagues, and the
           // Master spread gate (Attack IV 14+ and the best 10% of spreads, see MASTER_SPREAD_GATE in pokemon-mechanics.js).
           const mf = this.masterFormFor(p);
-          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase() });
+          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase(), evo: String(p.name).toLowerCase() === String(mf.name).toLowerCase() });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
@@ -20238,7 +20238,8 @@ class Component extends DCLogic {
         if (!inBand) return;
         if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false });
       });
-      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank));
+      // Equal rank (a Beldum and a Metagross with the same IVs): the already-evolved copy, then the higher CP, is the one tagged, not whichever comes first in the roster.
+      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank) || ((y.evo === true) - (x.evo === true)) || ((y.p.cp || 0) - (x.p.cp || 0)));
       const per = {}, members = [], needsTm = [];
       rows.forEach(r => { const k = (r.sp || r.p.dex) + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
       // needsTm: members still missing their recommended moves (they stay in the tag; the tag text says a TM is needed).
