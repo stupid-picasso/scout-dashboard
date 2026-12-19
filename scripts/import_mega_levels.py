@@ -28,6 +28,10 @@ MECH_PATH = "pokemon-mechanics.js"
 MIN_SPECIES = 800
 MIN_LEVELED = 10
 MIN_FORMS = 20
+# Game-master rows the game itself does not follow: dex -> (stats the game master gives, stats the game uses). The in-game CP of a
+# Dugtrio (roster: 11/12/14 at level 15 is CP 648) and PvPoke both use Def 136; the game master's Def 134 gives CP 643. The fix applies only
+# while the game master still carries the wrong stats, so it retires itself once Niantic corrects the row.
+STAT_CORRECTIONS = {"51": ((167, 134, 111), (167, 136, 111))}
 
 
 def main():
@@ -104,6 +108,11 @@ def main():
         sp_rows[str(int(mm.group(1)))] = "%d,%d,%d|%s|%s|%s|%s" % (st["baseAttack"], st["baseDefense"], st["baseStamina"], types,
                                                                      int(ps.get("kmBuddyDistance", 0)), (ps.get("thirdMove") or {}).get("stardustToUnlock", ""),
                                                                      (ps.get("thirdMove") or {}).get("candyToUnlock", ""))
+    for dex, (wrong, right) in STAT_CORRECTIONS.items():
+        row = sp_rows.get(dex)
+        if row and tuple(int(v) for v in row.split("|")[0].split(",")) == wrong:
+            sp_rows[dex] = ",".join(str(v) for v in right) + "|" + row.split("|", 1)[1]
+            print("corrected dex %s base stats %s -> %s (game master differs from the game)" % (dex, wrong, right))
     # Candy is shared by a whole evolution family (Pichu, Pikachu and Raichu all spend Pichu candy).
     # The game master names it: pokemonSettings.familyId. dex -> family key, lowercase, no prefix.
     fam = {}

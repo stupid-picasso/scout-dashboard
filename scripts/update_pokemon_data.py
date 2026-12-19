@@ -76,6 +76,18 @@ def load_current():
     return content, base_stats, dex_names, max(dex_names)
 
 
+def final_base_stats(content):
+    """dex -> [atk,def,sta] as the app really sees BASE_STATS: the literal table, then the SPECIES_GM block's rows written over it
+    (pokemon-mechanics.js runs `BASE_STATS[dex] = ...` for every SPECIES_GM row, so the literal loses wherever both have a dex)."""
+    m = re.search(r"const BASE_STATS = \{(.*?)\n\};", content, re.S)
+    final = {int(a): [int(b), int(c), int(d)] for a, b, c, d in re.findall(r"(\d+):\[(\d+),(\d+),(\d+)\]", m.group(1))}
+    g = re.search(r"const SPECIES_GM = (\{.*?\});\n", content, re.S)
+    if g:
+        for dex, row in json.loads(g.group(1)).items():
+            final[int(dex)] = [int(v) for v in row.split("|")[0].split(",")]
+    return final
+
+
 def build_authoritative():
     """dex -> (name, [atk,def,sta]), preferring the Normal form entry."""
     raw = fetch_json(POGOAPI_STATS_URL)
@@ -150,10 +162,9 @@ def build_cpm_block():
                 rows.append((lvl, mult))
             print(f"Extended CPM to level {max_level} at the table's constant +{step} step")
         else:
-            print(
-                f"WARNING: CPM data stops at level {rows[-1][0]} and the final step is not "
-                f"constant ({prev_step} then {step}); levels above it will be missing",
-                file=sys.stderr,
+            raise ValueError(
+                f"CPM data stops at level {rows[-1][0]} and the final step is not constant ({prev_step} then {step}); "
+                f"levels above it would be missing"
             )
 
     cells = [f"{fmt_level(lvl)}: {fmt_mult(mult)}" for lvl, mult in rows]
@@ -224,17 +235,15 @@ def build_powerup_block():
 def replace_block(content, start_marker, end_marker, new_block):
     """Swaps the text from start_marker through the FIRST following end_marker.
 
-    Returns (content, changed). A missing marker is a warning, not a crash: a
-    failed refresh must leave the existing (working) table in place.
+    Returns (content, changed). A missing marker raises ValueError (the caller fails the run
+    and writes nothing, so the existing working table stays in place).
     """
     start = content.find(start_marker)
     if start == -1:
-        print(f"WARNING: could not find {start_marker!r} to regenerate", file=sys.stderr)
-        return content, False
+        raise ValueError(f"could not find {start_marker!r} to regenerate")
     end = content.find(end_marker, start + len(start_marker))
     if end == -1:
-        print(f"WARNING: no {end_marker!r} after {start_marker!r}", file=sys.stderr)
-        return content, False
+        raise ValueError(f"no {end_marker!r} after {start_marker!r}")
     end += len(end_marker)
     if content[start:end] == new_block:
         return content, False
@@ -256,43 +265,58 @@ def main():
             new_pokemon[dex] = {"name": name, "stats": stats}
 
     changed_mech = False
+    failures = []  # anything here makes the run exit non-zero and write nothing
 
-    # Mechanics tables first: these drive every IV / CP / level calculation, so
-    # drift here is worse than a missing species. Each refresh is independently
-    # guarded -- an API outage leaves the existing table alone rather than
-    # blanking the solver's inputs.
+    # Base stats the app really uses (SPECIES_GM written over the literal table) against pogoapi.net. A dex they disagree on is a failure
+    # even when the literal table agrees: patching the literal would change nothing, because SPECIES_GM overwrites it.
+    final = final_base_stats(content)
+    conflicts = sorted(dex for dex, (_, stats) in authoritative.items() if dex in final and final[dex] != stats)
+    for dex in conflicts:
+        print(f"ERROR: dex {dex} base stats in use are {final[dex]} but pogoapi.net says {authoritative[dex][1]} "
+              f"(fix the importer that wrote the SPECIES_GM row, scripts/import_mega_levels.py)", file=sys.stderr)
+
+    # Mechanics tables first: these drive every IV / CP / level calculation, so drift here is worse than a missing species. A refresh that
+    # fails fails the run: nothing is written, so the old tables stay exactly as they were and the workflow goes red instead of passing quietly.
     mech_table_fixes = 0
+    new_content = content
 
     try:
         cpm_block, cpm_rows = build_cpm_block()
-        content, did = replace_block(content, "const CPM = {", "\n};", cpm_block)
+        new_content, did = replace_block(new_content, "const CPM = {", "\n};", cpm_block)
         if did:
             changed_mech = True
             mech_table_fixes += 1
             print(f"Regenerated CPM table from pogoapi.net ({cpm_rows} levels)")
     except Exception as e:
-        print(f"WARNING: CPM refresh failed, keeping existing table: {e}", file=sys.stderr)
+        failures.append(f"CPM refresh failed: {e}")
 
     try:
         powerup_block, powerup_runs = build_powerup_block()
-        content, did = replace_block(content, POWERUP_START_MARKER, POWERUP_END_MARKER, powerup_block)
+        new_content, did = replace_block(new_content, POWERUP_START_MARKER, POWERUP_END_MARKER, powerup_block)
         if did:
             changed_mech = True
             mech_table_fixes += 1
             print(f"Regenerated the Power-Up cost table from pogoapi.net ({powerup_runs} runs)")
     except Exception as e:
-        print(f"WARNING: Power-Up table refresh failed, keeping existing table: {e}", file=sys.stderr)
+        failures.append(f"Power-Up table refresh failed: {e}")
 
     if stat_fixes:
         for dex, stats in stat_fixes.items():
             pattern = re.compile(r"(?<!\d)" + str(dex) + r":\[\d+,\d+,\d+\]")
             replacement = f"{dex}:[{stats[0]},{stats[1]},{stats[2]}]"
-            new_content, count = pattern.subn(replacement, content, count=1)
+            patched, count = pattern.subn(replacement, new_content, count=1)
             if count == 1:
-                content = new_content
+                new_content = patched
                 changed_mech = True
             else:
-                print(f"WARNING: could not locate dex {dex} entry to patch", file=sys.stderr)
+                failures.append(f"could not locate dex {dex} entry to patch")
+
+    if failures:
+        for f in failures:
+            print(f"ERROR: {f}", file=sys.stderr)
+        print("update_pokemon_data: failed; nothing written", file=sys.stderr)
+        return 1
+    content = new_content
 
     sprite_fetch_log = []
     if new_pokemon:
@@ -359,6 +383,11 @@ def main():
             f.write(f"table_fixes={mech_table_fixes}\n")
             f.write(f"new_pokemon={len(new_pokemon)}\n")
 
+    if conflicts:
+        print(f"update_pokemon_data: {len(conflicts)} species disagree with pogoapi.net after SPECIES_GM; failing the run", file=sys.stderr)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
