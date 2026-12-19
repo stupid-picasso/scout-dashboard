@@ -3565,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.517 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.518 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -18307,7 +18307,7 @@ class Component extends DCLogic {
         (r.kind === 'approx' ? approxMatched : noCpMatched).push({ name: nm, cp: row.cp, hp: row.hp, ivs, ...(r.kind === 'approx' ? { readCp: r.item.cp } : {}) });
       });
     }
-    // A suspect read refused for contradicting the one open row it matches exactly: apply the one near spread CP/HP leave (candFitPick) as an ESTIMATED IV.
+    // A suspect read refused for contradicting the one open row it matches exactly: offer the one near spread CP/HP leave (candFitPick) in review, never apply it.
     const candMatched = [];
     if (typeof this.candFitPick === 'function') items.forEach((item, i) => {
       const k = review.findIndex(x => x._rid === 'a' + i && x._status === 'contradiction'), rows = exactOf(item), row = rows[0];
@@ -18315,10 +18315,9 @@ class Component extends DCLogic {
         || this.ivsOf({ ...row, ...overrides[row.idx] })) return;
       const pick = this.candFitPick(row, item, items);
       if (!pick) return;
-      overrides[row.idx] = { ...overrides[row.idx], ...this.mechanics.spreadFields(row, pick.base, pick.ivs, { level: pick.level, shadow: this.isShadow(row), littleEligible: this.littleCupEligible(row) }),
-        ivRange: null, ivSolved: true, ivCandidates: 1 };
-      review[k] = { ...this.reviewRow(row, item, pick.ivs.join('/') + ' \u00b7 estimated (bars disagreed)', 1), _rid: 'a' + i, _status: 'applied', read: review[k].read };
-      contradiction--; applied++;
+      // A guess is never written: on the owner's roster 3 of 10 such picks were wrong. The row stays in review with the spread CP/HP leave, for the owner to confirm.
+      review[k] = { ...this.reviewRow(row, item, 'maybe ' + pick.ivs.join('/') + ' \u00b7 CP/HP fit it, the bars disagreed: confirm or type it', 1), _rid: 'a' + i, _status: 'unsure', read: review[k].read };
+      contradiction--; unsure++;
       candMatched.push({ name: row.name, cp: row.cp, hp: row.hp, ivs: pick.ivs });
     });
     // An IV-only read that, once every read of this import is placed, equals a row's species + HP + IVs is that row seen again, not a new Pokemon.
