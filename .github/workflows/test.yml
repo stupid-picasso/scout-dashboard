@@ -257,6 +257,10 @@ jobs:
       - name: Meta list weighting
         run: node scripts/test_meta_list_weighting.js
 
+      # The team / switching part of the sim rank (3v3-style blend with the 1v1 rating): damage-race arithmetic, a fake simulator where the two models order fighters differently, and the committed rank agreement.
+      - name: Meta switching model
+        run: node scripts/test_meta_switching_model.js
+
       - name: Meta list view
         run: node scripts/test_meta_list_view.js
 
