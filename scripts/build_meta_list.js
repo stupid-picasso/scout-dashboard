@@ -11,6 +11,12 @@
  * 1v1 agreement with PvPoke; rank correlation 0.3 to 0.9 per list). PvPoke's own six score parts explain its top-150 order only to
  * about 0.5 (Great) and 0.7 (Ultra), so a much higher correlation is not reachable with a 1v1 model.
  *
+ * The 1v1 rating is then blended with a bounded team / switching approximation (see switchingScores): a 3v3-style estimate in which the
+ * ranked fighter joins two random meta partners against random meta teams (shield-aware, the loser spends a shield, the next fighter is
+ * the best 1v1 matchup, hit points carry over), plus a "safe swap" part (few bad losses at 1v1 shields) and a closer part (0v0 wins). It
+ * is lazy (only the fights a team asks for are simulated) and costs about the same again as the 1v1 pass. On the 2026-12-18 PvPoke
+ * rankings it moved rank correlation by about +0.01 (Great, Ultra) to +0.03 (Little); it is a small step, not a different model.
+ *
  * "PvPoke moved up / down" is the change of PvPoke's own score / tier since the last committed list (or TIER_TRENDS on the first run).
  * It is NOT player usage: no verified usage source exists.
  *
@@ -40,6 +46,8 @@ const TREND_DAYS = 28;       // TIER_TRENDS fallback: only changes this recent
 const CASES = [[0, 0], [1, 1], [0, 1], [2, 1]];
 // Species whose battle form changes mid-fight; the simulator does not model most of them, so they never raise a disagreement.
 const FORM_BASES = ['morpeko', 'aegislash', 'mimikyu', 'minior', 'cramorant', 'darmanitan', 'wishiwashi', 'eiscue', 'palafin', 'meloetta', 'zacian', 'zamazenta', 'terapagos', 'ogerpon', 'dudunsparce', 'castform', 'cherrim', 'shaymin', 'giratina', 'greninja'];
+// Team / switching blend (z-scored parts added to the z-scored 1v1 rating). Measured on 9 PvPoke lists, see switchingScores.
+const SW = { team: 0.3, bad: 0.2, close: 0.2, teams: 1500, partnerExp: 1, oppExp: 0.75, seed: 11, badBelow: 300, shields: [[2, 2], [1, 1], [0, 0]] };
 const TIER_SHARES = [0.04, 0.11, 0.20];
 const TIER_ORDER = { S: 0, A: 1, B: 2, C: 3 };
 
@@ -131,6 +139,101 @@ function roundRobin(m, fighters, ranked) {
   return Array.from(sum, (s, i) => s / (wsum[i] || 1));
 }
 
+// ---- team / switching approximation ----
+// A lazy table of 1v1 fights between the ranked fighters (rows 0..R-1) and every opponent (columns 0..n-1) at one shield pair: the
+// fraction of hit points each side keeps. Only the fights that are asked for are simulated.
+function fightTable(m, fighters, R) {
+  const n = fighters.length, memo = new Map();
+  return (i, j, sa, sb) => {
+    sa = Math.min(sa, 2); sb = Math.min(sb, 2);
+    const key = sa * 3 + sb;
+    let t = memo.get(key);
+    if (!t) { t = { a: new Float32Array(R * n).fill(-1), b: new Float32Array(R * n) }; memo.set(key, t); }
+    const at = i * n + j;
+    if (t.a[at] < 0) { const r = m.pvpSimulate(fighters[i], fighters[j], sa, sb); t.a[at] = r.hpA; t.b[at] = r.hpB; }
+    return [t.a[at], t.b[at]];
+  };
+}
+function seededRandom(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+function cumulative(count, exp) { const c = []; let a = 0; for (let j = 0; j < count; j++) { a += 1 / Math.pow(j + 1, exp); c.push(a); } return c; }
+function pickFrom(rand, cum) { const t = rand() * cum[cum.length - 1]; let lo = 0, hi = cum.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < t) lo = mid + 1; else hi = mid; } return lo; }
+
+// One 1v1 inside a team fight, from the stored full-health fight: the damage race is linear, so with ratio rho = (time to beat them) /
+// (time they need to beat me) = (1 - my kept share) / (1 - their kept share), a fighter at health ha against one at hb wins if hb * rho < ha.
+// Returns the two health values after the fight (the loser is at 0).
+function fightLeft(hpA, hpB, ha, hb) {
+  const rho = Math.min(100, Math.max(0.01, (1 - hpA) / Math.max(1 - hpB, 0.02)));
+  return hb * rho < ha ? [ha - hb * rho, 0] : [0, hb - ha / rho];
+}
+
+// A 3v3 between mine[0..2] and theirs[0..2] (indices into the fight table). Fighters fight in turn; the side that lost a fighter sends the
+// teammate with the best full-health 1v1 against the opponent's current fighter; the loser of a fight spends a shield (if any). Returns
+// 0..1000, 500 even: 500 * (my health left + their health lost), as the 1v1 rating, averaged over the team.
+function teamFight(get, mine, theirs, shields) {
+  const mh = [1, 1, 1], oh = [1, 1, 1];
+  let sa = shields[0], sb = shields[1], a = 0, b = 0;
+  for (let it = 0; it < 12; it++) {
+    const [hpA, hpB] = get(mine[a], theirs[b], sa, sb), [na, nb] = fightLeft(hpA, hpB, mh[a], oh[b]);
+    mh[a] = na; oh[b] = nb;
+    if (na <= 1e-9) { if (sa > 0) sa--; } else if (sb > 0) sb--;
+    const am = [0, 1, 2].filter(x => mh[x] > 1e-9), ao = [0, 1, 2].filter(x => oh[x] > 1e-9);
+    if (!am.length || !ao.length) break;
+    if (mh[a] <= 1e-9) { let bv = -Infinity; am.forEach(x => { const [p, q] = get(mine[x], theirs[b], sa, sb); if (p - q > bv) { bv = p - q; a = x; } }); }
+    if (oh[b] <= 1e-9) { let bv = -Infinity; ao.forEach(x => { const [p, q] = get(mine[a], theirs[x], sa, sb); if (q - p > bv) { bv = q - p; b = x; } }); }
+  }
+  return 500 * ((mh[0] + mh[1] + mh[2]) / 3 + 1 - (oh[0] + oh[1] + oh[2]) / 3);
+}
+
+// The three parts of the team / switching blend for the first `ranked` fighters (all fighters are opponents):
+//   team  - mean 3v3 rating of a team made of the fighter (in each of the three slots) and two random meta partners against random meta
+//           teams, at 2v2, 1v1 and 0v0 team shields (the same random teams for every fighter, so the scores are comparable);
+//   bad   - minus the (meta-weighted) share of opponents it loses to badly at 1v1 shields (rating below SW.badBelow): a safe swap;
+//   close - the (meta-weighted) share of opponents it beats at 0v0: a closer.
+function switchingScores(m, fighters, ranked) {
+  const n = fighters.length, R = Math.min(ranked || n, n), get = fightTable(m, fighters, R);
+  const team = new Float64Array(R), bad = new Float64Array(R), close = new Float64Array(R);
+  const w = j => 1 / Math.sqrt(j + 1);
+  for (let i = 0; i < R; i++) {
+    let wsum = 0, b = 0, c = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const [a1, b1] = get(i, j, 1, 1), [a0, b0] = get(i, j, 0, 0);
+      if (500 * (a1 + 1 - b1) < SW.badBelow) b += w(j);
+      if (500 * (a0 + 1 - b0) > 500) c += w(j);
+      wsum += w(j);
+    }
+    bad[i] = -b / wsum; close[i] = c / wsum;
+  }
+  if (n >= 6 && R >= 3) {
+    const rand = seededRandom(SW.seed), cp = cumulative(R, SW.partnerExp), co = cumulative(n, SW.oppExp), teams = [];
+    for (let k = 0; k < SW.teams; k++) {
+      const P = [], O = [];
+      while (P.length < 2) { const x = pickFrom(rand, cp); if (!P.includes(x)) P.push(x); }
+      while (O.length < 3) { const x = pickFrom(rand, co); if (!O.includes(x)) O.push(x); }
+      teams.push([P, O]);
+    }
+    for (let i = 0; i < R; i++) {
+      let tot = 0, cnt = 0;
+      teams.forEach(([P, O]) => {
+        if (P.includes(i)) return;
+        for (let slot = 0; slot < 3; slot++) {
+          const mine = [P[0], P[1]]; mine.splice(slot, 0, i);
+          SW.shields.forEach(sh => { tot += teamFight(get, mine, O, sh); cnt++; });
+        }
+      });
+      team[i] = cnt ? tot / cnt : 500;
+    }
+  }
+  return { team, bad, close };
+}
+
+const zscores = v => { const n = v.length, mean = v.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n) || 1; return Array.from(v, x => (x - mean) / sd); };
+// 1v1 rating (roundRobin) plus the team / switching parts, each z-scored; higher is better, the scale is arbitrary (the list rescales it).
+function blendScores(base, sw) {
+  const zb = zscores(base), zt = zscores(sw.team), zd = zscores(sw.bad), zc = zscores(sw.close);
+  return zb.map((x, i) => x + SW.team * zt[i] + SW.bad * zd[i] + SW.close * zc[i]);
+}
+
 function spearman(a, b) {   // a, b: rank arrays (1..n, no ties)
   const n = a.length; if (n < 3) return null;
   let d2 = 0; for (let i = 0; i < n; i++) d2 += (a[i] - b[i]) * (a[i] - b[i]);
@@ -163,7 +266,7 @@ function buildList(opts) {
   const pool = poolRows(rows, gmBy, cupRule, cp, OPP_MAX);
   const fighters = [], all0 = [];
   pool.forEach(r => { const f = fighterOf(m, r, gmBy); if (f) { fighters.push(f); all0.push(r); } });
-  const used = all0.slice(0, POOL_MAX), avg = roundRobin(m, fighters, POOL_MAX), n = used.length;
+  const used = all0.slice(0, POOL_MAX), avg = blendScores(roundRobin(m, fighters, POOL_MAX), switchingScores(m, fighters, POOL_MAX)), n = used.length;
   const lo = Math.min(...avg), hi = Math.max(...avg), span = hi - lo || 1;
   const order = avg.map((v, i) => i).sort((a, b) => avg[b] - avg[a] || (used[a].speciesId < used[b].speciesId ? -1 : 1));
   const simRank = new Array(n); order.forEach((i, k) => { simRank[i] = k + 1; });
@@ -296,5 +399,5 @@ function main() {
   skipped.forEach(s => console.log('skipped ' + s));
 }
 
-module.exports = { OPP_MAX, OPP_EXP, POOL_MAX, CASES, roundRobin, fighterOf, DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
+module.exports = { SW, switchingScores, blendScores, teamFight, fightLeft, fightTable, OPP_MAX, OPP_EXP, POOL_MAX, CASES, roundRobin, fighterOf, DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
 if (require.main === module) main();
