@@ -91,6 +91,10 @@ jobs:
           node scripts/test_event_verdict_mega.js
           node scripts/test_roster_search_normalise.js
           node scripts/test_cloud_merge.js
+          node scripts/test_sync_offline_restart.js
+          node scripts/test_feed_all_ended_note.js
+          node scripts/test_ics_all_day.js
+          node scripts/test_storage_cap_guard.js
           node scripts/test_input_guards_n9.js
           node scripts/test_round7_evolve.js
           node scripts/test_pvp_round3.js
