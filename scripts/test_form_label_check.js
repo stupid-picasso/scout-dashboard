@@ -26,7 +26,7 @@ const fitKeys = r => r && r.fits.map(f => f.key);
   t.eq('Pumpkaboo average 301/62 (9/15/12, L9) fits large', fitKeys(chk('Pumpkaboo', 'average', 301, 62, [9, 15, 12], 9)), ['large']);
   t.eq('Pumpkaboo average 385/70 (15/12/14, L11) fits large', fitKeys(chk('Pumpkaboo', 'average', 385, 70, [15, 12, 14], 11)), ['large']);
   const u = chk('Pumpkaboo', '', 212, 49, [5, 11, 8], 7);
-  t.eq('an unlabelled Pumpkaboo (212/49, 5/11/8, L7) fits average', fitKeys(u), ['average']);
+  t.eq('an unlabelled Pumpkaboo (212/49, 5/11/8, L7) fits the Average default, so nothing is flagged', u, null);
   t.eq('its shown label is null (no label to show)', u && u.shown, null);
 }
 
