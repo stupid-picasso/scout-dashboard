@@ -2539,7 +2539,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.518 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.519 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8255,6 +8255,31 @@ class Component extends DCLogic {
       catchdate: 'catchDate', caught: 'catchDate', scandate: 'scanDate', weight: 'weight', height: 'height', ivavg: 'ivAvg', iv: 'ivAvg', ivpercent: 'ivAvg' };
   }
 
+  // The per-Pokemon fields beyond the 48 Poke Genie style columns. exportCsv() appends one column for each of these that any row
+  // uses (after the league columns, so older exports and readers see no change); parseCSV() reads them back when present.
+  csvExtraFields() {
+    const yes = v => ['1', 'true', 'yes', 'y'].indexOf(String(v || '').toLowerCase()) >= 0;
+    const no = v => ['0', 'false', 'no', 'n'].indexOf(String(v || '').toLowerCase()) >= 0;
+    const flag = (h, k) => ({ h, get: p => (p[k] ? 'Y' : ''), set: r => { r[k] = true; } });
+    const tri = (h, k) => ({ h, get: p => (p[k] === true ? 'Y' : p[k] === false ? 'N' : ''), set: (r, v) => { if (yes(v)) r[k] = true; else if (no(v)) r[k] = false; } });
+    const str = (h, k) => ({ h, get: p => (p[k] == null ? '' : String(p[k])), set: (r, v) => { r[k] = v; } });
+    const num = (h, k) => ({ h, get: p => (Number.isFinite(p[k]) ? p[k] : ''), set: (r, v) => { const n = parseFloat(v); if (Number.isFinite(n)) r[k] = n; } });
+    return [flag('Costume', 'costume'), flag('Background', 'background'), str('Background Kind', 'backgroundKind'),
+      flag('Costume Suspected', 'costumeSuspected'), flag('Background Suspected', 'backgroundSuspected'),
+      str('Size Class', 'sizeClass'), str('Shiny State', 'shinyState'),
+      tri('Dynamax', 'dynamax'), flag('Gigantamax', 'gigantamax'), num('Max Attack Level', 'maxAttackLevel'), num('Max Guard Level', 'maxGuardLevel'),
+      num('Max Spirit Level', 'maxSpiritLevel'), str('Max Move Name', 'maxMoveName'),
+      num('Evolve Candy', 'evolveCandy'), tri('Can Evolve', 'canEvolve'), tri('No Evolve', 'noEvolve'), str('Evo Pick', 'evoPick'),
+      flag('Name Reviewed', 'nameReviewed'), flag('Form Reviewed', 'formReviewed'), flag('Type Reviewed', 'typeReviewed'),
+      flag('For Trade', 'forTrade'), flag('Shadow Purified Owner', 'shadowPurifiedOwner'),
+      {
+        h: 'IV Range',
+        get: p => { const r = p.ivRange; return r && ['atk', 'def', 'sta'].every(k => Array.isArray(r[k]) && r[k].length === 2 && r[k].every(Number.isFinite)) ? ['atk', 'def', 'sta'].map(k => r[k][0] + '-' + r[k][1]).join('/') : ''; },
+        set: (r, v) => { const m = /^(\d+)-(\d+)\/(\d+)-(\d+)\/(\d+)-(\d+)$/.exec(String(v).trim()); if (m) r.ivRange = { atk: [+m[1], +m[2]], def: [+m[3], +m[4]], sta: [+m[5], +m[6]] }; }
+      },
+      tri('IV Solved', 'ivSolved'), num('IV Candidates', 'ivCandidates')];
+  }
+
   // One CSV line -> fields, honouring quotes ("Charizard, shiny") and doubled quotes.
   splitCsvLine(line) {
     const out = []; let cur = '', q = false;
@@ -8270,7 +8295,18 @@ class Component extends DCLogic {
   }
 
   parseCSV(text, issues) {
-    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim().length > 0);
+    const src = String(text || '').replace(/^\uFEFF/, '');
+    // Records end at a newline OUTSIDE quotes (a quoted cell may hold a line break); a file that ends inside a quote falls back to plain lines.
+    let lines = [];
+    { let cur = '', q = false;
+      for (let i = 0; i < src.length; i++) {
+        const c = src[i];
+        if (c === '"') q = !q;
+        if (!q && (c === '\n' || (c === '\r' && src[i + 1] === '\n'))) { if (c === '\r') i++; lines.push(cur); cur = ''; } else cur += c;
+      }
+      lines.push(cur);
+      if (q) lines = src.split(/\r?\n/); }
+    lines = lines.filter(l => l.trim().length > 0);
     if (!lines.length) return [];
     const header = this.splitCsvLine(lines[0]);
     const norm = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -8308,6 +8344,7 @@ class Component extends DCLogic {
           type1: g('type 1'), type2: g('type 2'), ivManual: src === 'manual', ivMeasured: src === 'manual' || src === 'appraisal',
           great: lg('g'), ultra: lg('u'), little: lg('l') };
         ['atk', 'def', 'sta'].forEach(k => { rec[k + 'IV'] = num(g(k + ' iv')); });
+        if (typeof this.csvExtraFields === 'function') this.csvExtraFields().forEach(f => { const v = g(f.h.toLowerCase()); if (v != null) f.set(rec, v); });
       } else if (mapped) {
         const g = f => { const i = named.indexOf(f); return i >= 0 && cols[i] !== undefined && cols[i].trim() !== '' ? cols[i].trim() : null; };
         const tf = v => ['1', 'true', 'yes', 'y'].indexOf(String(v || '').toLowerCase()) >= 0;
@@ -13594,6 +13631,9 @@ class Component extends DCLogic {
       'Rank % (G)', 'Rank # (G)', 'Stat Prod (G)', 'Dust Cost (G)', 'Candy Cost (G)', 'Evolves To (G)',
       'Rank % (U)', 'Rank # (U)', 'Stat Prod (U)', 'Dust Cost (U)', 'Candy Cost (U)', 'Evolves To (U)',
       'Rank % (L)', 'Rank # (L)', 'Stat Prod (L)', 'Dust Cost (L)', 'Candy Cost (L)', 'Evolves To (L)'];
+    // Further per-Pokemon fields go at the END, one column for each that any row uses (so a roster without them exports as before).
+    const extra = (typeof this.csvExtraFields === 'function' ? this.csvExtraFields() : []).filter(f => roster.some(p => f.get(p) !== ''));
+    extra.forEach(f => cols.push(f.h));
     const cell = (v) => {
       if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '';
       const s = String(v);
@@ -13614,7 +13654,7 @@ class Component extends DCLogic {
       lg(p, 'great', 'rankPct'), lg(p, 'great', 'rankNum'), lg(p, 'great', 'statProd'), lg(p, 'great', 'dustCost'), lg(p, 'great', 'candyCost'), lg(p, 'great', 'evolvesTo'),
       lg(p, 'ultra', 'rankPct'), lg(p, 'ultra', 'rankNum'), lg(p, 'ultra', 'statProd'), lg(p, 'ultra', 'dustCost'), lg(p, 'ultra', 'candyCost'), lg(p, 'ultra', 'evolvesTo'),
       lg(p, 'little', 'rankPct'), lg(p, 'little', 'rankNum'), lg(p, 'little', 'statProd'), lg(p, 'little', 'dustCost'), lg(p, 'little', 'candyCost'), lg(p, 'little', 'evolvesTo')
-      ].map(cell).join(',');
+      ].concat(extra.map(f => f.get(p))).map(cell).join(',');
     });
     // BOM so Excel opens UTF-8 names (Farfetch'd, Flabébé) correctly.
     const csv = '\ufeff' + cols.join(',') + '\r\n' + rows.join('\r\n') + '\r\n';
