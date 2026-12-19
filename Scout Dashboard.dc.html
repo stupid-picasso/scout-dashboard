@@ -2546,7 +2546,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.528 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.529 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5308,6 +5308,10 @@ class Component extends DCLogic {
     return out;
   }
 
+  // A cut target or bag size read from the cloud, a device copy or a backup: a whole number from 1 to 5000, else the default (300; none set).
+  cleanCutTarget(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5000 ? v : 300; }
+  cleanBagCapacity(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5000 ? v : null; }
+
   // What an account's data is made of: ONE row per field, and every list of those fields below is derived from it.
   //   key, def     the field and its value for an empty account (also its first value; a fresh object on every read)
   //   packed       stored in the cloud document as one compressed JSON string (key + 'Json'), not as a nested value
@@ -5338,7 +5342,7 @@ class Component extends DCLogic {
       R('megaEnergyInventory', {}, { ...P, norm: ce('megaEnergyInventory') }), R('megaEvolvedHistory', {}, P), R('triageKeep', {}, P), R('transferQueue', [], P),
       R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }),
       R('chatMessages', [], { ...P, kind: 'array', cap: 60, norm: ce('chatMessages') }),
-      R('bagCapacity', null, { kind: 'num' }), R('eliteTmDone', []), R('cutTarget', 300, { kind: 'num' }),
+      R('bagCapacity', null, { kind: 'num', norm: (v, c) => typeof c.cleanBagCapacity === 'function' ? c.cleanBagCapacity(v) : v }), R('eliteTmDone', []), R('cutTarget', 300, { kind: 'num', norm: (v, c) => typeof c.cleanCutTarget === 'function' ? c.cleanCutTarget(v) : v }),
       R('pvpMaxLevel', 50, { norm: v => [40, 50, 51].includes(v) ? v : 50 }),
       R('events', [], { kind: 'array', norm: ce('events') }), R('savedTeams', [], { kind: 'array', norm: ce('savedTeams') }), R('maxBattles', [], { kind: 'array', keep: true, norm: ce('maxBattles') }),
       R('geminiKey', '', { role: 'secret' }), R('geminiKeys', [], { role: 'secret' }), R('apiEndpoint', '', { role: 'secret' }), R('githubToken', '', { role: 'secret' }),
@@ -5523,7 +5527,7 @@ class Component extends DCLogic {
       const base = {}, sig = {};
       Object.keys(this._syncBase).forEach(k => { if (this.SYNC_MERGE_KEYS.indexOf(k) >= 0) base[k] = this._syncBase[k]; else sig[k] = this.hashSig(this._syncBase[k]); });
       localStorage.setItem(this.syncMetaKey(uid), JSON.stringify({ v: 1, base, sig }));
-    } catch (e) {}
+    } catch (e) { this.noteLocalSave(true); /* no baseline kept: say so, the offline edits are not safe across a restart */ }
   }
   // First snapshot after a restart, with edits left unsent: {key: value} to lay over the cloud copy (shared lists merged item by item
   // against the saved baseline, other keys changed here kept), or null.
@@ -6763,16 +6767,27 @@ class Component extends DCLogic {
           if (err && (err.code === 'resource-exhausted' || /quota/i.test(String(err.message || '')))) {
             this.setState({ syncStatus: 'error: cloud quota reached, your changes stay in this open app and will upload when the cloud accepts writes again (Sync now retries)' });
             this.queueLocalSave();
-            clearTimeout(this._retryTimer);
-            this._retryTimer = setTimeout(() => { if (this._dirtyUntilPush) this.pushCloud(); }, 10 * 60 * 1000);
+            if (typeof this.scheduleCloudRetry === 'function') this.scheduleCloudRetry(); else { clearTimeout(this._retryTimer); this._retryTimer = setTimeout(() => { if (this._dirtyUntilPush) this.pushCloud(); }, 10 * 60 * 1000); }
             return;
           }
           this.setState({ syncStatus: 'error: ' + ((err && err.message) || err) });
+          // Any other refusal (permission-denied, unavailable, a network drop) gets the same retry: a timer and the next time the device is online.
+          if (typeof this.scheduleCloudRetry === 'function') this.scheduleCloudRetry();
         });
     } catch (err) {
       this._writeInFlight = false;
       this._dirtyUntilPush = true;
       this.setState({ syncStatus: 'error: ' + ((err && err.message) || err) });
+    }
+  }
+
+  // One retry of a refused cloud write: in 10 minutes, or as soon as the browser reports the device online, whichever comes first.
+  scheduleCloudRetry() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = setTimeout(() => { if (this._dirtyUntilPush) this.pushCloud(); }, 10 * 60 * 1000);
+    if (typeof window !== 'undefined' && window.addEventListener && !this._retryOnOnline) {
+      this._retryOnOnline = () => { this._retryOnOnline = null; clearTimeout(this._retryTimer); if (this._dirtyUntilPush) this.pushCloud(); };
+      window.addEventListener('online', this._retryOnOnline, { once: true });
     }
   }
 
@@ -11432,6 +11447,15 @@ class Component extends DCLogic {
       .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : ''), n: a.length })).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
   }
 
+  // Species with exactly ONE copy that sits in the Keep-best cut (its only copy would go): [{ name }], A to Z. Display only.
+  cutWipedSingles(roster, shown) {
+    const gone = new Set((shown || []).map(r => r && r.p && r.p.idx));
+    const by = {};
+    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || ''); (by[k] = by[k] || []).push(p); });
+    return Object.values(by).filter(a => a.length === 1 && gone.has(a[0].idx))
+      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : '') })).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+  }
+
   onResourceChange(field, value) {
     const draft = { ...this.state.resourcesDraft, [field]: value };
     this.setState({ resourcesDraft: draft });
@@ -13808,6 +13832,8 @@ class Component extends DCLogic {
       if (d[k] !== undefined) next[k] = d[k];
     });
     if (next.candyInventory) next.candyInventory = this.normalizeCandyInventory(next.candyInventory);
+    if ('cutTarget' in next && typeof this.cleanCutTarget === 'function') next.cutTarget = this.cleanCutTarget(next.cutTarget);
+    if ('bagCapacity' in next && typeof this.cleanBagCapacity === 'function') next.bagCapacity = this.cleanBagCapacity(next.bagCapacity);
     next.roster = this.sanitizeRoster(d.roster || []);
     // Identical gap: a backup or snapshot holding bare records crashes the
     // render exactly as an unsanitized cloud read did.
@@ -18025,16 +18051,36 @@ class Component extends DCLogic {
   // link is kept only when it is an https URL without spaces or control characters.
   icsLines(e) {
     const one = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
-    // A time with a Z or an offset is a real instant: it is written as UTC with its Z. A bare local time stays floating.
-    const f = iso => { const v = one(iso); if (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(v)) { const d = new Date(v); if (!isNaN(d.getTime())) return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); } const m = /^(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d(?::\d\d)?))?/.exec(v); if (!m || isNaN(new Date(m[1] + 'T' + (m[2] || '00:00') + 'Z').getTime())) return ''; return m[2] ? (m[1] + 'T' + m[2]).replace(/[-:]/g, '') : m[1].replace(/-/g, ''); };
-    const dt = (name, iso) => { const v = f(iso); return v ? name + (v.length === 8 ? ';VALUE=DATE' : '') + ':' + v : ''; };
-    if (!f(e.start)) return [];   // no usable start date: no calendar entry rather than a broken one
+    // A time with a Z or an offset is a real instant: it is written as UTC with its Z. A bare local time stays floating (seconds added when absent).
+    const p = iso => {
+      const v = one(iso);
+      if (/[T ].*(Z|[+-]\d\d:?\d\d)$/i.test(v)) { const d = new Date(v.replace(' ', 'T')); if (!isNaN(d.getTime())) return { k: 't', ms: d.getTime(), day: v.slice(0, 10), s: d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') }; }
+      const m = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d)(?::(\d\d))?)?/.exec(v);
+      if (!m) return null;
+      const time = m[2] ? m[2] + ':' + (m[3] || '00') : '';
+      const ms = new Date(m[1] + 'T' + (time || '00:00:00') + 'Z').getTime();
+      if (isNaN(ms)) return null;
+      return { k: time ? 't' : 'd', ms, day: m[1], s: time ? (m[1] + 'T' + time).replace(/[-:]/g, '') : m[1].replace(/-/g, '') };
+    };
+    const S = p(e.start), E = p(e.end);
+    if (!S) return [];   // no usable start date: no calendar entry rather than a broken one
+    const dayNum = x => x.day.replace(/-/g, '');
+    const nextDay = x => new Date(Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
+    let startLine, endLine = '';
+    if (S.k === 'd' || (E && E.k === 'd')) {
+      // One date-only end makes the whole entry all-day (a date and a time never mix); the end day is exclusive, so a same-day event ends the next day.
+      startLine = 'DTSTART;VALUE=DATE:' + dayNum(S);
+      if (E) { const ed = dayNum(E) === dayNum(S) ? nextDay(dayNum(S)) : dayNum(E); if (ed > dayNum(S)) endLine = 'DTEND;VALUE=DATE:' + ed; }
+    } else {
+      startLine = 'DTSTART:' + S.s;
+      if (E && E.ms >= S.ms) endLine = 'DTEND:' + E.s;   // an end before the start is dropped
+    }
     const esc = v => one(v).replace(/([,;\\])/g, '\\$1');
     const link = one(e.link);
     const okLink = /^https:\/\/[^\s<>"\\]+$/i.test(link) ? link : '';
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Professor//Events//EN', 'BEGIN:VEVENT',
       'UID:' + one(e.id).replace(/[^A-Za-z0-9._-]/g, '') + '@professor', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
-      dt('DTSTART', e.start), dt('DTEND', e.end), 'SUMMARY:' + esc(e.name), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
+      startLine, endLine, 'SUMMARY:' + esc(e.name), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
   }
 
   // A calendar line longer than 75 octets is folded: a break and one space, never inside a multi-byte character.
@@ -22438,7 +22484,7 @@ class Component extends DCLogic {
     const f = this.state.feed;
     if (!this.validFeed(f)) return false;
     const t = now || Date.now();
-    return !this.feedEvents(t).length && !f.gbl.some(w => new Date(w.end).getTime() > t);
+    return !this.feedEvents(t).length && !f.gbl.some(w => new Date(w.end).getTime() > t) && !f.events.some(e => e && e.type !== 'season' && new Date(e.end).getTime() > t);
   }
 
   feedEvents(now) {
@@ -24542,6 +24588,7 @@ class Component extends DCLogic {
           const m = this.mechanics;
           const cost = m && m.purifyCostFor ? m.purifyCostFor(p.name, p.form) : null;
           if (!cost) return null;
+          const apex = m && typeof m.purifyApexCostFor === 'function' ? m.purifyApexCostFor(p.name) : null;
           const haveDust = Number.isFinite(this.state.stardustBalance) ? this.state.stardustBalance : null;
           const inv = this.candyRecFor(p.name) || {};
           const haveCandy = Number.isFinite(inv.candy) ? inv.candy : null;
@@ -24550,7 +24597,7 @@ class Component extends DCLogic {
           if (haveCandy != null && cost.candy > haveCandy) short.push('candy');
           const blocked = short.length > 0;
           return {
-            costLine: cost.stardust.toLocaleString() + ' dust \u00b7 ' + cost.candy + ' candy',
+            costLine: cost.stardust.toLocaleString() + ' dust \u00b7 ' + cost.candy + ' candy' + (apex && apex !== cost ? ' (or ' + apex.stardust.toLocaleString() + ' dust \u00b7 ' + apex.candy + ' candy if Apex Shadow)' : ''),
             statusLabel: blocked ? 'SHORT ON ' + short.join(' + ').toUpperCase() : (haveDust == null && haveCandy == null ? 'INVENTORY UNKNOWN' : 'READY'),
             statusColor: blocked ? 'var(--type-fighting)' : (haveDust == null && haveCandy == null ? 'var(--ink-400)' : 'var(--grass-700)'),
             onPurify: blocked ? null : () => this.applyPurify(p, cost)
@@ -25395,7 +25442,10 @@ class Component extends DCLogic {
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, sum.show) : [];
-        const wipeWarning = wiped.length ? 'Warning: this cut releases every copy of ' + wiped.length + (wiped.length === 1 ? ' species: ' : ' species: ') + wiped.slice(0, 8).map(w => 'all ' + w.n + ' of your ' + w.name).join(', ') + (wiped.length > 8 ? ', and ' + (wiped.length - 8) + ' more' : '') + '. Favourite one of each, or raise the target, to keep it.' : '';
+        let wipeWarning = wiped.length ? 'Warning: this cut releases every copy of ' + wiped.length + (wiped.length === 1 ? ' species: ' : ' species: ') + wiped.slice(0, 8).map(w => 'all ' + w.n + ' of your ' + w.name).join(', ') + (wiped.length > 8 ? ', and ' + (wiped.length - 8) + ' more' : '') + '. Favourite one of each, or raise the target, to keep it.' : '';
+        const only = sum && typeof this.cutWipedSingles === 'function' ? this.cutWipedSingles(roster, sum.show) : [];
+        const onlyLine = only.length ? only.length + (only.length === 1 ? ' species has' : ' species have') + ' their only copy on the cut list (' + only.slice(0, 6).map(w => w.name).join(', ') + (only.length > 6 ? ', and ' + (only.length - 6) + ' more' : '') + ').' : '';
+        if (onlyLine) wipeWarning = wipeWarning ? wipeWarning + ' ' + onlyLine : 'Warning: ' + onlyLine;
         return { target, overBy, headline, buttonLabel, wipeWarning };
       })(),
       cutList: (() => {

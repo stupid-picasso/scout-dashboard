@@ -77,6 +77,14 @@ jobs:
           node scripts/test_replacedby_moves.js
           node scripts/test_unknown_moves_replaced.js
           node scripts/test_cut_wipes_species.js
+          node scripts/test_cut_wipes_singles.js
+          node scripts/test_apex_purify_both_costs.js
+          node scripts/test_hidden_power_drift.js
+          node scripts/test_feed_note_far_events.js
+          node scripts/test_sync_meta_failure.js
+          node scripts/test_ics_validity.js
+          node scripts/test_cut_bag_validate.js
+          node scripts/test_cloud_write_retry.js
           node scripts/test_tag_ties_build_slots.js
           node scripts/test_cut_monotonic.js
           node scripts/test_removal_keep_warning.js
