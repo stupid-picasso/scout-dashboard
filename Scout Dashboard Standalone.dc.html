@@ -3565,7 +3565,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.513 &middot; built 2026-12-18{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.519 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8107,11 +8107,21 @@ class Component extends DCLogic {
       if (!/^[a-z]+$/.test(name)) manual.push({ name: String(t.name || '').trim(), cp: t.cp }); else items.push({ name, cp: t.cp });
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
-    const textOf = it => [...new Set(it.map(x => x.name))].join(',') + ' & ' + [...new Set(it.map(x => x.cp))].sort((a, b) => a - b).map(c => 'cp' + c).join(',');
-    const isolated = it => { if (!gt.length) return true; const N = new Set(it.map(x => x.name)), C = new Set(it.map(x => x.cp)), want = new Set(it.map(x => x.name + '|' + x.cp)); return gt.every(g => !(N.has(g.name) && C.has(g.cp)) || want.has(g.name + '|' + g.cp)); };
+    // The game matches a name term as a SUBSTRING (`pidgeot` selects Pidgeotto too). With the game's tiles known, a longer name that a term would
+    // also catch is cut out with `& !name` (only when the NOT operator is verified and no wanted name contains it), else the batch is not isolated.
+    const neg = !!(this.state && this.state.negationOk);
+    const exclOf = it => {
+      if (!gt.length || !neg) return [];
+      const N = [...new Set(it.map(x => x.name))], C = new Set(it.map(x => x.cp)), want = new Set(it.map(x => x.name + '|' + x.cp)), ex = new Set();
+      gt.forEach(g => { if (C.has(g.cp) && !want.has(g.name + '|' + g.cp) && N.some(n => g.name.includes(n)) && !N.some(n => n.includes(g.name))) ex.add(g.name); });
+      return [...ex].sort();
+    };
+    const textOf = it => [...new Set(it.map(x => x.name))].join(',') + ' & ' + [...new Set(it.map(x => x.cp))].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + exclOf(it).map(e => ' & !' + e).join('');
+    const isolated = it => { if (!gt.length) return true; const N = [...new Set(it.map(x => x.name))], C = new Set(it.map(x => x.cp)), want = new Set(it.map(x => x.name + '|' + x.cp)), ex = exclOf(it); return gt.every(g => !(C.has(g.cp) && N.some(n => g.name.includes(n)) && !ex.some(e => g.name.includes(e))) || want.has(g.name + '|' + g.cp)); };
     while (items.length) {
       let cur = [];
-      items.forEach(x => { const trial = cur.concat(x); if (textOf(trial).length <= MAX && isolated(trial)) cur = trial; });
+      // Two passes: a name that is part of a longer wanted one (Pidgeot, Pidgeotto) is only isolated once the longer one is in.
+      for (let pass = 0; pass < 2; pass++) items.forEach(x => { if (cur.indexOf(x) >= 0) return; const trial = cur.concat(x); if (textOf(trial).length <= MAX && isolated(trial)) cur = trial; });
       if (!cur.length) { manual.push({ name: items[0].name, cp: items[0].cp }); items = items.slice(1); continue; }
       batches.push({ text: textOf(cur), n: cur.length });
       items = items.filter(x => cur.indexOf(x) < 0);
@@ -9070,6 +9080,16 @@ class Component extends DCLogic {
     return parts.join('&');
   }
 
+  // The game matches a name as a substring: names in the builder that are also the start of (or inside) another species in the roster, as a visible warning.
+  searchPrefixNote() {
+    const names = String(this.state.srchName || '').split(/[,\n]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    if (!names.length) return '';
+    const have = [...new Set(this.effectiveRosterForMatch().map(p => String(p.name || '').toLowerCase()).filter(Boolean))];
+    const hits = [];
+    names.forEach(n => { const longer = have.filter(h => h !== n && h.includes(n)); if (longer.length) hits.push(n + ' also selects ' + longer.slice(0, 3).join(', ')); });
+    return hits.length ? '. The game matches part of a name: ' + hits.join('; ') : '';
+  }
+
   // Which roster rows the builder's selection would catch. Only filters this app can evaluate
   // are counted; the game's own evaluation is the final word.
   searchMatchCount() {
@@ -9170,7 +9190,7 @@ class Component extends DCLogic {
       srchCpMin: st.srchCpMin, srchCpMax: st.srchCpMax,
       onCpMin: e => this.setState({ srchCpMin: e.target.value.replace(/\D/g, '') }), onCpMax: e => this.setState({ srchCpMax: e.target.value.replace(/\D/g, '') }),
       searchOut: out || '(nothing selected)', hasSearchOut: !!out,
-      searchMatches: out ? this.searchMatchCount() + ' of your Pokemon match' : 'Pick filters above',
+      searchMatches: out ? this.searchMatchCount() + ' of your Pokemon match' + (typeof this.searchPrefixNote === 'function' ? this.searchPrefixNote() : '') : 'Pick filters above',
       searchCopyLabel: st.copiedKey === 'search' ? 'Copied' : 'Copy',
       onSearchCopy: () => out && this.copyText(out, 'search')
     };
@@ -10169,6 +10189,17 @@ class Component extends DCLogic {
     return out;
   }
 
+  // Moves are part of "beaten on every stat": a copy is only replaceable by one that can do everything it can. False when the loser has its second
+  // charged move unlocked (triageQueue already leaves those out), when the loser knows a move the winner lacks (a winner with no moves on file lacks all of them).
+  moveCoverOk(loser, winner) {
+    if (!loser || !winner || loser.chargeMove2) return false;
+    const nk = typeof this.moveKey === 'function' ? (n => String(this.moveKey(n)).replace(/\+$/, '')) : (n => String(n).toLowerCase().replace(/[^a-z]/g, ''));
+    const set = x => new Set([x.quickMove, x.chargeMove, x.chargeMove2].filter(Boolean).map(nk));
+    const w = set(winner);
+    const lm = [...set(loser)];
+    return lm.every(k => w.has(k));   // a winner with no moves on file covers a loser with none either (nothing is known to be lost); it never covers a loser that has some
+  }
+
   // For a copy that is good in a league but not the best of its kind: the copy that replaces it, judged across the evolution line.
   // A copy that is already the form is not replaced by one that still needs candy it does not have.
   replacedBy(p, ctx) {
@@ -10349,7 +10380,8 @@ class Component extends DCLogic {
           // High-CP copy: Master first.
           const better = (a, b, f) => !b || f(a) > f(b);
           let master = null;
-          part.forEach(q => { if (this.masterBestFor(q) && better(q, master, x => x.ivAvg * 1000 + (x.cp || 0) / 100)) master = q; });
+          const mrank = x => { const f = typeof this.masterFormFor === 'function' ? this.masterFormFor(x) : null; return f && Number.isFinite(f.rank) ? f.rank : x.ivAvg; };   // the Master rank of the evolved form, not the raw IV average
+          part.forEach(q => { if (this.masterBestFor(q) && better(q, master, x => mrank(x) * 1000 + (x.cp || 0) / 100)) master = q; });
           if (master) add(master, 'best Master copy');
           const ultra = part.find(q => lb(q, /^Best Ultra/));
           if (ultra && !kept.has(ultra)) {
@@ -10491,7 +10523,7 @@ class Component extends DCLogic {
     const generic = /^(IV \d|Raid attacker role|Good IV with known moves|Mega-capable with good IVs|Master League tier|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy)/;
     // The policy protections survive the spare-copy rule (the best copy per league and the top IV copy are not spares).
     let top = false; try { top = this.protectedTopIv(c).has(p); } catch (e) {}   // a stubbed test context may lack the helper
-    const prot = out.filter(x => /^(Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier S\b)/.test(x) || (top && /^IV \d/.test(x)));
+    const prot = out.filter(x => /^(Best (Great|Ultra) League copy|Best Little Cup copy)/.test(x) || (!extra && /^Master League tier S\b/.test(x)) || (top && /^IV \d/.test(x)));   // a spare copy of a Master tier S species is not protected: only the best Master copy is
     const outKept = extra ? out.filter(x => !generic.test(x) || prot.includes(x)) : out;
     const soft = outKept.filter(x => this.isSoftKeep(x) && !prot.includes(x));
     const notes = this.tierStaleNote(c);
@@ -10547,7 +10579,7 @@ class Component extends DCLogic {
       let masterBonus = 0, masterTier = '';
       // Judged as the evolved form with the shadow flag, like the ML tags and masterBestFor (a Dratini counts as a Dragonite).
       const mf = m && m.pvpTierFor && this.masterFormFor ? this.masterFormFor(p) : null;
-      if (mf && Number.isFinite(mf.rank)) { masterBonus = ({ S: 2500, A: 1800, B: 1000, C: 300 }[mf.tier] || 0) * (mf.rank / 100); masterTier = mf.tier; }
+      if (mf && Number.isFinite(mf.rank) && mf.spreadOk) { masterBonus = ({ S: 2500, A: 1800, B: 1000, C: 300 }[mf.tier] || 0) * (mf.rank / 100); masterTier = mf.tier; }
       // Raid / Max: how close this is to the best attacker you own of one of its types.
       let raidBonus = 0, raidShare = null;
       const prof = this.raidProfile(p);
@@ -10577,7 +10609,7 @@ class Component extends DCLogic {
         + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv ? 30000 : 0) + (iv >= 100 ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
         + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).length * 1500 + (iv >= R.keepIv ? 1500 : 0)
         + (onlyCopy ? 300 : 0) + (cls ? 4000 + (pos <= 2 ? 3000 : 0) : 0)
-        + masterBonus + raidBonus + (movesetComplete ? 300 : 0) + rank * 30 + iv * 10 + (p.cp || 0) * 0.01 - (this.keeperOverrideOf(p) === 'release' ? 1e7 : 0);
+        + masterBonus + raidBonus + (movesetComplete ? 300 : 0) + (p.chargeMove2 ? 800 : 0) + rank * 30 + iv * 10 + (p.cp || 0) * 0.01 - (this.keeperOverrideOf(p) === 'release' ? 1e7 : 0);
       const bits = [];
       if (sizeKeep) bits.push(this.sizeTagOf(p) + ' size, kept for showcases');
       if (cls) bits.push(CLASS[cls]);
@@ -12162,6 +12194,7 @@ class Component extends DCLogic {
           if (!!(typeof this.isPurified === 'function' && this.isPurified(q)) !== !!(typeof this.isPurified === 'function' && this.isPurified(p))) return false;
           const b = this.ivsOf(q);
           if (!b) return false;
+          if (typeof this.moveCoverOk === 'function' && !this.moveCoverOk(p, q)) return false;
           const qlv = Number.isFinite(q.lvlMin) ? q.lvlMin : 0;
           const strictlyBetter = b[0] > a[0] || b[1] > a[1] || b[2] > a[2] || qlv > lv;
           if (!(b[0] >= a[0] && b[1] >= a[1] && b[2] >= a[2] && qlv >= lv && strictlyBetter)) return false;
@@ -19816,10 +19849,10 @@ class Component extends DCLogic {
       items.push({ idx: c.p.idx, name, cp: c.p.cp, stars: this.starsOf(c.p), soft: isSoft(c) ? 1 : 0, chosen: c.chosen ? 1 : 0 });
     });
     items.sort((a, b) => (a.soft - b.soft) || (b.chosen - a.chosen) || a.name.localeCompare(b.name) || a.cp - b.cp);
-    const sets = it => this.strSets(it), matched = it => this.strMatched(rows, it);
+    const sets = it => this.strSets(it), exOf = it => typeof this.strExcl === 'function' ? this.strExcl(rows, it, r => candByIdx.has(r.idx)) : [], matched = it => this.strMatched(rows, it, exOf(it));
     const textOf = it => {
       const t = sets(it);
-      return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + SUFFIX;
+      return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + exOf(it).map(e => ' & !' + e).join('') + SUFFIX;
     };
     const clean = it => matched(it).every(r => candByIdx.has(r.idx));
     const batches = [];
@@ -19827,9 +19860,10 @@ class Component extends DCLogic {
     while (remaining.length) {
       let cur = [];
       const phase = remaining[0].soft;   // a batch is all junk or all normally-kept, so a batch can be judged at a glance
-      for (let i = 0; i < remaining.length; i++) {
-        if (remaining[i].soft !== phase) continue;
-        const trial = cur.concat(remaining[i]);
+      for (let i = 0; i < remaining.length * 2; i++) {   // two passes: a name inside a longer wanted one (Pidgeot, Pidgeotto) is only isolated once the longer one is in
+        const it = remaining[i % remaining.length];
+        if (it.soft !== phase || cur.indexOf(it) >= 0) continue;
+        const trial = cur.concat(it);
         if (textOf(trial).length <= MAX && clean(trial)) cur = trial;
       }
       if (!cur.length) {
@@ -20202,17 +20236,19 @@ class Component extends DCLogic {
           // Master tags use the evolved form (a Beldum is judged as Metagross), the same Excellent grade as the other leagues, and the
           // Master spread gate (Attack IV 14+ and the best 10% of spreads, see MASTER_SPREAD_GATE in pokemon-mechanics.js).
           const mf = this.masterFormFor(p);
-          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase() });
+          if (mf && mf.spreadOk && mf.tier === d.tier && mf.rank >= this.gradeLimits(mf.tier).excellent - 1e-9) rows.push({ p, tr: 0, rank: mf.rank, ok: true, sp: String(mf.name).toLowerCase(), evo: String(p.name).toLowerCase() === String(mf.name).toLowerCase() });
           return;
         }
         const a = this.pvpAssess(p, d.lk, d.tableKey);
         if (!a || !this.gradeMeets(p, d.lk, a.tier, 'excellent', true)) return;
         const inBand = this.inBand(p, d.lk);
-        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false }); return; }
+        if (d.kind === 'build') { if (!inBand && a.tierRank <= this.keepRules().readyTierRank) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false, sp: String(this.pvpFormName(p, d.lk) || p.name).toLowerCase(), evo: String(p.name).toLowerCase() === String(this.pvpFormName(p, d.lk) || p.name).toLowerCase() }); return; }   // a build slot is the evolved form: Vigoroth and Slakoth are one Slaking
         if (!inBand) return;
         if (d.kind === 'season' ? a.tierRank <= 1 : a.tier === d.tier) rows.push({ p, tr: a.tierRank, rank: a.rank, ok: a.movesOk === true, tm: a.movesOk === false });
       });
-      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank));
+      // Equal rank (a Beldum and a Metagross with the same IVs): the already-evolved copy, then the higher CP, then the lower idx, is the one tagged, never whichever comes first in the roster.
+      const idxOf = q => Number.isFinite(Number(q.idx)) ? Number(q.idx) : 0;
+      rows.sort((x, y) => (x.tr - y.tr) || ((y.ok === true) - (x.ok === true)) || (y.rank - x.rank) || ((y.evo === true) - (x.evo === true)) || ((y.p.cp || 0) - (x.p.cp || 0)) || (idxOf(x.p) - idxOf(y.p)));
       const per = {}, members = [], needsTm = [];
       rows.forEach(r => { const k = (r.sp || r.p.dex) + '_' + (r.p.form || '') + '_' + this.isShadow(r.p); per[k] = (per[k] || 0) + 1; if (per[k] <= 1 && members.length < 15) { members.push(r.p); if (r.tm) needsTm.push(String(r.p.idx)); } });
       // needsTm: members still missing their recommended moves (they stay in the tag; the tag text says a TM is needed).
@@ -20248,14 +20284,17 @@ class Component extends DCLogic {
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
     const sets = it => ({ N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) });
-    const matched = it => { const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
-    const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : ''); };
+    // The game matches a name as a substring (`pidgeot` selects Pidgeotto): strMatched models that, strExcl adds `& !name` where the NOT operator is verified.
+    const sub = typeof this.strMatched === 'function' && typeof this.strExcl === 'function';
+    const exOf = it => sub ? this.strExcl(rows, it, r => okIdx.has(r.idx)) : [];
+    const matched = it => { if (sub) return this.strMatched(rows, it, exOf(it)); const t = sets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); };   // a row with unknown IVs still has real stars in the game, so it may match any star term, and must then be an allowed row
+    const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + exOf(it).map(e => ' & !' + e).join(''); };
     const clean = it => matched(it).every(r => okIdx.has(r.idx));
     const batches = [];
     let remaining = items;
     while (remaining.length) {
       let cur = [];
-      for (let i = 0; i < remaining.length; i++) { const trial = cur.concat(remaining[i]); if (textOf(trial).length <= MAX && clean(trial)) cur = trial; }
+      for (let i = 0; i < remaining.length * 2; i++) { const it = remaining[i % remaining.length]; if (cur.indexOf(it) >= 0) continue; const trial = cur.concat(it); if (textOf(trial).length <= MAX && clean(trial)) cur = trial; }
       if (!cur.length) { manual.push(list.find(q => String(q.idx) === remaining[0].idx)); remaining = remaining.slice(1); continue; }
       const want = new Set(cur.map(x => x.idx));
       const hit = matched(cur);
@@ -20550,7 +20589,16 @@ class Component extends DCLogic {
   // Search-string model shared by the transfer and keeper builders: the names, CPs and stars of a batch, and the rows the game would select for it.
   // A row with unknown stars (unknown IVs) may match any star term, so it must be an allowed row too.
   strSets(it) { return { N: new Set(it.map(x => x.name)), C: new Set(it.map(x => x.cp)), S: new Set(it.map(x => x.stars)), withStars: it.every(x => x.stars != null) }; }
-  strMatched(rows, it) { const t = this.strSets(it); return rows.filter(r => t.N.has(r.name) && t.C.has(r.cp) && (!t.withStars || r.stars == null || t.S.has(r.stars))); }
+  // The game matches a name term as a SUBSTRING of the species name (`pidgeot` selects Pidgeotto too), so the rows a batch selects are the ones whose name CONTAINS a term.
+  // `ex`: names cut out with `& !name`.
+  strMatched(rows, it, ex) { const t = this.strSets(it), N = [...t.N], X = ex || []; return rows.filter(r => t.C.has(r.cp) && N.some(n => String(r.name).includes(n)) && !X.some(e => String(r.name).includes(e)) && (!t.withStars || r.stars == null || t.S.has(r.stars))); }
+  // Longer names a batch's terms would also select, which a NOT term can remove: only rows `ok` does not allow, only names no batch term contains, and only when the game's NOT operator is verified.
+  strExcl(rows, it, ok) {
+    if (!(this.state && this.state.negationOk)) return [];
+    const t = this.strSets(it), N = [...t.N], ex = new Set();
+    rows.forEach(r => { const nm = String(r.name); if (t.C.has(r.cp) && !t.N.has(nm) && !ok(r) && N.some(n => nm.includes(n)) && !N.some(n => n.includes(nm))) ex.add(nm); });
+    return [...ex].sort();
+  }
 
   buildKeeperBatches() {
     const MAX = 90;
@@ -20565,14 +20613,14 @@ class Component extends DCLogic {
       items.push({ idx: p.idx, name, cp: p.cp, stars: this.starsOf(p) });
     });
     items.sort((a, b) => a.name.localeCompare(b.name) || a.cp - b.cp);
-    const sets = it => this.strSets(it), matched = it => this.strMatched(rows, it);
-    const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : ''); };
+    const sets = it => this.strSets(it), exOf = it => typeof this.strExcl === 'function' ? this.strExcl(rows, it, r => keepSet.has(r.idx) || r.fav) : [], matched = it => this.strMatched(rows, it, exOf(it));
+    const textOf = it => { const t = sets(it); return [...t.N].join(',') + ' & ' + [...t.C].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + (t.withStars ? ' & ' + [...t.S].sort((a, b) => a - b).map(n => n + '*').join(',') : '') + exOf(it).map(e => ' & !' + e).join(''); };
     const clean = it => matched(it).every(r => keepSet.has(r.idx) || r.fav);
     const batches = [];
     let remaining = items;
     while (remaining.length) {
       let cur = [];
-      for (let i = 0; i < remaining.length; i++) { const trial = cur.concat(remaining[i]); if (textOf(trial).length <= MAX && clean(trial)) cur = trial; }
+      for (let i = 0; i < remaining.length * 2; i++) { const it = remaining[i % remaining.length]; if (cur.indexOf(it) >= 0) continue; const trial = cur.concat(it); if (textOf(trial).length <= MAX && clean(trial)) cur = trial; }
       if (!cur.length) { manual.push({ p: cand.find(q => q.idx === remaining[0].idx), why: 'A search for it would also select Pokemon you may want to transfer' }); remaining = remaining.slice(1); continue; }
       const hit = matched(cur).filter(r => keepSet.has(r.idx));
       const have = new Set(hit.map(r => r.idx));
@@ -24228,10 +24276,12 @@ class Component extends DCLogic {
     const leagueColor = label => label === 'GREAT' ? 'var(--grass-700)' : label === 'ULTRA' ? accent() : label === 'LITTLE' ? 'var(--type-fighting)' : 'var(--ink-300)';
 
     const rosterFilter = this.state.rosterFilter || 'all';
+    // A search word that is a whole species name in the roster finds that species only (`pidgeot` is not Pidgeotto); a partial word still matches by substring.
+    const sWord = search && search.trim() ? search.toLowerCase().trim() : '', sExact = !!sWord && roster.some(q => String(q.name || '').toLowerCase() === sWord);
     let filtered = roster.filter(p => {
       if (search && search.trim()) {
         const s = search.toLowerCase().trim();
-        const hit = (p.name || '').toLowerCase().includes(s)
+        const hit = (sExact ? (p.name || '').toLowerCase() === s : (p.name || '').toLowerCase().includes(s))
           || (p.quickMove || '').toLowerCase().includes(s)
           || (p.chargeMove || '').toLowerCase().includes(s)
           || (p.chargeMove2 || '').toLowerCase().includes(s)
