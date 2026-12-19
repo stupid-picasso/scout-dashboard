@@ -21,7 +21,7 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 # form-less game-master row = one forme of several (dex: why)
-FORME_SPECIES = {681: "Aegislash", 710: "Pumpkaboo", 711: "Gourgeist", 718: "Zygarde", 745: "Lycanroc", 746: "Wishiwashi",
+FORME_SPECIES = {681: "Aegislash", 718: "Zygarde", 745: "Lycanroc", 746: "Wishiwashi",
                  774: "Minior", 876: "Indeedee", 888: "Zacian", 889: "Zamazenta", 964: "Palafin"}
 
 src = open(os.path.join(ROOT, "pokemon-mechanics.js"), encoding="utf-8").read()

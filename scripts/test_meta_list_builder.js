@@ -115,7 +115,7 @@ t.ok('file: the Holiday Cup list (when the cup is in the file) holds Lopunny and
   return ['lopunny', 'pyroar'].every(x => rows.some(r => r.s === x)) && rows.every(r => { const i = m.speciesInfo ? m.speciesInfo(baseOf(r.s), '') : null; return !i || !i.types || !i.types.length || i.types.some(x => ok.has(String(x).toLowerCase())); });
 })());
 t.ok('file: form-change species (Morpeko, Mimikyu, Cramorant) in a list are flagged form', ['great'].concat(Object.keys(D.leagues).filter(k => /^cup:/.test(k))).every(k => D.leagues[k].rows.filter(r => /^(morpeko|mimikyu|cramorant|aegislash|minior)/.test(r.s)).every(r => r.f === 'form')));
-// The simulator ignores switching, team synergy, form changes and IV spreads, so on a cup it correlates only weakly with PvPoke's order
+// The simulator only roughly models switching and team synergy, form changes and IV spreads, so on a cup it correlates only weakly with PvPoke's order
 // (measured 0.27 to 0.83 per list on 150 species). The floor is deliberately LOW: it catches a broken simulator or a scrambled rank, not drift.
 const FLOOR = 0.1;
 t.ok('file: rank correlation of sim and PvPoke is above the low floor ' + FLOOR + ' in every list', Object.keys(D.leagues).every(k => D.leagues[k].rho > FLOOR), Object.keys(D.leagues).map(k => k + ' ' + D.leagues[k].rho));

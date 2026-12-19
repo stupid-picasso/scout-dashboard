@@ -2542,7 +2542,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.521 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.523 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9369,6 +9369,7 @@ class Component extends DCLogic {
         r = built;
       }
       if (!this.leagueCopyBeats(r.q, r.rank - (r.steps > 0 ? 1 : 0), p, rank)) return;
+      if (typeof this.moveCoverOk === 'function' && !this.moveCoverOk(p, r.q)) return;   // a copy with a move (or its second charged move) the replacement lacks is not replaceable
       if (!win || this.leagueCopyBeats(r.q, r.rank, win.q, win.rank)) win = { q: r.q, lk, rank: r.rank, mine: rank, evolveTo: r.steps > 0 ? r.toName : null };
     });
     return win;
@@ -22241,7 +22242,7 @@ class Component extends DCLogic {
     if (hasSig) { const c = this._metaSigCache; shownRows = c && c.rows === rows && c.sigs === sigs && c.key === sk ? c.out : (this._metaSigCache = { rows, sigs, key: sk, out: m.metaSignalsApply(rows, sigs, sk) }).out; }
     const filter = st.metaFilter === 'owned' || st.metaFilter === 'build' || (st.metaFilter === 'disagree' && hasSig) ? st.metaFilter : 'all';
     const pick = this.metaPick(shownRows, filter, st.metaShow);
-    const caveat = hasSig ? (sigs.caveat || 'Sim is our own 1v1 simulation: a hint only.') : '';
+    const caveat = hasSig ? (sigs.caveat || 'Sim is our own simulation (1v1 blended with a rough team and switching estimate): a hint only.') : '';
     const sf = hasSig && typeof m.metaSignalsFreshness === 'function' ? m.metaSignalsFreshness(sigs) : null;
     const tcolor = t => (typeof this.tierColor === 'function' ? this.tierColor(t) : 'var(--ink-400)');
     const stateColor = { ready: 'var(--grass-700)', tm: 'var(--type-electric)', power: 'var(--ios-blue)', evolve: 'var(--ios-blue)', appraise: 'var(--ios-yellow)', weak: 'var(--type-fighting)', decent: 'var(--type-electric)', none: 'var(--ink-500)' };
@@ -22269,7 +22270,7 @@ class Component extends DCLogic {
       pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
       pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
       pvpMetaSigLine: sf ? sf.line + (sf.stale ? '. ' + sf.staleLine : '') : '', pvpMetaSigColor: sf && sf.stale ? 'var(--type-electric)' : 'var(--ink-500)',
-      pvpMetaLegend: hasSig ? 'Sim = our own 1v1 simulation: a hint only, ignores switching, team synergy, form changes and IV spreads' : '',
+      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads' : '',
       pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']].concat(hasSig ? [['disagree', 'Disagreements']] : []), filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
       pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
       pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : filter === 'disagree' ? ' species where sim and PvPoke differ' : ' species you can build'),
