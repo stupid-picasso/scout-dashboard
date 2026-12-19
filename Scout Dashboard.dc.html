@@ -895,6 +895,9 @@
         </div>
       </sc-for>
     </div>
+    <sc-if value="{{ feedMissing }}" hint-placeholder-val="{{ false }}">
+      <div data-feed-missing role="status" style="border-radius:14px;background:var(--surface-card);padding:12px 14px;font:600 13px var(--font-body)"><span style="color:var(--ios-yellow)">●</span> Feed not loaded (or empty): the event and league cards stay hidden until it loads. Check your connection, then reopen Today.</div>
+    </sc-if>
     <sc-if value="{{ hasFeedEvents }}" hint-placeholder-val="{{ false }}">
       <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
@@ -2539,7 +2542,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.520 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.521 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5049,6 +5052,7 @@ class Component extends DCLogic {
     diagCount: 0,
     eventDraft: { title: '', date: '', species: '' },
     feed: null,
+    feedFailed: false,
     eventMoves: null,
     maxData: null,
     promoCodes: null,
@@ -5131,6 +5135,11 @@ class Component extends DCLogic {
     setTimeout(() => this.pushInit(), 5000);
     setTimeout(() => this.maybeBriefing(), 9000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.checkReminders(); this.dailyLogSnapshot(); } });
+    // A pending device save is written when the page goes away (the 1.5 s wait would otherwise lose a quick import-and-reload).
+    this._onHideFlush = () => { if (document.hidden || document.visibilityState === 'hidden') this.flushLocalSaveNow(); };
+    this._onPageHide = () => this.flushLocalSaveNow();
+    document.addEventListener('visibilitychange', this._onHideFlush);
+    window.addEventListener('pagehide', this._onPageHide);
     setTimeout(() => this.checkReminders(), 4000);
     try { const z = parseFloat(localStorage.getItem('scout.uiZoom')); if (z >= 1 && z <= 2) this.setUiZoom(z); } catch (e) {}
     // Auth settles within a couple of seconds; only then is it clear nobody is signed in.
@@ -5254,6 +5263,8 @@ class Component extends DCLogic {
   componentWillUnmount() {
     if (this._onOnline) window.removeEventListener('online', this._onOnline);
     if (this._onOffline) window.removeEventListener('offline', this._onOffline);
+    if (this._onHideFlush) document.removeEventListener('visibilitychange', this._onHideFlush);
+    if (this._onPageHide) window.removeEventListener('pagehide', this._onPageHide);
     clearTimeout(this._saveTimer);
     clearTimeout(this._csvNoticeTimer);
     clearInterval(this._videoReadingTimer);
@@ -5307,6 +5318,7 @@ class Component extends DCLogic {
   get SYNC_SCHEMA() {
     const R = (key, def, o) => ({ key, def, ...o });
     const P = { packed: true };
+    const ce = key => (v, c) => typeof c.cleanElements === 'function' ? c.cleanElements(key, v) : v;   // element shapes, on every read
     return [
       R('roster', [], { ...P, norm: (v, c) => c.sanitizeRoster(v) }),
       R('ivOverrides', {}, { ...P, norm: (v, c) => c.mergeIvOverrides(c.state.ivOverrides, v) }),
@@ -5314,17 +5326,17 @@ class Component extends DCLogic {
       R('candyInventory', {}, { ...P, norm: (v, c) => c.normalizeCandyInventory(v) }),
       R('typeTable', {}, P), R('moveDB', {}, P), R('evoTable', {}, P), R('candyAiDecisions', {}, P),
       R('stardustBalance', null, { kind: 'num' }),
-      R('history', [], P), R('completedIds', [], P), R('removedIds', [], P),
+      R('history', [], { ...P, norm: ce('history') }), R('completedIds', [], P), R('removedIds', [], P),
       R('checklistDate', '', { keep: true, stay: true }),
       R('checklistDone', {}, P),
       R('resources', { rareCandy: null, rareCandyXL: null, fastTM: null, chargedTM: null, eliteFastTM: null, eliteChargedTM: null }, P),
       R('evolutionItems', { sunStone: null, kingsRock: null, metalCoat: null, dragonScale: null, upgrade: null, sinnohStone: null, unovaStone: null, gimmighoulCoins: null, sweetApple: null, tartApple: null, syrupyApple: null }, P),
-      R('megaEnergyInventory', {}, P), R('megaEvolvedHistory', {}, P), R('triageKeep', {}, P), R('transferQueue', [], P),
+      R('megaEnergyInventory', {}, { ...P, norm: ce('megaEnergyInventory') }), R('megaEvolvedHistory', {}, P), R('triageKeep', {}, P), R('transferQueue', [], P),
       R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }),
-      R('chatMessages', [], { ...P, kind: 'array', cap: 60 }),
+      R('chatMessages', [], { ...P, kind: 'array', cap: 60, norm: ce('chatMessages') }),
       R('bagCapacity', null, { kind: 'num' }), R('eliteTmDone', []), R('cutTarget', 300, { kind: 'num' }),
       R('pvpMaxLevel', 50, { norm: v => [40, 50, 51].includes(v) ? v : 50 }),
-      R('events', [], { kind: 'array' }), R('savedTeams', [], { kind: 'array' }), R('maxBattles', [], { kind: 'array', keep: true }),
+      R('events', [], { kind: 'array', norm: ce('events') }), R('savedTeams', [], { kind: 'array', norm: ce('savedTeams') }), R('maxBattles', [], { kind: 'array', keep: true, norm: ce('maxBattles') }),
       R('geminiKey', '', { role: 'secret' }), R('geminiKeys', [], { role: 'secret' }), R('apiEndpoint', '', { role: 'secret' }), R('githubToken', '', { role: 'secret' }),
       R('lastSnapshotAt', null, { role: 'meta' }), R('snapshotIndex', [], { role: 'meta' })
     ];
@@ -5473,20 +5485,29 @@ class Component extends DCLogic {
   queueLocalSave() {
     if (!this._localRestoreDone) return;  // never overwrite the copy before it was read
     clearTimeout(this._localTimer);
-    this._localTimer = setTimeout(() => {
-      try {
-        const cu = this.state.cloudUser;
-        const blob = this.buildCloudBlob();
-        const n = (this.state.roster || []).length + (this.state.addedPokemon || []).length;
-        // After "Delete my account" the device copy stays gone until there is something new to keep.
-        if (this._localSaveOff) { if (!n) return; this._localSaveOff = false; }
-        this.SECRET_CLOUD_FIELDS.forEach(k => { delete blob[k]; });
-        const text = JSON.stringify(blob);
-        if (text.length < 4200000) { localStorage.setItem(this.localCopyKey(cu && cu.uid), text); this.noteLocalSave(false); }
-        else this.noteLocalSave(true);
-      } catch (e) { this.noteLocalSave(true); /* storage full or blocked: the app still works, it just will not remember */ }
-    }, 1500);
+    this._localPending = true;
+    this._localTimer = setTimeout(() => this.flushLocalSave(), 1500);
   }
+
+  // Writes the device copy now. Runs when the 1.5 s wait ends, and at once when the page is hidden or closed (flushLocalSaveNow), so an
+  // import followed by a quick reload or app switch is not lost.
+  flushLocalSave() {
+    this._localPending = false;
+    clearTimeout(this._localTimer);
+    try {
+      const cu = this.state.cloudUser;
+      const blob = this.buildCloudBlob();
+      const n = (this.state.roster || []).length + (this.state.addedPokemon || []).length;
+      // After "Delete my account" the device copy stays gone until there is something new to keep.
+      if (this._localSaveOff) { if (!n) return; this._localSaveOff = false; }
+      this.SECRET_CLOUD_FIELDS.forEach(k => { delete blob[k]; });
+      const text = JSON.stringify(blob);
+      if (text.length < 4200000) { localStorage.setItem(this.localCopyKey(cu && cu.uid), text); this.noteLocalSave(false); }
+      else this.noteLocalSave(true);
+    } catch (e) { this.noteLocalSave(true); /* storage full or blocked: the app still works, it just will not remember */ }
+  }
+
+  flushLocalSaveNow() { if (this._localPending && this._localRestoreDone) this.flushLocalSave(); }
 
   // The notice "Not saved on this device" shows while the last attempt to keep the device copy was skipped or refused.
   noteLocalSave(failed) { if (!!this.state.localSaveFailed !== failed) this.setState({ localSaveFailed: failed }); }
@@ -5731,7 +5752,7 @@ class Component extends DCLogic {
     this._cloudUid = null;
     this.detachCloudListener();
     clearTimeout(this._pushTimer); clearTimeout(this._localTimer); clearTimeout(this._retryTimer);
-    this._hydrated = false; this._dirtyUntilPush = false; this._writeInFlight = false; this._writeGen = (this._writeGen || 0) + 1;
+    this._hydrated = false; this._dirtyUntilPush = false; this._writeInFlight = false; this._writeGen = (this._writeGen || 0) + 1; this._syncBase = null;
     this._lastBlobBytes = 0; this._lastSnapshotAt = 0; this._snapIndex = []; this._docExists = false;
     this._lastSyncSig = undefined; this._lastSyncRefs = null;
     this._remoteCount = 0; this._lastRemoteRaw = null; this._allowEraseUntil = 0; this._shrinkSnapFor = null; this._shrinkSnap = null;
@@ -5982,6 +6003,8 @@ class Component extends DCLogic {
     // Applying it here reverted a just-baked appraisal import, and the pending
     // push then uploaded the reverted roster. Flush local instead.
     if (this._dirtyUntilPush && this._hydrated) {
+      // The other device's additions to the shared lists are merged into ours before ours is written, so neither is lost.
+      if (!this._writeInFlight && typeof this.mergeRemoteWhileDirty === 'function') { try { this.mergeRemoteWhileDirty(remote); } catch (e) {} }
       // Only flush when nothing is already on the wire. With a write in flight
       // this snapshot is either that write settling (nothing to flush) or
       // another device's, which our in-flight merge write supersedes anyway.
@@ -6016,6 +6039,9 @@ class Component extends DCLogic {
       }
       // What was applied is now the baseline for "did the user change something".
       try { this._lastSyncRefs = this.SYNC_KEYS().map(k => this.state[k]); this._lastSyncSig = JSON.stringify(this._lastSyncRefs); } catch (e) {}
+      // And the per-key baseline for the merge: what the cloud copy held when this device last looked.
+      // (A copy applied from this device, such as the roster carried into a new account, is not what the cloud holds, so it is no baseline.)
+      if (!(opts && opts.local)) { try { const b = {}; this.dataFields().forEach(f => { b[f.key] = this.state[f.key]; }); this._syncBase = b; } catch (e) {} }
       if (firstHydrate && this.state.cloudUser) {
         // The snapshot clock survives a restart: this device's copy and the user document each hold it, the later one counts.
         const uid = this.state.cloudUser.uid;
@@ -6030,6 +6056,68 @@ class Component extends DCLogic {
     });
     const sizeNote = this._lastBlobBytes ? ' · ' + Math.round(this._lastBlobBytes / 1024) + 'kB' : '';
     if (!this._dirtyUntilPush) this.setState({ syncStatus: 'loaded ' + new Date().toLocaleTimeString() + sizeNote });
+  }
+
+  // ---- Two devices, one account ----------------------------------------------------------------------------------------------
+  // A save used to replace the whole cloud document, so the last device to write won everything: an event added on one phone vanished when
+  // another, which had been offline, saved. Now (1) a save writes only the keys changed on this device since it last read or wrote the
+  // cloud copy (changedSyncKeys; _syncBase holds that baseline), and (2) for the shared lists in SYNC_MERGE_KEYS, when the other device's
+  // copy arrives while this device has unsaved edits, the two are merged item by item against the baseline (mergeSyncList). Everything
+  // else, the roster included, stays last writer wins per key.
+  get SYNC_MERGE_KEYS() { return ['events', 'savedTeams', 'history', 'maxBattles', 'chatMessages']; }
+
+  syncItemKey(key, x) {
+    try { return x && typeof x === 'object' && x.id != null && key !== 'history' && key !== 'chatMessages' ? 'id:' + String(x.id) : JSON.stringify(x); } catch (e) { return String(x); }
+  }
+
+  // Three-way merge of one list. Added anywhere: kept. Removed on one side and untouched on the other: removed. Changed on both: the newer
+  // (updatedAt or at), else this device's. -> the merged list.
+  mergeSyncList(key, base, local, remote) {
+    const arr = v => (Array.isArray(v) ? v : []);
+    const keyed = list => { const seen = {}, m = new Map(); arr(list).forEach(x => { let k = this.syncItemKey(key, x); seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '#' + seen[k]; m.set(k, x); }); return m; };
+    const B = keyed(base), L = keyed(local), R = keyed(remote);
+    const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return a === b; } };
+    const stamp = x => Number(x && (x.updatedAt || x.at)) || 0;
+    const out = [];
+    R.forEach((r, k) => {
+      if (L.has(k)) {
+        const l = L.get(k), was = B.get(k);
+        out.push(!B.has(k) ? l : same(l, was) ? r : same(r, was) ? l : (stamp(r) > stamp(l) ? r : l));   // both added: ours; one changed: that one; both changed: the newer
+      }
+      else if (!B.has(k)) out.push(r);                                  // added on the other device
+      else if (!same(r, B.get(k))) out.push(r);                         // removed here, but changed there: keep it
+    });
+    L.forEach((l, k) => { if (!R.has(k) && (!B.has(k) || !same(l, B.get(k)))) out.push(l); });   // added here, or changed here after the other device removed it
+    if (key === 'history') out.sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
+    const cap = { history: 400, maxBattles: 200, chatMessages: 60 }[key];
+    return cap ? (key === 'history' ? out.slice(0, cap) : out.slice(-cap)) : out;
+  }
+
+  // The cloud copy arrived while this device has edits not yet written: bring in the other device's changes to the shared lists.
+  mergeRemoteWhileDirty(remote) {
+    const base = this._syncBase;
+    if (!base || !remote) return false;
+    const sig = o => { try { return JSON.stringify(o); } catch (e) { return ''; } };
+    const patch = {};
+    this.dataFields().forEach(f => {
+      if (this.SYNC_MERGE_KEYS.indexOf(f.key) < 0 || !Array.isArray(remote[f.key])) return;
+      const theirs = f.norm ? f.norm(remote[f.key], this) : remote[f.key], mine = this.state[f.key], was = base[f.key];
+      if (sig(theirs) === sig(mine) || sig(theirs) === sig(was)) return;          // nothing new there, or this device already has it
+      patch[f.key] = sig(mine) === sig(was) ? theirs : this.mergeSyncList(f.key, was, mine, theirs);
+    });
+    if (!Object.keys(patch).length) return false;
+    this.setState(patch);   // the edit is noticed like any other and saved with the rest
+    return true;
+  }
+
+  // The state keys that differ from the baseline, or null when there is none (write everything).
+  changedSyncKeys() {
+    const base = this._syncBase;
+    if (!base || this._fullNextPush) return null;
+    const sig = o => { try { return JSON.stringify(o); } catch (e) { return String(Math.random()); } };
+    const out = [];
+    this.dataFields().forEach(f => { if (!(f.key in base) || sig(this.state[f.key]) !== sig(base[f.key])) out.push(f.key); });
+    return out;
   }
 
   queueCloudPush() {
@@ -6568,6 +6656,23 @@ class Component extends DCLogic {
       // The server's clock, not this device's: the rules require it, and a skewed phone clock cannot date a save.
       safeBlob.updatedAt = FV.serverTimestamp();
     } catch (e) { /* older SDK without sentinels: packed keys still save */ }
+    // Only the keys this device changed since it last read or wrote the cloud copy are written (see changedSyncKeys): another device's
+    // changes to the other keys are not overwritten by this device's older copy of them. A first write, Sync now and an explicit write
+    // (CLEAR ROSTER, a restore) write everything.
+    let sentKeys = null, toWrite = safeBlob;
+    try {
+      const changed = typeof this.changedSyncKeys === 'function' && !(Date.now() < (this._allowEraseUntil || 0)) ? this.changedSyncKeys() : null;
+      if (changed) {
+        const names = new Set(['updatedAt', 'packedVersion']);
+        changed.forEach(k => { names.add(this.PACKED_KEYS.indexOf(k) >= 0 ? k + 'Json' : k); if (this.PACKED_KEYS.indexOf(k) >= 0) names.add(k); });
+        toWrite = {};
+        Object.keys(safeBlob).forEach(k => { if (names.has(k)) toWrite[k] = safeBlob[k]; });
+        sentKeys = changed;
+      }
+      this._fullNextPush = false;
+    } catch (e) { toWrite = safeBlob; sentKeys = null; }
+    const sentVals = {};
+    try { this.dataFields().forEach(f => { if (!sentKeys || sentKeys.indexOf(f.key) >= 0) sentVals[f.key] = this.state[f.key]; }); } catch (e) {}
     // Firestore's compat SDK validates the payload SYNCHRONOUSLY and THROWS
     // (rather than rejecting) on bad field shapes (e.g. a literal `undefined`
     // anywhere in the object graph). This fires from a bare setTimeout with no
@@ -6588,8 +6693,9 @@ class Component extends DCLogic {
     if (explicitWrite) this._allowEraseUntil = 0;
     try {
       const scrub = this.secretScrubFields();
-      this.db.collection('scoutUsers').doc(this.state.cloudUser.uid).set({ ...safeBlob, ...scrub }, { merge: true })
+      this.db.collection('scoutUsers').doc(this.state.cloudUser.uid).set({ ...toWrite, ...scrub }, { merge: true })
         .then(() => {
+          if (this._syncBase) this._syncBase = { ...this._syncBase, ...sentVals };
           if (Object.keys(scrub).length) this._remoteSecrets = [];
           this._writeInFlight = false;
           if (this._writeGen === gen) this._dirtyUntilPush = false;
@@ -6622,6 +6728,7 @@ class Component extends DCLogic {
       this.setState({ syncStatus: 'waiting for the cloud copy to load first — try again in a moment' });
       return;
     }
+    this._fullNextPush = true;   // the owner asked: write everything, not only what changed
     this.pushCloud();
   }
 
@@ -8291,7 +8398,7 @@ class Component extends DCLogic {
       else cur += c;
     }
     out.push(cur);
-    return out.map(x => x.replace(/\r$/, ''));
+    return out.map(x => x.replace(/\r$/, '').replace(/^'(?=[=+\-@])/, ''));   // the export's guard against a spreadsheet formula
   }
 
   parseCSV(text, issues) {
@@ -11505,7 +11612,8 @@ class Component extends DCLogic {
       try {
         const res = await fetch(u, { cache: 'no-store' });
         if (!res.ok) continue;
-        const f = await res.json();
+        const f0 = await res.json();
+        const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
         if (!this.validFeed(f)) continue;
         this.setState({ feed: f });
         try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
@@ -11915,8 +12023,11 @@ class Component extends DCLogic {
 
   saveCutTarget() {
     const raw = this.state.cutTargetDraft;
-    const x = raw === '' ? NaN : parseInt(String(raw).replace(/,/g, ''), 10);
-    this.setState({ cutTarget: Number.isFinite(x) ? x : 300, cutListRevealed: false });
+    const txt = String(raw == null ? '' : raw).replace(/,/g, '').trim();
+    const x = /^\d+$/.test(txt) ? parseInt(txt, 10) : NaN;
+    // 0 or less (or not a number) is refused: the draft goes back to the target in force, which is not changed.
+    if (!(x >= 1)) { this.setState({ cutTargetDraft: String(Number.isFinite(this.state.cutTarget) && this.state.cutTarget >= 1 ? this.state.cutTarget : 300) }); return; }
+    this.setState({ cutTarget: x, cutListRevealed: false });
   }
 
   toggleCutList() {
@@ -13290,7 +13401,8 @@ class Component extends DCLogic {
   }
 
   setStardust(value) {
-    const raw = value === '' ? null : parseInt(String(value).replace(/,/g, ''), 10);
+    const txt = String(value == null ? '' : value).replace(/,/g, '').trim();
+    const raw = txt === '' || !/^\d+$/.test(txt) ? null : parseInt(txt, 10);   // '1e9x' is not 1
     const ok = raw != null && Number.isFinite(raw) && raw >= 0 && raw <= 500000000;
     this.setState({ stardustBalance: ok ? raw : null });
   }
@@ -13557,6 +13669,24 @@ class Component extends DCLogic {
     e.target.value = '';
   }
 
+  // The elements of the saved lists and tables must be the shape the screens read. A bad element (null, a number, a list, a text) is dropped; a good
+  // one missing a part gets it. Used on a restore, on a device copy at launch and on a cloud read, so one bad element can never crash the render.
+  cleanElements(key, v) {
+    const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    if (key === 'megaEnergyInventory') {
+      if (!isObj(v)) return {};
+      const o = {};
+      Object.keys(v).forEach(k => { const e = v[k]; if (isObj(e)) o[k] = e.status !== undefined && !isObj(e.status) ? { ...e, status: {} } : e; });
+      return o;
+    }
+    if (!Array.isArray(v)) return [];
+    const rows = v.filter(isObj);
+    if (key === 'events') return rows.map(e => (e.species !== undefined && !Array.isArray(e.species)) ? { ...e, species: [] } : (Array.isArray(e.species) && e.species.some(n => typeof n !== 'string')) ? { ...e, species: e.species.filter(n => typeof n === 'string') } : e);
+    if (key === 'savedTeams') return rows.map(t => Array.isArray(t.members) && t.members.every(isObj) ? t : { ...t, members: Array.isArray(t.members) ? t.members.filter(isObj) : [] });
+    if (key === 'chatMessages') return rows.filter(m => typeof m.content === 'string' && typeof m.role === 'string');
+    return rows;
+  }
+
   // A backup is checked before anything is applied: every key it holds must have the shape the app stores it in, and roster rows that are not
   // objects are dropped. -> { data } (a cleaned copy) or { error } (a message for the owner; nothing is applied).
   restoreClean(d) {
@@ -13578,6 +13708,12 @@ class Component extends DCLogic {
       dropped += out[k].length - rows.length;
       out[k] = rows;
     });
+    ['events', 'savedTeams', 'maxBattles', 'history', 'megaEnergyInventory', 'chatMessages'].forEach(k => {
+      if (out[k] === undefined || out[k] === null) return;
+      const clean = typeof this.cleanElements === 'function' ? this.cleanElements(k, out[k]) : (Array.isArray(out[k]) ? out[k].filter(isObj) : out[k]);
+      dropped += Array.isArray(out[k]) ? out[k].length - clean.length : Object.keys(out[k]).length - Object.keys(clean).length;
+      out[k] = clean;
+    });
     return { data: out, dropped };
   }
 
@@ -13594,6 +13730,9 @@ class Component extends DCLogic {
     // Snapshot what is about to be replaced, so a wrong restore is undoable.
     if (typeof this.allowErase === 'function') this.allowErase();   // a restore is the user's own word, even a restore of a smaller roster
     this.autoSnapshot('before restore', { force: true });
+    // Signed out there is no cloud snapshot: the existing one-step Undo keeps what is replaced.
+    const had = typeof this.pokemonCountNow === 'function' ? this.pokemonCountNow() : 0;
+    if (!this.state.cloudUser && had > 0 && typeof this.offerUndo === 'function') this.offerUndo('Restored ' + p.count + ' Pokemon from ' + p.filename + ' (replaced ' + had + ')', this.SYNCED_STATE_KEYS.filter(k => this.RESTORE_EXCLUDED_KEYS.indexOf(k) < 0));
     const next = { restorePending: null, backupError: '' };
     this.SYNCED_STATE_KEYS.forEach(k => {
       if (k === 'roster') return; // sanitized below
@@ -13636,7 +13775,8 @@ class Component extends DCLogic {
     extra.forEach(f => cols.push(f.h));
     const cell = (v) => {
       if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '';
-      const s = String(v);
+      let s = String(v);
+      if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = "'" + s;   // text a spreadsheet would run as a formula; the import takes the mark off
       // Quote anything containing a delimiter, quote or newline; double inner quotes.
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
@@ -17824,11 +17964,25 @@ class Component extends DCLogic {
     const okLink = /^https:\/\/[^\s<>"\\]+$/i.test(link) ? link : '';
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Professor//Events//EN', 'BEGIN:VEVENT',
       'UID:' + one(e.id).replace(/[^A-Za-z0-9._-]/g, '') + '@professor', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
-      'DTSTART:' + f(e.start), 'DTEND:' + f(e.end), 'SUMMARY:' + esc(e.name), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
+      'DTSTART:' + f(e.start), f(e.end) ? 'DTEND:' + f(e.end) : '', 'SUMMARY:' + esc(e.name), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
+  }
+
+  // A calendar line longer than 75 octets is folded: a break and one space, never inside a multi-byte character.
+  foldIcsLine(line) {
+    const enc = new TextEncoder();
+    const out = [];
+    let cur = '', n = 0, limit = 75;
+    for (const ch of String(line)) {
+      const b = enc.encode(ch).length;
+      if (n + b > limit) { out.push(cur); cur = ' '; n = 1; limit = 75; }
+      cur += ch; n += b;
+    }
+    out.push(cur);
+    return out.join('\r\n');
   }
 
   downloadIcs(e) {
-    const lines = this.icsLines(e);
+    const lines = this.icsLines(e).map(l => typeof this.foldIcsLine === 'function' ? this.foldIcsLine(l) : l);
     const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -18573,7 +18727,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -21629,24 +21783,34 @@ class Component extends DCLogic {
   // Written daily by the "Update Events & GBL" workflow from community mirrors
   // (not pokemongo.com). Falls back to the last copy kept on this device.
   validFeed(f) {
-    return !!(f && Array.isArray(f.events) && Array.isArray(f.gbl) && f.gbl.every(w => w && w.start && w.end && Array.isArray(w.leagues)));
+    const o = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    return !!(o(f) && Array.isArray(f.events) && Array.isArray(f.gbl) && f.events.every(o) && f.gbl.every(w => o(w) && w.start && w.end && Array.isArray(w.leagues) && w.leagues.every(o)));
+  }
+
+  // A feed read from the device copy or the network, with every event and league that is not an object dropped (a cup window that
+  // is itself unusable is dropped too), so one bad entry cannot make the whole feed, or the page, fail. -> the feed, or null.
+  cleanFeed(f) {
+    const o = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    if (!o(f) || !Array.isArray(f.events) || !Array.isArray(f.gbl)) return null;
+    return { ...f, events: f.events.filter(o), gbl: f.gbl.filter(w => o(w) && w.start && w.end && Array.isArray(w.leagues)).map(w => ({ ...w, leagues: w.leagues.filter(o) })) };
   }
 
   loadFeed() {
     try {
       const raw = localStorage.getItem('scout.feed.v1');
-      const cached = raw ? JSON.parse(raw) : null;
+      const c0 = raw ? JSON.parse(raw) : null, cached = typeof this.cleanFeed === 'function' ? this.cleanFeed(c0) : c0;
       if (this.validFeed(cached)) this.setState({ feed: cached });
     } catch (e) {}
     const urls = ['data/feed.json?t=' + Date.now(),
       'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
     const attempt = (i) => {
-      if (i >= urls.length) return;
+      if (i >= urls.length) { if (!this.validFeed(this.state.feed)) this.setState({ feedFailed: true }); return; }
       fetch(urls[i], { cache: 'no-store' })
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-        .then(f => {
+        .then(f0 => {
+          const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
           if (!this.validFeed(f)) throw new Error('bad feed');
-          this.setState({ feed: f });
+          this.setState({ feed: f, feedFailed: false });
           try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         })
         .catch(() => attempt(i + 1));
@@ -22246,7 +22410,10 @@ class Component extends DCLogic {
   // One featured species, judged from what you own and what the data says.
   eventSpeciesVerdict(name) {
     const m = this.mechanics;
-    const lower = String(name || '').toLowerCase();
+    const shown = String(name || '').toLowerCase();
+    // A Mega or Primal in the feed ("Mega Latios", "Mega Charizard X") is judged from the species you own: strip the prefix and the X / Y suffix.
+    const isMega = /^(mega|primal)\s+\S/.test(shown);
+    const lower = isMega ? shown.replace(/^(mega|primal)\s+/, '').replace(/\s+[xy]$/, '') : shown;
     const tidy = n => String(n).replace(/\b\w/g, c => c.toUpperCase());
     // Species names: capitalise only after a space or hyphen (Farfetch'd, Mr. Mime, Ho-Oh, Porygon-Z, Type: Null).
     const label = n => String(n).replace(/(^|[\s-])(\S)/g, (m0, a, c) => a + c.toUpperCase());
@@ -22271,11 +22438,12 @@ class Component extends DCLogic {
       if (evo && evo.to && evo.need != null) lines.push('Evolves to ' + evo.to + ': ' + (evo.have != null ? evo.have : '?') + '/' + evo.need + ' candy');
       const prof = this.raidProfile(top.p);
       if (prof && prof.now && prof.ceil && prof.ceil.rating > prof.now.rating * 1.03) lines.push('Better moves could add ' + Math.round((prof.ceil.rating / prof.now.rating - 1) * 100) + '% raid rating' + (prof.ceil.legacy ? ' (Elite TM)' : ''));
-      if (goodSpecies && (!top.a || top.a.rank < 90)) { verdict = 'HUNT'; color = 'var(--grass-700)'; lines.push('Your best is under 90% \u2014 an event is a chance to find a better one.'); }
+      if (goodSpecies && (!top.a || top.a.rank < 90)) { verdict = 'HUNT'; color = 'var(--grass-700)'; lines.push(top.a ? 'Your best is under 90% \u2014 an event is a chance to find a better one.' : 'IVs not measured, so it is not known if you need a better one: scan it first.'); }
       else if (goodSpecies) { verdict = 'POWER UP'; color = 'var(--type-electric)'; lines.push('You already have a strong one \u2014 spend the event on candy and moves.'); }
       else if (elite.length) { verdict = 'MOVES ONLY'; color = 'var(--type-electric)'; }
     }
-    return { name: label(lower), verdict, color, lines };
+    if (isMega) lines.unshift('Mega form: judged from your ' + label(lower) + '.');
+    return { name: label(shown), verdict, color, lines };
   }
 
   // ---- Saved teams ---------------------------------------------------------
@@ -23359,6 +23527,39 @@ class Component extends DCLogic {
     return super.setState(update, cb);
   }
 
+  // A search text folded for matching: no accents, case, spaces or punctuation (Flabébé -> flabebe, Mr. Mime -> mrmime).
+  searchKey(v) {
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  // The same, with a region word cut to its stem (alolan / alola, galarian / galar, hisuian / hisui, paldean / paldea) so the word matches the form.
+  searchFormKey(v) {
+    return this.searchKey(v).replace(/(alola|galar|hisui|paldea)(ian|an|n)?/g, '$1');
+  }
+
+  // The test a roster row must pass for a search text, or null when there is no text. A search word that is a whole species name in the
+  // roster finds that species only (`pidgeot` is not Pidgeotto); a partial word still matches by substring. Both sides are folded first
+  // (no accents, case, spaces or punctuation: `flabebe` finds Flabébé, `mr mime` finds Mr. Mime) and a region word (alolan, galarian,
+  // hisuian, paldean) finds the form.
+  rosterSearchPredicate(search, roster) {
+    roster = roster || [];
+    const sTokens = search && String(search).trim() ? String(search).trim().split(/\s+/).map(w => this.searchKey(w)).filter(Boolean) : [];
+    const nWord = sTokens.join('');
+    if (!nWord) return null;
+    const sWord = String(search).toLowerCase().trim(), sExact = !!sWord && roster.some(q => String(q.name || '').toLowerCase() === sWord);
+    const whole = sExact || roster.some(q => this.searchKey(q.name) === nWord);
+    return p => {
+      const nm = this.searchKey(p.name), fm = this.searchFormKey(p.form || '');
+      return (whole ? nm === nWord : nm.includes(nWord))
+        || (!!fm && fm.includes(this.searchFormKey(nWord)))
+        || (sTokens.length > 1 && sTokens.every(t => nm.includes(t) || (!!fm && fm.includes(this.searchFormKey(t)))))
+        || this.searchKey(p.quickMove).includes(nWord)
+        || this.searchKey(p.chargeMove).includes(nWord)
+        || this.searchKey(p.chargeMove2).includes(nWord)
+        || this.searchKey(this.typeOf(p)).includes(nWord);
+    };
+  }
+
   renderValsInner() {
     this.installDerivedCache();
     // The same merged list every other reader uses (overrides applied, plus added, minus removed), built once per state.
@@ -23373,18 +23574,9 @@ class Component extends DCLogic {
     const leagueColor = label => label === 'GREAT' ? 'var(--grass-700)' : label === 'ULTRA' ? accent() : label === 'LITTLE' ? 'var(--type-fighting)' : 'var(--ink-300)';
 
     const rosterFilter = this.state.rosterFilter || 'all';
-    // A search word that is a whole species name in the roster finds that species only (`pidgeot` is not Pidgeotto); a partial word still matches by substring.
-    const sWord = search && search.trim() ? search.toLowerCase().trim() : '', sExact = !!sWord && roster.some(q => String(q.name || '').toLowerCase() === sWord);
+    const searchHit = this.rosterSearchPredicate(search, roster);
     let filtered = roster.filter(p => {
-      if (search && search.trim()) {
-        const s = search.toLowerCase().trim();
-        const hit = (sExact ? (p.name || '').toLowerCase() === s : (p.name || '').toLowerCase().includes(s))
-          || (p.quickMove || '').toLowerCase().includes(s)
-          || (p.chargeMove || '').toLowerCase().includes(s)
-          || (p.chargeMove2 || '').toLowerCase().includes(s)
-          || this.typeOf(p).toLowerCase().includes(s);
-        if (!hit) return false;
-      }
+      if (searchHit && !searchHit(p)) return false;
       if (rosterFilter === 'measured') return !!p.ivMeasured;
       if (rosterFilter === 'needsAppraisal') return this.needsAppraisal(p);
       if (rosterFilter === 'lucky') return !!p.lucky;
@@ -25748,7 +25940,8 @@ class Component extends DCLogic {
       onRestoreFile: (e) => this.onRestoreFile(e),
       restorePendingDisplay: this.state.restorePending ? {
         summary: 'Restore ' + this.state.restorePending.count + ' Pokemon from ' + this.state.restorePending.filename +
-          '? This replaces the roster, IVs, candy and history on every synced device.'
+          (this.pokemonCountNow() > 0 ? ', and replace your ' + this.pokemonCountNow() + ' Pokemon with ' + this.state.restorePending.count : '') +
+          '? This replaces the roster, IVs, candy and history' + (this.state.cloudUser ? ' on every synced device. A snapshot of what you have now is taken first, so you can go back to it under Snapshots.' : ' on this device. Right after you restore, an Undo button brings back what you have now.')
       } : null,
       dataQualityRows: dataQuality.map(i => ({
         label: i.label, why: i.why, fix: i.fix,
@@ -25828,6 +26021,7 @@ class Component extends DCLogic {
       remindLabel: this.state.remindersOn ? 'Reminders on' : 'Remind me',
       toggleReminders: () => this.toggleReminders(),
       ...this.pushVals(),
+      feedMissing: (() => { const f = this.state.feed; return this.validFeed(f) ? !f.events.length && !f.gbl.length : !!this.state.feedFailed; })(),
       hasFeedEvents: this.feedEvents().length > 0,
       promoSection: this.promoLive().length ? true : null,
       promoRows: this.promoRows(),
