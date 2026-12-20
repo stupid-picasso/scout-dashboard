@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * test_keep_policy_r5.js - keep policy round 5 (owner-approved):
+ *   F1 a best league copy of a tier B species is a SOFT keep (the Keep best target can release it); tier S and A stay hard locks
  *   F2 a copy in a tag list is held whatever the target says
  *   F3 a ready (powered-up) copy is replaced only by a copy that is clearly better once its power-up is counted
  *   F4 a copy with no moves on file that is good in a league, held back from "replaced" only by a better copy's known moves, is a soft keep
@@ -24,7 +25,7 @@ function make(names, stubs, state) {
   names.forEach(n => { const f = method(n); if (f) c[n] = f.bind(c); });
   return c;
 }
-const KEEP = ['keepKey', 'keepContext', 'keepRules', 'isSoftKeep', 'keepReasons', 'keepFull', 'tierStaleNote', 'extraCopyOf', 'floatCut', 'cutScoreRows', 'replacedBy', 'leagueIndexOf', 'leagueListFor', 'leagueWinner', 'leagueCopyBeats', 'moveCoverOk', 'leaguePowerPenalty', 'leagueEffRank', 'isShadow', 'isPurified', 'needsAppraisal'];
+const KEEP = ['keepKey', 'keepContext', 'keepRules', 'isSoftKeep', 'keepReasons', 'keepFull', 'tierStaleNote', 'extraCopyOf', 'floatCut', 'cutScoreRows', 'bTierLeagues', 'replacedBy', 'leagueIndexOf', 'leagueListFor', 'leagueWinner', 'leagueCopyBeats', 'moveCoverOk', 'leaguePowerPenalty', 'leagueEffRank', 'isShadow', 'isPurified', 'needsAppraisal'];
 const STUBS = {
   memoDeps: () => 0, sameDeps: (a, b) => a === b, raidRoleTypeBest: () => ({ r: {}, s: {} }), effectiveRosterForMatch() { return this.roster; },
   sizeProtected: () => false, sizeTagOf: () => '', leagueBestFor: p => p.best || [], masterBestFor: () => null, hasRaidRole: () => false, maxTopFor: () => null,
@@ -37,6 +38,22 @@ const mon = (name, ivs, o) => { const [a, d, s] = ivs; return { idx: nextIdx++, 
 const kctx = (roster, state) => { const c = make(KEEP, { ...STUBS, roster }, { cutTarget: 300, ...state }); return { c, k: c.keepContext(roster) }; };
 const GL = tier => [{ lk: 'great', rank: 96, to: 'x', form: '', tierRank: tier }];
 const BEST = ['Best Great League copy (rank 96%)'];
+
+// F1: tier B best league copy is soft, tier A is hard
+(function f1() {
+  const b = mon('Stunfisk', [3, 14, 14], { gl: GL(2), best: BEST }), a = mon('Stunfisk', [3, 14, 14], { gl: GL(1), best: BEST });
+  const { c, k } = kctx([a, b]);
+  const fa = c.keepFull(a, k), fb = c.keepFull(b, k);
+  t.ok('F1 tier A best copy is a hard lock', fa.hard.some(x => /^Best Great League copy/.test(x)) && fa.soft.length === 0, fa);
+  t.ok('F1 tier B best copy is soft, not protected', fb.soft.some(x => /^Best Great League copy/.test(x)) && !fb.hard.some(x => /^Best Great League copy/.test(x)) && fb.prot.length === 0, fb);
+  const mix = mon('Stunfisk', [3, 14, 14], { gl: [...GL(1), { lk: 'ultra', rank: 95, to: 'x', form: '', tierRank: 2 }], best: [...BEST, 'Best Ultra League copy (rank 95%)'] });
+  const fm = c.keepFull(mix, k);
+  t.eq('F1 per league: Great (A) hard, Ultra (B) soft', [fm.hard.map(x => x.slice(0, 22)), fm.soft.map(x => x.slice(0, 22))], [['Best Great League copy'], ['Best Ultra League copy']]);
+  // the Keep best target releases the B copy first and never the A copy
+  const junk = mon('Rattata', [1, 1, 1]);
+  const r = [a, b, junk], k2 = kctx(r, { cutTarget: 1 });
+  t.eq('F1 over the target a tier B best copy can go, a tier A one stays', [a, b].map(p => k2.c.keepReasons(p, k2.k).length > 0), [true, false]);
+})();
 
 // F2: a tag-list member is never released by the Keep best target
 (function f2() {

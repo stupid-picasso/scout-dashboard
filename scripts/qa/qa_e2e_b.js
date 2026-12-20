@@ -532,7 +532,7 @@ module.exports = async function suiteB() {
     expect(!r.keep[cutGood].length, 'a soft-kept Pokemon on the line passes every gate: ' + r.keep[cutGood]);
     expect([...good, ...peers].map(p => p.idx).filter(i => r.show.indexOf(i) < 0).every(i => r.keep[i].length), 'the good ones above the line stay kept');
     r = await run(1);
-    expect(r.show.length === 7 && !r.show.some(i => /^L/.test(i)), 'locks never cut even when far over target: ' + r.show.length);
+    expect(r.show.length === 8 && !r.show.some(i => /^L/.test(i)), 'locks never cut even when far over target: ' + r.show.length);
     expect(r.keep.L1.length && r.keep.L2.length && r.keep.L3.length, 'locks stay locked');
     await s.set({ cutTarget: 300 });
   });
