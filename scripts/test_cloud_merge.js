@@ -204,9 +204,10 @@ const ids = l => (l || []).map(x => x.id);
       eq('C1 A\'s event reached the cloud', ids(readKey(env, 'events')), ['ev-a']);
       B.app.setState({ savedTeams: [team] }); await env.advance(2500);
       eq('C1 after B saves its team, A\'s event is still in the cloud', ids(readKey(env, 'events')), ['ev-a']);
-      eq('C1 and B\'s team is there too', ids(readKey(env, 'savedTeams')), ['tm-1']);
-      eq('C1 B\'s save did not carry its old copy of the events (keys written)', env.fs.writes.filter(w => w.path === PATH).slice(-1)[0].keys.includes('events'), false);
+      eq('C1 hidden B holds its team back (a shared list is not written from stale state)', ids(readKey(env, 'savedTeams')), []);
+      eq('C1 and the cloud events are still only A\'s', ids(readKey(env, 'events')), ['ev-a']);
       B.show(); await env.advance(2500);
+      eq('C1 shown, B\'s team reaches the cloud', ids(readKey(env, 'savedTeams')), ['tm-1']);
       eq('C1 B shows A\'s event once it is back', ids(B.app.state.events), ['ev-a']);
       eq('C1 A got B\'s team', ids(A.app.state.savedTeams), ['tm-1']);
     }
