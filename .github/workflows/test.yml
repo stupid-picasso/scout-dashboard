@@ -92,6 +92,7 @@ jobs:
           node scripts/test_removal_keep_bulk.js
           node scripts/test_csv_roundtrip.js
           node scripts/test_csv_roundtrip_fields.js
+          node scripts/test_iv_origin_floors.js
           node scripts/test_import_no_overwrite.js
           node scripts/test_restore_hardening.js
           node scripts/test_restore_element_shapes.js
