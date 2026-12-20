@@ -2546,7 +2546,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.529 &middot; built 2026-12-19{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.530 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6716,9 +6716,16 @@ class Component extends DCLogic {
     // Only the keys this device changed since it last read or wrote the cloud copy are written (see changedSyncKeys): another device's
     // changes to the other keys are not overwritten by this device's older copy of them. A first write, Sync now and an explicit write
     // (CLEAR ROSTER, a restore) write everything.
-    let sentKeys = null, toWrite = safeBlob;
+    let sentKeys = null, toWrite = safeBlob, held = [];
     try {
-      const changed = typeof this.changedSyncKeys === 'function' && !(Date.now() < (this._allowEraseUntil || 0)) ? this.changedSyncKeys() : null;
+      let changed = typeof this.changedSyncKeys === 'function' && !(Date.now() < (this._allowEraseUntil || 0)) ? this.changedSyncKeys() : null;
+      // A hidden page holds no listener, so its copy of the shared lists may be stale: writing them would erase what another device added
+      // meanwhile (and, after the page is shown, this device's own newer edits). Those keys wait: the device copy keeps them, the page
+      // stays dirty, and when shown the one read merges them (mergeRemoteWhileDirty) and the merged lists are written. Other keys still save.
+      if (changed && typeof document !== 'undefined' && document.hidden) {
+        held = changed.filter(k => this.SYNC_MERGE_KEYS.indexOf(k) >= 0);
+        if (held.length) changed = changed.filter(k => held.indexOf(k) < 0);
+      }
       if (changed) {
         const names = new Set(['updatedAt', 'packedVersion']);
         changed.forEach(k => { names.add(this.PACKED_KEYS.indexOf(k) >= 0 ? k + 'Json' : k); if (this.PACKED_KEYS.indexOf(k) >= 0) names.add(k); });
@@ -6728,6 +6735,12 @@ class Component extends DCLogic {
       }
       this._fullNextPush = false;
     } catch (e) { toWrite = safeBlob; sentKeys = null; }
+    if (held.length && sentKeys && !sentKeys.length) {
+      // Only held lists changed: nothing to write now. Stay dirty; the next visible read merges and writes them.
+      this._dirtyUntilPush = true;
+      this.setState({ syncStatus: 'saved on this device, syncs when shown' });
+      return;
+    }
     const sentVals = {};
     try { this.dataFields().forEach(f => { if (!sentKeys || sentKeys.indexOf(f.key) >= 0) sentVals[f.key] = this.state[f.key]; }); } catch (e) {}
     // Firestore's compat SDK validates the payload SYNCHRONOUSLY and THROWS
@@ -6755,7 +6768,7 @@ class Component extends DCLogic {
           if (this._syncBase) this._syncBase = { ...this._syncBase, ...sentVals };
           if (Object.keys(scrub).length) this._remoteSecrets = [];
           this._writeInFlight = false;
-          if (this._writeGen === gen) { this._dirtyUntilPush = false; try { localStorage.removeItem(this.syncMetaKey(this.state.cloudUser.uid)); } catch (e) {} }
+          if (this._writeGen === gen && !held.length) { this._dirtyUntilPush = false; try { localStorage.removeItem(this.syncMetaKey(this.state.cloudUser.uid)); } catch (e) {} }
           this.setState({ syncStatus: 'saved ' + new Date().toLocaleTimeString() + ' · ' + Math.round((this._lastBlobBytes || 0) / 1024) + 'kB' + (this._lastShed ? ' · trimmed ' + this._lastShed + ' to fit' : '') });
           if (typeof this.noteSaved === 'function') this.noteSaved(nWritten, explicitWrite);
         })
