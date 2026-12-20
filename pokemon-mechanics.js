@@ -1148,6 +1148,25 @@ function solveIVs(base, cp, hp, hint, levelFilter) {
   return hint ? filterByAppraisal(candidates, hint) : candidates;
 }
 
+// The lowest each IV can be, by how the Pokemon was obtained. Values from Pokemon GO Hub / Bulbapedia: wild 0, weather-boosted wild 4,
+// hatched / raid / research / reward 10, trade by friendship Good 1, Great 2, Ultra 3, Best 5, lucky 12, purified = original + 2 (so at least 2).
+// Shadows have no floor. A purified copy's stored IVs are the post-purify ones.
+const CAUGHT_HOW_FLOORS = { wild: 0, wildWeather: 4, floor10: 10, tradeGood: 1, tradeGreat: 2, tradeUltra: 3, tradeBest: 5 };
+// origin = { lucky, purified, caughtHow }; -> the floor (0-15) every IV of that Pokemon must meet. Unknown origin gives 0, which prunes nothing.
+function ivFloorForOrigin(origin) {
+  const o = origin || {};
+  let f = 0;
+  if (typeof o.caughtHow === 'string' && Object.prototype.hasOwnProperty.call(CAUGHT_HOW_FLOORS, o.caughtHow)) f = CAUGHT_HOW_FLOORS[o.caughtHow];
+  if (o.purified) f = Math.max(f, 2);
+  if (o.lucky) f = Math.max(f, 12);
+  return f;
+}
+// The candidates whose three IVs all meet `floor`. Never alters a candidate.
+function pruneByIvFloor(cands, floor) {
+  if (!Array.isArray(cands) || !(floor > 0)) return cands;
+  return cands.filter(c => c.atkIV >= floor && c.defIV >= floor && c.staIV >= floor);
+}
+
 // The CPs a Pokemon can have when the CP on its screen is hidden (the model covers digits) or doubtful, from what else the screen shows:
 // the species (`bases`: one or more [atk, def, sta] for its forms), the HP, the Power Up stardust cost (which fixes the level to one or two
 // values, see levelsForPowerUpDust), the digits of the CP that can be seen (`pattern`, e.g. "2??6" with ? for a hidden digit) and any IVs
@@ -6537,7 +6556,7 @@ function loadLazy(d) {
 }
 
 if (typeof window !== 'undefined') {
-  window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
+  window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, ivFloorForOrigin, pruneByIvFloor, CAUGHT_HOW_FLOORS, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
