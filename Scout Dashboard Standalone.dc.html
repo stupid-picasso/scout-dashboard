@@ -3572,7 +3572,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.530 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.531 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4055,6 +4055,17 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <div style="background:var(--surface-muted);border-radius:10px;padding:8px 12px;font:12px var(--font-display);color:var(--ink-600);flex:1;text-align:center">Dust <strong style="color:var(--ink-900);font-weight:700">{{ detail.dust }}</strong></div>
           <button type="button" onClick="{{ detail.toggleTrade }}" aria-pressed="{{ detail.tradePressed }}" style="background:{{ detail.tradeBg }};color:{{ detail.tradeInk }};border-radius:10px;padding:8px 12px;font:600 12px var(--font-body)">For trade</button>
+          <select aria-label="How it was caught" onChange="{{ detail.onCaughtHow }}" value="{{ detail.caughtHow }}" style="background:var(--surface-muted);color:var(--ink-600);border:0;border-radius:10px;padding:8px 12px;font:600 12px var(--font-body);max-width:100%">
+            <option value="">How caught: unknown</option>
+            <option value="wild">Wild</option>
+            <option value="wildWeather">Wild, weather boosted</option>
+            <option value="floor10">Hatched, raid or research</option>
+            <option value="tradeGood">Trade, Good Friends</option>
+            <option value="tradeGreat">Trade, Great Friends</option>
+            <option value="tradeUltra">Trade, Ultra Friends</option>
+            <option value="tradeBest">Trade, Best Friends</option>
+          </select>
+          <sc-if value="{{ detail.floorWarn }}" hint-placeholder-val="{{ false }}"><div style="flex-basis:100%;font:12px var(--font-display);color:var(--type-electric)">{{ detail.floorWarn }}</div></sc-if>
           <sc-if value="{{ detail.flagChips }}" hint-placeholder-val="{{ false }}">
             <sc-for list="{{ detail.flagChips }}" as="fl" hint-placeholder-count="0">
               <div style="background:var(--surface-muted);border-radius:10px;padding:8px 12px;font:600 12px var(--font-body);color:var(--type-electric)">{{ fl }}</div>
@@ -8041,7 +8052,7 @@ class Component extends DCLogic {
     if (pr.done) { removedIds = rm.filter(i => i !== pr.o); next = { ...pr, done: false }; if (pr.prev) ov[n] = pr.prev; else delete ov[n]; }
     else {
       const o = this.monWithOverrides(pr.o) || {}, c = {};
-      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed'].forEach(k => { if (o[k]) c[k] = o[k]; });
+      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed', 'caughtHow'].forEach(k => { if (o[k]) c[k] = o[k]; });
       if (o.shiny && !o.shinyState) { c.shiny = true; c.shinyState = null; }
       if (o.shadowPurifiedOwner) { c.shadowPurified = o.shadowPurified; c.shadowPurifiedOwner = true; }
       if (o.catchDate) c.catchDate = o.catchDate;   // the old record's date is the original one
@@ -9204,7 +9215,7 @@ class Component extends DCLogic {
       // Spreads that were SOLVED from CP/HP depended on the old base stats, so re-solve them.
       // A measured (appraised) spread is a fact and is kept.
       if (!p.ivMeasured && p.cp && p.hp && (p.ivSolved || p.ivRange || !ivs) && m.solveIVs) {
-        const cands = m.solveIVs(base, p.cp, p.hp);
+        const cands = (typeof this.floorCands === 'function' ? this.floorCands(p, m.solveIVs(base, p.cp, p.hp)) : m.solveIVs(base, p.cp, p.hp));
         if (cands.length === 1) {
           const c = cands[0];
           ivs = [c.atkIV, c.defIV, c.staIV];
@@ -9491,7 +9502,8 @@ class Component extends DCLogic {
         get: p => { const r = p.ivRange; return r && ['atk', 'def', 'sta'].every(k => Array.isArray(r[k]) && r[k].length === 2 && r[k].every(Number.isFinite)) ? ['atk', 'def', 'sta'].map(k => r[k][0] + '-' + r[k][1]).join('/') : ''; },
         set: (r, v) => { const m = /^(\d+)-(\d+)\/(\d+)-(\d+)\/(\d+)-(\d+)$/.exec(String(v).trim()); if (m) r.ivRange = { atk: [+m[1], +m[2]], def: [+m[3], +m[4]], sta: [+m[5], +m[6]] }; }
       },
-      tri('IV Solved', 'ivSolved'), num('IV Candidates', 'ivCandidates')];
+      tri('IV Solved', 'ivSolved'), num('IV Candidates', 'ivCandidates'),
+      { h: 'Caught How', get: p => (typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : ''), set: (r, v) => { const k = typeof this.caughtHowKey === 'function' ? this.caughtHowKey(v) : ''; if (k) r.caughtHow = k; } }];
   }
 
   // One CSV line -> fields, honouring quotes ("Charizard, shiny") and doubled quotes.
@@ -11285,6 +11297,57 @@ class Component extends DCLogic {
     return [p.atkIV, p.defIV, p.staIV];
   }
 
+  // How a Pokemon was obtained (optional roster field caughtHow; unset = unknown, nothing is pruned) and the IV floor that implies.
+  caughtHowOptions() {
+    return [['wild', 'Wild'], ['wildWeather', 'Wild, weather boosted'], ['floor10', 'Hatched, raid or research'], ['tradeGood', 'Trade, Good Friends'],
+      ['tradeGreat', 'Trade, Great Friends'], ['tradeUltra', 'Trade, Ultra Friends'], ['tradeBest', 'Trade, Best Friends']];
+  }
+  // A known caughtHow value from any spelling (case, spaces, dashes ignored), else ''.
+  caughtHowKey(v) {
+    const n = String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hit = this.caughtHowOptions().find(o => o[0].toLowerCase() === n);
+    return hit ? hit[0] : '';
+  }
+  // The lowest each IV can be for this row's known origin (lucky, purified, caughtHow); 0 = unknown or no floor.
+  originFloorOf(p) {
+    if (!p) return 0;
+    const o = { lucky: !!p.lucky, purified: typeof this.isPurified === 'function' ? this.isPurified(p) || p.purified === true : p.purified === true, caughtHow: this.caughtHowKey(p.caughtHow) };
+    const m = this.mechanics;
+    if (m && typeof m.ivFloorForOrigin === 'function') return m.ivFloorForOrigin(o);
+    return o.lucky ? 12 : o.purified ? 2 : 0;
+  }
+  // Candidate spreads that meet the row's origin floor. Never prunes to nothing (a wrong flag must not erase the answer) and never edits a candidate.
+  floorCands(p, cands) {
+    const f = this.originFloorOf(p), m = this.mechanics;
+    if (!f || !Array.isArray(cands) || !cands.length) return cands;
+    const kept = m && typeof m.pruneByIvFloor === 'function' ? m.pruneByIvFloor(cands, f) : cands.filter(c => ['atk', 'def', 'sta'].every(k => c[k + 'IV'] >= f));
+    return kept.length ? kept : cands;
+  }
+  // Display-only: a short note when measured IVs sit below the floor for the row's origin ('' otherwise). The IVs are never changed.
+  floorNote(p, ivs) {
+    const f = this.originFloorOf(p);
+    return f && Array.isArray(ivs) && ivs.length === 3 && ivs.some(v => v < f) ? ' \u00b7 suspect: below the ' + f + ' floor for how it was caught' : '';
+  }
+  // Set (or clear) how a Pokemon was obtained. An unmeasured row still on a candidate range is narrowed by the new floor.
+  setCaughtHow(p, v) {
+    const how = this.caughtHowKey(v) || null, patch = { caughtHow: how }, m = this.mechanics;
+    this.haptic('light');
+    const eff = { ...p, caughtHow: how };
+    if (how && m && typeof m.solveIVs === 'function' && !p.ivMeasured && !p.ivManual && p.ivRange && !this.ivsOf(p) && p.cp && p.hp) {
+      try {
+        const b = (this.baseStatCandidates(p)[0] || {}).base;
+        const cands = b ? this.floorCands(eff, m.solveIVs(b, p.cp, p.hp)) : null;
+        if (cands && cands.length && cands.length < (p.ivCandidates || Infinity)) {
+          const lv = cands.map(c => c.level), one = cands.length === 1 ? cands[0] : null;
+          Object.assign(patch, one
+            ? { ...['atk', 'def', 'sta'].reduce((o, k) => (o[k + 'IV'] = one[k + 'IV'], o), {}), ivAvg: ['atk', 'def', 'sta'].reduce((n, k) => n + one[k + 'IV'], 0) / 45 * 100, lvlMin: one.level, lvlMax: one.level, ivSolved: true, ivCandidates: 1, ivRange: null }
+            : { ivRange: m.candidateRange(cands), ivCandidates: cands.length, lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv) });
+        }
+      } catch (e) { /* keep the range as it was */ }
+    }
+    this.patchMon(p.idx, patch, { push: 'soon', recalc: true });
+  }
+
   // The worst of the three IVs. In PvP a low Attack is often a FEATURE (it buys
   // levels under the CP cap), so this is a genuinely different sort from IV%.
   ivFloorOf(p) {
@@ -12060,7 +12123,7 @@ class Component extends DCLogic {
     const patch = { name: look.real, dex: look.dex, form: '', nameReviewed: true };
     const base = m && m.BASE_STATS ? m.BASE_STATS[look.dex] : null;
     if (!base || p.ivMeasured || !(p.cp && p.hp) || !m.solveIVs) return patch;
-    const cands = m.solveIVs(base, p.cp, p.hp);
+    const cands = (typeof this.floorCands === 'function' ? this.floorCands(p, m.solveIVs(base, p.cp, p.hp)) : m.solveIVs(base, p.cp, p.hp));
     if (cands.length === 1) {
       const c = cands[0];
       Object.assign(patch, { atkIV: c.atkIV, defIV: c.defIV, staIV: c.staIV, ivAvg: (c.atkIV + c.defIV + c.staIV) / 45 * 100, lvlMin: c.level, lvlMax: c.level, ivSolved: true, ivCandidates: 1, ivRange: null });
@@ -14839,6 +14902,9 @@ class Component extends DCLogic {
       dropped += out[k].length - rows.length;
       out[k] = rows;
     });
+    const howOk = r => (isObj(r) && r.caughtHow !== undefined && typeof this.caughtHowKey === 'function' && !this.caughtHowKey(r.caughtHow) ? (({ caughtHow, ...rest }) => rest)(r) : r);   // only the known values come back
+    ['roster', 'addedPokemon'].forEach(k => { if (Array.isArray(out[k])) out[k] = out[k].map(howOk); });
+    if (isObj(out.ivOverrides)) out.ivOverrides = Object.keys(out.ivOverrides).reduce((o, i) => (o[i] = howOk(out.ivOverrides[i]), o), {});
     ['events', 'savedTeams', 'maxBattles', 'history', 'megaEnergyInventory', 'chatMessages'].forEach(k => {
       if (out[k] === undefined || out[k] === null) return;
       const clean = typeof this.cleanElements === 'function' ? this.cleanElements(k, out[k]) : (Array.isArray(out[k]) ? out[k].filter(isObj) : out[k]);
@@ -17436,6 +17502,7 @@ class Component extends DCLogic {
               if (hit && hit.length) { cands = hit; usedBase = cand; break; }
             }
           }
+          if (cands && cands.length && typeof this.floorCands === 'function') cands = this.floorCands(item, cands);   // only when the scan itself shows lucky / purified
           if (usedBase && usedBase.form) item.matchedForm = usedBase.form;
           // Several forms can reproduce one CP/HP pair (Farfetch'd cp879/hp92
           // fits both the default and Galarian stats). First-match-wins would
@@ -17944,7 +18011,7 @@ class Component extends DCLogic {
       ...(item.ivSource === 'owner-confirmed' || item.ownerPicked ? { ivManual: true } : {}),
       ivArbitrated: arbitrated || undefined
     };
-    return { review: this.reviewRow(rec, item, ivs.join('/') + (arbitrated ? ' \u00b7 measured (CP/HP-corrected)' : ' \u00b7 measured'), 1) };
+    return { review: this.reviewRow(rec, item, ivs.join('/') + (arbitrated ? ' \u00b7 measured (CP/HP-corrected)' : ' \u00b7 measured') + (typeof this.floorNote === 'function' ? this.floorNote({ ...rec, ...overrides[rec.idx] }, ivs) : ''), 1) };
   }
 
   // Appraisal star badge -> allowed sum of the three IVs (spread% = sum / 45).
@@ -18031,6 +18098,7 @@ class Component extends DCLogic {
       return { contradiction: true, review: this.reviewRow(rec, item, null, raw ? raw.length : 0) };
     }
     const base = usedBase.base;
+    if (typeof this.floorCands === 'function' && !this.knownSpread(rec, overrides)) cands = this.floorCands({ ...rec, ...overrides[rec.idx] }, cands);   // a row with a known origin drops spreads below its floor
     // The appraisal narrows the candidates; it does not always collapse them to
     // one. Pinning a guess HERE is the worst version of the bug — this is the
     // code path whose whole job is to make the roster agree with the bars.
@@ -25871,6 +25939,9 @@ class Component extends DCLogic {
         })(),
         toggleFav: () => this.toggleFavoriteOf(p),
         toggleTrade: () => this.toggleTradeOf(p),
+        caughtHow: typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : '',
+        onCaughtHow: (e) => this.setCaughtHow(p, e.target.value),
+        floorWarn: (typeof this.floorNote === 'function' ? this.floorNote(p, this.ivsOf(p)) : '').replace(/^ \u00b7 /, ''),
         tradePressed: !!p.forTrade,
         tradeBg: p.forTrade ? 'var(--type-electric)' : 'var(--surface-muted)',
         tradeInk: p.forTrade ? 'var(--surface-card)' : 'var(--ink-600)',
