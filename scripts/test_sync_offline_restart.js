@@ -4,7 +4,7 @@
  * does not overwrite the other device's newer events. Real source members, a fake Firestore (never the real one).
  *   R1 offline add, restart, reconnect: the earlier event (in the cloud) and the offline one both survive, and are written up
  *   R2 a roster edit made offline survives the restart; a key not touched offline takes the other device's newer value
- *   R3 nothing unsent: a restart takes the cloud copy as before    R4 a hidden device still saves its own edit (and reads nothing)
+ *   R3 nothing unsent: a restart takes the cloud copy as before    R4 a hidden device does not overwrite the shared lists; shown, its edit is merged and saved
  * USAGE: node scripts/test_sync_offline_restart.js     SCOUT_SRC=<path> runs it on another copy of the source (old-code proof)
  */
 const fs = require('fs');
@@ -258,8 +258,11 @@ function goOffline(env) { const real = env.fs.api.collection; env.fs.api.collect
       A.app.setState({ events: [...A.app.state.events, evC] }); await env.advance(5000);
       eq('R4 setup: the cloud has event C', ids(readKey(env, 'events')).sort(), ['ev-a', 'ev-c']);
       B.app.setState({ events: [...B.app.state.events, evB] }); await env.advance(5000);
-      // SYNC-08 (read quota): a hidden page saves but never reads, so its write carries its own edit; the stale-key case is the known low-risk one.
-      ok('R4 a hidden device still saves its own edit', ids(readKey(env, 'events')).includes('ev-b'));
+      // A hidden page holds stale lists: it must not write them over the other device's event C. Its edit waits for the next visible read.
+      eq('R4 the cloud events are untouched while B is hidden', ids(readKey(env, 'events')).sort(), ['ev-a', 'ev-c']);
+      B.show(); await env.advance(5000);
+      eq('R4 shown: the cloud holds a, b and c', ids(readKey(env, 'events')).sort(), ['ev-a', 'ev-b', 'ev-c']);
+      eq('R4 A still has event C', ids(A.app.state.events).includes('ev-c'), true);
     }
   } catch (e) { console.log('CRASH', e && e.stack || e); ok('no crash', false); }
   t.exit();
