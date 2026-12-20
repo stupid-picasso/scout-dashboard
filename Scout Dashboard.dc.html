@@ -2546,7 +2546,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.531 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.532 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8997,7 +8997,7 @@ class Component extends DCLogic {
       transfer: Object.freeze({ ivBelow: 51, rankBelow: 70 }),
       borderline: Object.freeze({ ivBelow: 58, rankBelow: 78 }),
       // The optimise plan's picks.
-      powerUpRank: 90, evolveIv: 60, luckyTradeIvBelow: 90, secondMoveRank: 80,
+      powerUpRank: 90, evolveIv: 60, luckyTradeIvBelow: 90, luckyTradeKeepRank: 95, secondMoveRank: 80,
       // "PvP ready": this IV rank or better on a species whose tier rank is at most maxGoodTierRank (S, A or B). Dust candidates use the same bar.
       pvpReady: Object.freeze({ rank: 90 }),
       maxGoodTierRank: 2,
@@ -9011,6 +9011,8 @@ class Component extends DCLogic {
       formCollectors: Object.freeze([201, 327, 351, 412, 413, 421, 422, 423, 479, 550, 585, 586, 664, 665, 666, 669, 670, 671, 676, 681, 710, 711, 741, 744, 745, 746, 774, 854, 855, 875, 931, 964, 978]),
       // A copy this far under its league cap (as a share of it) is told to power up.
       capSlack: 0.92,
+      // A copy that is ready (CP within capSlack of the league cap) is only replaced by one that still needs powering up when that one is clearly better: base points, plus up to dust more the further its CP is from ready.
+      powerUpMargin: Object.freeze({ base: 2, dust: 3 }),
       // "Has a raid role": within this share of the best attacker you own, for at least one of its types.
       raidRoleBand: 0.9,
       // Keep grade: the league rank a league's best copy must reach ("top", "excellent", "good"); S-tier species are one notch more lenient.
@@ -9342,11 +9344,11 @@ class Component extends DCLogic {
       if (mm && typeof mm.formBaseKey === 'function') { const b = mm.formBaseKey(f); if (b && typeof b === 'string') return b; }   // 'alolan' and 'alola' are one slot
       return f;
     };
-    ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk), form: formOf(lk) }); });
+    ['great', 'ultra'].forEach(lk => { const a = this.pvpAssess(p, lk); if (a && a.tierRank <= this.keepRules().maxGoodTierRank && this.gradeMeets(p, lk, a.tier, grade)) out.push({ lk, rank: a.rank, to: toOf(lk), form: formOf(lk), tierRank: a.tierRank }); });
     const lc = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     // A Little Cup copy is only "good" on a species PvPoke ranks A or better there (a Pidgey, Rattata or Caterpie at its best spread has no Little tier).
     const m = this.mechanics, lt = m && m.pvpTierFor ? m.pvpTierFor(p.name, this.isShadow(p), 'little', p.form) : null;
-    if (Number.isFinite(lc) && lt && m.TIER_RANK[lt.tier] <= this.keepRules().readyTierRank && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little'), form: formOf('little') });
+    if (Number.isFinite(lc) && lt && m.TIER_RANK[lt.tier] <= this.keepRules().readyTierRank && this.gradeMeets(p, 'little', null, grade)) out.push({ lk: 'little', rank: lc, to: toOf('little'), form: formOf('little'), tierRank: m.TIER_RANK[lt.tier] });
     return out;
   }
 
@@ -9371,7 +9373,7 @@ class Component extends DCLogic {
         if (!aff) { const ei = this.evoInfoFor(q); aff = !!(ei && ei.chainReady === true); }
         const key = lk + '|' + to + '|' + shadow + (form ? '|' + form : '');
         if (!idx.has(key)) idx.set(key, []);
-        idx.get(key).push({ q, rank, steps, aff, toName: (lk !== 'little' && q[lk] && q[lk].evolvesTo) || q.name });
+        idx.get(key).push({ q, rank, steps, aff, lk, toName: (lk !== 'little' && q[lk] && q[lk].evolvesTo) || q.name });
       });
     });
     return idx;
@@ -9385,15 +9387,30 @@ class Component extends DCLogic {
     const at = chain.indexOf(to), steps = at > 0 ? at : 0;
     let aff = steps === 0;
     if (!aff) { const ei = this.evoInfoFor(p); aff = !!(ei && ei.chainReady === true); }
-    return list.concat([{ q: p, rank, steps, aff, toName: (lk !== 'little' && p[lk] && p[lk].evolvesTo) || p.name }]);
+    return list.concat([{ q: p, rank, steps, aff, lk, toName: (lk !== 'little' && p[lk] && p[lk].evolvesTo) || p.name }]);
   }
 
-  // Best entry of a league list: the best rank, with a copy that still has to evolve needing one more point to beat one that already
-  // is the form (the evolution costs candy and time); ties by IV total, then CP.
+  // Points a copy that is not ready yet gives up against a ready one in the same league: powerUpMargin.base, plus up to .dust more the further
+  // its CP is below ready (capSlack of the league cap), because the dust is what the better rank would cost. 0 for a ready copy or unknown CP.
+  leaguePowerPenalty(q, lk) {
+    const m = this.mechanics, R = this.keepRules(), lg = m && lk && typeof m.leagueOf === 'function' ? m.leagueOf(lk) : null;
+    if (!lg || !(lg.cap > 0) || !q || !Number.isFinite(q.cp)) return 0;
+    const ready = lg.cap * R.capSlack;
+    return q.cp < ready ? R.powerUpMargin.base + R.powerUpMargin.dust * Math.max(0, Math.min(1, 1 - q.cp / ready)) : 0;
+  }
+
+  // The rank a league entry competes with: its rank, one point less when it still has to evolve (its CP is the CP of an earlier form, so no power-up
+  // penalty is judged on top), else less its power-up penalty.
+  leagueEffRank(e) {
+    return e.rank - (e.steps > 0 ? 1 : (typeof this.leaguePowerPenalty === 'function' ? this.leaguePowerPenalty(e.q, e.lk) : 0));
+  }
+
+  // Best entry of a league list: the best effective rank (see leagueEffRank: a copy that still has to evolve needs one more point, and one that
+  // still needs powering up needs a clear margin, to beat a ready one); ties by IV total, then CP.
   leagueWinner(list) {
     let best = null;
     list.forEach(e => {
-      const er = e.rank - (e.steps > 0 ? 1 : 0);
+      const er = typeof this.leagueEffRank === 'function' ? this.leagueEffRank(e) : e.rank - (e.steps > 0 ? 1 : 0);   // a stubbed test context may lack the helper
       if (!best || this.leagueCopyBeats(e.q, er, best.e.q, best.er)) best = { e, er };
     });
     return best ? best.e : null;
@@ -9445,7 +9462,7 @@ class Component extends DCLogic {
 
   // For a copy that is good in a league but not the best of its kind: the copy that replaces it, judged across the evolution line.
   // A copy that is already the form is not replaced by one that still needs candy it does not have.
-  replacedBy(p, ctx) {
+  replacedBy(p, ctx, ignoreMoves) {
     const mine = this.goodLeagues(p);
     if (!mine.length) return null;
     const shadow = this.isShadow(p);
@@ -9462,8 +9479,9 @@ class Component extends DCLogic {
         if (!built || String(built.q.idx) === String(p.idx)) return;   // p is the best copy that can be used now
         r = built;
       }
-      if (!this.leagueCopyBeats(r.q, r.rank - (r.steps > 0 ? 1 : 0), p, rank)) return;
-      if (typeof this.moveCoverOk === 'function' && !this.moveCoverOk(p, r.q)) return;   // a copy with a move (or its second charged move) the replacement lacks is not replaceable
+      const eff = typeof this.leagueEffRank === 'function' ? this.leagueEffRank(r) : r.rank - (r.steps > 0 ? 1 : 0), me = list.find(e => String(e.q.idx) === String(p.idx));
+      if (!this.leagueCopyBeats(r.q, eff, p, rank - (me && me.steps === 0 && typeof this.leaguePowerPenalty === 'function' ? this.leaguePowerPenalty(p, lk) : 0))) return;   // a ready copy is only replaced by one that is clearly better once its power-up is counted
+      if (!ignoreMoves && typeof this.moveCoverOk === 'function' && !this.moveCoverOk(p, r.q)) return;   // a copy with a move (or its second charged move) the replacement lacks is not replaceable
       if (!win || this.leagueCopyBeats(r.q, r.rank, win.q, win.rank)) win = { q: r.q, lk, rank: r.rank, mine: rank, evolveTo: r.steps > 0 ? r.toName : null };
     });
     return win;
@@ -9472,8 +9490,19 @@ class Component extends DCLogic {
   // Every reason a Pokemon is worth keeping, split in two. HARD locks never move: shiny, lucky, favourite, purified,
   // XXL/XXS, legendary/mythical (best two), nondo, anything unmeasured or inconsistent. SOFT reasons (good IV, best
   // league copy, Master tier, raid role, Mega-capable, good IV with moves) hold until the roster is over its keep
-  // target; then the floating keep line (`floatCut`) lets the weakest of them go first.
-  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves)/.test(reason); }
+  // target; then the floating keep line (`floatCut`) lets the weakest of them go first. A copy in a tag list the app would give you today
+  // (tagKeepReason) is soft for the keep check but never floats: cutScoreRows reports it as locked, so neither the floating line nor the cut list
+  // ever offers it while it is on the list (the tag screen and the cut list cannot disagree). A best league copy of a
+  // tier B species is soft (leagues where it is B: bTierLeagues); tier S and A best copies stay hard locks (prot below).
+  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves|Good league copy, moves not on file)/.test(reason); }
+
+  // Names of the leagues ('Great League', 'Ultra League') in which this copy's species is tier B, not A or better: its best-copy keep there is soft.
+  bTierLeagues(p) {
+    try {
+      const m = this.mechanics, t = this.keepRules().readyTierRank;
+      return this.goodLeagues(p).filter(x => x.lk !== 'little' && x.tierRank > t).map(x => m.leagueOf(x.lk).name);
+    } catch (e) { return []; }
+  }
 
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
@@ -9767,7 +9796,11 @@ class Component extends DCLogic {
     const generic = /^(IV \d|Raid attacker role|Good IV with known moves|Mega-capable with good IVs|Master League tier|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy)/;
     // The policy protections survive the spare-copy rule (the best copy per league and the top IV copy are not spares).
     let top = false; try { top = this.protectedTopIv(c).has(p); } catch (e) {}   // a stubbed test context may lack the helper
-    const prot = out.filter(x => /^(Best (Great|Ultra) League copy|Best Little Cup copy)/.test(x) || (!extra && /^Master League tier S\b/.test(x)) || (top && /^IV \d/.test(x)));   // a spare copy of a Master tier S species is not protected: only the best Master copy is
+    // No moves on file, good in a league and only held back from "Replaced by" because the better copy has its moves on file: the unknown moves may
+    // include a legacy move, so it cannot be judged against that copy. A soft keep (held until the Keep best target forces it out), like moveCoverOk.
+    if (!ov && !this.needsAppraisal(p) && ![p.quickMove, p.chargeMove, p.chargeMove2].some(Boolean) && !out.some(x => /^Best (Great|Ultra) League copy|^Best Little Cup copy/.test(x)) && typeof this.replacedBy === 'function' && !this.replacedBy(p, c) && this.replacedBy(p, c, true)) out.push('Good league copy, moves not on file');
+    const bLg = (typeof this.bTierLeagues === 'function' ? this.bTierLeagues(p) : null) || [];
+    const prot = out.filter(x => (/^(Best (Great|Ultra) League copy|Best Little Cup copy)/.test(x) && !bLg.some(n => x.indexOf('Best ' + n + ' copy') === 0)) || (!extra && /^Master League tier S\b/.test(x)) || (top && /^IV \d/.test(x)));   // a spare copy of a Master tier S species is not protected: only the best Master copy is
     const outKept = extra ? out.filter(x => !generic.test(x) || prot.includes(x)) : out;
     const soft = outKept.filter(x => this.isSoftKeep(x) && !prot.includes(x));
     const notes = this.tierStaleNote(c);
@@ -9844,14 +9877,15 @@ class Component extends DCLogic {
       // Pokemon with good IVs is worth the Mega; and a Pokemon already over every league cap can never earn the rank
       // points a capped copy gets, so its IV stands in for them (a 14/15/15 Gardevoir at 2729 CP is a keeper, not filler).
       const tagWorth = this.tagKeepReason(p, ctx) ? 3000 : 0;
+      const bLg = (typeof this.bTierLeagues === 'function' ? this.bTierLeagues(p) : null) || [];   // a tier B best copy counts for less than a tier S or A one
       const nearHundo = (iv >= R.hundoIv ? 4000 : 0) + tagWorth;
       const megaWorth = iv >= R.goodIv && this.megaTagFor(p) ? 1500 : 0;
       const overCapIv = rank < 1 && iv >= R.goodIv ? iv * 15 : 0;
       // Soft reasons that carry no league rank or raid share of their own (Max attacker, Rising, a cup keep) still count for something.
-      const kf = this.keepFull(p, ctx), softWorth = kf && Array.isArray(kf.all) && kf.all.some(x => /^(Max attacker|Rising: |Upcoming cup: |Worth building: )/.test(x)) ? 1200 : 0;
+      const kf = this.keepFull(p, ctx), softWorth = kf && Array.isArray(kf.all) && kf.all.some(x => /^(Max attacker|Rising: |Upcoming cup: |Worth building: |Good league copy, moves not on file)/.test(x)) ? 1200 : 0;
       const score = softWorth + nearHundo + megaWorth + overCapIv + (p.lucky ? 100000 : 0) + (p.favorite ? 100000 : 0) + (p.shiny ? 100000 : 0) + (sizeKeep ? 100000 : 0)
         + (this.isPurified(p) && iv >= R.purifiedIv ? 10000 : 0) + (iv >= R.keepIv ? 30000 : 0) + (iv >= 100 ? 30000 : 0) + (p.atkIV === 0 && p.defIV === 0 && p.staIV === 0 && !this.needsAppraisal(p) ? 100000 : 0)
-        + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).length * 1500 + (iv >= R.keepIv ? 1500 : 0)
+        + (shadow && iv >= R.goodIv ? 1500 : 0) + this.leagueBestFor(p, ctx).reduce((t, x) => t + (bLg.some(n => x.indexOf('Best ' + n + ' copy') === 0) ? 600 : 1500), 0) + (iv >= R.keepIv ? 1500 : 0)
         + (onlyCopy ? 300 : 0) + (cls ? 4000 + (pos <= 2 ? 3000 : 0) : 0)
         + masterBonus + raidBonus + (movesetComplete ? 300 : 0) + (p.chargeMove2 ? 800 : 0) + rank * 30 + iv * 10 + (p.cp || 0) * 0.01 - (this.keeperOverrideOf(p) === 'release' ? 1e7 : 0);
       const bits = [];
@@ -9861,7 +9895,8 @@ class Component extends DCLogic {
       bits.push(rank >= 1 ? 'league rank ' + rank.toFixed(0) + '%' : 'no league rank');
       if (masterTier) bits.push('Master tier ' + masterTier);
       bits.push(raidRole ? 'raid role' : 'no raid role');
-      return { p, score, reason: bits.join(' \u00b7 '), keep: kf.hard, keepAll: kf.all };
+      const tagRow = tagWorth && !kf.hard.length ? [this.tagKeepReason(p, ctx)] : [];   // a tag-list member never floats and is never on the cut list
+      return { p, score, reason: bits.join(' \u00b7 '), keep: kf.hard.length ? kf.hard : tagRow, keepAll: kf.all };
     });
     return rows.sort((a, b) => a.score - b.score);
   }
@@ -22833,6 +22868,14 @@ class Component extends DCLogic {
     return roster.filter(p => this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
   }
 
+  // Lucky-trade fodder (buildOptimizePlan): never a copy a league wants (best league rank at luckyTradeKeepRank or more), and the pick is the
+  // lowest value first (IV average, best league rank, CP, then idx), so the eight shown are the same whatever order the roster is in.
+  luckyFodderSkip(p, R) { return this.bestRank(p) >= ((R && R.luckyTradeKeepRank) || this.keepRules().luckyTradeKeepRank); }
+  luckyFodderCmp(a, b) {
+    const id = p => String(p.idx);
+    return ((a.ivAvg || 0) - (b.ivAvg || 0)) || (this.bestRank(a) - this.bestRank(b)) || ((a.cp || 0) - (b.cp || 0)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
+  }
+
   buildOptimizePlan(roster) {
     const completedSet = new Set(this.state.completedIds || []);
     const notDone = (p) => !completedSet.has(p.idx);
@@ -22859,7 +22902,7 @@ class Component extends DCLogic {
     const dexCounts = {};
     roster.forEach(p => { dexCounts[p.dex] = (dexCounts[p.dex] || 0) + 1; });
     // Trade fodder only from Pokemon the keep check would let go: a trade re-rolls the IVs and the Pokemon is gone.
-    const luckyTrade = roster.filter(p => !p.lucky && dexCounts[p.dex] > 1 && Number.isFinite(p.ivAvg) && p.ivAvg < R.luckyTradeIvBelow && !this.isShadow(p) && !(this.mechanics && typeof this.mechanics.speciesClassFor === 'function' && this.mechanics.speciesClassFor(p.dex) === 'M') && notDone(p) && !this.keepReasons(p, keepCtx).length).slice(0, 8);
+    const luckyTrade = roster.filter(p => !p.lucky && dexCounts[p.dex] > 1 && Number.isFinite(p.ivAvg) && p.ivAvg < R.luckyTradeIvBelow && !this.isShadow(p) && !(this.mechanics && typeof this.mechanics.speciesClassFor === 'function' && this.mechanics.speciesClassFor(p.dex) === 'M') && notDone(p) && !this.keepReasons(p, keepCtx).length && !(typeof this.luckyFodderSkip === 'function' && this.luckyFodderSkip(p, R))).sort((a, b) => typeof this.luckyFodderCmp === 'function' ? this.luckyFodderCmp(a, b) : 0).slice(0, 8);
     const buddySuggestion = withRank.filter(x => !x.p.favorite).sort((a, b) => b.rank - a.rank)[0]?.p || null;
     // A strong Pokemon with only one charge move is the cheapest real PvP
     // upgrade available — an unlocked second move roughly doubles its shield
@@ -25522,7 +25565,7 @@ class Component extends DCLogic {
         const headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
-            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, or IVs not measured). Raise the target, or appraise more Pokemon, to cut further.')
+            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, the best Great, Ultra or Little copy of a species, or IVs not measured), so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, sum.show) : [];

@@ -42,6 +42,7 @@ jobs:
           node scripts/test_keep_round3.js
           node scripts/test_keep_round4.js
           node scripts/test_round6_keep.js
+          node scripts/test_keep_policy_r5.js
           node scripts/test_round7_keep.js
           node scripts/test_evolve_round3.js
           node scripts/test_evolve_round4.js
@@ -273,6 +274,10 @@ jobs:
       # Suggest trades ignores the Keep best cut (a copy with any keep reason is never offered), a 98%+ IV tie keeps one copy, strings never select unticked rows, For trade skips what you would keep.
       - name: Suggest trades keep cut
         run: node scripts/test_trade_keep_cut.js
+
+      # Keep policy round 5 on the real page: tag-list members are never offered for transfer, and the Keep best panel says when the target cannot be reached.
+      - name: Keep policy round 5 page
+        run: node scripts/test_keep_policy_r5_page.js
 
       # The PvP tab's Meta view: meta rows with your best copy, ideal vs best squad, freshness, creator-list compare, and a Chromium smoke (capped list, no render-phase setState, render count settles).
       - name: PvP Meta view
