@@ -2548,7 +2548,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.535 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.536 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10893,7 +10893,19 @@ class Component extends DCLogic {
   littleCupEligible(p) {
     const rec = this.evoRecordFor(p);
     if (!rec || rec.assumed) return true;   // unknown (or only assumed to be final) counts as eligible
-    return !!rec.to;
+    if (!rec.to) return false;
+    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
+    const m = this.mechanics;
+    if (m && m.REAL_EVOLUTION_TABLE) {
+      if (this._evoTargetsFor !== m.REAL_EVOLUTION_TABLE) {
+        const set = new Set(), add = r => { if (r && r.to) set.add(String(r.to).toLowerCase().trim()); };
+        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k]));
+        Object.values(m.EVOLUTION_BRANCHES || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(add));
+        this._evoTargets = set; this._evoTargetsFor = m.REAL_EVOLUTION_TABLE;
+      }
+      if (this._evoTargets.has(String(p && p.name || '').toLowerCase().trim())) return false;
+    }
+    return true;
   }
 
   // What it actually costs to take this Pokemon somewhere useful, and whether

@@ -220,6 +220,7 @@ jobs:
           python3 scripts/test_import_candy.py
           python3 scripts/test_species_gm_matches_literal.py
           python3 scripts/test_updater_fail_loud.py
+          python3 scripts/test_cpm_half_levels.py
           python3 scripts/test_updater_clean_main.py
           python3 scripts/test_purify_master_fields.py
           python3 scripts/test_apex_purify.py

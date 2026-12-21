@@ -7,7 +7,7 @@
  *   D power-up / second-move / buddy ties break by CP then idx; trade-received copies are never lucky-trade fodder
  *   E saveCutTarget / saveBagCapacity refuse a value over 5000 and say so
  *   G empty-feed wording, 24-hour event end day, Master-only power-up wording, ICS empty id / name, CSV guard on tab and CR
- *   I Basculegion Defense
+ *   H CP multipliers from 40.5 up are the RMS of the whole levels; I Basculegion Defense; J Little Cup is for basic species only
  * USAGE: node scripts/test_audit_r6.js     SCOUT_SRC=<path> runs it on another copy of the source (each check must fail on the old one)
  */
 const { checker, loadMechanics } = require('./lib/testkit');
@@ -142,6 +142,24 @@ const mk = (names, stubs, state) => { const Sim = makeClass(SRC, names, {}); con
   t.ok('G6b the import strips the mark for them too', !!strip && /\\t/.test(strip[1]) && /\\r/.test(strip[1]), strip && strip[1]);
 })();
 
-// ---- I
-t.eq('I1 Basculegion (902) base stats', m.BASE_STATS[902], [217, 144, 260]);
+// ---- H, I
+(function hi() {
+  const near = (a, b) => Math.abs(a - b) < 2e-8;
+  t.ok('H1 half levels from 40.5 up are the RMS of the whole levels', [40.5, 42.5, 45.5, 50.5].every(L => near(m.CPM[L], Math.sqrt((m.CPM[L - 0.5] ** 2 + m.CPM[L + 0.5] ** 2) / 2))), [40.5, 42.5, 45.5, 50.5].map(L => m.CPM[L]));
+  t.eq('H2 40.5 is the game value', Math.round(m.CPM[40.5] * 1e8) / 1e8, 0.79280395);
+  const c = m.solveIVs(m.BASE_STATS[3], 2377, 151);
+  t.ok('H3 Venusaur L40.5 IV 0/2/1 (CP 2377, HP 151 in game) solves', c.some(x => x.level === 40.5 && x.atkIV === 0 && x.defIV === 2 && x.staIV === 1), c.length);
+  t.eq('H4 levels below 40.5 are untouched', [m.CPM[39.5], m.CPM[30.5]], [0.78747358, 0.73474102]);
+  t.eq('I1 Basculegion (902) base stats', m.BASE_STATS[902], [217, 144, 260]);
+})();
+
+// ---- J
+(function j() {
+  const rec = n => { const r = m.evolutionInfoFor(n, ''); return { to: r ? r.to : null }; };
+  const c = mk(['littleCupEligible'], { evoRecordFor: p => rec(p.name) });
+  const ok = n => c.littleCupEligible({ name: n });
+  t.eq('J1 basic species that evolve are eligible', [ok('Bulbasaur'), ok('Pichu'), ok('Abra')], [true, true, true]);
+  t.eq('J2 a middle stage is not (Ivysaur, Pikachu, Kadabra)', [ok('Ivysaur'), ok('Pikachu'), ok('Kadabra')], [false, false, false]);
+  t.eq('J3 a final form is not', [ok('Venusaur'), ok('Raichu')], [false, false]);
+})();
 t.exit();
