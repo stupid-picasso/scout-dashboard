@@ -62,4 +62,11 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   t.eq('3 power-up list', ids(plan.powerUp), ['Azumarill', 'Dragonite']);
   t.eq('3 second-move list', ids(plan.needsSecondMove), ['Azumarill', 'Dragonite']);
 }
+// 4. A copy that came from a trade is not suggested for another one.
+{
+  const roster = [[14, 14, 14], [1, 2, 3], [3, 2, 1]].map(v => mon('Zubat', v));
+  roster[1].caughtHow = 'tradeGood';
+  const x = app(roster, { tradeKeepReasons: () => [] });
+  t.eq('4 traded copy skipped', x.tradeSuggestions(roster).groups.flatMap(g => g.rows.map(r => r.idx)), [roster[2].idx]);
+}
 t.exit();

@@ -19949,6 +19949,8 @@ class Component extends DCLogic {
         const c = cls(p);
         if (p.favorite || c === 'M' || (c === 'L' && !legend)) return;
         if (rs.get(p).length) return;
+        // A Pokemon received in a trade cannot be traded again.
+        if (/^trade/.test(typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : String(p.caughtHow || ''))) return;
         const ms = msOf(p); if (ms == null) noDates = true;
         rows.push({ idx: p.idx, name: p.name, form: p.form || '', cp: p.cp, ivs: ivLine(p), shiny: !!p.shiny, date: dayOf(ms), ms, legend: c === 'L' });
       });
