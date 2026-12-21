@@ -5124,7 +5124,7 @@ class Component extends DCLogic {
       this.setState({ themePref: pref }); this.applyTheme(pref);
       if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: light)'); const on = () => { if ((this.state.themePref || 'auto') === 'auto') this.applyTheme('auto'); }; if (mq.addEventListener) mq.addEventListener('change', on); }
     } catch (e) {}
-    try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: ih }); } catch (e) {}
+    try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: typeof this.heldClean === 'function' ? this.heldClean(ih) : ih }); } catch (e) {}
     try { const dr = JSON.parse(localStorage.getItem('scout.dupReceipt.v1') || 'null'); if (dr && Array.isArray(dr.items) && dr.items.length) this.setState({ dupReceipt: dr }); } catch (e) {}
     try { const mm = JSON.parse(localStorage.getItem('scout.megaMarks.v1') || 'null'); if (mm && typeof mm === 'object') this.setState({ megaMarks: this.liveMegaMarks(mm) }); } catch (e) {}
     try { if (localStorage.getItem('scout.pvpMegaMode.v1') === '1') this.setState({ pvpMegaMode: true }); } catch (e) {}
@@ -8490,16 +8490,19 @@ class Component extends DCLogic {
   }
 
   // One CSV line -> fields, honouring quotes ("Charizard, shiny") and doubled quotes.
-  splitCsvLine(line) {
+  splitCsvLine(line, delim) {
+    const sep = delim === ';' || delim === '\t' ? delim : ',';
     const out = []; let cur = '', q = false;
     for (let i = 0; i < line.length; i++) {
       const c = line[i];
       if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
       else if (c === '"') q = true;
-      else if (c === ',') { out.push(cur); cur = ''; }
+      else if (c === sep) { out.push(cur); cur = ''; }
       else cur += c;
     }
     out.push(cur);
+    // A semicolon file comes from a locale that writes 73,3 for 73.3: read that as a number, not as 73.
+    if (sep === ';') for (let i = 0; i < out.length; i++) if (/^-?\d+,\d+%?$/.test(out[i].trim())) out[i] = out[i].trim().replace(',', '.');
     return out.map(x => x.replace(/\r$/, '').replace(/^'(?=[=+\-@\t\r])/, ''));   // the export's guard against a spreadsheet formula
   }
 
@@ -8517,7 +8520,14 @@ class Component extends DCLogic {
       if (q) lines = src.split(/\r?\n/); }
     lines = lines.filter(l => l.trim().length > 0);
     if (!lines.length) return [];
-    const header = this.splitCsvLine(lines[0]);
+    // The separator is read from the header line: comma, semicolon or tab, whichever it holds most of outside quotes.
+    let delim = ',';
+    { const cnt = { ',': 0, ';': 0, '\t': 0 }; let q = false;
+      for (const c of lines[0]) { if (c === '"') q = !q; else if (!q && c in cnt) cnt[c]++; }
+      const best = [',', ';', '\t'].reduce((a, k) => (cnt[k] > cnt[a] ? k : a), ',');
+      if (cnt[best] === 0 && lines.length > 1) throw new Error('could not tell what separates the columns (comma, semicolon or tab). Export it again as a comma separated CSV.');
+      delim = best; }
+    const header = this.splitCsvLine(lines[0], delim);
     const norm = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const map = this.CSV_HEADER_FIELDS();
     const named = header.map(h => map[norm(h)]);
@@ -8535,7 +8545,7 @@ class Component extends DCLogic {
     const ownCol = Object.create(null); header.forEach((h, i) => { const k = String(h || '').trim().toLowerCase(); if (!(k in ownCol)) ownCol[k] = i; });
     const emptyLeague = () => ({ rankPct: null, rankNum: null, statProd: null, dustCost: null, candyCost: null, evolvesTo: null });
     const rows = lines.slice(1).map((l, ri) => {
-      const cols = this.splitCsvLine(l);
+      const cols = this.splitCsvLine(l, delim);
       let rec;
       if (own) {
         // exportCsv() writes these exact header texts; Rank/Dust/Candy columns repeat per league, so look up by the full text.
@@ -16299,11 +16309,17 @@ class Component extends DCLogic {
     this.dropHeld(id);
   }
 
+  // Entries saved on the device may be damaged by an old version or by hand: keep only those that can be shown and accepted.
+  heldClean(list) {
+    return (Array.isArray(list) ? list : []).filter(h => h && typeof h === 'object' && h.id != null && h.item && typeof h.item === 'object' && !Array.isArray(h.item))
+      .map(h => ({ ...h, reasons: (Array.isArray(h.reasons) ? h.reasons : []).filter(r => typeof r === 'string' && r) }));
+  }
+
   importHoldRows() {
-    return (this.state.importHold || []).map(h => {
+    return (typeof this.heldClean === 'function' ? this.heldClean(this.state.importHold) : (this.state.importHold || [])).map(h => {
       const it = h.item || {};
       const iv = [it.atkIV, it.defIV, it.staIV].some(v => v != null) ? 'IV ' + [it.atkIV, it.defIV, it.staIV].map(v => v == null ? '?' : v).join('/') : 'IVs not read';
-      return { key: h.id, name: String(it.name || 'Unknown'), read: 'CP ' + (it.cp == null ? '?' : it.cp) + ' \u00b7 HP ' + (it.hp == null ? '?' : it.hp) + ' \u00b7 ' + iv, reasons: h.reasons.join('. ') + '.', onAccept: () => this.acceptHeld(h.id), onDiscard: () => this.dropHeld(h.id) };
+      return { key: h.id, name: String(it.name || 'Unknown'), read: 'CP ' + (it.cp == null ? '?' : it.cp) + ' \u00b7 HP ' + (it.hp == null ? '?' : it.hp) + ' \u00b7 ' + iv, reasons: (h.reasons && h.reasons.length ? h.reasons.join('. ') : 'Held for review') + '.', onAccept: () => this.acceptHeld(h.id), onDiscard: () => this.dropHeld(h.id) };
     });
   }
 
