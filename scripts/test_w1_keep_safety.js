@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/** test_w1_keep_safety.js - keep / transfer safety: evolved copies keep protection, powered up copies are kept,
- *  power-up advice needs a league use, traded copies are not re-traded, spare Legendaries are "trade first". */
+/** test_w1_keep_safety.js - keep / transfer safety: evolved copies keep protection, second move / powered up / 96%+ copies are kept,
+ *  power-up advice needs a league use, traded copies are not re-traded, six raid copies, spare Legendaries are "trade first". */
 const fs = require('fs');
 const path = require('path');
 const { loadMechanics, checker } = require('./lib/testkit');
@@ -35,14 +35,20 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   const best = p => all(x, p).some(r => /^Best Great League copy/.test(r));
   t.ok('1 evolved ' + to + ' stays with a candy-ready ' + from, best(done), all(x, done));
   t.ok('1 the ' + from + ' is still kept too', best(young), all(x, young));
+  const lesser = mon(from, [15, 0, 0], { form, cp: 290, ...rank(92) });
+  const y = app([done, young, lesser], { evoChainNames: x.evoChainNames, evoInfoFor: x.evoInfoFor, goodLeagues: x.goodLeagues, masterBestFor: () => null });
+  t.eq('1 a lesser ' + from + ' is still replaced by the better ' + from, (y.replacedBy(lesser, y.keepContext([done, young, lesser])) || {}).q === young, true);
+  t.ok('1 evolved ' + to + ' is not "replaced"', !x.replacedBy(done, x.keepContext([done, young])));
 });
-// 2. A copy powered to level 30+ is a soft keep the spare-copy rule does not strip.
+// 2. A second charge move is a hard keep; a copy powered to level 30+ is a soft keep the spare-copy rule does not strip.
 {
   const base = { evoChainNames: q => [q.name], goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false };
   const spares = () => [[10, 11, 12], [9, 9, 9], [8, 8, 8], [1, 1, 1], [2, 2, 2]].map(v => mon('Zubat', v, { lvlMin: 15, lvlMax: 15 }));
-  const roster = spares(), up = roster[4];
+  const roster = spares(), two = roster[3], up = roster[4];
+  Object.assign(two, { chargeMove: 'Sludge Bomb', chargeMove2: 'Shadow Ball' });
   Object.assign(up, { lvlMin: 30, lvlMax: 30 });
   const x = app(roster, base), c = x.keepContext(roster);
+  t.ok('2 second move is a hard keep', x.keepFull(two, c).hard.includes('Second charge move unlocked'), x.keepFull(two, c));
   t.ok('2 level 30 is a soft keep', x.keepFull(up, c).soft.includes('Powered up to level 30+'), x.keepFull(up, c));
   t.ok('2 level 30 spare is not offered', !x.transferCandidates().some(r => r.p === up));
   t.ok('2 a plain spare still is', x.transferCandidates().some(r => r.p === roster[2]));
@@ -65,6 +71,21 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   roster[1].caughtHow = 'tradeGood';
   const x = app(roster, { tradeKeepReasons: () => [] });
   t.eq('4 traded copy skipped', x.tradeSuggestions(roster).groups.flatMap(g => g.rows.map(r => r.idx)), [roster[2].idx]);
+}
+// 5. Up to six raid-role copies of a species stay.
+{
+  const roster = [9, 8, 7, 6, 5, 4, 3, 2].map(v => mon('Machamp', [v, v, v]));
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => true, raidProfile: () => null, attackerCeilingOf: q => q.atkIV, risingReason: () => null, tagKeepReason: () => null, cupKeepMap: () => new Map(), maxTopFor: () => null });
+  const c = x.keepContext(roster);
+  t.eq('5 six raid copies kept', roster.filter(p => x.keepFull(p, c).all.length).map(p => p.atkIV), [9, 8, 7, 6, 5, 4]);
+}
+// 6. A copy ranked 96%+ for a league is at least a soft keep, spare copies included.
+{
+  const roster = [[10, 11, 12], [1, 2, 3], [3, 2, 1], [2, 2, 2]].map(v => mon('Zubat', v));
+  roster[2].great = { rankPct: 97 };
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false, bestRank: q => q.great.rankPct }), c = x.keepContext(roster);
+  t.eq('6 96%+ spare is a soft keep', x.keepFull(roster[2], c).soft, ['PvP rank 96%+']);
+  t.ok('6 and is not offered', !x.transferCandidates().some(r => r.p === roster[2]));
 }
 // 7. A spare Legendary is "trade first" and never in a transfer string.
 {

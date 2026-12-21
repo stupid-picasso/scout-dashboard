@@ -155,7 +155,7 @@ module.exports = async function suiteB() {
   await T('INT-02', 'Intel', 'Hundo count matches the number of 15/15/15 Pokemon', async () => { const t = await s.text(); const m = t.match(/(\d+) perfect/); expect(m && +m[1] === hundo, `${m && m[1]} vs ${hundo}`); }, 'high');
   await T('INT-03', 'Intel', 'Lucky / Shadow / Favourite counters match the data', async () => { const t = await s.text(); const lucky = roster.filter(p => p.lucky).length; const m = t.match(/Lucky (\d+)/); expect(m && +m[1] === lucky, `${m && m[1]} vs ${lucky}`); });
   await T('INT-04', 'Intel', 'Kanto dex percentage is computed from owned Kanto species', async () => { const k = new Set(roster.filter(p => p.dex <= 151).map(p => p.dex)).size; const m = (await s.text()).match(/(\d+) \/ 151 owned/); expect(m && +m[1] === k, `${m && m[1]} vs ${k}`); });
-  await T('INT-05', 'Intel', 'Trade advisor names Pokemon whose lowest IV is under 12', async () => { const t = await s.text(); if (!/WORTH A LUCKY TRADE/.test(t)) skip('none'); expect(/lowest IV is \d+/.test(t)); });
+  await T('INT-05', 'Intel', 'Trade advisor names Pokemon whose lowest IV is under 12', async () => { const t = await s.text(); if (!/WORTH A LUCKY TRADE/.test(t) || !(await s.logic(l => l.tradeAdvice().lucky.length))) skip('none'); expect(/lowest IV is \d+/.test(t)); });
   await T('INT-06', 'Intel', 'Missing-from-dex list excludes owned species', async () => { const t = await s.text(); const seg = (t.split('MISSING FROM YOUR DEX')[1] || ''); expect(!/\bPikachu\b/.test(seg) && !/\bDragonite\b/.test(seg)); });
   await T('INT-07', 'Intel', 'Data confidence reflects measured vs guessed IVs', async () => expect(/DATA CONFIDENCE/.test(await s.text())));
 
@@ -1292,7 +1292,7 @@ module.exports = async function suiteB() {
     expect(noCandy.hundoForm === 'Greninja' && Math.abs(noCandy.hundoRank - 95.2) < 0.2, 'a hundo Froakie is judged as Greninja (95.2%): ' + JSON.stringify(noCandy));
     await s.set({ candyInventory: { froakie: { name: 'Froakie', candy: 200 } } }); await s.page.waitForTimeout(600);
     const candy = await L(probe);
-    expect(candy.rb && candy.rb.q === 'ev1' && candy.rb.to === 'Greninja' && candy.rb.lk === 'great', 'with the candy for the whole chain the Greninja is replaced in Great League by the Froakie to evolve (it stays for Ultra, where it is the better copy): ' + JSON.stringify(candy));
+    expect(!candy.rb && candy.gr.some(x => /you can use now/.test(x)) && !candy.cand.some(x => /^ev2:/.test(x)), 'with the candy for the whole chain the built Greninja is still kept, not replaced by the Froakie to evolve: ' + JSON.stringify(candy));
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, candyInventory: st0.candyInventory || {}, tab: 'home' });
   });
   await T('HUNDO-01', 'Keep', 'With low-Attack league copies in the box, the hundo Charizard and Greninja are still kept (raids, Master League)', async () => {
@@ -1829,18 +1829,24 @@ module.exports = async function suiteB() {
   await T('EXTRA-01', 'Safety', 'Spare copies: one copy covers Great and Ultra, the shiny stays, every other copy is offered for transfer', async () => {
     const mk = (idx, iv, cp, extra) => Object.assign({ idx, name: 'Gengar', dex: 94, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-11-05' }, extra || {});
     const st0 = await s.state();
-    const gs = [mk('xa', [1, 14, 15], 1480), mk('xb', [12, 12, 12], 1450), mk('xc', [14, 15, 14], 2450), mk('xd', [14, 14, 14], 2440), mk('xe', [13, 13, 14], 2300), mk('xf', [10, 10, 10], 1900), mk('xg', [15, 14, 15], 2480), mk('xh', [8, 9, 10], 900), mk('xi', [5, 5, 5], 1200, { shiny: true })];
-    await s.set({ addedPokemon: gs, roster: [], ivOverrides: {}, cutTarget: 900, transferHold: [], keeperOverrides: {}, tab: 'home' }); await s.recalc();
-    const r = await s.logic((l) => { const cand = l.transferCandidates().filter(c => c.p.name === 'Gengar');
-      const ctx = l.keepContext(l.effectiveRosterForMatch());
-      const ros = l.effectiveRosterForMatch().filter(p => p.name === 'Gengar');
-      const extras = ros.filter(p => l.keepFull(p, ctx).extra).map(p => p.idx);
-      return { cand: cand.map(c => c.p.idx), extras, kept: ros.filter(p => !l.keepReasons(p, ctx).length === false).map(p => p.idx), whys: cand.map(c => c.why) }; return null; });
-    expect(r && r.extras.length >= 6, 'at least 6 spare copies are flagged: ' + JSON.stringify(r));
-    expect(r.extras.every(i => r.cand.indexOf(i) >= 0), 'every spare is offered for transfer: ' + JSON.stringify(r));
-    expect(r.kept.length <= 3 && r.kept.indexOf('xi') >= 0 && r.cand.indexOf('xi') < 0, 'only the shiny, the league copy and the near-hundo are kept: ' + JSON.stringify(r));
-    expect(r.whys.length > 0 && r.whys.every(w => typeof w === 'string' && w.length > 5), 'each offered copy states a reason: ' + JSON.stringify(r.whys));
-    await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, cutTarget: st0.cutTarget, tab: 'home' });
+    const gs = [mk('xa', [1, 14, 15], 1480), mk('xb', [12, 12, 12], 1450), mk('xc', [14, 15, 14], 2450), mk('xd', [14, 14, 14], 2440), mk('xe', [13, 13, 14], 2300), mk('xf', [10, 10, 10], 1900), mk('xg', [15, 14, 15], 2480), mk('xh', [8, 9, 10], 900), mk('xi', [5, 5, 5], 1200, { shiny: true }),
+      // Low-ranked spares: under 96% in every league they fit, and outside the six best raid copies.
+      ...[[2, 1, 0], [0, 1, 2], [1, 1, 1], [1, 2, 1], [2, 0, 1], [1, 0, 2], [3, 1, 1], [1, 3, 1]].map((iv, i) => mk('xlow' + i, iv, 1700 + i * 20))];
+    try {
+      await s.set({ addedPokemon: gs, roster: [], ivOverrides: {}, cutTarget: 900, transferHold: [], keeperOverrides: {}, tab: 'home' }); await s.recalc();
+      const r = await s.logic((l) => { const cand = l.transferCandidates().filter(c => c.p.name === 'Gengar');
+        const ctx = l.keepContext(l.effectiveRosterForMatch());
+        const ros = l.effectiveRosterForMatch().filter(p => p.name === 'Gengar');
+        const extras = ros.filter(p => l.keepFull(p, ctx).extra).map(p => p.idx);
+        return { cand: cand.map(c => c.p.idx), extras, why: Object.fromEntries(ros.map(p => [p.idx, l.keepFull(p, ctx).all.join('; ')])), kept: ros.filter(p => !l.keepReasons(p, ctx).length === false).map(p => p.idx), whys: cand.map(c => c.why) }; return null; });
+      expect(r && r.extras.length >= 6, 'at least 6 spare copies are flagged: ' + JSON.stringify(r));
+      expect(r.extras.every(i => r.cand.indexOf(i) >= 0 || r.why[i] === 'PvP rank 96%+'), 'every spare is offered for transfer unless it ranks 96%+: ' + JSON.stringify(r));
+      expect(r.cand.filter(i => /^xlow/.test(i)).length >= 6, 'the low-ranked spares are offered: ' + JSON.stringify(r));
+      expect(r.kept.length <= 9 && r.kept.length + r.cand.length === gs.length && r.kept.indexOf('xi') >= 0 && r.cand.indexOf('xi') < 0, 'only the shiny, the league copies, six raid copies and 96%+ copies are kept: ' + JSON.stringify(r));
+      expect(r.whys.length > 0 && r.whys.every(w => typeof w === 'string' && w.length > 5), 'each offered copy states a reason: ' + JSON.stringify(r.whys));
+    } finally {
+      await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, cutTarget: st0.cutTarget, tab: 'home' });
+    }
   });
   await T('DQ-CPFIT-01', 'Intel', 'What is incomplete lists a Pokemon whose CP and IVs cannot both be true, and one scanned over 30 days ago', async () => {
     const st0 = await s.state();

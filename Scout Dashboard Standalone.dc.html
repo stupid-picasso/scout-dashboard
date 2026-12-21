@@ -3574,7 +3574,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.547 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.548 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10530,7 +10530,9 @@ class Component extends DCLogic {
       const w = this.leagueWinner(list);
       if (!w || String(w.q.idx) === String(p.idx)) return;
       let r = w;
-      if (w.steps > 0 && !w.aff) {
+      // A built (already that form) copy is never replaced by one that still has to evolve, candy or not.
+      const meBuilt = list.some(e => String(e.q.idx) === String(p.idx) && e.steps === 0);
+      if (w.steps > 0 && (meBuilt || !w.aff)) {
         const built = this.leagueWinner(list.filter(e => e.steps === 0));
         if (!built || String(built.q.idx) === String(p.idx)) return;   // p is the best copy that can be used now
         r = built;
@@ -10550,7 +10552,7 @@ class Component extends DCLogic {
   // (tagKeepReason) is soft for the keep check but never floats: cutScoreRows reports it as locked, so neither the floating line nor the cut list
   // ever offers it while it is on the list (the tag screen and the cut list cannot disagree). A best league copy of a
   // tier B species is soft (leagues where it is B: bTierLeagues); tier S and A best copies stay hard locks (prot below).
-  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves|Good league copy, moves not on file|Powered up to level)/.test(reason); }
+  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves|Good league copy, moves not on file|Powered up to level|PvP rank 96)/.test(reason); }
 
   // Names of the leagues ('Great League', 'Ultra League') in which this copy's species is tier B, not A or better: its best-copy keep there is soft.
   bTierLeagues(p) {
@@ -10676,8 +10678,7 @@ class Component extends DCLogic {
   //   Little  the best Little Cup copy, only if it ranks well
   //   High    ONE high-CP copy covers Ultra, Master and raid together. Start with the best Master copy (S/A/B species,
   //           IV rank 90%+); the best Ultra copy joins it only if the Master copy is clearly worse in Ultra (2+ points of
-  //           rank or not a good Ultra rank at all); the best raid attacker (with a raid role) joins only if the copies
-  //           already kept rate under 99% of it. The best IV copy also stays when it is near-hundo (93%+): a low Attack
+  //           rank or not a good Ultra rank at all); up to six raid-role copies (a raid team) stay. The best IV copy also stays when it is near-hundo (93%+): a low Attack
   //           league spread rates within a few percent of it for raids but is no use in Master League.
   //   Upcoming cup / tag / rising-species keeps are honoured as before.
   // A league nobody ranks well in adds nothing. Normal and shadow are judged apart. If nothing qualifies, the best IV
@@ -10717,12 +10718,10 @@ class Component extends DCLogic {
             const mu = master ? rankIn(master, 'ultra') : null, uu = rankIn(ultra, 'ultra');
             if (!(mu != null && uu != null && mu >= uu - 2)) add(ultra, 'best Ultra League copy');
           }
-          let raid = null;
-          part.forEach(q => { if (this.hasRaidRole(q, c.typeBest) && better(q, raid, rating)) raid = q; });
-          if (raid && !kept.has(raid)) {
-            const have = Math.max(-1, ...[...kept.keys()].map(rating));
-            if (!(have >= 0.95 * rating(raid))) add(raid, 'best raid attacker');
-          }
+          // Up to six raid-role copies of a kind (a raid team) stay, strongest first; ones locked outside this pool already fill a place.
+          const raiders = part.filter(q => this.hasRaidRole(q, c.typeBest)).sort((a, b) => rating(b) - rating(a) || (b.cp || 0) - (a.cp || 0) || (String(a.idx) < String(b.idx) ? -1 : 1));
+          const lockedRaiders = g.filter(q => pool.indexOf(q) < 0 && this.isShadow(q) === sh && this.hasRaidRole(q, c.typeBest)).length;
+          raiders.slice(0, Math.max(0, 6 - lockedRaiders)).forEach((q, i) => add(q, i ? 'raid team' : 'best raid attacker'));
           // The highest-IV copy stays when it is near-hundo (14/15/14 or better): it is the one for raids and Master League, where a low
           // Attack league spread is no substitute. Without that, the best IV copy stays only when nothing else does.
           { let top = null; part.forEach(q => { if (better(q, top, x => x.ivAvg * 1000 + (x.cp || 0) / 100)) top = q; });
@@ -10817,7 +10816,8 @@ class Component extends DCLogic {
     if (isShadowP && iv != null && iv >= R.goodIv) out.push('Shadow with good IVs');
     // Nondo: every IV 0 and measured. A collector's rarity, kept.
     if (!this.needsAppraisal(p) && [p.atkIV, p.defIV, p.staIV].every(v => v === 0)) out.push('Nondo 0/0/0');
-    // Dust and candy already spent: a copy powered to level 30+ is a soft keep the spare-copy rule does not strip.
+    // Dust and candy already spent: an unlocked second move is a hard lock, a copy powered to level 30+ a soft one the spare-copy rule keeps.
+    if (p.chargeMove2) out.push('Second charge move unlocked');
     if (p.lvlMin >= 30) out.push('Powered up to level 30+');
     // One best copy per species per league. Others that are also 90%+ are redundant once the best is kept.
     this.leagueBestFor(p, c).forEach(b => out.push(b));
@@ -10861,6 +10861,8 @@ class Component extends DCLogic {
     const bLg = (typeof this.bTierLeagues === 'function' ? this.bTierLeagues(p) : null) || [];
     const prot = out.filter(x => (/^(Best (Great|Ultra) League copy|Best Little Cup copy)/.test(x) && !bLg.some(n => x.indexOf('Best ' + n + ' copy') === 0)) || (!extra && /^Master League tier S\b/.test(x)) || (top && /^IV \d/.test(x)));   // a spare copy of a Master tier S species is not protected: only the best Master copy is
     const outKept = extra ? out.filter(x => !generic.test(x) || prot.includes(x)) : out;
+    // A copy ranked 96%+ for a league is never plain junk, spare or not.
+    if (!outKept.length && this.bestRank(p) >= 96) outKept.push('PvP rank 96%+');
     const soft = outKept.filter(x => this.isSoftKeep(x) && !prot.includes(x));
     const notes = this.tierStaleNote(c);
     let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), prot, extra, notes };
