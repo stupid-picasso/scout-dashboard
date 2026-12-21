@@ -10907,26 +10907,18 @@ class Component extends DCLogic {
   // entry whose `to` is explicitly null/falsy) is excluded.
   littleCupEligible(p) {
     const rec = this.evoRecordFor(p);
-    const m = this.mechanics;
-    const nm = String(p && p.name || '').toLowerCase().trim();
-    // No evolution row at all: a species the dex knows is a final stage (Azumarill, Venusaur, Tauros, Alolan Raichu) and is out; only a species
-    // the dex does not know yet counts as eligible.
-    if (!rec) return !(nm && m && typeof m.resolveDexByName === 'function' && m.resolveDexByName(p.name) != null);
-    if (rec.assumed) return true;   // only assumed to be final counts as eligible
-    if (!rec.to && !rec.open) return false;   // an open branch (Eevee) still evolves
+    if (!rec || rec.assumed) return true;   // unknown (or only assumed to be final) counts as eligible
+    if (!rec.to) return false;
     // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
+    const m = this.mechanics;
     if (m && m.REAL_EVOLUTION_TABLE) {
       if (this._evoTargetsFor !== m.REAL_EVOLUTION_TABLE) {
-        const set = new Set(), add = (r, key) => { if (r && r.to) { const to = String(r.to).toLowerCase().trim(), at = String(key || '').indexOf('|'); set.add(to); if (at > 0) set.add(to + String(key).slice(at)); } };
-        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k], k));
-        Object.keys(m.EVOLUTION_BRANCHES || {}).forEach(k => (Array.isArray(m.EVOLUTION_BRANCHES[k]) ? m.EVOLUTION_BRANCHES[k] : []).forEach(r => add(r, k)));
+        const set = new Set(), add = r => { if (r && r.to) set.add(String(r.to).toLowerCase().trim()); };
+        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k]));
+        Object.values(m.EVOLUTION_BRANCHES || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(add));
         this._evoTargets = set; this._evoTargetsFor = m.REAL_EVOLUTION_TABLE;
       }
-      // A regional form with a row of its own (Galarian Mr. Mime, Galarian Linoone) is judged by its own key: the plain species may be an evolution
-      // (Mr. Mime comes from Mime Jr.) while the form is a basic one.
-      const f = String(p && p.form || '').toLowerCase().trim();
-      const own = f && f !== 'normal' && typeof m.evolutionInfoFor === 'function' && m.evolutionInfoFor(nm, f) && m.evolutionInfoFor(nm, f) !== m.evolutionInfoFor(nm, '');
-      if (this._evoTargets.has(own ? nm + '|' + f : nm)) return false;
+      if (this._evoTargets.has(String(p && p.name || '').toLowerCase().trim())) return false;
     }
     return true;
   }
@@ -25303,7 +25295,7 @@ class Component extends DCLogic {
     const labelTint = on => (on ? 'var(--accent-text)' : 'var(--ink-400)');
     const tabList = [
       ...barDefs.map(t => ({ key: t.key, label: t.label, navLabel: t.navLabel, badge: '', iconPath: ICON[t.key], color: tint(t.key === tab && !this.state.moreOpen), labelColor: labelTint(t.key === tab && !this.state.moreOpen), current: (t.key === tab && !this.state.moreOpen) ? 'page' : undefined, onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(t.key)) })),
-      { key: 'more', label: 'More' + (tab !== 'bulk' && this.bulkBadge() ? ', ' + this.bulkBadge() + ' to review' : ''), navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
+      { key: 'more', label: 'More' + (tab !== 'bulk' && this.bulkBadge() ? ', ' + this.bulkBadge() + ' pending' : ''), navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
     ];
     const moreTabs = moreDefs.map(m => ({ key: m.key, label: m.label, header: m.header || '', badge: m.key === 'bulk' && tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON[m.key], color: m.key === tab ? 'var(--accent-text)' : 'var(--ink-900)', onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(m.key)) }));
 

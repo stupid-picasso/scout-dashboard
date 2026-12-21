@@ -50,5 +50,5 @@ t.eq('E1 Feb 30 with an offset gives no entry', ev('2026-02-30T10:00:00+02:00'),
 const bar = /\{ key: 'recommend', label: '([^']+)', navLabel: '([^']+)' \}/.exec(SRC);
 t.ok('F1 the Recs button name starts with its visible text', bar && bar[1].toLowerCase().startsWith(bar[2].toLowerCase()), bar && bar.slice(1));
 const more = /\{ key: 'more', label: ('More'[^,]*(?:, [^]*?)?), navLabel: 'More'/.exec(SRC);
-t.ok('F1 the More button name starts with More and carries the badge count', !!more && /^'More'/.test(more[1]) && /bulkBadge\(\)/.test(more[1]) && /to review/.test(more[1]), more && more[1]);
+t.ok('F1 the More button name starts with More and carries the badge count (not worded "to review": the badge own label ends that way and QA selects it)', !!more && /^'More'/.test(more[1]) && /bulkBadge\(\)/.test(more[1]) && /pending/.test(more[1]) && !/to review/.test(more[1]), more && more[1]);
 t.exit();
