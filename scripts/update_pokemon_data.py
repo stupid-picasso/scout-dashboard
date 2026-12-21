@@ -19,6 +19,7 @@ GITHUB_OUTPUT flags (base_stat_fixes, table_fixes, new_pokemon) tell the workflo
 to commit-to-main, open a PR, both, or do nothing.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -185,6 +186,16 @@ def build_cpm_block():
                 f"CPM data stops at level {rows[-1][0]} and the final step is not constant ({prev_step} then {step}); "
                 f"levels above it would be missing"
             )
+
+    # The game's half-level multiplier is the root mean square of the two whole-level multipliers around it. Below level 40 the endpoint
+    # already agrees; from 40.5 up its (and the extension's) straight +0.0025 steps do not, which moved some CPs by one or two
+    # (Venusaur L40.5 IV 0/2/1 is CP 2377, HP 151 in game). Those half levels are recomputed from the whole levels, as PvPoke does.
+    whole = {lvl: mult for lvl, mult in rows if lvl == int(lvl)}
+    rows = [
+        (lvl, round(math.sqrt((whole[lvl - 0.5] ** 2 + whole[lvl + 0.5] ** 2) / 2), 8)
+         if lvl >= 40.5 and lvl != int(lvl) and (lvl - 0.5) in whole and (lvl + 0.5) in whole else mult)
+        for lvl, mult in rows
+    ]
 
     cells = [f"{fmt_level(lvl)}: {fmt_mult(mult)}" for lvl, mult in rows]
     lines = ["  " + ", ".join(cells[i:i + 6]) + "," for i in range(0, len(cells), 6)]

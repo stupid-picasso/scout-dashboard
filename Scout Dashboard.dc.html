@@ -899,7 +899,7 @@
       <div data-feed-missing role="status" style="border-radius:14px;background:var(--surface-card);padding:12px 14px;font:600 13px var(--font-body)"><span style="color:var(--ios-yellow)">●</span> Feed not loaded (or empty): the event and league cards stay hidden until it loads. Check your connection, then reopen Today.</div>
     </sc-if>
     <sc-if value="{{ feedNoUpcoming }}" hint-placeholder-val="{{ false }}">
-      <div data-feed-no-upcoming role="status" style="border-radius:14px;background:var(--surface-card);padding:12px 14px;font:600 13px var(--font-body)"><span style="color:var(--ios-yellow)">●</span> No upcoming events: every event in the feed has ended. New ones show here when the feed is updated.</div>
+      <div data-feed-no-upcoming role="status" style="border-radius:14px;background:var(--surface-card);padding:12px 14px;font:600 13px var(--font-body)"><span style="color:var(--ios-yellow)">●</span> {{ feedNoUpcomingText }}</div>
     </sc-if>
     <sc-if value="{{ hasFeedEvents }}" hint-placeholder-val="{{ false }}">
       <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
@@ -2306,6 +2306,7 @@
         </div>
         <div onClick="{{ saveBagCapacity }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;white-space:nowrap">SAVE</div>
       </div>
+      <sc-if value="{{ bagLimitMsg }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 13px var(--font-body);color:var(--type-fighting);line-height:1.4">{{ bagLimitMsg }}</div></sc-if>
       <sc-if value="{{ storageInfo }}" hint-placeholder-val="{{ false }}">
         <div class="su15">
           <div style="font:700 22px var(--font-display);color:{{ storageInfo.color }}">{{ storageInfo.used }} / {{ storageInfo.capacity }}</div>
@@ -2324,6 +2325,7 @@
             <div onClick="{{ saveCutTarget }}" style="cursor:pointer;padding:8px 12px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-700);font:700 12px var(--font-display)">SET</div>
           </div>
         </div>
+        <sc-if value="{{ cutLimitMsg }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 13px var(--font-body);color:var(--type-fighting);line-height:1.4">{{ cutLimitMsg }}</div></sc-if>
         <div style="font:13px var(--font-body);color:var(--ink-500);line-height:1.4">{{ cutPlan.headline }}</div>
         <sc-if value="{{ cutPlan.wipeWarning }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:600 13px var(--font-body);color:var(--type-fighting);line-height:1.4">{{ cutPlan.wipeWarning }}</div></sc-if>
         <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--surface-muted);padding-top:12px">
@@ -2546,7 +2548,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.532 &middot; built 2026-12-20{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.536 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5029,6 +5031,7 @@ class Component extends DCLogic {
     resourcesDraft: { rareCandy: null, rareCandyXL: null, fastTM: null, chargedTM: null, eliteFastTM: null, eliteChargedTM: null },
     evolutionItemsDraft: {},
     bagCapacityDraft: null,
+    limitMsg: null,
     closestMissRevealed: false,
     evolveSort: 'value',
     ocrAutoApply: false,
@@ -6780,8 +6783,13 @@ class Component extends DCLogic {
           if (Object.keys(scrub).length) this._remoteSecrets = [];
           this._writeInFlight = false;
           if (this._writeGen === gen && !held.length) { this._dirtyUntilPush = false; try { localStorage.removeItem(this.syncMetaKey(this.state.cloudUser.uid)); } catch (e) {} }
-          this.setState({ syncStatus: 'saved ' + new Date().toLocaleTimeString() + ' · ' + Math.round((this._lastBlobBytes || 0) / 1024) + 'kB' + (this._lastShed ? ' · trimmed ' + this._lastShed + ' to fit' : '') });
+          // Lists held back while the page was hidden are not saved yet. Visible now: read the cloud copy again (one read), merge, and the
+          // merged lists go up with the next push; hidden: the read happens when the page is shown.
+          const visibleNow = typeof document !== 'undefined' && !document.hidden;
+          if (held.length) this.setState({ syncStatus: 'saved on this device, ' + held.join(', ') + (visibleNow ? ' sync next' : ' sync when shown or on the next save') });
+          else this.setState({ syncStatus: 'saved ' + new Date().toLocaleTimeString() + ' · ' + Math.round((this._lastBlobBytes || 0) / 1024) + 'kB' + (this._lastShed ? ' · trimmed ' + this._lastShed + ' to fit' : '') });
           if (typeof this.noteSaved === 'function') this.noteSaved(nWritten, explicitWrite);
+          if (held.length && visibleNow && this._writeGen === gen && typeof this.detachCloudListener === 'function') { this.detachCloudListener(); this.attachCloudListener(); }
         })
         .catch(err => {
           this._writeInFlight = false;
@@ -8491,7 +8499,7 @@ class Component extends DCLogic {
       else cur += c;
     }
     out.push(cur);
-    return out.map(x => x.replace(/\r$/, '').replace(/^'(?=[=+\-@])/, ''));   // the export's guard against a spreadsheet formula
+    return out.map(x => x.replace(/\r$/, '').replace(/^'(?=[=+\-@\t\r])/, ''));   // the export's guard against a spreadsheet formula
   }
 
   parseCSV(text, issues) {
@@ -9785,7 +9793,8 @@ class Component extends DCLogic {
     const sizeBad = !!(p.height && sz && sz.valid === false);
     const look = this.lookalikeOf(p);
     const formBad = this.formMismatchOf(p);
-    if (!ivsOk || !avgOk || sizeBad || look || formBad || (c.dupIdx && c.dupIdx.has(String(p.idx)))) out.push(look ? 'Data inconsistent: the name ' + p.name + ' may really be ' + look.real : formBad ? 'Data inconsistent: the form may really be ' + formBad.label + ' (its CP, HP and IVs fit only that form)' : 'Data inconsistent: check this Pokemon');
+    const underFloor = sum.every(Number.isFinite) && typeof this.floorNote === 'function' && !!this.floorNote(p, sum);   // a spread below the floor for how it was caught is a misread or a wrong flag
+    if (!ivsOk || !avgOk || sizeBad || look || formBad || underFloor || (c.dupIdx && c.dupIdx.has(String(p.idx)))) out.push(look ? 'Data inconsistent: the name ' + p.name + ' may really be ' + look.real : formBad ? 'Data inconsistent: the form may really be ' + formBad.label + ' (its CP, HP and IVs fit only that form)' : 'Data inconsistent: check this Pokemon');
     if (sum.every(Number.isFinite) && !Number.isFinite(p.great && p.great.rankPct)) out.push('League rank not computed yet');
     if (iv != null && iv >= R.goodIv && this.megaTagFor(p)) out.push('Mega-capable with good IVs');
     if (iv != null && iv >= R.goodIv && !this.movesetDataNote(p)) out.push('Good IV with known moves');
@@ -10337,20 +10346,21 @@ class Component extends DCLogic {
     const f = this.originFloorOf(p);
     return f && Array.isArray(ivs) && ivs.length === 3 && ivs.some(v => v < f) ? ' \u00b7 suspect: below the ' + f + ' floor for how it was caught' : '';
   }
-  // Set (or clear) how a Pokemon was obtained. An unmeasured row still on a candidate range is narrowed by the new floor.
+  // Set (or clear) how a Pokemon was obtained. A solver-derived row (a range or a CP/HP solve, never a measured or typed spread, and
+  // not one an appraisal already narrowed) is re-solved from CP/HP under the new floor on every change, so an unknown or lower floor widens it back.
   setCaughtHow(p, v) {
     const how = this.caughtHowKey(v) || null, patch = { caughtHow: how }, m = this.mechanics;
     this.haptic('light');
     const eff = { ...p, caughtHow: how };
-    if (how && m && typeof m.solveIVs === 'function' && !p.ivMeasured && !p.ivManual && p.ivRange && !this.ivsOf(p) && p.cp && p.hp) {
+    if (m && typeof m.solveIVs === 'function' && !p.ivMeasured && !p.ivManual && p.cp && p.hp && p.apprStars == null && (p.ivRange || p.ivSolved || !this.ivsOf(p))) {
       try {
         const b = (this.baseStatCandidates(p)[0] || {}).base;
         const cands = b ? this.floorCands(eff, m.solveIVs(b, p.cp, p.hp)) : null;
-        if (cands && cands.length && cands.length < (p.ivCandidates || Infinity)) {
+        if (cands && cands.length && (cands.length !== (p.ivCandidates || 0) || (cands.length === 1) !== !!p.ivSolved)) {
           const lv = cands.map(c => c.level), one = cands.length === 1 ? cands[0] : null;
           Object.assign(patch, one
             ? { ...['atk', 'def', 'sta'].reduce((o, k) => (o[k + 'IV'] = one[k + 'IV'], o), {}), ivAvg: ['atk', 'def', 'sta'].reduce((n, k) => n + one[k + 'IV'], 0) / 45 * 100, lvlMin: one.level, lvlMax: one.level, ivSolved: true, ivCandidates: 1, ivRange: null }
-            : { ivRange: m.candidateRange(cands), ivCandidates: cands.length, lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv) });
+            : { ...['atk', 'def', 'sta'].reduce((o, k) => (o[k + 'IV'] = null, o), {}), ivAvg: null, ivSolved: false, ivRange: m.candidateRange(cands), ivCandidates: cands.length, lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv), great: null, ultra: null, little: null });
         }
       } catch (e) { /* keep the range as it was */ }
     }
@@ -10883,7 +10893,19 @@ class Component extends DCLogic {
   littleCupEligible(p) {
     const rec = this.evoRecordFor(p);
     if (!rec || rec.assumed) return true;   // unknown (or only assumed to be final) counts as eligible
-    return !!rec.to;
+    if (!rec.to) return false;
+    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
+    const m = this.mechanics;
+    if (m && m.REAL_EVOLUTION_TABLE) {
+      if (this._evoTargetsFor !== m.REAL_EVOLUTION_TABLE) {
+        const set = new Set(), add = r => { if (r && r.to) set.add(String(r.to).toLowerCase().trim()); };
+        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k]));
+        Object.values(m.EVOLUTION_BRANCHES || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(add));
+        this._evoTargets = set; this._evoTargetsFor = m.REAL_EVOLUTION_TABLE;
+      }
+      if (this._evoTargets.has(String(p && p.name || '').toLowerCase().trim())) return false;
+    }
+    return true;
   }
 
   // What it actually costs to take this Pokemon somewhere useful, and whether
@@ -11553,18 +11575,18 @@ class Component extends DCLogic {
   cutWipedSpecies(roster, shown) {
     const gone = new Set((shown || []).map(r => r && r.p && r.p.idx));
     const by = {};
-    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || ''); (by[k] = by[k] || []).push(p); });
+    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || '') + '|' + (p.shadowPurified === '1' || p.shadowPurified === 1 ? 's' : ''); (by[k] = by[k] || []).push(p); });   // a shadow and a normal copy are different things to keep
     return Object.values(by).filter(a => a.length > 1 && a.every(p => gone.has(p.idx)))
-      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : ''), n: a.length })).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
+      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : '') + (a[0].shadowPurified === '1' || a[0].shadowPurified === 1 ? ' (shadow)' : ''), n: a.length })).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
   }
 
   // Species with exactly ONE copy that sits in the Keep-best cut (its only copy would go): [{ name }], A to Z. Display only.
   cutWipedSingles(roster, shown) {
     const gone = new Set((shown || []).map(r => r && r.p && r.p.idx));
     const by = {};
-    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || ''); (by[k] = by[k] || []).push(p); });
+    (roster || []).forEach(p => { const k = (p.dex != null ? p.dex : p.name) + '|' + (p.form || '') + '|' + (p.shadowPurified === '1' || p.shadowPurified === 1 ? 's' : ''); (by[k] = by[k] || []).push(p); });
     return Object.values(by).filter(a => a.length === 1 && gone.has(a[0].idx))
-      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : '') })).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+      .map(a => ({ name: a[0].name + (a[0].form ? ' (' + a[0].form + ')' : '') + (a[0].shadowPurified === '1' || a[0].shadowPurified === 1 ? ' (shadow)' : '') })).sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
   }
 
   onResourceChange(field, value) {
@@ -11608,11 +11630,11 @@ class Component extends DCLogic {
   saveBagCapacity() {
     const raw = this.state.bagCapacityDraft;
     const txt = String(raw == null ? '' : raw).replace(/,/g, '').trim();
-    if (txt === '') { this.setState({ bagCapacity: null }); return; }
+    if (txt === '') { this.setState({ bagCapacity: null, limitMsg: null }); return; }
     const x = /^\d+$/.test(txt) ? parseInt(txt, 10) : NaN;
     // 0 or less (or not a number) is refused: the field goes back to the capacity in force, which is not changed.
-    if (!(x >= 1)) { this.setState({ bagCapacityDraft: this.state.bagCapacity != null ? String(this.state.bagCapacity) : '' }); return; }
-    this.setState({ bagCapacity: x });
+    if (!(x >= 1 && x <= 5000)) { this.setState({ limitMsg: { key: 'bag', text: 'Bag size must be a whole number from 1 to 5,000. Kept ' + (this.state.bagCapacity != null ? this.state.bagCapacity : 'as not set') + '.' }, bagCapacityDraft: this.state.bagCapacity != null ? String(this.state.bagCapacity) : '' }); return; }
+    this.setState({ bagCapacity: x, limitMsg: null });
   }
 
   toggleClosestMiss() {
@@ -12229,8 +12251,8 @@ class Component extends DCLogic {
     const txt = String(raw == null ? '' : raw).replace(/,/g, '').trim();
     const x = /^\d+$/.test(txt) ? parseInt(txt, 10) : NaN;
     // 0 or less (or not a number) is refused: the draft goes back to the target in force, which is not changed.
-    if (!(x >= 1)) { this.setState({ cutTargetDraft: String(Number.isFinite(this.state.cutTarget) && this.state.cutTarget >= 1 ? this.state.cutTarget : 300) }); return; }
-    this.setState({ cutTarget: x, cutListRevealed: false });
+    if (!(x >= 1 && x <= 5000)) { const was = Number.isFinite(this.state.cutTarget) && this.state.cutTarget >= 1 ? this.state.cutTarget : 300; this.setState({ limitMsg: { key: 'cut', text: 'Keep-best target must be a whole number from 1 to 5,000. Kept ' + was + '.' }, cutTargetDraft: String(was) }); return; }
+    this.setState({ cutTarget: x, cutListRevealed: false, limitMsg: null });
   }
 
   toggleCutList() {
@@ -13984,7 +14006,7 @@ class Component extends DCLogic {
     const cell = (v) => {
       if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '';
       let s = String(v);
-      if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = "'" + s;   // text a spreadsheet would run as a formula; the import takes the mark off
+      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   // text a spreadsheet would run as a formula; the import takes the mark off
       // Quote anything containing a delimiter, quote or newline; double inner quotes.
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
@@ -18193,10 +18215,11 @@ class Component extends DCLogic {
     }
     const esc = v => one(v).replace(/([,;\\])/g, '\\$1');
     const link = one(e.link);
+    const uid = one(e.id).replace(/[^A-Za-z0-9._-]/g, '') || (S.s + '-' + one(e.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).replace(/-$/, '') || 'event';   // an empty id still gets a stable one
     const okLink = /^https:\/\/[^\s<>"\\]+$/i.test(link) ? link : '';
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Professor//Events//EN', 'BEGIN:VEVENT',
-      'UID:' + one(e.id).replace(/[^A-Za-z0-9._-]/g, '') + '@professor', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
-      startLine, endLine, 'SUMMARY:' + esc(e.name), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
+      'UID:' + uid + '@professor', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
+      startLine, endLine, 'SUMMARY:' + (esc(e.name) || 'Event'), okLink ? 'URL:' + okLink : '', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean);
   }
 
   // A calendar line longer than 75 octets is folded: a break and one space, never inside a multi-byte character.
@@ -18535,6 +18558,9 @@ class Component extends DCLogic {
     const rank = this.bestRank(p);
     const r = Number.isFinite(rank) ? rank.toFixed(0) + '%' : 'unranked';
     const R = this.keepRules();
+    // No Great, Ultra or Little rank applies (a Master League species such as Metagross): say so rather than "rank 0%".
+    const masterOnly = !(rank > 0) && typeof this.masterBestFor === 'function' && !!this.masterBestFor(p);
+    if (masterOnly && (kind === 'powerUp' || kind === 'pvpPowerUp' || kind === 'secondMove')) return 'A Master League pick: no Great, Ultra or Little rank applies to it (rule: not a favourite).';
     if (kind === 'powerUp') return 'Best league rank ' + r + ' (rule: ' + R.powerUpRank + '% or higher, not a favourite).';
     if (kind === 'pvpPowerUp') return 'PvP-worthy IV spread, best rank ' + r + ' (rule: not a favourite).';
     if (kind === 'evolve') return 'IV ' + iv + ' (rule: ' + R.evolveIv + '% or higher) and it can evolve to ' + (this.evolvesToName(p) || '?') + '.';
@@ -18960,7 +18986,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -22603,6 +22629,14 @@ class Component extends DCLogic {
     return !this.feedEvents(t).length && !f.gbl.some(w => new Date(w.end).getTime() > t) && !f.events.some(e => e && e.type !== 'season' && new Date(e.end).getTime() > t);
   }
 
+  // The note's wording: a feed with no events at all is not one whose events have ended.
+  feedNoUpcomingTextNow() {
+    const f = this.state.feed;
+    return f && Array.isArray(f.events) && !f.events.length && Array.isArray(f.gbl) && !f.gbl.length
+      ? 'No upcoming events: the feed has no events right now. New ones show here when the feed is updated.'
+      : 'No upcoming events: every event in the feed has ended. New ones show here when the feed is updated.';
+  }
+
   feedEvents(now) {
     const f = this.state.feed;
     if (!this.validFeed(f)) return [];
@@ -22619,7 +22653,7 @@ class Component extends DCLogic {
         const names = [...new Set([...(e.spawns || []), ...(e.bosses || []), ...(e.spotlight && e.spotlight.name ? [e.spotlight.name] : [])].map(bare).filter(Boolean))].slice(0, 4);
         const live = new Date(e.start).getTime() <= t;
         return {
-          title: e.name, when: timed[e.type] ? (live ? 'LIVE · until ' + hm(e.end) : fmt(e.start) + ' · ' + hm(e.start) + '–' + hm(e.end)) : (live ? 'LIVE · until ' + fmt(e.end) : fmt(e.start) === fmt(e.end) ? fmt(e.start) : fmt(e.start) + ' – ' + fmt(e.end)),
+          title: e.name, when: timed[e.type] ? (live ? 'LIVE · until ' + (new Date(e.end).toDateString() === new Date(t).toDateString() ? '' : fmt(e.end) + ' · ') + hm(e.end) : fmt(e.start) + ' · ' + hm(e.start) + '–' + (fmt(e.start) === fmt(e.end) ? '' : fmt(e.end) + ' · ') + hm(e.end)) : (live ? 'LIVE · until ' + fmt(e.end) : fmt(e.start) === fmt(e.end) ? fmt(e.start) : fmt(e.start) + ' – ' + fmt(e.end)),
           bonus: [e.spotlight && e.spotlight.bonus, ...(e.bonuses || [])].filter(Boolean).join(' · '),
           species: names.map(n => this.eventSpeciesVerdict(n)),
           raidActions: e.type === 'raid-battles' ? (e.bosses || []).map(b => ({ b, t: this.raidBossTarget(b) })).filter(x => x.t).slice(0, 2).map(x => ({ label: 'Best six vs ' + x.t.name, run: () => this.openRaidVs(x.t) })) : [],
@@ -22870,7 +22904,11 @@ class Component extends DCLogic {
 
   // Lucky-trade fodder (buildOptimizePlan): never a copy a league wants (best league rank at luckyTradeKeepRank or more), and the pick is the
   // lowest value first (IV average, best league rank, CP, then idx), so the eight shown are the same whatever order the roster is in.
-  luckyFodderSkip(p, R) { return this.bestRank(p) >= ((R && R.luckyTradeKeepRank) || this.keepRules().luckyTradeKeepRank); }
+  // A copy already received in a trade cannot turn lucky in another one, so a trade value on its caughtHow also rules it out.
+  luckyFodderSkip(p, R) {
+    const how = typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : String(p.caughtHow || '');
+    return /^trade/.test(how) || this.bestRank(p) >= ((R && R.luckyTradeKeepRank) || this.keepRules().luckyTradeKeepRank);
+  }
   luckyFodderCmp(a, b) {
     const id = p => String(p.idx);
     return ((a.ivAvg || 0) - (b.ivAvg || 0)) || (this.bestRank(a) - this.bestRank(b)) || ((a.cp || 0) - (b.cp || 0)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
@@ -22881,7 +22919,9 @@ class Component extends DCLogic {
     const notDone = (p) => !completedSet.has(p.idx);
     const R = this.keepRules();
     const withRank = roster.map(p => ({ p, rank: this.bestRank(p) }));
-    const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p)).sort((a, b) => b.rank - a.rank).slice(0, 5).map(x => x.p);
+    // Ties in rank break by CP then idx, so the same picks come back whatever order the roster is in.
+    const byRank = (a, b) => (b.rank - a.rank) || ((b.p.cp || 0) - (a.p.cp || 0)) || (String(a.p.idx) < String(b.p.idx) ? -1 : String(a.p.idx) > String(b.p.idx) ? 1 : 0);
+    const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p)).sort(byRank).slice(0, 5).map(x => x.p);
     // Only what the evolve queue itself lists: its candy, item, keep and event-hold rules decide, not a second copy of them here.
     const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
     const qRows = soonPool.length ? this.evolveQueue() : [], queued = soonPool.length ? new Set(qRows.map(r => r.p.idx)) : null;
@@ -22903,13 +22943,13 @@ class Component extends DCLogic {
     roster.forEach(p => { dexCounts[p.dex] = (dexCounts[p.dex] || 0) + 1; });
     // Trade fodder only from Pokemon the keep check would let go: a trade re-rolls the IVs and the Pokemon is gone.
     const luckyTrade = roster.filter(p => !p.lucky && dexCounts[p.dex] > 1 && Number.isFinite(p.ivAvg) && p.ivAvg < R.luckyTradeIvBelow && !this.isShadow(p) && !(this.mechanics && typeof this.mechanics.speciesClassFor === 'function' && this.mechanics.speciesClassFor(p.dex) === 'M') && notDone(p) && !this.keepReasons(p, keepCtx).length && !(typeof this.luckyFodderSkip === 'function' && this.luckyFodderSkip(p, R))).sort((a, b) => typeof this.luckyFodderCmp === 'function' ? this.luckyFodderCmp(a, b) : 0).slice(0, 8);
-    const buddySuggestion = withRank.filter(x => !x.p.favorite).sort((a, b) => b.rank - a.rank)[0]?.p || null;
+    const buddySuggestion = withRank.filter(x => !x.p.favorite).sort(byRank)[0]?.p || null;
     // A strong Pokemon with only one charge move is the cheapest real PvP
     // upgrade available — an unlocked second move roughly doubles its shield
     // pressure, and the data to spot it is already in the roster.
     const needsSecondMove = withRank
       .filter(x => x.rank >= R.secondMoveRank && x.p.chargeMove && !x.p.chargeMove2 && notDone(x.p))
-      .sort((a, b) => b.rank - a.rank)
+      .sort(byRank)
       .slice(0, 6)
       .map(x => x.p);
     return { powerUp, evolveSoon, transferSafe, luckyTrade, buddySuggestion, needsSecondMove };
@@ -22984,7 +23024,7 @@ class Component extends DCLogic {
       this.chatScreenLine(),
       this.chatCandyLine(roster),
       `Roster size: ${roster.length}. Average IV: ${avgIV}%. Lucky: ${roster.filter(p => p.lucky).length}. Shadow: ${roster.filter(p => p.shadowPurified === '1' || p.shadowPurified === 1).length}.`,
-      `Top power-up candidates: ${plan.powerUp.map(p => `${this.promptSafe(p.name)} (${this.bestRank(p).toFixed(0)}% rank, ${p.cp} CP)`).join(', ') || 'none'}.`,
+      `Top power-up candidates: ${plan.powerUp.map(p => `${this.promptSafe(p.name)} (${this.bestRank(p) > 0 ? this.bestRank(p).toFixed(0) + '% rank' : 'Master League pick'}, ${p.cp} CP)`).join(', ') || 'none'}.`,
       `Evolve-soon candidates: ${plan.evolveSoon.map(p => `${this.promptSafe(p.name)} -> ${this.promptSafe(this.evolvesToName(p)) || '?'}`).join(', ') || 'none'}.`,
       `Transfer-safe candidates: ${plan.transferSafe.slice(0, 10).map(p => this.promptSafe(p.name)).join(', ') || 'none'}.`,
       `Strong Pokemon missing a second charge move: ${(plan.needsSecondMove || []).map(p => `${this.promptSafe(p.name)} (${this.bestRank(p).toFixed(0)}% rank, ${this.formatMoveName(p.quickMove) || '?'} / ${this.formatMoveName(p.chargeMove) || '?'})`).join(', ') || 'none'}.`,
@@ -25498,6 +25538,8 @@ class Component extends DCLogic {
       onEvoItemTartApple: (e) => this.onEvolutionItemChange('tartApple', e.target.value),
       onEvoItemSyrupyApple: (e) => this.onEvolutionItemChange('syrupyApple', e.target.value),
       saveEvolutionItems: () => this.saveEvolutionItems(),
+      bagLimitMsg: this.state.limitMsg && this.state.limitMsg.key === 'bag' ? this.state.limitMsg.text : '',
+      cutLimitMsg: this.state.limitMsg && this.state.limitMsg.key === 'cut' ? this.state.limitMsg.text : '',
       bagCapacityDraft: this.state.bagCapacityDraft != null ? this.state.bagCapacityDraft : (this.state.bagCapacity != null ? String(this.state.bagCapacity) : ''),
       onBagCapacityChange: (e) => this.onBagCapacityChange(e.target.value),
       saveBagCapacity: () => this.saveBagCapacity(),
@@ -26283,6 +26325,7 @@ class Component extends DCLogic {
       feedLoadFailed: !this.validFeed(this.state.feed) && !!this.state.feedFailed,
       // A feed that loaded but has nothing left to show (every event ended) is not a feed that failed to load.
       feedNoUpcoming: this.feedNoUpcomingNow(),
+      feedNoUpcomingText: this.feedNoUpcomingTextNow(),
       hasFeedEvents: this.feedEvents().length > 0,
       promoSection: this.promoLive().length ? true : null,
       promoRows: this.promoRows(),

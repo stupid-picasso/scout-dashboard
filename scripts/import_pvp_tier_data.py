@@ -72,7 +72,7 @@ EXTRA_TOP = 80
 CUP_FILES = [
     ("mega", 1500), ("mega", 2500), ("mega", 10000),
     ("colormega", 1500), ("laic2027", 1500), ("willpower", 1500), ("catch", 1500),
-    ("fantasy", 2500), ("retro", 1500),
+    ("retro", 1500),
     ("premier", 10000),
 ]
 CUP_TOP = 40
