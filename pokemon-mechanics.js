@@ -6518,6 +6518,9 @@ function ivBreakpoints(base, ivs, leagueKey, isShadow, fastMoveId, ownTypes) {
 // collapses it to "hidden power" (import_pvp_tier_data.py, pinned by test_pvp_fixes), so the typed id is kept here for the simulator. Hand-kept:
 // the importer's PVP_TIER block is byte-pinned by test_gm_lib's golden. Re-check against the ranking JSON when PvPoke changes these sets.
 const PVP_HIDDEN_POWER = {"duosion":"psychic","petilil":"grass","regigigas":"ice","reuniclus":"fighting","solosis":"psychic","unown":"psychic"};
+// Where PvPoke ranks the same species with a different Hidden Power type per league (and for its shadow), the league wins over the species type above.
+// Great and Ultra only, from the pinned PvPoke tier fixture (scripts/fixtures/pvp_tiers_pinned.json); the cups keep the species type. "|shadow" = the shadow's own set.
+const PVP_HIDDEN_POWER_LEAGUE = {"great":{"duosion":"psychic","duosion|shadow":"psychic","regigigas":"rock","regigigas|shadow":"ice","reuniclus":"fighting","solosis":"psychic","solosis|shadow":"psychic","unown":"psychic"},"ultra":{"regigigas":"ice","regigigas|shadow":"ice"}};
 
 // PvPoke's simulated best moveset for a species in a league, as
 // { fast, charged: [a, b] } in this app's move naming (lowercase, spaces), or
@@ -6534,7 +6537,8 @@ function pvpMovesetFor(name, isShadow, leagueKey, form) {
   // The tier text keeps "hidden power" collapsed; the simulator needs the typed move PvPoke ranks the species with ("hidden_power_ice").
   if (parts[0] === 'hidden power') {
     const keys = _speciesKeys(name, form || '');
-    for (const k of keys.strict ? keys.slice(0, 1) : keys) { if (PVP_HIDDEN_POWER[k]) { res.fastId = 'hidden_power_' + PVP_HIDDEN_POWER[k]; break; } }
+    const lg = PVP_HIDDEN_POWER_LEAGUE[leagueKey] || {};
+    for (const k of keys.strict ? keys.slice(0, 1) : keys) { const t = (isShadow && lg[k + '|shadow']) || lg[k] || PVP_HIDDEN_POWER[k]; if (t) { res.fastId = 'hidden_power_' + t; break; } }
   }
   return res;
 }
