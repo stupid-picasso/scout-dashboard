@@ -2548,7 +2548,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.548 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.549 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4222,7 +4222,7 @@
 
       <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:8px">WORTH A LUCKY TRADE</div>
       <sc-if value="{{ tradeLuckyEmpty }}" hint-placeholder-val="{{ false }}">
-        <div style="font:12px var(--font-body);color:var(--ink-500);margin-bottom:16px">Nothing to suggest &mdash; your league-viable Pokemon already have a floor of 12 or better, or are already lucky.</div>
+        <div style="font:12px var(--font-body);color:var(--ink-500);margin-bottom:16px">No lucky trade would improve a Pokemon right now.</div>
       </sc-if>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
         <sc-for list="{{ tradeLuckyRows }}" as="t" hint-placeholder-count="3">
