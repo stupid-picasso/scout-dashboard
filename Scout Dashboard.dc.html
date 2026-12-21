@@ -2548,7 +2548,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.543 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.544 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9501,7 +9501,9 @@ class Component extends DCLogic {
       const w = this.leagueWinner(list);
       if (!w || String(w.q.idx) === String(p.idx)) return;
       let r = w;
-      if (w.steps > 0) {
+      // A built (already that form) copy is never replaced by one that still has to evolve, candy or not.
+      const meBuilt = list.some(e => String(e.q.idx) === String(p.idx) && e.steps === 0);
+      if (w.steps > 0 && (meBuilt || !w.aff)) {
         const built = this.leagueWinner(list.filter(e => e.steps === 0));
         if (!built || String(built.q.idx) === String(p.idx)) return;   // p is the best copy that can be used now
         r = built;

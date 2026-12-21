@@ -35,6 +35,9 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   const best = p => all(x, p).some(r => /^Best Great League copy/.test(r));
   t.ok('1 evolved ' + to + ' stays with a candy-ready ' + from, best(done), all(x, done));
   t.ok('1 the ' + from + ' is still kept too', best(young), all(x, young));
+  const lesser = mon(from, [15, 0, 0], { form, cp: 290, ...rank(92) });
+  const y = app([done, young, lesser], { evoChainNames: x.evoChainNames, evoInfoFor: x.evoInfoFor, goodLeagues: x.goodLeagues, masterBestFor: () => null });
+  t.eq('1 a lesser ' + from + ' is still replaced by the better ' + from, (y.replacedBy(lesser, y.keepContext([done, young, lesser])) || {}).q === young, true);
   t.ok('1 evolved ' + to + ' is not "replaced"', !x.replacedBy(done, x.keepContext([done, young])));
 });
 // 2. A second charge move is a hard keep; a copy powered to level 30+ is a soft keep the spare-copy rule does not strip.
