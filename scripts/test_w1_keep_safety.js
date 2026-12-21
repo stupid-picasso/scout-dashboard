@@ -37,4 +37,17 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   t.ok('1 the ' + from + ' is still kept too', best(young), all(x, young));
   t.ok('1 evolved ' + to + ' is not "replaced"', !x.replacedBy(done, x.keepContext([done, young])));
 });
+// 2. A second charge move is a hard keep; a copy powered to level 30+ is a soft keep the spare-copy rule does not strip.
+{
+  const base = { evoChainNames: q => [q.name], goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false };
+  const spares = () => [[10, 11, 12], [9, 9, 9], [8, 8, 8], [1, 1, 1], [2, 2, 2]].map(v => mon('Zubat', v, { lvlMin: 15, lvlMax: 15 }));
+  const roster = spares(), two = roster[3], up = roster[4];
+  Object.assign(two, { chargeMove: 'Sludge Bomb', chargeMove2: 'Shadow Ball' });
+  Object.assign(up, { lvlMin: 30, lvlMax: 30 });
+  const x = app(roster, base), c = x.keepContext(roster);
+  t.ok('2 second move is a hard keep', x.keepFull(two, c).hard.includes('Second charge move unlocked'), x.keepFull(two, c));
+  t.ok('2 level 30 is a soft keep', x.keepFull(up, c).soft.includes('Powered up to level 30+'), x.keepFull(up, c));
+  t.ok('2 level 30 spare is not offered', !x.transferCandidates().some(r => r.p === up));
+  t.ok('2 a plain spare still is', x.transferCandidates().some(r => r.p === roster[2]));
+}
 t.exit();
