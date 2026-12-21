@@ -184,6 +184,7 @@ jobs:
           node scripts/test_cp_level_cap.js
           node scripts/test_lookalike_patch.js
           node scripts/test_solve_purified.js
+          node scripts/test_little_cup_final.js
           node scripts/test_push_config.js
 
       - name: Gemini pipeline tests
@@ -290,6 +291,10 @@ jobs:
       # Suggest trades ignores the Keep best cut (a copy with any keep reason is never offered), a 98%+ IV tie keeps one copy, strings never select unticked rows, For trade skips what you would keep.
       - name: Suggest trades keep cut
         run: node scripts/test_trade_keep_cut.js
+
+      # The Keep best cut list is the same set the floating keep line and Transfer use, with no hard keep reason on any row.
+      - name: Cut list matches the floating keep line
+        run: node scripts/test_cut_float_match.js
 
       # Keep policy round 5 on the real page: tag-list members are never offered for transfer, and the Keep best panel says when the target cannot be reached.
       - name: Keep policy round 5 page

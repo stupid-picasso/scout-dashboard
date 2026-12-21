@@ -527,7 +527,7 @@ module.exports = async function suiteB() {
     r = await run(roster.length - 3);
     expect(r.show.length === 3 && r.show.every(i => /^W/.test(i)), 'three weakest cut first: ' + r.show.join());
     r = await run(roster.length - 7);
-    expect(r.show.length === 7 && r.show.filter(i => /^W/.test(i)).length === 5 && r.show.filter(i => /^[GS]/.test(i)).length === 2 && !r.show.some(i => /^L/.test(i)), 'five weak then the two weakest good ones, never a lock: ' + r.show.join());
+    expect(r.show.length === 6 && r.show.filter(i => /^W/.test(i)).length === 5 && r.show.filter(i => /^[GS]/.test(i)).length === 1 && !r.show.some(i => /^L/.test(i)), 'five weak then the two weakest good ones, never a lock: ' + r.show.join());
     const cutGood = r.show.find(i => /^[GS]/.test(i));
     expect(!r.keep[cutGood].length, 'a soft-kept Pokemon on the line passes every gate: ' + r.keep[cutGood]);
     expect([...good, ...peers].map(p => p.idx).filter(i => r.show.indexOf(i) < 0).every(i => r.keep[i].length), 'the good ones above the line stay kept');

@@ -3574,7 +3574,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.541 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.542 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10953,7 +10953,11 @@ class Component extends DCLogic {
     if (this._cutSum && this._cutSum.roster === roster && this._cutSum.overBy === overBy && this.sameDeps(this._cutSum.deps, deps)) return this._cutSum;
     const rows = this.cutScoreRows(roster);
     const safe = rows.filter(r => !r.keep.length);
-    this._cutSum = { roster, deps, overBy, rows, safe, protectedCount: rows.length - safe.length, show: safe.slice(0, overBy) };
+    // The list is what the floating keep line lets go (floatCut: its own ranking, favourites ignored, a hard lock never taken), the same set Transfer offers.
+    let fl = null;
+    try { fl = typeof this.floatCut === 'function' ? this.floatCut(this.keepContext(roster)) : null; } catch (e) { fl = null; }
+    const show = (fl && fl.set && fl.overBy === overBy ? safe.filter(r => fl.set.has(r.p.idx)) : safe).slice(0, overBy);
+    this._cutSum = { roster, deps, overBy, rows, safe, protectedCount: rows.length - safe.length, show };
     return this._cutSum;
   }
 
@@ -11929,18 +11933,26 @@ class Component extends DCLogic {
   // entry whose `to` is explicitly null/falsy) is excluded.
   littleCupEligible(p) {
     const rec = this.evoRecordFor(p);
-    if (!rec || rec.assumed) return true;   // unknown (or only assumed to be final) counts as eligible
-    if (!rec.to) return false;
-    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
     const m = this.mechanics;
+    const nm = String(p && p.name || '').toLowerCase().trim();
+    // No evolution row at all: a species the dex knows is a final stage (Azumarill, Venusaur, Tauros, Alolan Raichu) and is out; only a species
+    // the dex does not know yet counts as eligible.
+    if (!rec) return !(nm && m && typeof m.resolveDexByName === 'function' && m.resolveDexByName(p.name) != null);
+    if (rec.assumed) return true;   // only assumed to be final counts as eligible
+    if (!rec.to && !rec.open) return false;   // an open branch (Eevee) still evolves
+    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
     if (m && m.REAL_EVOLUTION_TABLE) {
       if (this._evoTargetsFor !== m.REAL_EVOLUTION_TABLE) {
-        const set = new Set(), add = r => { if (r && r.to) set.add(String(r.to).toLowerCase().trim()); };
-        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k]));
-        Object.values(m.EVOLUTION_BRANCHES || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(add));
+        const set = new Set(), add = (r, key) => { if (r && r.to) { const to = String(r.to).toLowerCase().trim(), at = String(key || '').indexOf('|'); set.add(to); if (at > 0) set.add(to + String(key).slice(at)); } };
+        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k], k));
+        Object.keys(m.EVOLUTION_BRANCHES || {}).forEach(k => (Array.isArray(m.EVOLUTION_BRANCHES[k]) ? m.EVOLUTION_BRANCHES[k] : []).forEach(r => add(r, k)));
         this._evoTargets = set; this._evoTargetsFor = m.REAL_EVOLUTION_TABLE;
       }
-      if (this._evoTargets.has(String(p && p.name || '').toLowerCase().trim())) return false;
+      // A regional form with a row of its own (Galarian Mr. Mime, Galarian Linoone) is judged by its own key: the plain species may be an evolution
+      // (Mr. Mime comes from Mime Jr.) while the form is a basic one.
+      const f = String(p && p.form || '').toLowerCase().trim();
+      const own = f && f !== 'normal' && typeof m.evolutionInfoFor === 'function' && m.evolutionInfoFor(nm, f) && m.evolutionInfoFor(nm, f) !== m.evolutionInfoFor(nm, '');
+      if (this._evoTargets.has(own ? nm + '|' + f : nm)) return false;
     }
     return true;
   }
