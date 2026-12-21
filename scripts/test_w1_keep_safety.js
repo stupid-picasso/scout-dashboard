@@ -50,4 +50,16 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   t.ok('2 level 30 spare is not offered', !x.transferCandidates().some(r => r.p === up));
   t.ok('2 a plain spare still is', x.transferCandidates().some(r => r.p === roster[2]));
 }
+// 3. Power-up and second-move advice needs a good league or a Master use.
+{
+  const rank = { great: { rankPct: 99 }, chargeMove: 'Sludge Bomb' };
+  const none = mon('Zubat', [1, 14, 14], rank), league = mon('Azumarill', [1, 14, 14], rank), master = mon('Dragonite', [15, 15, 15], rank);
+  const x = app([none, league, master], {
+    bestRank: () => 99, goodLeagues: q => (q === league ? [{ lk: 'great', rank: 99, to: 'azumarill', form: '', tierRank: 0 }] : []),
+    masterBestFor: q => (q === master ? { tier: 'S' } : null), evolvesToName: () => null
+  });
+  const plan = x.buildOptimizePlan([none, league, master]), ids = a => a.map(p => p.name).sort();
+  t.eq('3 power-up list', ids(plan.powerUp), ['Azumarill', 'Dragonite']);
+  t.eq('3 second-move list', ids(plan.needsSecondMove), ['Azumarill', 'Dragonite']);
+}
 t.exit();

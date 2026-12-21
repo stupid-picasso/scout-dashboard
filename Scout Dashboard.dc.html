@@ -22965,7 +22965,9 @@ class Component extends DCLogic {
     const withRank = roster.map(p => ({ p, rank: this.bestRank(p) }));
     // Ties in rank break by CP then idx, so the same picks come back whatever order the roster is in.
     const byRank = (a, b) => (b.rank - a.rank) || ((b.p.cp || 0) - (a.p.cp || 0)) || (String(a.p.idx) < String(b.p.idx) ? -1 : String(a.p.idx) > String(b.p.idx) ? 1 : 0);
-    const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p)).sort(byRank).slice(0, 5).map(x => x.p);
+    // Dust or a second move is only advised for a copy a league wants, not for a high rank on a species no league uses.
+    const used = p => (typeof this.goodLeagues === 'function' ? this.goodLeagues(p).length > 0 || !!this.masterBestFor(p) : true);
+    const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p) && used(x.p)).sort(byRank).slice(0, 5).map(x => x.p);
     // Only what the evolve queue itself lists: its candy, item, keep and event-hold rules decide, not a second copy of them here.
     const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
     const qRows = soonPool.length ? this.evolveQueue() : [], queued = soonPool.length ? new Set(qRows.map(r => r.p.idx)) : null;
@@ -22992,7 +22994,7 @@ class Component extends DCLogic {
     // upgrade available — an unlocked second move roughly doubles its shield
     // pressure, and the data to spot it is already in the roster.
     const needsSecondMove = withRank
-      .filter(x => x.rank >= R.secondMoveRank && x.p.chargeMove && !x.p.chargeMove2 && notDone(x.p))
+      .filter(x => x.rank >= R.secondMoveRank && x.p.chargeMove && !x.p.chargeMove2 && notDone(x.p) && used(x.p))
       .sort(byRank)
       .slice(0, 6)
       .map(x => x.p);
