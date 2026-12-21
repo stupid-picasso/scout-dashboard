@@ -1182,7 +1182,7 @@ function cpCandidatesFor(bases, obs) {
   const out = { cps: [], levels: [], dustMatched: null, combos: 0, fits: null };
   const list = (bases || []).filter(b => Array.isArray(b) && b.length === 3);
   if (!list.length) return out;
-  let levels = LEVELS.filter(l => l <= MAX_POKEMON_LEVEL);
+  let levels = LEVELS.slice();
   if (Number.isFinite(obs.dust)) {
     const byDust = levelsForPowerUpDust(obs.dust, { lucky: !!obs.lucky, shadow: !!obs.shadow, purified: !!obs.purified });
     out.dustMatched = byDust.length > 0;
