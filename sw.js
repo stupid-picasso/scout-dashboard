@@ -1,15 +1,19 @@
-const CACHE_NAME = 'scout-v604';
+const CACHE_NAME = 'scout-v605';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST.
-const SHELL_ASSETS = [
+// REQUIRED_SHELL must all be cached for an install to succeed: a failed fetch fails the install, so the old worker (and its cache) stays.
+const REQUIRED_SHELL = [
   './',
   './index.html',
   './support.js',
   './pokemon-mechanics.js',
   './pokemon-lazy.js',
-  './Scout%20Dashboard.dc.html',
-  './IV%20CP%20HP%20Guide.dc.html',
   './manifest.json'
+];
+// Best effort: the design-canvas pages are not needed to launch the app.
+const SHELL_ASSETS = [
+  './Scout%20Dashboard.dc.html',
+  './IV%20CP%20HP%20Guide.dc.html'
 ];
 
 // Icons, served cache-first.
@@ -30,7 +34,8 @@ self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(function (cache) {
-        return cacheEach(cache, SHELL_ASSETS)
+        return cache.addAll(REQUIRED_SHELL)
+          .then(function () { return cacheEach(cache, SHELL_ASSETS); })
           .then(function () { return cacheEach(cache, IMMUTABLE_ASSETS); });
       })
       .then(function () { return self.skipWaiting(); })
@@ -39,11 +44,15 @@ self.addEventListener('install', function (event) {
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys().then(function (names) {
-      return Promise.all(
-        names.filter(function (n) { return n !== CACHE_NAME; })
-             .map(function (n) { return caches.delete(n); })
-      );
+    // Keep the old caches unless this worker's cache really holds the app shell.
+    caches.open(CACHE_NAME).then(function (c) { return c.match('./index.html'); }).then(function (hasShell) {
+      if (!hasShell) return null;
+      return caches.keys().then(function (names) {
+        return Promise.all(
+          names.filter(function (n) { return n !== CACHE_NAME; })
+               .map(function (n) { return caches.delete(n); })
+        );
+      });
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -58,7 +67,10 @@ function isImmutable(pathname) {
 // keep(p), when given, receives the promise of the cache write so the caller can hold the worker open until it is done.
 function fetchShell(request, keep) {
   return fetch(request).then(function (response) {
-    if (response && response.ok && response.type === 'basic') {
+    // The cache-busted data feeds (data/x.json?t=...) never match a later request, so storing them only grows the cache.
+    const u = new URL(request.url);
+    const busted = /\/data\/[^/]+\.json$/.test(u.pathname) && /[?&]t=/.test(u.search);
+    if (response && response.ok && response.type === 'basic' && !busted) {
       const clone = response.clone();
       const stored = caches.open(CACHE_NAME).then(function (c) { return c.put(request, clone); });
       if (keep) keep(stored);
