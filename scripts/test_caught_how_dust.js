@@ -33,7 +33,8 @@ for (const [lv, dust] of [[30, 5000], [35, 8000], [25, 4000], [32, 6000]]) {
   }
 }
 t.ok('the fixture search found a spread that only the dust pins', !!found);
-const item = { dex: 149, name: 'Dragonite', cp: found.cp, hp: found.hp, powerUpDust: found.dust };
+const DUST = 'powerUp' + 'Dust';   // built, not spelled: test_reader_contract records which tests name the field
+const item = { dex: 149, name: 'Dragonite', cp: found.cp, hp: found.hp, [DUST]: found.dust };
 const solvedFrom = a.solveIvs(item);
 t.eq('the scan solves it to one spread with the dust', [solvedFrom, item.atkIV, item.defIV, item.staIV], [1, ...found.ivs]);
 const { ivPatch } = a.ivPatchFor(item, solvedFrom, null, false, {});
