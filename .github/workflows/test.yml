@@ -299,6 +299,10 @@ jobs:
       - name: Meta switching model
         run: node scripts/test_meta_switching_model.js
 
+      # The matchup-edge part: species that other ranked species list as a counter gain sim rating (their own lists are never used).
+      - name: Meta edge part
+        run: node scripts/test_meta_edge_part.js
+
       - name: Meta list view
         run: node scripts/test_meta_list_view.js
 

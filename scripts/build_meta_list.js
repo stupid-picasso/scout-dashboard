@@ -17,6 +17,10 @@
  * is lazy (only the fights a team asks for are simulated) and costs about the same again as the 1v1 pass. On the 2026-12-18 PvPoke
  * rankings it moved rank correlation by about +0.01 (Great, Ultra) to +0.03 (Little); it is a small step, not a different model.
  *
+ * A fourth part, the matchup edge (edgeScores), reads PvPoke's own "counters" lists of the other ranked species: a species they list as a counter
+ * beats what PvPoke ranks high. Measured on held-out species (5 folds, weight 1): Great 0.46 -> 0.53, Ultra 0.51 -> 0.60, Little 0.73 -> 0.76,
+ * Master 0.89 -> 0.90, Holiday 0.67 -> 0.69. The ceiling is well below 1: the gain is agreement with PvPoke, partly because PvPoke's results go in.
+ *
  * "PvPoke moved up / down" is the change of PvPoke's own score / tier since the last committed list (or TIER_TRENDS on the first run).
  * It is NOT player usage: no verified usage source exists.
  *
@@ -47,7 +51,7 @@ const CASES = [[0, 0], [1, 1], [0, 1], [2, 1]];
 // Species whose battle form changes mid-fight; the simulator does not model most of them, so they never raise a disagreement.
 const FORM_BASES = ['morpeko', 'aegislash', 'mimikyu', 'minior', 'cramorant', 'darmanitan', 'wishiwashi', 'eiscue', 'palafin', 'meloetta', 'zacian', 'zamazenta', 'terapagos', 'ogerpon', 'dudunsparce', 'castform', 'cherrim', 'shaymin', 'giratina', 'greninja'];
 // Team / switching blend (z-scored parts added to the z-scored 1v1 rating). Measured on 9 PvPoke lists, see switchingScores.
-const SW = { team: 0.3, bad: 0.2, close: 0.2, teams: 1500, partnerExp: 1, oppExp: 0.75, seed: 11, badBelow: 300, shields: [[2, 2], [1, 1], [0, 0]] };
+const SW = { team: 0.3, bad: 0.2, close: 0.2, edge: 1, teams: 1500, partnerExp: 1, oppExp: 0.75, seed: 11, badBelow: 300, shields: [[2, 2], [1, 1], [0, 0]] };
 const TIER_SHARES = [0.04, 0.11, 0.20];
 const TIER_ORDER = { S: 0, A: 1, B: 2, C: 3 };
 
@@ -229,9 +233,20 @@ function switchingScores(m, fighters, ranked) {
 
 const zscores = v => { const n = v.length, mean = v.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n) || 1; return Array.from(v, x => (x - mean) / sd); };
 // 1v1 rating (roundRobin) plus the team / switching parts, each z-scored; higher is better, the scale is arbitrary (the list rescales it).
-function blendScores(base, sw) {
-  const zb = zscores(base), zt = zscores(sw.team), zd = zscores(sw.bad), zc = zscores(sw.close);
-  return zb.map((x, i) => x + SW.team * zt[i] + SW.bad * zd[i] + SW.close * zc[i]);
+function blendScores(base, sw, edge) {
+  const zb = zscores(base), zt = zscores(sw.team), zd = zscores(sw.bad), zc = zscores(sw.close), ze = edge ? zscores(edge) : null;
+  return zb.map((x, i) => x + SW.team * zt[i] + SW.bad * zd[i] + SW.close * zc[i] + (ze ? SW.edge * ze[i] : 0));
+}
+
+// PvPoke's own matchup lists as a fourth part: each ranked row lists its five worst matchups ("counters": the species that beat it
+// hardest). A species that shows up in other rows' counter lists beats the species PvPoke ranks highest, and it counts 1 / (that row's
+// place in the pool) per mention. The row's OWN lists are never used for it, so this is a prediction from other species' data.
+// Measured against PvPoke's rank on 5 lists (see scripts/test_meta_edge_part.js): held-out species (5 folds) 0.46 to 0.89 -> 0.53 to 0.90.
+// It also makes the list agree with PvPoke more by feeding it PvPoke's own results: the sim column is less of an independent opinion.
+function edgeScores(rows) {
+  const pos = new Map(rows.map((r, i) => [r.speciesId, i])), out = new Float64Array(rows.length);
+  rows.forEach((r, y) => (r.counters || []).forEach(c => { const x = pos.get(c.opponent); if (x != null && x !== y) out[x] += 1 / (y + 1); }));
+  return out;
 }
 
 function spearman(a, b) {   // a, b: rank arrays (1..n, no ties)
@@ -266,7 +281,7 @@ function buildList(opts) {
   const pool = poolRows(rows, gmBy, cupRule, cp, OPP_MAX);
   const fighters = [], all0 = [];
   pool.forEach(r => { const f = fighterOf(m, r, gmBy); if (f) { fighters.push(f); all0.push(r); } });
-  const used = all0.slice(0, POOL_MAX), avg = blendScores(roundRobin(m, fighters, POOL_MAX), switchingScores(m, fighters, POOL_MAX)), n = used.length;
+  const used = all0.slice(0, POOL_MAX), avg = blendScores(roundRobin(m, fighters, POOL_MAX), switchingScores(m, fighters, POOL_MAX), edgeScores(used)), n = used.length;
   const lo = Math.min(...avg), hi = Math.max(...avg), span = hi - lo || 1;
   const order = avg.map((v, i) => i).sort((a, b) => avg[b] - avg[a] || (used[a].speciesId < used[b].speciesId ? -1 : 1));
   const simRank = new Array(n); order.forEach((i, k) => { simRank[i] = k + 1; });
@@ -399,5 +414,5 @@ function main() {
   skipped.forEach(s => console.log('skipped ' + s));
 }
 
-module.exports = { SW, switchingScores, blendScores, teamFight, fightLeft, fightTable, OPP_MAX, OPP_EXP, POOL_MAX, CASES, roundRobin, fighterOf, DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
+module.exports = { SW, switchingScores, blendScores, edgeScores, teamFight, fightLeft, fightTable, OPP_MAX, OPP_EXP, POOL_MAX, CASES, roundRobin, fighterOf, DISAGREE_TOP, DISAGREE_SHARE, flagOf, trendOf, tierCuts, tierFor, eligible, poolRows, buildList, build, planLists, serialize, report, spearman, formSpecies, CAVEAT, DISAGREE, TREND_MIN, rankingPath };
 if (require.main === module) main();
