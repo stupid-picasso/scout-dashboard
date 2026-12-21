@@ -269,6 +269,10 @@ jobs:
       - name: Smoke render
         run: node scripts/smoke_render.js
 
+      # W2 bug batch on the real page: dark batch buttons, dialog above the toast, sprite initials, empty cards, Recs/PvP labels, raid boss typing, saved teams, squad reasons.
+      - name: W2 bug fixes
+        run: node scripts/test_w2_bugs_page.js
+
       # A 1,500-Pokemon roster must not be re-analysed by counter frames, status text or the echo of its own save (the cause of "Page Unresponsive").
       - name: Render cache perf guard
         run: node scripts/test_render_cache_perf.js
