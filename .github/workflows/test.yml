@@ -46,6 +46,7 @@ jobs:
           node scripts/test_audit_r6.js
           node scripts/test_sync_held_flush.js
           node scripts/test_hidden_roster_hold.js
+          node scripts/test_hidden_power_league.js
           node scripts/test_round7_keep.js
           node scripts/test_evolve_round3.js
           node scripts/test_evolve_round4.js
