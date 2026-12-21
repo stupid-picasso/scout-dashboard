@@ -9639,8 +9639,7 @@ class Component extends DCLogic {
   //   Little  the best Little Cup copy, only if it ranks well
   //   High    ONE high-CP copy covers Ultra, Master and raid together. Start with the best Master copy (S/A/B species,
   //           IV rank 90%+); the best Ultra copy joins it only if the Master copy is clearly worse in Ultra (2+ points of
-  //           rank or not a good Ultra rank at all); the best raid attacker (with a raid role) joins only if the copies
-  //           already kept rate under 99% of it. The best IV copy also stays when it is near-hundo (93%+): a low Attack
+  //           rank or not a good Ultra rank at all); up to six raid-role copies (a raid team) stay. The best IV copy also stays when it is near-hundo (93%+): a low Attack
   //           league spread rates within a few percent of it for raids but is no use in Master League.
   //   Upcoming cup / tag / rising-species keeps are honoured as before.
   // A league nobody ranks well in adds nothing. Normal and shadow are judged apart. If nothing qualifies, the best IV
@@ -9680,12 +9679,10 @@ class Component extends DCLogic {
             const mu = master ? rankIn(master, 'ultra') : null, uu = rankIn(ultra, 'ultra');
             if (!(mu != null && uu != null && mu >= uu - 2)) add(ultra, 'best Ultra League copy');
           }
-          let raid = null;
-          part.forEach(q => { if (this.hasRaidRole(q, c.typeBest) && better(q, raid, rating)) raid = q; });
-          if (raid && !kept.has(raid)) {
-            const have = Math.max(-1, ...[...kept.keys()].map(rating));
-            if (!(have >= 0.95 * rating(raid))) add(raid, 'best raid attacker');
-          }
+          // Up to six raid-role copies of a kind (a raid team) stay, strongest first; ones locked outside this pool already fill a place.
+          const raiders = part.filter(q => this.hasRaidRole(q, c.typeBest)).sort((a, b) => rating(b) - rating(a) || (b.cp || 0) - (a.cp || 0) || (String(a.idx) < String(b.idx) ? -1 : 1));
+          const lockedRaiders = g.filter(q => pool.indexOf(q) < 0 && this.isShadow(q) === sh && this.hasRaidRole(q, c.typeBest)).length;
+          raiders.slice(0, Math.max(0, 6 - lockedRaiders)).forEach((q, i) => add(q, i ? 'raid team' : 'best raid attacker'));
           // The highest-IV copy stays when it is near-hundo (14/15/14 or better): it is the one for raids and Master League, where a low
           // Attack league spread is no substitute. Without that, the best IV copy stays only when nothing else does.
           { let top = null; part.forEach(q => { if (better(q, top, x => x.ivAvg * 1000 + (x.cp || 0) / 100)) top = q; });

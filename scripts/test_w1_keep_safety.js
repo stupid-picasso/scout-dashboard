@@ -69,4 +69,11 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   const x = app(roster, { tradeKeepReasons: () => [] });
   t.eq('4 traded copy skipped', x.tradeSuggestions(roster).groups.flatMap(g => g.rows.map(r => r.idx)), [roster[2].idx]);
 }
+// 5. Up to six raid-role copies of a species stay.
+{
+  const roster = [9, 8, 7, 6, 5, 4, 3, 2].map(v => mon('Machamp', [v, v, v]));
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => true, raidProfile: () => null, attackerCeilingOf: q => q.atkIV });
+  const c = x.keepContext(roster);
+  t.eq('5 six raid copies kept', roster.filter(p => x.keepFull(p, c).all.length).map(p => p.atkIV), [9, 8, 7, 6, 5, 4]);
+}
 t.exit();
