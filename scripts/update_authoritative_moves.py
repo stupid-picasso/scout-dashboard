@@ -10,8 +10,9 @@ data workflow (update-pvpoke-data.yml) runs it on the game master it already dow
 Left out on purpose
   - "temp evolution ..." rows: templates whose movementId is a bare number and whose id is a Mega Evolution animation, not a move.
 
-Safety: it refuses to write when the game master gave fewer than MIN_MOVES moves, or when a move the file already has is missing from
-the result (a changed game master shape must not quietly shrink the table). It prints what it added, changed and removed.
+Safety: it refuses to write when the game master gave fewer than MIN_MOVES moves (a changed game master shape must not quietly shrink the
+table). A move the file already has that the game master dropped is KEPT with its old row and reported as a ::warning:: (the weekly run must
+still bring in the new and changed moves); apply(..., keep_dropped=False) refuses instead. It prints what it added and changed.
 
 Usage: python3 scripts/update_authoritative_moves.py [path-to-latest.json]
 """
@@ -48,13 +49,18 @@ def parse_literal(text):
     return cur
 
 
-def apply(text, moves):
+def apply(text, moves, keep_dropped=False):
     cur = parse_literal(text)
     gone = sorted(k for k in cur if k not in moves)
     if len(moves) < MIN_MOVES:
         raise SystemExit("update_authoritative_moves: only %d moves came out of the game master (need %d+); not writing" % (len(moves), MIN_MOVES))
-    if gone:
+    if gone and not keep_dropped:
         raise SystemExit("update_authoritative_moves: %d move(s) the file has are missing from the game master (%s); not writing" % (len(gone), ", ".join(gone[:8])))
+    if gone:
+        print("::warning::update_authoritative_moves: %d move(s) the file has are missing from the game master (%s); their old rows are kept" % (len(gone), ", ".join(gone[:8])))
+        moves = dict(moves)
+        for k in gone:
+            moves[k] = cur[k]
     block = gm_lib.block_text(BLOCK, "update_authoritative_moves.py", import_move_data.to_js_object_literal(moves))
     if gm_lib.block_pattern(BLOCK).search(text):
         new = gm_lib.replace_block(text, BLOCK, block)
@@ -72,7 +78,7 @@ def main(argv):
     moves = moves_from_gm(gm_lib.game_master(args[0] if args else None))
     with open(MECH_PATH, encoding="utf-8") as f:
         text = f.read()
-    new, added, changed = apply(text, moves)
+    new, added, changed = apply(text, moves, keep_dropped=True)
     if new != text:
         with open(MECH_PATH, "w", encoding="utf-8") as f:
             f.write(new)
