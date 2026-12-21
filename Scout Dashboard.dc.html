@@ -9453,7 +9453,7 @@ class Component extends DCLogic {
       if (!hit) {
         const list = inIdx ? (idx.get(key) || []) : this.leagueListFor(idx, key, p, lk, rank, to);
         const w0 = this.leagueWinner(list);
-        const built0 = w0 && w0.steps > 0 && !w0.aff ? this.leagueWinner(list.filter(e => e.steps === 0)) : null;
+        const built0 = w0 && w0.steps > 0 ? this.leagueWinner(list.filter(e => e.steps === 0)) : null;
         hit = { w: w0, built: built0 };
         if (inIdx) c.lb.set(key, hit);
       }
@@ -9493,7 +9493,7 @@ class Component extends DCLogic {
       const w = this.leagueWinner(list);
       if (!w || String(w.q.idx) === String(p.idx)) return;
       let r = w;
-      if (w.steps > 0 && !w.aff) {
+      if (w.steps > 0) {
         const built = this.leagueWinner(list.filter(e => e.steps === 0));
         if (!built || String(built.q.idx) === String(p.idx)) return;   // p is the best copy that can be used now
         r = built;
