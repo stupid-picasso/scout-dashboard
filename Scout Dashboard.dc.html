@@ -9513,7 +9513,7 @@ class Component extends DCLogic {
   // (tagKeepReason) is soft for the keep check but never floats: cutScoreRows reports it as locked, so neither the floating line nor the cut list
   // ever offers it while it is on the list (the tag screen and the cut list cannot disagree). A best league copy of a
   // tier B species is soft (leagues where it is B: bTierLeagues); tier S and A best copies stay hard locks (prot below).
-  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves|Good league copy, moves not on file|Powered up to level)/.test(reason); }
+  isSoftKeep(reason) { return /^(Worth building: |(Costume|Event background), extra copy|May be (a costume|an event background) \(unconfirmed\)|In the .+ group$|Purified with low IVs|Purified, extra copy|Ultra Beast, extra copy|IV \d|Rising: |Upcoming cup: |Favourited from the keeper list|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Raid attacker role|Max attacker|Mega-capable with good IVs|Good IV with known moves|Good league copy, moves not on file|Powered up to level|PvP rank 96)/.test(reason); }
 
   // Names of the leagues ('Great League', 'Ultra League') in which this copy's species is tier B, not A or better: its best-copy keep there is soft.
   bTierLeagues(p) {
@@ -9822,6 +9822,8 @@ class Component extends DCLogic {
     const bLg = (typeof this.bTierLeagues === 'function' ? this.bTierLeagues(p) : null) || [];
     const prot = out.filter(x => (/^(Best (Great|Ultra) League copy|Best Little Cup copy)/.test(x) && !bLg.some(n => x.indexOf('Best ' + n + ' copy') === 0)) || (!extra && /^Master League tier S\b/.test(x)) || (top && /^IV \d/.test(x)));   // a spare copy of a Master tier S species is not protected: only the best Master copy is
     const outKept = extra ? out.filter(x => !generic.test(x) || prot.includes(x)) : out;
+    // A copy ranked 96%+ for a league is never plain junk, spare or not.
+    if (!outKept.length && this.bestRank(p) >= 96) outKept.push('PvP rank 96%+');
     const soft = outKept.filter(x => this.isSoftKeep(x) && !prot.includes(x));
     const notes = this.tierStaleNote(c);
     let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), prot, extra, notes };
