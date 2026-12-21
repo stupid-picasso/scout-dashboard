@@ -185,6 +185,7 @@ jobs:
           node scripts/test_lookalike_patch.js
           node scripts/test_solve_purified.js
           node scripts/test_little_cup_final.js
+          node scripts/test_caught_how_dust.js
           node scripts/test_push_config.js
 
       - name: Gemini pipeline tests
