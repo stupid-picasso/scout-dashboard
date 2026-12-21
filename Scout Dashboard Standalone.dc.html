@@ -23581,7 +23581,7 @@ class Component extends DCLogic {
       pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
       pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
       pvpMetaSigLine: sf ? sf.line + (sf.stale ? '. ' + sf.staleLine : '') : '', pvpMetaSigColor: sf && sf.stale ? 'var(--type-electric)' : 'var(--ink-500)',
-      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads' : '',
+      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. It also blends in PvPoke\u2019s published counter lists, so it is not independent of PvPoke' : '',
       pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']].concat(hasSig ? [['disagree', 'Disagreements']] : []), filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
       pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
       pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : filter === 'disagree' ? ' species where sim and PvPoke differ' : ' species you can build'),

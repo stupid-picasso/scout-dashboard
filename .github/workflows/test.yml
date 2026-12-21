@@ -181,6 +181,7 @@ jobs:
           node scripts/test_little_cup_final.js
           node scripts/test_fresh_limits.js
           node scripts/test_hidden_power_stored.js
+          node scripts/test_meta_honesty.js
           node scripts/test_push_config.js
 
       - name: Gemini pipeline tests
