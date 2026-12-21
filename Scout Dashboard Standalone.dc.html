@@ -1836,7 +1836,7 @@
   </sc-if>
 
   <sc-if value="{{ pendingConfirm }}" hint-placeholder-val="{{ false }}">
-  <div style="position:fixed;inset:0;z-index:65;background:oklch(12% 0.01 50 / .82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px, env(safe-area-inset-bottom));animation:scrimIn 0.24s ease">
+  <div style="position:fixed;inset:0;z-index:75;background:oklch(12% 0.01 50 / .82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px, env(safe-area-inset-bottom));animation:scrimIn 0.24s ease">
     <div role="alertdialog" aria-modal="true" aria-label="Confirm" tabindex="-1" style="width:100%;max-width:560px;background:var(--surface-card);border:0;border-radius:var(--r-xl);box-shadow:var(--e2);padding:20px;display:flex;flex-direction:column;gap:12px;animation:sheetUp 0.24s cubic-bezier(.22,1,.36,1)"><div aria-hidden="true" data-grabber="1" style="width:36px;height:5px;border-radius:6px;background:var(--line-strong);margin:0 auto 8px;flex-shrink:0"></div>
       <div style="font:700 17px var(--font-display);color:var(--ink-900);text-align:center">{{ pendingConfirm.title }}</div>
       <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty;text-align:center">{{ pendingConfirm.message }}</div>
@@ -3574,7 +3574,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.543 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.546 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4516,6 +4516,9 @@
         <div onClick="{{ metaTeam.onSave }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;margin-top:12px">SAVE THIS TEAM</div>
       </div>
     </sc-if>
+    <sc-if value="{{ pvpTeamNone }}" hint-placeholder-val="{{ false }}">
+      <div data-no-squad style="margin-top:20px;background:var(--surface-card);border-radius:14px;padding:16px;font:13px/1.45 var(--font-body);color:var(--ink-700)">{{ pvpTeamNone }}</div>
+    </sc-if>
     <sc-if value="{{ pvpTeam }}" hint-placeholder-val="{{ false }}">
       <div style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">{{ pvpTeam.title }}</div>
@@ -5142,7 +5145,7 @@
               </div>
               <div class="su36">{{ p.displayName }}</div>
             </div>
-            <div style="font:var(--font-display);font-size:12px;color:var(--grass-700)">{{ p.bestLeagueLabel }} &middot; {{ p.bestRankDisplay }} &middot; {{ p.cp }} CP</div>
+            <div style="font:var(--font-display);font-size:12px;color:var(--grass-700)">{{ p.statLine }}</div>
             <div class="su13">{{ p.why }}</div>
             <sc-if value="{{ p.movesetNote }}" hint-placeholder-val="{{ false }}">
               <div class="su10">{{ p.movesetNote }} &mdash; stats-only rank</div>
@@ -5694,7 +5697,7 @@
               </sc-for>
             </sc-if>
             <sc-if value="{{ tg.manual }}" hint-placeholder-val="{{ false }}"><div style="font:12px/1.45 var(--font-body);color:var(--ink-700);margin-top:6px">{{ tg.manual }}</div></sc-if>
-            <sc-if value="{{ tg.canDone }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ tg.onDone }}" class="om-press" style="margin-top:8px;width:100%;border-radius:999px;background:var(--ink-900);color:#fff;font:700 13px var(--font-body)">{{ tg.doneLabel }}</button></sc-if>
+            <sc-if value="{{ tg.canDone }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ tg.onDone }}" class="om-press" style="margin-top:8px;width:100%;min-height:40px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 13px var(--font-body)">{{ tg.doneLabel }}</button></sc-if>
           </div>
         </sc-for>
       </div>
@@ -5736,7 +5739,7 @@
           <button type="button" onClick="{{ onBulkFresh }}" class="om-press" style="margin-top:10px;padding:0 16px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 13px var(--font-body);width:100%">NOTHING HAS CHANGED: SHOW THE STRINGS</button>
         </sc-if>
         <sc-if value="{{ bulkSplitText }}" hint-placeholder-val="{{ false }}">
-          <div style="font:13px/1.45 var(--font-body);text-align:left;color:var(--ink-900);margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>{{ bulkSplitText }}</span><button type="button" onClick="{{ onJunkOnlyToggle }}" class="om-press" style="flex-shrink:0;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:#fff;font:700 12px var(--font-body)">{{ junkOnlyLabel }}</button></div>
+          <div style="font:13px/1.45 var(--font-body);text-align:left;color:var(--ink-900);margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>{{ bulkSplitText }}</span><button type="button" onClick="{{ onJunkOnlyToggle }}" class="om-press" style="flex-shrink:0;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 12px var(--font-body)">{{ junkOnlyLabel }}</button></div>
         </sc-if>
         <sc-if value="{{ bulkNeedMoreText }}" hint-placeholder-val="{{ false }}">
           <div style="font:13px/1.45 var(--font-body);text-align:left;color:var(--ink-700);background:var(--surface-muted);border-radius:10px;padding:12px 12px;margin-top:10px">{{ bulkNeedMoreText }}</div>
@@ -5760,14 +5763,14 @@
                   <div style="font-weight:700">{{ w.label }}</div>
                   <div class="su74">{{ w.detail }}</div>
                   <div style="color:var(--ink-700)">{{ w.why }}</div>
-                  <button type="button" onClick="{{ w.onHold }}" class="om-press" style="margin-top:6px;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:#fff;font:700 12px var(--font-body)">KEEP FOR NOW</button>
+                  <button type="button" onClick="{{ w.onHold }}" class="om-press" style="margin-top:6px;min-height:36px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 12px var(--font-body)">KEEP FOR NOW</button>
                 </div>
               </sc-for>
             </div>
           </details>
           <div class="su5">
             <button type="button" onClick="{{ b.onCopy }}" class="om-press ui-btn-tint" style="">{{ b.copyLabel }}</button>
-            <button type="button" onClick="{{ b.onDone }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--ink-900);color:#fff;font:700 15px var(--font-body)">I transferred this batch</button>
+            <button type="button" onClick="{{ b.onDone }}" class="om-press" style="min-height:40px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 15px var(--font-body)">I transferred this batch</button>
           </div>
         </div>
       </sc-for>
@@ -5798,7 +5801,7 @@
             <div class="su55">{{ kb.expect }} {{ kb.names }}</div>
             <div class="su5">
               <button type="button" onClick="{{ kb.onCopy }}" class="om-press ui-btn-tint" style="">{{ kb.copyLabel }}</button>
-              <button type="button" onClick="{{ kb.onDone }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--ink-900);color:#fff;font:700 13px var(--font-body)">I favourited this batch</button>
+              <button type="button" onClick="{{ kb.onDone }}" class="om-press" style="min-height:40px;padding:0 16px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 13px var(--font-body)">I favourited this batch</button>
             </div>
           </div>
         </sc-for>
@@ -5814,7 +5817,7 @@
           <div style="font:600 13px/1.5 ui-monospace,Menlo,monospace;background:var(--surface-muted);border-radius:10px;padding:12px;user-select:all">{{ negationTestText }}</div>
           <div class="su5">
             <button type="button" onClick="{{ onNegationCopy }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--ios-blue-fill);color:#fff;font:700 13px var(--font-body)">{{ negationCopyLabel }}</button>
-            <button type="button" onClick="{{ onNegationYes }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--ink-900);color:#fff;font:700 13px var(--font-body)">YES, THE COUNT MATCHES</button>
+            <button type="button" onClick="{{ onNegationYes }}" class="om-press" style="padding:0 16px;border-radius:999px;background:var(--ink-900);color:var(--surface-card);font:700 13px var(--font-body)">YES, THE COUNT MATCHES</button>
           </div>
           <div class="su55">If it shows everything, or nothing, leave this off.</div>
         </sc-if>
@@ -11256,7 +11259,7 @@ class Component extends DCLogic {
       });
       name = rec && rec.to ? String(rec.to).toLowerCase() : null;
     }
-    return chain.length > 1 ? chain : [];
+    return chain.length > 1 ? chain : null;
   }
 
   // The row's IV line. A measured spread is a fact and reads as three plain
@@ -12099,7 +12102,8 @@ class Component extends DCLogic {
     const name = String(val || '');
     const patch = { raidBossName: name };
     // Auto-fill the boss's types when this species is already in the type table.
-    const known = (this.state.typeTable || {})[name.trim().toLowerCase()];
+    const info = name.trim() && this.mechanics && this.mechanics.speciesInfo ? this.mechanics.speciesInfo(name.trim()) : null;
+    const known = info && info.types && info.types.length ? info.types.join('/') : (this.state.typeTable || {})[name.trim().toLowerCase()];
     if (known) {
       patch.raidBossTypes = String(known).split('/').map(s => s.trim())
         .filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
@@ -13549,7 +13553,7 @@ class Component extends DCLogic {
       const plan = this.powerUpPlanFor(p, leagueKey, band, cupRule);
       const row = plan && typeof this.powerUpCostFor === 'function' ? this.powerUpCostFor(p, plan) : null;
       out.push(plan
-        ? { kind: 'power', text: (plan.sameForm ? '' : 'Evolve to ' + nice(plan.form) + ', then ') + 'power up to L' + plan.target + ' (about ' + plan.cpAt + ' CP)', cost: row ? row.costLine : '', short: !!(row && row.short.length) }
+        ? { kind: 'power', text: (plan.sameForm ? '' : 'Evolve to ' + nice(plan.form) + ', then ') + 'power up to L' + plan.target + ' (about ' + plan.cpAt + ' CP' + (plan.cpAt < band.floor ? ', the most it can reach here: still under the ' + band.floor + ' CP floor' : '') + ')', cost: row ? row.costLine : '', short: !!(row && row.short.length) }
         : { kind: 'power', text: p.cp + ' CP is under the ' + band.floor + ' CP floor', cost: 'no power-up plan found', short: false });
     }
     if (a.movesOk === false) {
@@ -13871,7 +13875,11 @@ class Component extends DCLogic {
     return (el) => {
       if (!el || el.dataset.spriteDex === key) return;
       el.dataset.spriteDex = key;
-      el.onerror = () => { el.style.display = 'none'; };
+      // The fallback initial sits behind the sprite, whose transparent pixels would show it through: hide it once a sprite has loaded.
+      const initial = v => { const f = el.previousElementSibling; if (f && /(^| )su(17|96)( |$)/.test(f.className)) f.style.visibility = v; };
+      initial('');
+      el.onload = () => initial('hidden');
+      el.onerror = () => { el.style.display = 'none'; initial(''); };
       // Pixel sprite first, painted artwork swapped in behind it. The painted
       // files run 200-800 kB each; across a 300-Pokemon roster that is enough
       // to stall a first open, so rows paint immediately from the ~5 kB pixel
@@ -23601,7 +23609,7 @@ class Component extends DCLogic {
       pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : filter === 'disagree' ? ' species where sim and PvPoke differ' : ' species you can build'),
       pvpMetaEmpty: d.megaMode || list.length ? '' : (filter === 'all' ? 'No S, A or B species are ranked for this league.' : filter === 'owned' ? 'You own none of this league’s S, A or B species under the cap.' : filter === 'disagree' ? 'Sim and PvPoke agree on every species here.' : 'Nothing is one step from ready. Switch to All to see what is missing.'),
       pvpMetaMore: pick.more > 0, pvpMetaMoreLabel: 'Show ' + Math.min(20, pick.more) + ' more (' + pick.more + ' left)', onMetaMore: () => this.setState({ metaShow: Math.max(20, st.metaShow | 0) + 20 }),
-      pvpMetaYours: team ? team.members.map(c => ({ name: c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''), line: (c.a.tier || '') + ' · ' + c.a.rank.toFixed(0) + '% IV' })) : [],
+      pvpMetaYours: team ? team.members.map(c => ({ name: c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''), line: (c.a.tier || '') + ' · ' + c.a.rank.toFixed(0) + '% rank' })) : [],
       pvpMetaYoursNone: team ? '' : 'No squad yet: it needs three S/A/B species at 90%+ IV rank with measured IVs.',
       pvpMetaIdeal: ideal ? ideal.members.map(c => { const r = byId.get(c.id); return { name: c.name, line: c.tier + ' · ' + (r && r.p ? (r.rank != null ? r.rank.toFixed(0) + '% yours' : 'owned') : 'not owned') }; }) : [],
       pvpMetaIdealNone: ideal ? '' : (d.megaMode ? '' : 'Not enough ranked species for a squad.'),
@@ -23799,6 +23807,14 @@ class Component extends DCLogic {
       members: teamRaw.members.map(c => { const r = c.p.megaOf || c.p; return { name: c.p.megaOf ? c.p.megaLabel : c.p.name, form: r.form || null, idx: r.idx, cp: r.cp }; }),
       wins: 0, losses: 0
     };
+    const sig = t => t.league + '|' + t.members.map(x => x.idx + ':' + x.name).sort().join(',');
+    const same = (this.state.savedTeams || []).find(t => Array.isArray(t.members) && sig(t) === sig(team));
+    if (same) {
+      clearTimeout(this._themeToastTimer);
+      this.setState({ themeToast: 'Already saved as ' + same.name + '.' });
+      this._themeToastTimer = setTimeout(() => this.setState({ themeToast: '' }), 3500);
+      return;
+    }
     this.setState({ savedTeams: [...(this.state.savedTeams || []), team] });
     this.haptic('light');
   }
@@ -23809,6 +23825,8 @@ class Component extends DCLogic {
   }
 
   removeTeam(id) {
+    const gone = (this.state.savedTeams || []).find(t => t.id === id);
+    if (gone && typeof this.offerUndo === 'function') this.offerUndo('Removed ' + (gone.name || 'team'), ['savedTeams']);
     this.setState({ savedTeams: (this.state.savedTeams || []).filter(t => t.id !== id) });
   }
 
@@ -25175,7 +25193,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(real.dex, real.form),
         badgeColor: this.dsTypeColor(real),
         initial: (c.p.name || '?').charAt(0),
-        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% IV' + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
+        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% rank' + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
         spreadLine: typeof this.copyGradeText === 'function' ? this.copyGradeText(c.grade) : '',
         moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
         needsTm: c.a.movesOk === false,
@@ -25305,7 +25323,7 @@ class Component extends DCLogic {
       onClick: () => this.setState({ seasonSel: o.name })
     })) : [];
     const seasonLine = league !== 'season' ? '' : (seasonDef
-      ? seasonDef.name + ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' + (seasonDef.rules ? '. ' + seasonDef.rules : '') + (tableKey ? '. Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? '. No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (megaMode ? ' Mega Evolutions are legal here: the Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
+      ? seasonDef.name + ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' + (seasonDef.rules ? '. ' + String(seasonDef.rules).replace(/\.*\s*$/, '.') : '') + (tableKey ? (seasonDef.rules ? ' ' : '. ') + 'Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? (seasonDef.rules ? ' ' : '. ') + 'No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (megaMode ? ' Mega Evolutions are legal here: the Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
       : (() => {
         // Say which case it is: no feed at all, or a feed with no GBL week running today (the first week it lists, so the gap shows).
         const f = this.state.feed;
@@ -25314,7 +25332,7 @@ class Component extends DCLogic {
         return 'No cup is live right now: the event feed has no GO Battle League week running today' + (first ? ' (its first week starts ' + String(first).slice(0, 10) + ')' : '') + '. Refresh the feed on Today.';
       })());
     const megaPicks = megaMode ? this.megaReadyData(12, seasonDef.cp).map(x => ({ text: x.text, tier: x.tier, tierColor: this.tierColor(x.tier), ready: x.ready })) : [];
-    const bandLine = band ? band.floor + '\u2013' + band.cap + ' CP' : '';
+    const bandLine = band ? (band.floor - (band.slack || 0)) + '\u2013' + band.cap + ' CP' : '';
     const leagueList = leagueDefs.map(l => {
       const active = l.key === league;
       return {
@@ -25344,6 +25362,7 @@ class Component extends DCLogic {
         cp: p.cp,
         bestLeagueLabel: best ? best.label : '',
         bestRankDisplay: (best && Number.isFinite(best.rankPct)) ? best.rankPct.toFixed(0) + '%' : '',
+        statLine: [best && best.label, best && Number.isFinite(best.rankPct) && best.rankPct.toFixed(0) + '%', p.cp + ' CP'].filter(Boolean).join(' \u00b7 '),
         movesetNote: this.movesetDataNote(p),
         why: this.whyLine(p, 'pvpPowerUp'),
         markDone: () => this.toggleDone(p.idx)
@@ -26556,6 +26575,8 @@ class Component extends DCLogic {
       pvpReadyNone: !pvpList.length ? (underPool.length ? 'No copy is inside ' + bandLine + ' yet. See the power up list below.' : 'Nothing of yours is ranked for this league yet.') : '',
       pvpShowAllLabel: showAll ? 'Show top 20' : 'Show all ' + readyPool.length, hasShowAll: readyPool.length > 20, onShowAll: () => this.setState({ pvpShowAll: !showAll }),
       seasonLine, hasSeasonLine: !!seasonLine, seasonPills, hasSeasonPills: seasonPills.length > 0,
+      pvpTeamNone: pvpTeam || !roster.length || (league === 'season' && !seasonDef) ? '' : 'No squad yet: it needs three different S, A or B tier species, each with measured IVs at ' + this.keepRules().pvpReady.rank + '%+ rank'
+        + (band ? ' and at least ' + (band.floor - (band.slack || 0)) + ' CP' : '') + (cupRule ? ', legal in this cup' : '') + '. You have fewer than three.',
       pvpTeam, metaTeam, hasMegaEdition: megaEdition, megaSwitch, megaModeLine,
       pvpMetaView: this.state.pvpView === 'meta', pvpTeamsView: this.state.pvpView !== 'meta',
       pvpViewChips: [['teams', 'Teams'], ['meta', 'Meta']].map(([k, label]) => { const on = (this.state.pvpView === 'meta') === (k === 'meta'); return { label, aria: label + (on ? ', selected' : ''), pressed: on, bg: on ? 'var(--brand-primary-strong)' : 'var(--surface-card)', fg: on ? 'var(--ink-900)' : 'var(--ink-500)', onClick: () => { this.setState({ pvpView: k }); if (k === 'meta' && typeof this.metaSignalsLoad === 'function') this.metaSignalsLoad(); } }; }),
