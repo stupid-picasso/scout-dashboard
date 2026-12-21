@@ -216,6 +216,7 @@ jobs:
           python3 scripts/test_workflow_data.py
           python3 scripts/test_ci_push.py
           python3 scripts/test_gm_lib.py
+          python3 scripts/test_authoritative_moves_block.py
           python3 scripts/test_importer_dryrun.py
           python3 scripts/test_import_candy.py
           python3 scripts/test_species_gm_matches_literal.py

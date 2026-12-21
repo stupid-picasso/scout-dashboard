@@ -62,6 +62,7 @@ jobs:
             echo "::error::'$*' failed 3 times"
             return 1
           }
+          retry python scripts/update_authoritative_moves.py
           retry python scripts/import_pvp_tier_data.py
           retry python scripts/import_pvpoke_gamemaster.py
           python scripts/record_tier_trends.py

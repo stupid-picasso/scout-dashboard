@@ -4934,6 +4934,7 @@ function megaEvolveCostFor(name, everMegaEvolved) {
   });
 }
 
+// GENERATED BLOCK: AUTHORITATIVE_MOVES (update_authoritative_moves.py) — do not hand-edit
 const AUTHORITATIVE_MOVES = {
   "acid": { type: "Poison", power: 11, energy: 10, durationMs: 1000, kind: "fast" },
   "acid spray": { type: "Poison", power: 20, energy: 50, durationMs: 3000, kind: "charged" },
@@ -5253,6 +5254,7 @@ const AUTHORITATIVE_MOVES = {
   "zap cannon": { type: "Electric", power: 140, energy: 100, durationMs: 3500, kind: "charged" },
   "zen headbutt": { type: "Psychic", power: 11, energy: 9, durationMs: 1000, kind: "fast" },
 };
+// END GENERATED BLOCK: AUTHORITATIVE_MOVES
 // Hidden Power takes the type of the Pokemon's own IV-less roll in game, which the app cannot know, so the record's Normal type is a
 // placeholder: it must never earn the same-type bonus (it gave Regigigas and the Porygon line a false +20%).
 if (AUTHORITATIVE_MOVES["hidden power"]) AUTHORITATIVE_MOVES["hidden power"].noStab = true;
