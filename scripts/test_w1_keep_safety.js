@@ -72,7 +72,7 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
 // 5. Up to six raid-role copies of a species stay.
 {
   const roster = [9, 8, 7, 6, 5, 4, 3, 2].map(v => mon('Machamp', [v, v, v]));
-  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => true, raidProfile: () => null, attackerCeilingOf: q => q.atkIV });
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => true, raidProfile: () => null, attackerCeilingOf: q => q.atkIV, risingReason: () => null, tagKeepReason: () => null, cupKeepMap: () => new Map(), maxTopFor: () => null });
   const c = x.keepContext(roster);
   t.eq('5 six raid copies kept', roster.filter(p => x.keepFull(p, c).all.length).map(p => p.atkIV), [9, 8, 7, 6, 5, 4]);
 }
@@ -80,7 +80,7 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
 {
   const roster = [[10, 11, 12], [1, 2, 3], [3, 2, 1], [2, 2, 2]].map(v => mon('Zubat', v));
   roster[2].great = { rankPct: 97 };
-  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false }), c = x.keepContext(roster);
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false, bestRank: q => q.great.rankPct }), c = x.keepContext(roster);
   t.eq('6 96%+ spare is a soft keep', x.keepFull(roster[2], c).soft, ['PvP rank 96%+']);
   t.ok('6 and is not offered', !x.transferCandidates().some(r => r.p === roster[2]));
 }
