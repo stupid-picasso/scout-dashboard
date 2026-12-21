@@ -50,7 +50,7 @@ check('a move whose movementId is a bare number is named from its template id (D
 check('a move with no power in the game master is skipped, not written as NaN', 'yawn' not in moves)
 stub = 'a\n' + 'const AUTHORITATIVE_MOVES = {\n  "tackle": { type: "Normal", power: 5, energy: 5, durationMs: 500, kind: "fast" },\n};\nb\n'
 new, added, changed = U.apply(stub, moves)
-check('the first run wraps the literal in the markers and adds the new move', new.count('// GENERATED BLOCK: AUTHORITATIVE_MOVES') == 1 and new.count('// END GENERATED BLOCK: AUTHORITATIVE_MOVES') == 1 and added == ['sludge bomb'] and changed == [], (added, changed))
+check('the first run wraps the literal in the markers and adds the new move', new.count('// GENERATED BLOCK: AUTHORITATIVE_MOVES') == 1 and new.count('// END GENERATED BLOCK: AUTHORITATIVE_MOVES') == 1 and added == ['dive', 'sludge bomb'] and changed == [], (added, changed))
 new2, a2, c2 = U.apply(new, moves)
 check('a second run changes nothing', new2 == new and not a2 and not c2)
 try:
@@ -63,7 +63,7 @@ try:
     U.apply(new, moves)
     check('a tiny game master is refused', False, 'no error')
 except SystemExit as e:
-    check('a tiny game master is refused', 'only 2 moves' in str(e), e)
+    check('a tiny game master is refused', 'only 3 moves' in str(e), e)
 
 print('%d failed' % len(fails))
 sys.exit(1 if fails else 0)

@@ -5,12 +5,13 @@
 const { loadMechanics, checker } = require('./lib/testkit');
 const m = loadMechanics();
 const t = checker();
-const WANT = { Reuniclus: 'hidden_power_fighting', Duosion: 'hidden_power_psychic', Solosis: 'hidden_power_psychic', Regigigas: 'hidden_power_ice' };
+const WANT = { Reuniclus: 'hidden_power_fighting', Duosion: 'hidden_power_psychic', Solosis: 'hidden_power_psychic' };
 Object.entries(WANT).forEach(([n, id]) => {
   const ms = m.pvpMovesetFor(n, false, 'great', '');
   t.eq(n + ' moveset keeps the collapsed text', ms && ms.fast, 'hidden power');
   t.eq(n + ' moveset names the typed Hidden Power', ms && ms.fastId, id);
 });
+t.eq('Regigigas Great is rock', (m.pvpMovesetFor('Regigigas', false, 'great', '') || {}).fastId, 'hidden_power_rock');
 t.eq('Regigigas Ultra League resolves too', (m.pvpMovesetFor('Regigigas', false, 'ultra', '') || {}).fastId, 'hidden_power_ice');
 t.eq('a shadow Duosion resolves to the same type', (m.pvpMovesetFor('Duosion', true, 'great', '') || {}).fastId, 'hidden_power_psychic');
 t.eq('a moveset without Hidden Power has no fastId', (m.pvpMovesetFor('Azumarill', false, 'great', '') || {}).fastId, undefined);

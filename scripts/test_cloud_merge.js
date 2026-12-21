@@ -269,6 +269,7 @@ const ids = l => (l || []).map(x => x.id);
       B.hide();
       A.app.setState({ roster: mons(6) }); await env.advance(2500);
       B.app.setState({ roster: mons(7) }); await env.advance(2500);
+      B.show(); await env.advance(2500);
       eq('C6 both changed the roster: the later save is kept, as before', serverCount(env), 7);
     }
     // C7: a roster carried in from this device (applied with local:true) is not what the cloud holds: it must still be written in full

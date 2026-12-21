@@ -64,6 +64,9 @@ jobs:
       - name: QA browser relaunch after a crash
         if: matrix.shard == 'a'
         run: node scripts/qa_relaunch_check.js
+      - name: Offline launch (service worker, Chromium)
+        if: matrix.shard == 'a' && matrix.browser == 'chromium'
+        run: node scripts/qa_offline_check.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
