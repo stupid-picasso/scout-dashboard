@@ -54,6 +54,7 @@ function shadowAdjustedBase(base, isShadow) {
 // Base stats (Pokemon GO scale: Attack/Defense/Stamina), sourced from user-provided authoritative in-game stats list (1025 entries, base forms).
 // BASE_STATS: dex -> [atk,def,sta] for the default/Normal form (backward compatible).
 // BASE_STATS_BY_FORM: "dex_form" (form lowercased, e.g. "492_sky") -> [atk,def,sta] for exact regional/forme lookups.
+// 902 Basculegion (male) is 217/144/260 in game (earlier builds of this table had 143 Defense).
 const BASE_STATS = {
   1:[118,111,128], 2:[151,143,155], 3:[198,189,190],
   4:[116,93,118], 5:[158,126,151], 6:[223,173,186],
@@ -355,7 +356,7 @@ const BASE_STATS = {
   892:[254,177,225], 893:[242,215,233], 894:[250,125,190],
   895:[202,101,400], 896:[246,223,225], 897:[273,146,205],
   898:[162,162,225], 899:[206,145,230], 900:[253,174,172],
-  901:[243,181,277], 902:[217,143,260], 903:[259,158,190],
+  901:[243,181,277], 902:[217,144,260], 903:[259,158,190],
   904:[222,171,198], 905:[281,162,179], 906:[116,99,120],
   907:[157,128,156], 908:[233,153,183], 909:[112,96,167],
   910:[162,134,191], 911:[207,178,232], 912:[120,86,146],
