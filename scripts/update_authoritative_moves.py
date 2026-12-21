@@ -9,14 +9,11 @@ data workflow (update-pvpoke-data.yml) runs it on the game master it already dow
 
 Left out on purpose
   - "temp evolution ..." rows: templates whose movementId is a bare number and whose id is a Mega Evolution animation, not a move.
-  - HELD_BACK: moves the game master now holds but the app's tests still list as unresolved
-    (scripts/test_tier_data_integrity.js KNOWN_UNRESOLVED_MOVES says an entry that resolves fails the test). Delete a name here in the
-    same change that removes it from that list; or run with --include-held-back to write them.
 
 Safety: it refuses to write when the game master gave fewer than MIN_MOVES moves, or when a move the file already has is missing from
 the result (a changed game master shape must not quietly shrink the table). It prints what it added, changed and removed.
 
-Usage: python3 scripts/update_authoritative_moves.py [path-to-latest.json] [--include-held-back]
+Usage: python3 scripts/update_authoritative_moves.py [path-to-latest.json]
 """
 import json, os, re, sys
 
@@ -25,19 +22,16 @@ import import_move_data
 
 MECH_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pokemon-mechanics.js")
 MIN_MOVES = 300
-HELD_BACK = {"dive", "glaive rush", "plasma fists", "snipe shot"}
 BLOCK = "AUTHORITATIVE_MOVES"
 LITERAL = re.compile(r"const AUTHORITATIVE_MOVES = \{\n.*?\n\};", re.S)
 ROW = re.compile(r'\s*("[^"]+"): \{ type: "(\w+)", power: (\d+), energy: (\d+), durationMs: (\d+), kind: "(\w+)"')
 
 
-def moves_from_gm(gm, include_held_back=False):
+def moves_from_gm(gm):
     moves, _skipped = import_move_data.convert(gm)
     out = {}
     for k, v in moves.items():
         if k.startswith("temp evolution"):
-            continue
-        if k in HELD_BACK and not include_held_back:
             continue
         out[k] = v
     return out
@@ -75,8 +69,7 @@ def apply(text, moves):
 
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
-    held = "--include-held-back" in argv
-    moves = moves_from_gm(gm_lib.game_master(args[0] if args else None), held)
+    moves = moves_from_gm(gm_lib.game_master(args[0] if args else None))
     with open(MECH_PATH, encoding="utf-8") as f:
         text = f.read()
     new, added, changed = apply(text, moves)

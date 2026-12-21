@@ -38,6 +38,7 @@ check('the block is on gm_lib.BLOCK_ORDER', 'AUTHORITATIVE_MOVES' in gm_lib.BLOC
 cur = U.parse_literal(mech)
 check('the table in the file parses (300+ moves)', len(cur) >= 300, len(cur))
 check('rewriting the file from its own table changes nothing (the generator writes the file\'s exact format)', U.apply(mech, cur)[0] == mech)
+check('the table holds Dive, Glaive Rush, Plasma Fists and Snipe Shot from the dump', all(k in cur for k in ('dive', 'glaive rush', 'plasma fists', 'snipe shot')))
 wf = open(os.path.join(ROOT, '.github', 'workflows', 'update-pvpoke-data.yml'), encoding='utf-8').read()
 check('the weekly data workflow runs the generator', 'python scripts/update_authoritative_moves.py' in wf)
 
@@ -45,7 +46,7 @@ check('the weekly data workflow runs the generator', 'python scripts/update_auth
 moves = U.moves_from_gm(GM)
 check('Gym & Raid numbers are used, not the PvP combatMove ones', moves.get('sludge bomb', {}).get('power') == 80, moves)
 check('a "temp evolution" animation row is not a move', not any(k.startswith('temp evolution') for k in moves), list(moves))
-check('moves held back by the integrity test are left out', 'dive' not in moves and 'dive' in U.moves_from_gm(GM, True), list(moves))
+check('a move whose movementId is a bare number is named from its template id (Dive)', moves.get('dive', {}).get('power') == 70, list(moves))
 check('a move with no power in the game master is skipped, not written as NaN', 'yawn' not in moves)
 stub = 'a\n' + 'const AUTHORITATIVE_MOVES = {\n  "tackle": { type: "Normal", power: 5, energy: 5, durationMs: 500, kind: "fast" },\n};\nb\n'
 new, added, changed = U.apply(stub, moves)
