@@ -3574,7 +3574,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.539 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.543 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6150,7 +6150,7 @@ class Component extends DCLogic {
       this.setState({ themePref: pref }); this.applyTheme(pref);
       if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: light)'); const on = () => { if ((this.state.themePref || 'auto') === 'auto') this.applyTheme('auto'); }; if (mq.addEventListener) mq.addEventListener('change', on); }
     } catch (e) {}
-    try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: ih }); } catch (e) {}
+    try { const ih = JSON.parse(localStorage.getItem('scout.importHold.v1') || 'null'); if (Array.isArray(ih)) this.setState({ importHold: typeof this.heldClean === 'function' ? this.heldClean(ih) : ih }); } catch (e) {}
     try { const dr = JSON.parse(localStorage.getItem('scout.dupReceipt.v1') || 'null'); if (dr && Array.isArray(dr.items) && dr.items.length) this.setState({ dupReceipt: dr }); } catch (e) {}
     try { const mm = JSON.parse(localStorage.getItem('scout.megaMarks.v1') || 'null'); if (mm && typeof mm === 'object') this.setState({ megaMarks: this.liveMegaMarks(mm) }); } catch (e) {}
     try { if (localStorage.getItem('scout.pvpMegaMode.v1') === '1') this.setState({ pvpMegaMode: true }); } catch (e) {}
@@ -9516,16 +9516,19 @@ class Component extends DCLogic {
   }
 
   // One CSV line -> fields, honouring quotes ("Charizard, shiny") and doubled quotes.
-  splitCsvLine(line) {
+  splitCsvLine(line, delim) {
+    const sep = delim === ';' || delim === '\t' ? delim : ',';
     const out = []; let cur = '', q = false;
     for (let i = 0; i < line.length; i++) {
       const c = line[i];
       if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
       else if (c === '"') q = true;
-      else if (c === ',') { out.push(cur); cur = ''; }
+      else if (c === sep) { out.push(cur); cur = ''; }
       else cur += c;
     }
     out.push(cur);
+    // A semicolon file comes from a locale that writes 73,3 for 73.3: read that as a number, not as 73.
+    if (sep === ';') for (let i = 0; i < out.length; i++) if (/^-?\d+,\d+%?$/.test(out[i].trim())) out[i] = out[i].trim().replace(',', '.');
     return out.map(x => x.replace(/\r$/, '').replace(/^'(?=[=+\-@\t\r])/, ''));   // the export's guard against a spreadsheet formula
   }
 
@@ -9543,7 +9546,14 @@ class Component extends DCLogic {
       if (q) lines = src.split(/\r?\n/); }
     lines = lines.filter(l => l.trim().length > 0);
     if (!lines.length) return [];
-    const header = this.splitCsvLine(lines[0]);
+    // The separator is read from the header line: comma, semicolon or tab, whichever it holds most of outside quotes.
+    let delim = ',';
+    { const cnt = { ',': 0, ';': 0, '\t': 0 }; let q = false;
+      for (const c of lines[0]) { if (c === '"') q = !q; else if (!q && c in cnt) cnt[c]++; }
+      const best = [',', ';', '\t'].reduce((a, k) => (cnt[k] > cnt[a] ? k : a), ',');
+      if (cnt[best] === 0 && lines.length > 1) throw new Error('could not tell what separates the columns (comma, semicolon or tab). Export it again as a comma separated CSV.');
+      delim = best; }
+    const header = this.splitCsvLine(lines[0], delim);
     const norm = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const map = this.CSV_HEADER_FIELDS();
     const named = header.map(h => map[norm(h)]);
@@ -9561,7 +9571,7 @@ class Component extends DCLogic {
     const ownCol = Object.create(null); header.forEach((h, i) => { const k = String(h || '').trim().toLowerCase(); if (!(k in ownCol)) ownCol[k] = i; });
     const emptyLeague = () => ({ rankPct: null, rankNum: null, statProd: null, dustCost: null, candyCost: null, evolvesTo: null });
     const rows = lines.slice(1).map((l, ri) => {
-      const cols = this.splitCsvLine(l);
+      const cols = this.splitCsvLine(l, delim);
       let rec;
       if (own) {
         // exportCsv() writes these exact header texts; Rank/Dust/Candy columns repeat per league, so look up by the full text.
@@ -10943,7 +10953,11 @@ class Component extends DCLogic {
     if (this._cutSum && this._cutSum.roster === roster && this._cutSum.overBy === overBy && this.sameDeps(this._cutSum.deps, deps)) return this._cutSum;
     const rows = this.cutScoreRows(roster);
     const safe = rows.filter(r => !r.keep.length);
-    this._cutSum = { roster, deps, overBy, rows, safe, protectedCount: rows.length - safe.length, show: safe.slice(0, overBy) };
+    // The list is what the floating keep line lets go (floatCut: its own ranking, favourites ignored, a hard lock never taken), the same set Transfer offers.
+    let fl = null;
+    try { fl = typeof this.floatCut === 'function' ? this.floatCut(this.keepContext(roster)) : null; } catch (e) { fl = null; }
+    const show = (fl && fl.set && fl.overBy === overBy ? safe.filter(r => fl.set.has(r.p.idx)) : safe).slice(0, overBy);
+    this._cutSum = { roster, deps, overBy, rows, safe, protectedCount: rows.length - safe.length, show };
     return this._cutSum;
   }
 
@@ -11382,7 +11396,11 @@ class Component extends DCLogic {
     if (m && typeof m.solveIVs === 'function' && !p.ivMeasured && !p.ivManual && p.cp && p.hp && p.apprStars == null && (p.ivRange || p.ivSolved || !this.ivsOf(p))) {
       try {
         const b = (this.baseStatCandidates(p)[0] || {}).base;
-        const cands = b ? this.floorCands(eff, m.solveIVs(b, p.cp, p.hp)) : null;
+        // The Power Up dust read at the scan still narrows the levels (only while the CP is the one it was read at); with no match, the plain solve.
+        const dl = Number.isFinite(p.ivDust) && p.ivDustCp === p.cp && typeof m.levelsForPowerUpDust === 'function'
+          ? m.levelsForPowerUpDust(p.ivDust, { lucky: !!p.lucky, shadow: typeof this.isShadow === 'function' && !!this.isShadow(p), purified: typeof this.isPurified === 'function' && !!this.isPurified(p) }) : null;
+        const hit = b && Array.isArray(dl) && dl.length ? m.solveIVs(b, p.cp, p.hp, null, dl) : null;
+        const cands = b ? this.floorCands(eff, hit && hit.length ? hit : m.solveIVs(b, p.cp, p.hp)) : null;
         if (cands && cands.length && (cands.length !== (p.ivCandidates || 0) || (cands.length === 1) !== !!p.ivSolved)) {
           const lv = cands.map(c => c.level), one = cands.length === 1 ? cands[0] : null;
           Object.assign(patch, one
@@ -11919,18 +11937,26 @@ class Component extends DCLogic {
   // entry whose `to` is explicitly null/falsy) is excluded.
   littleCupEligible(p) {
     const rec = this.evoRecordFor(p);
-    if (!rec || rec.assumed) return true;   // unknown (or only assumed to be final) counts as eligible
-    if (!rec.to) return false;
-    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
     const m = this.mechanics;
+    const nm = String(p && p.name || '').toLowerCase().trim();
+    // No evolution row at all: a species the dex knows is a final stage (Azumarill, Venusaur, Tauros, Alolan Raichu) and is out; only a species
+    // the dex does not know yet counts as eligible.
+    if (!rec) return !(nm && m && typeof m.resolveDexByName === 'function' && m.resolveDexByName(p.name) != null);
+    if (rec.assumed) return true;   // only assumed to be final counts as eligible
+    if (!rec.to && !rec.open) return false;   // an open branch (Eevee) still evolves
+    // PvPoke's Little Cup takes basic (stage 1) species only: one that is itself the evolution of another (Ivysaur, Kadabra) is out.
     if (m && m.REAL_EVOLUTION_TABLE) {
       if (this._evoTargetsFor !== m.REAL_EVOLUTION_TABLE) {
-        const set = new Set(), add = r => { if (r && r.to) set.add(String(r.to).toLowerCase().trim()); };
-        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k]));
-        Object.values(m.EVOLUTION_BRANCHES || {}).forEach(l => (Array.isArray(l) ? l : []).forEach(add));
+        const set = new Set(), add = (r, key) => { if (r && r.to) { const to = String(r.to).toLowerCase().trim(), at = String(key || '').indexOf('|'); set.add(to); if (at > 0) set.add(to + String(key).slice(at)); } };
+        Object.keys(m.REAL_EVOLUTION_TABLE).forEach(k => add(m.REAL_EVOLUTION_TABLE[k], k));
+        Object.keys(m.EVOLUTION_BRANCHES || {}).forEach(k => (Array.isArray(m.EVOLUTION_BRANCHES[k]) ? m.EVOLUTION_BRANCHES[k] : []).forEach(r => add(r, k)));
         this._evoTargets = set; this._evoTargetsFor = m.REAL_EVOLUTION_TABLE;
       }
-      if (this._evoTargets.has(String(p && p.name || '').toLowerCase().trim())) return false;
+      // A regional form with a row of its own (Galarian Mr. Mime, Galarian Linoone) is judged by its own key: the plain species may be an evolution
+      // (Mr. Mime comes from Mime Jr.) while the form is a basic one.
+      const f = String(p && p.form || '').toLowerCase().trim();
+      const own = f && f !== 'normal' && typeof m.evolutionInfoFor === 'function' && m.evolutionInfoFor(nm, f) && m.evolutionInfoFor(nm, f) !== m.evolutionInfoFor(nm, '');
+      if (this._evoTargets.has(own ? nm + '|' + f : nm)) return false;
     }
     return true;
   }
@@ -12180,13 +12206,15 @@ class Component extends DCLogic {
     const m = this.mechanics;
     const patch = { name: look.real, dex: look.dex, form: '', nameReviewed: true };
     const base = m && m.BASE_STATS ? m.BASE_STATS[look.dex] : null;
-    if (!base || p.ivMeasured || !(p.cp && p.hp) || !m.solveIVs) return patch;
+    if (!base || p.ivMeasured || p.ivManual || p.apprStars != null || !(p.cp && p.hp) || !m.solveIVs) return patch;   // a measured, typed or appraised spread is a fact and stays
     const cands = (typeof this.floorCands === 'function' ? this.floorCands(p, m.solveIVs(base, p.cp, p.hp)) : m.solveIVs(base, p.cp, p.hp));
     if (cands.length === 1) {
       const c = cands[0];
       Object.assign(patch, { atkIV: c.atkIV, defIV: c.defIV, staIV: c.staIV, ivAvg: (c.atkIV + c.defIV + c.staIV) / 45 * 100, lvlMin: c.level, lvlMax: c.level, ivSolved: true, ivCandidates: 1, ivRange: null });
     } else {
-      Object.assign(patch, { atkIV: null, defIV: null, staIV: null, ivAvg: null, ivSolved: false, ivCandidates: cands.length, ivRange: null });
+      const lv = cands.map(c => c.level);
+      Object.assign(patch, { atkIV: null, defIV: null, staIV: null, ivAvg: null, ivSolved: false, ivCandidates: cands.length, ivRange: cands.length && typeof m.candidateRange === 'function' ? m.candidateRange(cands) : null,
+        ...(cands.length ? { lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv) } : {}) });
     }
     return patch;
   }
@@ -17325,11 +17353,17 @@ class Component extends DCLogic {
     this.dropHeld(id);
   }
 
+  // Entries saved on the device may be damaged by an old version or by hand: keep only those that can be shown and accepted.
+  heldClean(list) {
+    return (Array.isArray(list) ? list : []).filter(h => h && typeof h === 'object' && h.id != null && h.item && typeof h.item === 'object' && !Array.isArray(h.item))
+      .map(h => ({ ...h, reasons: (Array.isArray(h.reasons) ? h.reasons : []).filter(r => typeof r === 'string' && r) }));
+  }
+
   importHoldRows() {
-    return (this.state.importHold || []).map(h => {
+    return (typeof this.heldClean === 'function' ? this.heldClean(this.state.importHold) : (this.state.importHold || [])).map(h => {
       const it = h.item || {};
       const iv = [it.atkIV, it.defIV, it.staIV].some(v => v != null) ? 'IV ' + [it.atkIV, it.defIV, it.staIV].map(v => v == null ? '?' : v).join('/') : 'IVs not read';
-      return { key: h.id, name: String(it.name || 'Unknown'), read: 'CP ' + (it.cp == null ? '?' : it.cp) + ' \u00b7 HP ' + (it.hp == null ? '?' : it.hp) + ' \u00b7 ' + iv, reasons: h.reasons.join('. ') + '.', onAccept: () => this.acceptHeld(h.id), onDiscard: () => this.dropHeld(h.id) };
+      return { key: h.id, name: String(it.name || 'Unknown'), read: 'CP ' + (it.cp == null ? '?' : it.cp) + ' \u00b7 HP ' + (it.hp == null ? '?' : it.hp) + ' \u00b7 ' + iv, reasons: (h.reasons && h.reasons.length ? h.reasons.join('. ') : 'Held for review') + '.', onAccept: () => this.acceptHeld(h.id), onDiscard: () => this.dropHeld(h.id) };
     });
   }
 
@@ -17535,8 +17569,8 @@ class Component extends DCLogic {
           if (item.powerUpDust != null && mechanics.levelsForPowerUpDust) {
             const levels = mechanics.levelsForPowerUpDust(item.powerUpDust, {
               lucky: !!item.lucky,
-              shadow: !!item.shadow,
-              purified: (item.shadowPurified === '1' && !item.shadow) || item.shadowPurified === '2'
+              shadow: !!item.shadow || item.shadowPurified === '1' || item.shadowPurified === 1,
+              purified: item.shadowPurified === '2' || item.shadowPurified === 2   // 1 is Shadow, 2 is Purified
             });
             if (levels && levels.length) levelFilter = levels;
           }
@@ -17628,6 +17662,10 @@ class Component extends DCLogic {
         great: null, ultra: null, little: null
       };
     }
+    // The Power Up dust read from the scan is kept on the row (with the CP it was read at), so a later change of how it was caught
+    // can narrow the levels again.
+    const dust = Number.isFinite(item.powerUpDust) ? item.powerUpDust : (Number.isFinite(item.powerUpStardust) ? item.powerUpStardust : null);
+    if (dust != null && Number.isFinite(item.cp) && (ivPatch.ivSolved === true || ivPatch.ivSolved === false)) { ivPatch.ivDust = dust; ivPatch.ivDustCp = item.cp; }
     // A scan must never overwrite IVs that were measured or typed in: if it disagrees, the measured
     // spread stays and the disagreement is reported. Several look-alike matches: IVs are left alone.
     let ivNote = '';
@@ -19217,11 +19255,13 @@ class Component extends DCLogic {
   icsLines(e) {
     const one = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
     // A time with a Z or an offset is a real instant: it is written as UTC with its Z. A bare local time stays floating (seconds added when absent).
+    const realDay = d => { const x = new Date(d + 'T00:00:00Z'); return !isNaN(x.getTime()) && x.toISOString().slice(0, 10) === d; };
     const p = iso => {
       const v = one(iso);
+      if (/[T ].*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !realDay(v.slice(0, 10))) return null;
       if (/[T ].*(Z|[+-]\d\d:?\d\d)$/i.test(v)) { const d = new Date(v.replace(' ', 'T')); if (!isNaN(d.getTime())) return { k: 't', ms: d.getTime(), day: v.slice(0, 10), s: d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') }; }
       const m = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d)(?::(\d\d))?)?/.exec(v);
-      if (!m) return null;
+      if (!m || !realDay(m[1]) || (m[2] && (+m[2].slice(0, 2) > 23 || +m[2].slice(3) > 59 || +(m[3] || 0) > 59))) return null;   // Feb 30 or 25:00 is not a date
       const time = m[2] ? m[2] + ':' + (m[3] || '00') : '';
       const ms = new Date(m[1] + 'T' + (time || '00:00:00') + 'Z').getTime();
       if (isNaN(ms)) return null;
@@ -23555,7 +23595,7 @@ class Component extends DCLogic {
       pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
       pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
       pvpMetaSigLine: sf ? sf.line + (sf.stale ? '. ' + sf.staleLine : '') : '', pvpMetaSigColor: sf && sf.stale ? 'var(--type-electric)' : 'var(--ink-500)',
-      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads' : '',
+      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. It also blends in PvPoke\u2019s published counter lists, so it is not independent of PvPoke' : '',
       pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']].concat(hasSig ? [['disagree', 'Disagreements']] : []), filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
       pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
       pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : filter === 'disagree' ? ' species where sim and PvPoke differ' : ' species you can build'),
@@ -24845,7 +24885,7 @@ class Component extends DCLogic {
 
   // A search text folded for matching: no accents, case, spaces or punctuation (Flabébé -> flabebe, Mr. Mime -> mrmime).
   searchKey(v) {
-    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2642/g, 'm').replace(/\u2640/g, 'f').toLowerCase().replace(/[^a-z0-9]/g, '');   // the Nidoran signs read as m and f
   }
 
   // The same, with a region word cut to its stem (alolan / alola, galarian / galar, hisuian / hisui, paldean / paldea) so the word matches the form.
@@ -24859,6 +24899,7 @@ class Component extends DCLogic {
   // hisuian, paldean) finds the form.
   rosterSearchPredicate(search, roster) {
     roster = roster || [];
+    if (search) search = String(search).replace(/(nidoran)[\s.\-]*(male|female|m|f)(?![a-z])/gi, (x, n, g) => n + g[0]);   // "nidoran female" is Nidoran♀
     const sTokens = search && String(search).trim() ? String(search).trim().split(/\s+/).map(w => this.searchKey(w)).filter(Boolean) : [];
     const nWord = sTokens.join('');
     if (!nWord) return null;
@@ -26271,7 +26312,7 @@ class Component extends DCLogic {
       { key: 'today', label: 'Today', navLabel: 'Today' },
       { key: 'roster', label: 'Roster', navLabel: 'Roster' },
       { key: 'pvp', label: 'PvP rankings', navLabel: 'PvP' },
-      { key: 'recommend', label: 'Recommendations', navLabel: 'Recs' }
+      { key: 'recommend', label: 'Recs, recommendations', navLabel: 'Recs' }
     ];
     const moreDefs = [
       { key: 'home', label: 'Settings', header: 'Account' },
@@ -26292,7 +26333,7 @@ class Component extends DCLogic {
     const labelTint = on => (on ? 'var(--accent-text)' : 'var(--ink-400)');
     const tabList = [
       ...barDefs.map(t => ({ key: t.key, label: t.label, navLabel: t.navLabel, badge: '', iconPath: ICON[t.key], color: tint(t.key === tab && !this.state.moreOpen), labelColor: labelTint(t.key === tab && !this.state.moreOpen), current: (t.key === tab && !this.state.moreOpen) ? 'page' : undefined, onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(t.key)) })),
-      { key: 'more', label: 'More', navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
+      { key: 'more', label: 'More' + (tab !== 'bulk' && this.bulkBadge() ? ', ' + this.bulkBadge() + ' pending' : ''), navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
     ];
     const moreTabs = moreDefs.map(m => ({ key: m.key, label: m.label, header: m.header || '', badge: m.key === 'bulk' && tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON[m.key], color: m.key === tab ? 'var(--accent-text)' : 'var(--ink-900)', onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(m.key)) }));
 

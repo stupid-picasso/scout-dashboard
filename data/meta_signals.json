@@ -1,7 +1,7 @@
 {
 "asof":"2026-12-21","pvpokeAsOf":"2026-12-13",
 "sources":[{"id":"pvpoke-rankings","url":"https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/","fetched":"2026-12-21"},{"id":"pvpoke-gamemaster","url":"https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/gamemaster.json","fetched":"2026-12-21"},{"id":"gbl-feed","url":"data/feed.json","fetched":"2026-12-20"}],
-"caveat":"Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage.",
+"caveat":"Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage. The sim also blends in PvPoke’s published counter lists (the matchup edge), so it agrees with PvPoke partly by construction: it is not an independent check.",
 "leagues":{
 "great":{"n":150,"rho":0.539,"rows":[
 {"s":"melmetal","pv":94.1,"t":"S","sim":2,"ss":87.8,"d":1,"tr":0,"f":""},

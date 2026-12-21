@@ -34,7 +34,7 @@ const path = require('path');
 const { loadMechanicsContext } = require('./lib/testkit');
 
 const RAW = 'https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/';
-const CAVEAT = 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage.';
+const CAVEAT = 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. PvPoke moved = PvPoke’s own score or tier changed, not player usage. The sim also blends in PvPoke’s published counter lists (the matchup edge), so it agrees with PvPoke partly by construction: it is not an independent check.';
 const OPEN = [['great', 'all', 1500], ['ultra', 'all', 2500], ['little', 'little', 500], ['master', 'all', 10000]];
 const POOL_MAX = 150;        // species ranked per list (the app's own sim pools are 150 too)
 const OPP_MAX = 250;         // opponents fought: the 250 best PvPoke species (a wider meta than the ranked 150; 400 gave no gain)
