@@ -2548,7 +2548,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.536 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.537 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6735,9 +6735,10 @@ class Component extends DCLogic {
       let changed = typeof this.changedSyncKeys === 'function' && !(Date.now() < (this._allowEraseUntil || 0)) ? this.changedSyncKeys() : null;
       // A hidden page holds no listener, so its copy of the shared lists may be stale: writing them would erase what another device added
       // meanwhile (and, after the page is shown, this device's own newer edits). Those keys wait: the device copy keeps them, the page
-      // stays dirty, and when shown the one read merges them (mergeRemoteWhileDirty) and the merged lists are written. Other keys still save.
+      // stays dirty, and when shown the one read merges them (mergeRemoteWhileDirty) and the merged lists are written. The keys where the last
+      // writer wins are held the same way, so a stale hidden copy is not written unseen; only the cut target saves hidden.
       if (changed && typeof document !== 'undefined' && document.hidden) {
-        held = changed.filter(k => this.SYNC_MERGE_KEYS.indexOf(k) >= 0);
+        held = changed.filter(k => k !== 'cutTarget');   // the shared lists and every last-writer-wins key (roster, ivOverrides, addedPokemon...): only the cut target, one number, saves hidden
         if (held.length) changed = changed.filter(k => held.indexOf(k) < 0);
       }
       if (changed) {
