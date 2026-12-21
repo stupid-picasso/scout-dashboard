@@ -84,4 +84,15 @@ const all = (x, p) => x.keepFull(p, x.keepContext(x.effectiveRosterForMatch())).
   t.eq('6 96%+ spare is a soft keep', x.keepFull(roster[2], c).soft, ['PvP rank 96%+']);
   t.ok('6 and is not offered', !x.transferCandidates().some(r => r.p === roster[2]));
 }
+// 7. A spare Legendary is "trade first" and never in a transfer string.
+{
+  const roster = [[10, 11, 12], [9, 9, 9], [1, 2, 3], [3, 2, 1]].map((v, i) => mon('Mewtwo', v, { cp: 1000 + i })).concat([[5, 5, 5], [1, 1, 1]].map((v, i) => mon('Zubat', v, { cp: 100 + i })));
+  const x = app(roster, { goodLeagues: () => [], masterBestFor: () => null, hasRaidRole: () => false, bestRank: () => 0, risingReason: () => null, tagKeepReason: () => null, cupKeepMap: () => new Map(), maxTopFor: () => null });
+  const spare = roster[2], b = x.buildTransferBatches(), strings = b.batches.map(q => q.text).join(' ');
+  t.ok('7 listed as trade first', (b.tradeFirst || []).some(r => r.p === spare && /^Trade first/.test(r.why)), b);
+  t.ok('7 not in any string', !/mewtwo/.test(strings), strings);
+  t.ok('7 nor in any batch or by-hand list', !b.batches.some(q => q.pokemon.some(p => p.name === 'Mewtwo')) && !b.manual.some(r => r.p.name === 'Mewtwo'));
+  t.ok('7 other species still are', /zubat/.test(strings), strings);
+  t.ok('7 not in the plan transfer pool', !x.transferSafePool(roster, x.keepContext(roster), { r: {}, s: {} }, () => true).includes(spare));
+}
 t.exit();

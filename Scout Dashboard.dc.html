@@ -4745,6 +4745,14 @@
           </div>
         </div>
       </sc-for>
+      <sc-if value="{{ bulkHasTrade }}" hint-placeholder-val="{{ false }}">
+        <div style="background:var(--surface-card);border-radius:14px;padding:12px 16px;margin-top:12px;color:var(--ink-900)">
+          <div style="font:700 15px var(--font-display);margin-bottom:6px">Trade first</div>
+          <div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin-bottom:6px">Spare Legendaries. No transfer string selects them; offer them in a trade instead.</div>
+          <sc-for list="{{ bulkTrade }}" as="m" hint-placeholder-count="0"><div style="font:13px/1.45 var(--font-body)"><b>{{ m.name }}</b> <span class="su74">{{ m.why }}</span></div></sc-for>
+          <div class="su7">{{ bulkTradeMore }}</div>
+        </div>
+      </sc-if>
       <sc-if value="{{ bulkHasManual }}" hint-placeholder-val="{{ false }}">
         <div style="background:var(--surface-card);border-radius:14px;padding:12px 16px;margin-top:12px;color:var(--ink-900)">
           <div style="font:700 15px var(--font-display);margin-bottom:6px">Transfer these by hand</div>
@@ -19327,6 +19335,9 @@ class Component extends DCLogic {
     });
   }
 
+  // A spare Legendary or Ultra Beast is worth more in a trade than in a transfer: it is listed as "trade first" and no transfer string selects it.
+  tradeFirstOf(p) { const m = this.mechanics, c = m && m.speciesClassFor ? m.speciesClassFor(p.dex) : ''; return c === 'L' || c === 'U'; }
+
   // ---- Bulk transfer strings -----------------------------------------------------------------------
   // Every Pokemon the app would let go (Keep best list, dominated duplicates, triage), each already cleared by the
   // keep check. Written as in-game search terms (name & CP & stars) so one paste selects the whole batch.
@@ -19339,7 +19350,7 @@ class Component extends DCLogic {
     // `soft` is non-empty only for a Pokemon released by the floating keep line: it has good-Pokemon reasons (IV, league copy,
     // raid role...) but the roster is over the Keep best target. The screen says so instead of calling it "unprotected".
     const held = new Set(this.state.transferHold || []);
-    const add = (p, why) => { if (p && !held.has(String(p.idx)) && !out.has(p.idx) && !this.keepReasons(p, ctx).length) out.set(p.idx, { p, why, soft: this.keepFull(p, ctx).soft, chosen: why === 'You chose to release it' }); };
+    const add = (p, why) => { if (p && !held.has(String(p.idx)) && !out.has(p.idx) && !this.keepReasons(p, ctx).length) { const tradeFirst = typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p); out.set(p.idx, { p, why: tradeFirst ? 'Trade first, spare Legendary \u00b7 ' + why : why, soft: this.keepFull(p, ctx).soft, chosen: why === 'You chose to release it', tradeFirst }); } };
     // Pokemon the trainer chose to release go first, whatever the Keep best target says. A hard lock still wins (add() checks it).
     roster.forEach(p => { if (this.keeperOverrideOf(p) === 'release') add(p, 'You chose to release it'); });
     if (overBy) {
@@ -19380,7 +19391,8 @@ class Component extends DCLogic {
     const junkOnly = !!this.state.transferJunkOnly;
     const isSoft = c => !!(c.soft && c.soft.length);
     const allCand = this.transferCandidates();
-    const cand = allCand.filter(c => !(junkOnly && isSoft(c))).sort((a, b) => (isSoft(a) - isSoft(b))).slice(0, 600);
+    const tradeFirst = allCand.filter(c => c.tradeFirst).map(c => ({ p: c.p, why: c.why }));
+    const cand = allCand.filter(c => !c.tradeFirst && !(junkOnly && isSoft(c))).sort((a, b) => (isSoft(a) - isSoft(b))).slice(0, 600);
     const candByIdx = new Map(cand.map(c => [c.p.idx, c]));
     // With "skip favourites" on (and the game's NOT operator verified), every string ends in `& !favorite`: the game itself
     // leaves out anything favourited, even a Pokemon this app has no record of. It costs characters, so batches are smaller.
@@ -19427,7 +19439,7 @@ class Component extends DCLogic {
       batches.push({ text: textOf(cur), pokemon: members, n: members.length, softN, names: members.map(p => p.name + ' ' + p.cp + ' CP'), rows: members.map(p => this.transferWhyRow(p, candByIdx.get(p.idx))) });
       remaining = remaining.filter(x => !have.has(x.idx));
     }
-    return { batches, manual, total: cand.length };
+    return { batches, manual, tradeFirst, total: cand.length };
   }
 
   // One line per listed Pokemon: what it is and why the app lets it go, so a Pokemon that looks good can be checked before
@@ -20211,7 +20223,7 @@ class Component extends DCLogic {
   storageWarning() {
     const BUFFER = 150, LOW = 50;
     const cap = this.storageCap(), used = this.effectiveRosterForMatch().length, free = cap - used;
-    const safe = this.transferCandidates().length;
+    const safe = this.transferCandidates().filter(c => !c.tradeFirst).length;
     const need = Math.max(0, BUFFER - free);
     if (free <= 0) return { level: 'full', free, cap, safe, need, text: 'Storage is FULL: ' + used + ' of ' + cap + '. You cannot catch or receive more until you transfer some. ' + (safe >= -free + 1 ? safe + ' can be transferred safely.' : 'Only ' + safe + ' pass the keep check. Buy more storage or loosen a keep rule.') };
     if (need > safe) return { level: 'blocked', free, cap, safe, need, text: 'Only ' + safe + ' Pokemon are safe to transfer, but you need ' + need + ' more free slots to keep a buffer of ' + BUFFER + ' (' + free + ' free of ' + cap + '). Buy more storage, or loosen a keep rule or raise the Keep best target.' };
@@ -20248,7 +20260,7 @@ class Component extends DCLogic {
     const testText = useSize ? 'xxl,xxs & !xxl' : '3*,4* & !4*';
     const testN = useSize ? xxsN : roster0.filter(p => this.starsOf(p) === 3).length;
     const target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
-    const softRows = this.transferCandidates().filter(c => c.soft && c.soft.length).sort((a, b) => (b.p.ivAvg || 0) - (a.p.ivAvg || 0));
+    const softRows = this.transferCandidates().filter(c => !c.tradeFirst && c.soft && c.soft.length).sort((a, b) => (b.p.ivAvg || 0) - (a.p.ivAvg || 0));
     return {
       bulkGate: fresh.gated,
       bulkNote: this.tierStaleNote(this.keepContext(roster0)).join('. '),
@@ -20287,7 +20299,7 @@ class Component extends DCLogic {
       bulkSoftText: softRows.length ? softRows.length + ' of these are normally kept. They are only here because you have more than your Keep best target of ' + target
         + '. Raise the target (More, Keep best) to keep them. Best of them: ' + softRows.slice(0, 6).map(c => c.p.name + ' ' + c.p.cp + ' CP (' + c.soft[0] + ')').join('; ') + (softRows.length > 6 ? '; and ' + (softRows.length - 6) + ' more' : '') + '.' : '',
       ...(() => {
-        const all = this.transferCandidates(), soft = all.filter(c => c.soft && c.soft.length).length, junk = all.length - soft;
+        const all = this.transferCandidates().filter(c => !c.tradeFirst), soft = all.filter(c => c.soft && c.soft.length).length, junk = all.length - soft;
         const overBy = Math.max(0, this.effectiveRosterForMatch().length - target);
         const need = Math.max(0, overBy - junk);
         const kc = this.keepContext(this.effectiveRosterForMatch()), protN = kc.roster.filter(p => { const f = this.keepFull(p, kc); return f.prot.length && f.hard.length === f.prot.length; }).length;   // held only by the three policy protections
@@ -20304,6 +20316,9 @@ class Component extends DCLogic {
         names: b.names.join(' \u00b7 '), whyRows: b.rows || [], copyLabel: copied === 'bulk' + i ? 'Copied' : 'Copy string',
         onCopy: () => this.copyText(b.text, 'bulk' + i), onDone: () => this.confirmBatchTransferred(b.pokemon)
       })),
+      bulkHasTrade: (r.tradeFirst || []).length > 0,
+      bulkTrade: (r.tradeFirst || []).slice(0, 30).map(m => ({ name: m.p.name + ' ' + m.p.cp + ' CP', why: m.why })),
+      bulkTradeMore: (r.tradeFirst || []).length > 30 ? r.tradeFirst.length - 30 + ' more' : '',
       bulkHasManual: r.manual.length > 0,
       bulkManual: r.manual.slice(0, 30).map(m => ({ name: m.p.name + ' ' + m.p.cp + ' CP', why: m.why })),
       bulkManualMore: r.manual.length > 30 ? r.manual.length - 30 + ' more' : '',
@@ -21882,6 +21897,7 @@ class Component extends DCLogic {
     roster.forEach(p => {
       if (queued.has(p.idx)) return;
       if (this.keepReasons(p, keepCtx).length) return;
+      if (typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) return;
       const rank = this.bestRank(p);
       if (Number.isFinite(rank) && rank >= 70) return;
       if ((p.ivAvg || 0) >= 70) return;
@@ -22909,6 +22925,9 @@ class Component extends DCLogic {
       const t = this.sizeTagOf(p);
       return { verdict: 'KEEP', reason: t + ' size \u2014 keep it for Pokestop showcases', number: p.height + ' \u00b7 ' + t };
     }
+    if (typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) && !this.keepReasons(p, this.keepContext(this.effectiveRosterForMatch())).length) {
+      return { verdict: 'KEEP', reason: 'Spare Legendary: trade it first, do not transfer it', number: 'trade first' };
+    }
     const tri = this.triageQueue().find(t => t.p.idx === p.idx);
     if (tri) {
       return { verdict: 'TRANSFER', reason: tri.reason, number: (p.ivAvg != null ? Number(p.ivAvg).toFixed(1) + '% IV' : 'unmeasured') };
@@ -22944,7 +22963,7 @@ class Component extends DCLogic {
   // one (PROJECT_HANDOFF: a raid role is a keep reason, and the keep check is the single gate for every transfer suggestion).
   isLowValueMon(p) { const t = this.keepRules().transfer; return Number.isFinite(p.ivAvg) && p.ivAvg < t.ivBelow && this.bestRank(p) < t.rankBelow; }
   transferSafePool(roster, keepCtx, typeBest, notDone) {
-    return roster.filter(p => this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
+    return roster.filter(p => !(typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) && this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
   }
 
   // Lucky-trade fodder (buildOptimizePlan): never a copy a league wants (best league rank at luckyTradeKeepRank or more), and the pick is the
@@ -25679,7 +25698,7 @@ class Component extends DCLogic {
           ivDisplay: Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(1) + '%' : '\u2014',
           cp: p.cp,
           movesetNote: this.movesetDataNote(p),
-          reason,
+          reason: typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) ? 'Trade first, spare Legendary \u00b7 ' + reason : reason,
           markTransferred: () => this.confirmRemove(p)
         }));
       })(),
