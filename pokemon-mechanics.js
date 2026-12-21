@@ -4934,6 +4934,7 @@ function megaEvolveCostFor(name, everMegaEvolved) {
   });
 }
 
+// GENERATED BLOCK: AUTHORITATIVE_MOVES (update_authoritative_moves.py) — do not hand-edit
 const AUTHORITATIVE_MOVES = {
   "acid": { type: "Poison", power: 11, energy: 10, durationMs: 1000, kind: "fast" },
   "acid spray": { type: "Poison", power: 20, energy: 50, durationMs: 3000, kind: "charged" },
@@ -4996,6 +4997,7 @@ const AUTHORITATIVE_MOVES = {
   "dig": { type: "Ground", power: 100, energy: 50, durationMs: 4500, kind: "charged" },
   "disarming voice": { type: "Fairy", power: 70, energy: 33, durationMs: 4000, kind: "charged" },
   "discharge": { type: "Electric", power: 65, energy: 33, durationMs: 2500, kind: "charged" },
+  "dive": { type: "Water", power: 70, energy: 33, durationMs: 3300, kind: "charged" },
   "doom desire": { type: "Steel", power: 65, energy: 33, durationMs: 1500, kind: "charged" },
   "double iron bash": { type: "Steel", power: 70, energy: 33, durationMs: 2000, kind: "charged" },
   "double kick": { type: "Fighting", power: 10, energy: 13, durationMs: 1000, kind: "fast" },
@@ -5051,6 +5053,7 @@ const AUTHORITATIVE_MOVES = {
   "giga impact": { type: "Normal", power: 200, energy: 100, durationMs: 4500, kind: "charged" },
   "gigaton hammer": { type: "Steel", power: 300, energy: 100, durationMs: 3000, kind: "charged" },
   "glaciate": { type: "Ice", power: 160, energy: 100, durationMs: 2500, kind: "charged" },
+  "glaive rush": { type: "Dragon", power: 105, energy: 50, durationMs: 2000, kind: "charged" },
   "grass knot": { type: "Grass", power: 90, energy: 50, durationMs: 2500, kind: "charged" },
   "gunk shot": { type: "Poison", power: 130, energy: 100, durationMs: 3000, kind: "charged" },
   "gust": { type: "Flying", power: 25, energy: 20, durationMs: 2000, kind: "fast" },
@@ -5128,6 +5131,7 @@ const AUTHORITATIVE_MOVES = {
   "payback": { type: "Dark", power: 95, energy: 100, durationMs: 2000, kind: "charged" },
   "peck": { type: "Flying", power: 10, energy: 10, durationMs: 1000, kind: "fast" },
   "petal blizzard": { type: "Grass", power: 110, energy: 100, durationMs: 2500, kind: "charged" },
+  "plasma fists": { type: "Electric", power: 135, energy: 50, durationMs: 3500, kind: "charged" },
   "play rough": { type: "Fairy", power: 90, energy: 50, durationMs: 3000, kind: "charged" },
   "poison fang": { type: "Poison", power: 30, energy: 33, durationMs: 1500, kind: "charged" },
   "poison jab": { type: "Poison", power: 13, energy: 9, durationMs: 1000, kind: "fast" },
@@ -5192,6 +5196,7 @@ const AUTHORITATIVE_MOVES = {
   "sludge wave": { type: "Poison", power: 105, energy: 100, durationMs: 3000, kind: "charged" },
   "smack down": { type: "Rock", power: 13, energy: 7, durationMs: 1000, kind: "fast" },
   "snarl": { type: "Dark", power: 11, energy: 13, durationMs: 1000, kind: "fast" },
+  "snipe shot": { type: "Water", power: 100, energy: 33, durationMs: 3500, kind: "charged" },
   "solar beam": { type: "Grass", power: 180, energy: 100, durationMs: 5000, kind: "charged" },
   "spacial rend": { type: "Dragon", power: 160, energy: 100, durationMs: 2500, kind: "charged" },
   "spark": { type: "Electric", power: 4, energy: 6, durationMs: 500, kind: "fast" },
@@ -5253,6 +5258,7 @@ const AUTHORITATIVE_MOVES = {
   "zap cannon": { type: "Electric", power: 140, energy: 100, durationMs: 3500, kind: "charged" },
   "zen headbutt": { type: "Psychic", power: 11, energy: 9, durationMs: 1000, kind: "fast" },
 };
+// END GENERATED BLOCK: AUTHORITATIVE_MOVES
 // Hidden Power takes the type of the Pokemon's own IV-less roll in game, which the app cannot know, so the record's Normal type is a
 // placeholder: it must never earn the same-type bonus (it gave Regigigas and the Porygon line a false +20%).
 if (AUTHORITATIVE_MOVES["hidden power"]) AUTHORITATIVE_MOVES["hidden power"].noStab = true;

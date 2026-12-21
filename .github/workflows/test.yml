@@ -218,6 +218,7 @@ jobs:
           python3 scripts/test_workflow_data.py
           python3 scripts/test_ci_push.py
           python3 scripts/test_gm_lib.py
+          python3 scripts/test_authoritative_moves_block.py
           python3 scripts/test_importer_dryrun.py
           python3 scripts/test_import_candy.py
           python3 scripts/test_species_gm_matches_literal.py
@@ -299,6 +300,10 @@ jobs:
       # The team / switching part of the sim rank (3v3-style blend with the 1v1 rating): damage-race arithmetic, a fake simulator where the two models order fighters differently, and the committed rank agreement.
       - name: Meta switching model
         run: node scripts/test_meta_switching_model.js
+
+      # The matchup-edge part: species that other ranked species list as a counter gain sim rating (their own lists are never used).
+      - name: Meta edge part
+        run: node scripts/test_meta_edge_part.js
 
       - name: Meta list view
         run: node scripts/test_meta_list_view.js
