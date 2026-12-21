@@ -11176,13 +11176,15 @@ class Component extends DCLogic {
     const m = this.mechanics;
     const patch = { name: look.real, dex: look.dex, form: '', nameReviewed: true };
     const base = m && m.BASE_STATS ? m.BASE_STATS[look.dex] : null;
-    if (!base || p.ivMeasured || !(p.cp && p.hp) || !m.solveIVs) return patch;
+    if (!base || p.ivMeasured || p.ivManual || p.apprStars != null || !(p.cp && p.hp) || !m.solveIVs) return patch;   // a measured, typed or appraised spread is a fact and stays
     const cands = (typeof this.floorCands === 'function' ? this.floorCands(p, m.solveIVs(base, p.cp, p.hp)) : m.solveIVs(base, p.cp, p.hp));
     if (cands.length === 1) {
       const c = cands[0];
       Object.assign(patch, { atkIV: c.atkIV, defIV: c.defIV, staIV: c.staIV, ivAvg: (c.atkIV + c.defIV + c.staIV) / 45 * 100, lvlMin: c.level, lvlMax: c.level, ivSolved: true, ivCandidates: 1, ivRange: null });
     } else {
-      Object.assign(patch, { atkIV: null, defIV: null, staIV: null, ivAvg: null, ivSolved: false, ivCandidates: cands.length, ivRange: null });
+      const lv = cands.map(c => c.level);
+      Object.assign(patch, { atkIV: null, defIV: null, staIV: null, ivAvg: null, ivSolved: false, ivCandidates: cands.length, ivRange: cands.length && typeof m.candidateRange === 'function' ? m.candidateRange(cands) : null,
+        ...(cands.length ? { lvlMin: Math.min.apply(null, lv), lvlMax: Math.max.apply(null, lv) } : {}) });
     }
     return patch;
   }
@@ -16537,8 +16539,8 @@ class Component extends DCLogic {
           if (item.powerUpDust != null && mechanics.levelsForPowerUpDust) {
             const levels = mechanics.levelsForPowerUpDust(item.powerUpDust, {
               lucky: !!item.lucky,
-              shadow: !!item.shadow,
-              purified: (item.shadowPurified === '1' && !item.shadow) || item.shadowPurified === '2'
+              shadow: !!item.shadow || item.shadowPurified === '1' || item.shadowPurified === 1,
+              purified: item.shadowPurified === '2' || item.shadowPurified === 2   // 1 is Shadow, 2 is Purified
             });
             if (levels && levels.length) levelFilter = levels;
           }

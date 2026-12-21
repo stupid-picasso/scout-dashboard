@@ -184,6 +184,8 @@ jobs:
           node scripts/test_meta_honesty.js
           node scripts/test_cp_level_cap.js
           node scripts/test_caught_how_dust.js
+          node scripts/test_lookalike_patch.js
+          node scripts/test_solve_purified.js
           node scripts/test_push_config.js
 
       - name: Gemini pipeline tests
