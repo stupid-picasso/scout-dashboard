@@ -177,6 +177,7 @@ jobs:
           node scripts/test_sw_shell.mjs
           node scripts/test_sw_install.mjs
           node scripts/test_import_robust.js
+          node scripts/test_round8_small.js
           node scripts/test_push_config.js
 
       - name: Gemini pipeline tests

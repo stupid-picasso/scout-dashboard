@@ -18207,11 +18207,13 @@ class Component extends DCLogic {
   icsLines(e) {
     const one = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
     // A time with a Z or an offset is a real instant: it is written as UTC with its Z. A bare local time stays floating (seconds added when absent).
+    const realDay = d => { const x = new Date(d + 'T00:00:00Z'); return !isNaN(x.getTime()) && x.toISOString().slice(0, 10) === d; };
     const p = iso => {
       const v = one(iso);
+      if (/[T ].*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !realDay(v.slice(0, 10))) return null;
       if (/[T ].*(Z|[+-]\d\d:?\d\d)$/i.test(v)) { const d = new Date(v.replace(' ', 'T')); if (!isNaN(d.getTime())) return { k: 't', ms: d.getTime(), day: v.slice(0, 10), s: d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z') }; }
       const m = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d)(?::(\d\d))?)?/.exec(v);
-      if (!m) return null;
+      if (!m || !realDay(m[1]) || (m[2] && (+m[2].slice(0, 2) > 23 || +m[2].slice(3) > 59 || +(m[3] || 0) > 59))) return null;   // Feb 30 or 25:00 is not a date
       const time = m[2] ? m[2] + ':' + (m[3] || '00') : '';
       const ms = new Date(m[1] + 'T' + (time || '00:00:00') + 'Z').getTime();
       if (isNaN(ms)) return null;
@@ -23835,7 +23837,7 @@ class Component extends DCLogic {
 
   // A search text folded for matching: no accents, case, spaces or punctuation (Flabébé -> flabebe, Mr. Mime -> mrmime).
   searchKey(v) {
-    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2642/g, 'm').replace(/\u2640/g, 'f').toLowerCase().replace(/[^a-z0-9]/g, '');   // the Nidoran signs read as m and f
   }
 
   // The same, with a region word cut to its stem (alolan / alola, galarian / galar, hisuian / hisui, paldean / paldea) so the word matches the form.
@@ -23849,6 +23851,7 @@ class Component extends DCLogic {
   // hisuian, paldean) finds the form.
   rosterSearchPredicate(search, roster) {
     roster = roster || [];
+    if (search) search = String(search).replace(/(nidoran)[\s.\-]*(male|female|m|f)(?![a-z])/gi, (x, n, g) => n + g[0]);   // "nidoran female" is Nidoran♀
     const sTokens = search && String(search).trim() ? String(search).trim().split(/\s+/).map(w => this.searchKey(w)).filter(Boolean) : [];
     const nWord = sTokens.join('');
     if (!nWord) return null;
@@ -25261,7 +25264,7 @@ class Component extends DCLogic {
       { key: 'today', label: 'Today', navLabel: 'Today' },
       { key: 'roster', label: 'Roster', navLabel: 'Roster' },
       { key: 'pvp', label: 'PvP rankings', navLabel: 'PvP' },
-      { key: 'recommend', label: 'Recommendations', navLabel: 'Recs' }
+      { key: 'recommend', label: 'Recs, recommendations', navLabel: 'Recs' }
     ];
     const moreDefs = [
       { key: 'home', label: 'Settings', header: 'Account' },
@@ -25282,7 +25285,7 @@ class Component extends DCLogic {
     const labelTint = on => (on ? 'var(--accent-text)' : 'var(--ink-400)');
     const tabList = [
       ...barDefs.map(t => ({ key: t.key, label: t.label, navLabel: t.navLabel, badge: '', iconPath: ICON[t.key], color: tint(t.key === tab && !this.state.moreOpen), labelColor: labelTint(t.key === tab && !this.state.moreOpen), current: (t.key === tab && !this.state.moreOpen) ? 'page' : undefined, onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(t.key)) })),
-      { key: 'more', label: 'More', navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
+      { key: 'more', label: 'More' + (tab !== 'bulk' && this.bulkBadge() ? ', ' + this.bulkBadge() + ' to review' : ''), navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
     ];
     const moreTabs = moreDefs.map(m => ({ key: m.key, label: m.label, header: m.header || '', badge: m.key === 'bulk' && tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON[m.key], color: m.key === tab ? 'var(--accent-text)' : 'var(--ink-900)', onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(m.key)) }));
 
