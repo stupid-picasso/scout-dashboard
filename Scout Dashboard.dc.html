@@ -10366,11 +10366,7 @@ class Component extends DCLogic {
     if (m && typeof m.solveIVs === 'function' && !p.ivMeasured && !p.ivManual && p.cp && p.hp && p.apprStars == null && (p.ivRange || p.ivSolved || !this.ivsOf(p))) {
       try {
         const b = (this.baseStatCandidates(p)[0] || {}).base;
-        // The Power Up dust read at the scan still narrows the levels (only while the CP is the one it was read at); with no match, the plain solve.
-        const dl = Number.isFinite(p.ivDust) && p.ivDustCp === p.cp && typeof m.levelsForPowerUpDust === 'function'
-          ? m.levelsForPowerUpDust(p.ivDust, { lucky: !!p.lucky, shadow: typeof this.isShadow === 'function' && !!this.isShadow(p), purified: typeof this.isPurified === 'function' && !!this.isPurified(p) }) : null;
-        const hit = b && Array.isArray(dl) && dl.length ? m.solveIVs(b, p.cp, p.hp, null, dl) : null;
-        const cands = b ? this.floorCands(eff, hit && hit.length ? hit : m.solveIVs(b, p.cp, p.hp)) : null;
+        const cands = b ? this.floorCands(eff, m.solveIVs(b, p.cp, p.hp)) : null;
         if (cands && cands.length && (cands.length !== (p.ivCandidates || 0) || (cands.length === 1) !== !!p.ivSolved)) {
           const lv = cands.map(c => c.level), one = cands.length === 1 ? cands[0] : null;
           Object.assign(patch, one
@@ -16624,10 +16620,6 @@ class Component extends DCLogic {
         great: null, ultra: null, little: null
       };
     }
-    // The Power Up dust read from the scan is kept on the row (with the CP it was read at), so a later change of how it was caught
-    // can narrow the levels again.
-    const dust = Number.isFinite(item.powerUpDust) ? item.powerUpDust : (Number.isFinite(item.powerUpStardust) ? item.powerUpStardust : null);
-    if (dust != null && Number.isFinite(item.cp) && (ivPatch.ivSolved === true || ivPatch.ivSolved === false)) { ivPatch.ivDust = dust; ivPatch.ivDustCp = item.cp; }
     // A scan must never overwrite IVs that were measured or typed in: if it disagrees, the measured
     // spread stays and the disagreement is reported. Several look-alike matches: IVs are left alone.
     let ivNote = '';
