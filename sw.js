@@ -1,20 +1,18 @@
 const CACHE_NAME = 'scout-v606';
 
-// App shell — code that changes on every deploy. NETWORK-FIRST.
-// REQUIRED_SHELL must all be cached for an install to succeed: a failed fetch fails the install, so the old worker (and its cache) stays.
-const REQUIRED_SHELL = [
+// App shell — code that changes on every deploy. NETWORK-FIRST. The first six are REQUIRED: all must be cached for an install to succeed (a failed
+// fetch fails the install, so the old worker and its cache stay). The two design-canvas pages are best effort.
+const SHELL_ASSETS = [
   './',
   './index.html',
   './support.js',
   './pokemon-mechanics.js',
   './pokemon-lazy.js',
-  './manifest.json'
-];
-// Best effort: the design-canvas pages are not needed to launch the app.
-const SHELL_ASSETS = [
+  './manifest.json',
   './Scout%20Dashboard.dc.html',
   './IV%20CP%20HP%20Guide.dc.html'
 ];
+const REQUIRED_SHELL = SHELL_ASSETS.slice(0, 6);
 
 // Icons, served cache-first.
 const IMMUTABLE_ASSETS = [
@@ -35,7 +33,7 @@ self.addEventListener('install', function (event) {
     caches.open(CACHE_NAME)
       .then(function (cache) {
         return cache.addAll(REQUIRED_SHELL)
-          .then(function () { return cacheEach(cache, SHELL_ASSETS); })
+          .then(function () { return cacheEach(cache, SHELL_ASSETS.slice(REQUIRED_SHELL.length)); })
           .then(function () { return cacheEach(cache, IMMUTABLE_ASSETS); });
       })
       .then(function () { return self.skipWaiting(); })
