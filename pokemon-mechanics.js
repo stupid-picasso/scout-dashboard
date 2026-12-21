@@ -6009,8 +6009,10 @@ function metaSignalsFreshness(s, today, maxDays) {
   if (!metaSignalsValid(s)) return null;
   const now = Date.parse(today || new Date().toISOString().slice(0, 10)), t = Date.parse(s.asof);
   const age = Number.isFinite(t) && Number.isFinite(now) ? Math.max(0, Math.floor((now - t) / 864e5)) : null;
-  const stale = age == null || age > (maxDays || 10);
-  return { age, stale, line: 'Meta list built ' + s.asof + (s.pvpokeAsOf ? ' from PvPoke ' + s.pvpokeAsOf : ''), staleLine: stale ? 'The sim and trend hints are over 10 days old.' : '' };
+  // The limit is the meta list's "old" line in DATA_FRESH_LIMITS, so this note and Settings > Diagnostics call it old on the same day.
+  const lim = maxDays || (DATA_FRESH_LIMITS.find(x => x[0] === 'meta') || [0, 0, 0, 0, 0])[3] || 10;
+  const stale = age == null || age > lim;
+  return { age, stale, line: 'Meta list built ' + s.asof + (s.pvpokeAsOf ? ' from PvPoke ' + s.pvpokeAsOf : ''), staleLine: stale ? 'The sim and trend hints are over ' + lim + ' days old.' : '' };
 }
 
 // Data freshness per source; level ok | old | stale | unknown (no date: no alarm).
