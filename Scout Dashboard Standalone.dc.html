@@ -3519,7 +3519,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.553 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.554 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4883,7 +4883,7 @@
   </sc-if>
 
   <sc-if value="{{ sq }}" hint-placeholder-val="{{ false }}">
-  <div data-sort-queue="1" class="su57" style="margin-bottom:16px">
+  <div data-sort-queue="1" role="{{ sq.role }}" aria-label="{{ sq.title }}" class="su57" style="margin-bottom:16px">
     <div style="font:600 22px var(--font-display);letter-spacing:-.012em">{{ sq.title }}</div>
     <details class="su22"><summary style="list-style:none;cursor:pointer;color:var(--accent-text);font-weight:600">How this works</summary><div class="su56">{{ sq.help }}</div></details>
     <sc-if value="{{ krNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" class="su7">{{ krNote }}</div></sc-if>
@@ -20803,7 +20803,7 @@ class Component extends DCLogic {
     if (manual.length) lines.push('By hand (a search would catch others): ' + manual.slice(0, 8).map(p => p.name + ' ' + p.cp + ' CP').join(', '));
     const max = screen === 'keepreview' ? rows.length : q.n || 30;
     return {
-      title, help, count, btns, lines, batches, picker: screen === 'recommend',
+      title, help, count, btns, lines, batches, picker: screen === 'recommend', role: screen === 'keepreview' ? 'main' : 'region',
       rows: rows.slice(0, max).map(r => ({ ...r, head: r.head || '', on: sel.has(r.key), onToggle: () => { const s = new Set(sel); if (!s.delete(r.key)) s.add(r.key); this.setState({ sq: { ...q, sel: [...s] } }); }, onOpen: () => this.openDetail(r.p) })),
       more: screen === 'keepreview' ? (kr.krMore ? 'Show more' : '') : rows.length > max ? 'Show more (' + (rows.length - max) + ' left)' : '',
       onMore: screen === 'keepreview' ? kr.onKrMore : () => this.setState({ sq: { ...q, n: max + 30 } })
