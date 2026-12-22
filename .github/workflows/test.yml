@@ -77,6 +77,7 @@ jobs:
           node scripts/test_trade_worth.js
           node scripts/test_trade_protect_best.js
           node scripts/test_keep_hard_protect.js
+          node scripts/test_w1_keep_safety.js
           node scripts/test_search_substring_isolation.js
           node scripts/test_dominated_moves.js
           node scripts/test_replacedby_moves.js

@@ -143,7 +143,7 @@ function mk(full, cutSoft) {
   const lines = fs.readFileSync(path.join(__dirname, 'fixtures', 'qa_roster.csv'), 'utf8').replace(/^\ufeff/, '').split(/\r?\n/).filter(Boolean);
   const base = lines[2].split(',');
   const extra = [];
-  [['Mewtwo', '150'], ['Garchomp', '445'], ['Tyranitar', '248']].forEach(([nm, dex], k) => { for (let i = 0; i < 6; i++) { const c = base.slice(); c[0] = String(900 + k * 10 + i); c[1] = nm; c[3] = dex; c[5] = String(2400 - i * 90); c[7] = String((i * 3) % 16); c[8] = String(15 - i); c[9] = String(12 + (i % 4)); c[10] = String(((i * 3) % 16 + 15 - i + 12 + (i % 4)) / 45 * 100); extra.push(c.join(',')); } });
+  [['Mewtwo', '150'], ['Garchomp', '445'], ['Tyranitar', '248']].forEach(([nm, dex], k) => { for (let i = 0; i < 9; i++) { const c = base.slice(); c[0] = String(900 + k * 10 + i); c[1] = nm; c[3] = dex; c[5] = String(2400 - i * 90); c[7] = String((i * 3) % 16); c[8] = String(15 - i); c[9] = String(12 + (i % 4)); c[10] = String(((i * 3) % 16 + 15 - i + 12 + (i % 4)) / 45 * 100); c[15] = ''; extra.push(c.join(',')); } });
   const CSV = path.join(os.tmpdir(), 'scout-trade-keepcut-' + process.pid + '.csv');
   fs.writeFileSync(CSV, lines.concat(extra).join('\n') + '\n');
   const s = await session({ url: 'file://' + path.resolve(REPO, process.env.SCOUT_INDEX || 'index.html'), pinTiers: false, width: 390, height: 844, feed: false });
