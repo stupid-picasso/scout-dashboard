@@ -357,6 +357,10 @@ jobs:
           python3 scripts/test_data_health.py
           python3 scripts/test_feed_freshness_stamp.py
 
+      # A re-import renumbers the rows: favourites, saved teams, holds and tags follow the Pokemon, not the row number.
+      - name: Re-import identity
+        run: node scripts/test_reimport_identity.js
+
       # A re-render loop (a width measured from a box whose padding depends on it, or any state change that feeds itself) must not freeze the page.
       - name: Render loop guard
         run: node scripts/test_render_loop_guard.js
