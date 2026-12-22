@@ -282,6 +282,10 @@ jobs:
       - name: Three-star protection
         run: node scripts/test_three_star_protect.js
 
+      # Scrolled: header below the status bar, PvP league row right under it, in both scroll modes.
+      - name: Sticky header
+        run: node scripts/test_sticky_header.js
+
       # W2 bug batch on the real page: dark batch buttons, dialog above the toast, sprite initials, empty cards, Recs/PvP labels, raid boss typing, saved teams, squad reasons.
       - name: W2 bug fixes
         run: node scripts/test_w2_bugs_page.js

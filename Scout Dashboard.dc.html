@@ -49,7 +49,14 @@
      laid out in a layout viewport ~90pt shorter than the screen, so inset:0 left a blank strip under the tab bar. The sticky header must
      stick to the very top of the box, not to the padding edge, hence the negative top equal to the root's top padding. */
   html.shell .app-root{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:none;padding-bottom:0 !important}
-  html.shell .app-header{top:calc(-1 * var(--root-pt, 0px)) !important}
+  /* The header stops under the status bar (not behind it) and paints the strip above itself; a filter row stops right under the header. */
+  html.shell .app-header{top:calc(env(safe-area-inset-top, 0px) - var(--root-pt, 0px)) !important}
+  html:not(.shell) .app-header{top:env(safe-area-inset-top, 0px) !important}
+  .app-header::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top, 0px);background:var(--surface-page)}
+  .app-root .sub-sticky{top:calc(env(safe-area-inset-top, 0px) + var(--hdr-h, 51px)) !important}
+  html.shell .app-root .sub-sticky{top:calc(env(safe-area-inset-top, 0px) + var(--hdr-h, 51px) - var(--root-pt, 0px)) !important}
+  /* Installed iPhone app: a page that cannot scroll gets a window one status bar short (812 of 874), leaving a dead strip under the tab bar. */
+  @media (display-mode: standalone){ html.shell{height:calc(100% + env(safe-area-inset-top, 0px))} }
   html.shell .ios-nav{position:sticky;bottom:0}
   html:not(.shell) .app-root{position:relative;min-height:100dvh;overflow-x:clip}
   @media (min-width:700px){.app-root>[role=main],.app-root>[data-sort-queue],.app-root>.stat-strip,.app-root>.seg{max-width:560px;margin-left:auto;margin-right:auto}.app-root>.app-header>div{box-sizing:border-box;max-width:none;margin:0;padding-left:calc((100% - 560px) / 2) !important;padding-right:calc((100% - 560px) / 2) !important}}
@@ -2493,7 +2500,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.557 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.558 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3280,7 +3287,7 @@
         <button type="button" onClick="{{ vc.onClick }}" aria-pressed="{{ vc.pressed }}" aria-label="{{ vc.aria }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);border:0;background:{{ vc.bg }};color:{{ vc.fg }};font:700 12px var(--font-display);min-height:36px">{{ vc.label }}</button>
       </sc-for>
     </div>
-    <div data-scroller="1" class="om-scroll" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
+    <div data-scroller="1" class="om-scroll sub-sticky" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
       <sc-for list="{{ leagueList }}" as="lg" hint-placeholder-count="3">
         <div onClick="{{ lg.onClick }}" style="cursor:pointer;flex-shrink:0;padding:8px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap;background:{{ lg.bg }};color:{{ lg.fg }}">{{ lg.label }}</div>
       </sc-for>
@@ -11697,6 +11704,8 @@ class Component extends DCLogic {
   // second, because iOS changes it without always firing an event.
   sizeShell() {
     try {
+      const hd = document.querySelector('.app-header'), hh = hd ? hd.offsetHeight : 0;   // where the filter rows stick
+      if (hh > 0 && this._hdrH !== hh) { this._hdrH = hh; document.documentElement.style.setProperty('--hdr-h', hh + 'px'); }
       if (!document.documentElement.classList.contains('shell')) { if (this._shellH) { this._shellH = 0; document.documentElement.style.removeProperty('--app-h'); } return; }
       const h = Math.round(window.innerHeight || 0);
       if (h > 200 && this._shellH !== h) { this._shellH = h; document.documentElement.style.setProperty('--app-h', h + 'px'); }
