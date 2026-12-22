@@ -1,6 +1,6 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-22T00:41:57Z",
+ "fetchedAt": "2026-12-22T23:12:13Z",
  "events": [
   {
    "id": "season-25-daydream-destinations",
@@ -19,28 +19,6 @@
    "link": "https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/",
    "bosses": [
     "Dialga"
-   ]
-  },
-  {
-   "id": "ho-oh-in-5-star-raid-battles-december-2026",
-   "name": "Ho-Oh in 5-star Raid Battles",
-   "type": "raid-battles",
-   "start": "2026-12-16T06:00:00.000",
-   "end": "2026-12-22T22:00:00.000",
-   "link": "https://leekduck.com/events/ho-oh-in-5-star-raid-battles-december-2026/",
-   "bosses": [
-    "Ho-Oh"
-   ]
-  },
-  {
-   "id": "mega-skarmory-in-mega-raids-december-2026",
-   "name": "Mega Skarmory in Mega Raids",
-   "type": "raid-battles",
-   "start": "2026-12-16T06:00:00.000",
-   "end": "2026-12-22T22:00:00.000",
-   "link": "https://leekduck.com/events/mega-skarmory-in-mega-raids-december-2026/",
-   "bosses": [
-    "Mega Skarmory"
    ]
   },
   {
@@ -518,48 +496,6 @@
   }
  ],
  "gbl": [
-  {
-   "start": "2026-12-15T21:00:00.000Z",
-   "end": "2026-12-22T21:00:00.000Z",
-   "season": "Daydream Destinations",
-   "leagues": [
-    {
-     "name": "Ultra League: Mega Edition",
-     "cp": 2500,
-     "mega": true,
-     "rules": [
-      "Pokemon must be at or below 2,500 CP.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "src": "game master COMBAT_LEAGUE_ULTRA_MEGAS"
-     },
-     "pvpoke": "mega@2500"
-    },
-    {
-     "name": "Holiday Cup: Great League Edition",
-     "cp": 1500,
-     "mega": false,
-     "rules": [
-      "Pokemon must be at or below 1,500 CP to enter.",
-      "Only Normal-, Grass-, Electric-, Flying-, Ice-, and Ghost-type Pokémon are eligible."
-     ],
-     "cup": {
-      "types": [
-       "electric",
-       "flying",
-       "ghost",
-       "grass",
-       "ice",
-       "normal"
-      ],
-      "src": "game master COMBAT_LEAGUE_GREAT_HOLIDAY"
-     },
-     "pvpoke": "holiday@1500"
-    }
-   ],
-   "link": "https://leekduck.com/events/gbl-daydream-destinations_ultra-league-mega-edition_holiday-cup-great-league-edition/"
-  },
   {
    "start": "2026-12-22T21:00:00.000Z",
    "end": "2026-12-29T21:00:00.000Z",
