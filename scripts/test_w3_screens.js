@@ -3,6 +3,8 @@
  * test_w3_screens.js - the screen redesign, on the real page (Chromium, dark theme).
  *   A  bugs: chips readable in dark, a measured Pokemon never says "IVs are missing", trade is blue and build is amber,
  *      no "null CP", no "0 Pokemon" heading, Today's transfer row shows the Sort queue's count
+ *   B-C Settings, detail, Raids, Search, Today and PvP layout
+ *   D  44px targets, type sizes, neutral selected chips, Diagnostics last
  * USAGE: node scripts/test_w3_screens.js     SCOUT_INDEX=<abs path> runs it on another page (each check must fail on the old one)
  */
 const path = require('path');
@@ -82,7 +84,7 @@ const CONTRAST = sel => {
   await s.logic(l => l.closeDetail()); await wait();
 
   await set({ tab: 'raid' });
-  t.eq('B3 the weather chips are folded away', await s.page.evaluate(() => [...document.querySelectorAll('[role=main] details')].some(d => /^Weather/.test(d.querySelector('summary').textContent) && !d.open)), true);
+  t.eq('B3 the Raids heading is not boxed in a card', await s.page.evaluate(() => getComputedStyle([...document.querySelectorAll('[role=main] div')].find(d => d.childElementCount === 0 && /^raid counters$/i.test(d.textContent.trim())).parentElement).backgroundColor), 'rgba(0, 0, 0, 0)');
 
   await set({ tab: 'tools', toolsMode: 'search' });
   t.eq('B4 the tool switcher is the segment control with a pressed state', await s.page.evaluate(() => [...document.querySelectorAll('.seg2 button[aria-pressed=true]')].map(b => b.textContent.trim())), ['Search']);
@@ -94,6 +96,21 @@ const CONTRAST = sel => {
   await set({ tab: 'pvp' });
   const lg = await s.page.evaluate(() => { const r = document.querySelector('.sub-sticky'); return { over: r.scrollWidth - r.clientWidth, h: [...r.children].map(c => Math.round(c.getBoundingClientRect().height)), right: Math.max(...[...r.children].map(c => c.getBoundingClientRect().right)) }; });
   t.ok('C2 every PvP league chip is on screen and 44px tall', lg.right <= 390 && lg.over <= 0 && lg.h.length >= 3 && lg.h.every(h => h >= 44), lg);
+
+  // ---- D: global tokens and the remaining screens ----
+  await set({ tab: 'roster', rosterSub: 'all' });
+  const small = await s.page.evaluate(() => [...document.querySelectorAll('.app-root button, .app-root select, .app-root summary')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map(e => (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20) + ' ' + Math.round(e.getBoundingClientRect().height)));
+  t.eq('D1 every button, select and summary on Box is at least 44px tall', small, []);
+  const odd = await s.page.evaluate(() => [...new Set([...document.querySelectorAll('.app-root [role=main] *')].filter(e => e.getBoundingClientRect().width > 0 && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => getComputedStyle(e).fontSize))].filter(f => ['12px', '22px'].includes(f)));
+  t.eq('D2 Box text uses no 12px or 22px size', odd, []);
+
+  await set({ tab: 'pvp' });
+  const sel = await s.page.evaluate(() => { const el = document.createElement('span'); el.style.color = 'var(--ink-900)'; document.body.appendChild(el); const ink = getComputedStyle(el).color; el.remove(); return { ink, chip: getComputedStyle(document.querySelector('.sub-sticky').children[0]).backgroundColor }; });
+  t.eq('D3 the selected league chip is neutral, teal is for actions', sel.chip, sel.ink);
+
+  await set({ tab: 'progress' });
+  const log = await main();
+  t.ok('D4 the Progress log puts Diagnostics last', log.indexOf('Diagnostics') > log.indexOf('Log snapshot') && log.indexOf('Diagnostics') > log.indexOf('Import log'), [log.indexOf('Diagnostics'), log.indexOf('Import log')]);
 
   t.eq('no page errors', s.errors, []);
   await s.close(); await close();

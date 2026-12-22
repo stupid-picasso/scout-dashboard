@@ -501,8 +501,8 @@
   .flatpage>:is(div,section,details):not([class]):not([style*="display:grid"]):not([style*="display: grid"]),.flatpage details>div>:is(div,section):not([class]){background:transparent !important;border:0 !important;border-top:1px solid var(--line) !important;border-radius:0 !important;box-shadow:none !important;padding:16px 0 0 !important;margin:0 !important}
   .flatpage details>div>:is(div,section):not([class]){padding-top:16px !important}
   /* 44px targets everywhere. A control whose own style says 32-40px is raised; the roster cells and checkboxes are handled by their rows. */
-  :root{--r-pill:10px}
-  .app-root :is(button,summary,[role=button],select,input[type=text],input[type=number]):not([role=checkbox]),[role=dialog] :is(button,summary,[role=button]){min-height:44px !important;align-content:center}
+  :root{--r-pill:14px}
+  .app-root :is(button,summary,[role=button],select,input[type=text],input[type=number]):not([role=checkbox]),[role=dialog] :is(button,summary,[role=button]){box-sizing:border-box;min-height:44px !important;align-content:center}
   .app-header button{min-width:44px}
   .sq-check{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-10px;flex-shrink:0}
   .sq-check input{width:24px;height:24px}
@@ -2925,7 +2925,7 @@
         </div>
         <div class="om-rise" style="--i:3">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:var(--surface-card);border-radius:14px;padding:8px 12px">
-          <span style="flex:1;min-width:0;font:600 13px var(--font-display);letter-spacing:.05em;color:{{ detail.shinyControl.tone }}">{{ detail.shinyControl.title }}</span>
+          <span style="flex:1;min-width:0;font:400 13px var(--font-display);letter-spacing:.05em;color:{{ detail.shinyControl.tone }}">{{ detail.shinyControl.title }}</span>
           <sc-for list="{{ detail.shinyControl.buttons }}" as="sb" hint-placeholder-count="0">
             <div onClick="{{ sb.onClick }}" class="om-press" style="cursor:pointer;border-radius:var(--r-pill);padding:8px 12px;font:600 13px var(--font-display);letter-spacing:.04em;background:var(--surface-muted);color:var(--ink-700)">{{ sb.label }}</div>
           </sc-for>
@@ -2933,7 +2933,7 @@
         </div>
         <div class="om-rise" style="--i:3">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:var(--surface-card);border-radius:14px;padding:8px 12px">
-          <span style="flex:1;min-width:0;font:600 13px var(--font-display);letter-spacing:.05em;color:{{ detail.statusControl.tone }}">{{ detail.statusControl.title }}</span>
+          <span style="flex:1;min-width:0;font:400 13px var(--font-display);letter-spacing:.05em;color:{{ detail.statusControl.tone }}">{{ detail.statusControl.title }}</span>
           <sc-for list="{{ detail.statusControl.buttons }}" as="tb" hint-placeholder-count="0">
             <div onClick="{{ tb.onClick }}" class="om-press" style="cursor:pointer;border-radius:var(--r-pill);padding:8px 12px;font:600 13px var(--font-display);letter-spacing:.04em;background:{{ tb.bg }};color:{{ tb.fg }}">{{ tb.label }}</div>
           </sc-for>
@@ -3606,11 +3606,12 @@
       </div>
     </div>
 
-    <details class="ui-more" style="margin-bottom:16px"><summary>Weather&nbsp;{{ raidWeatherLabel }}</summary><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px">
+    <div style="font:600 13px var(--font-body);color:var(--ink-500);margin:0 0 8px">Weather {{ raidWeatherLabel }}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px">
       <sc-for list="{{ raidWeatherChips }}" as="w" hint-placeholder-count="7">
         <div onClick="{{ w.onClick }}" class="om-tap" style="cursor:pointer;font:600 13px var(--font-display);letter-spacing:.05em;padding:8px 12px;border-radius:var(--r-pill);background:{{ w.bg }};color:{{ w.fg }}">{{ w.label }}</div>
       </sc-for>
-    </div></details>
+    </div>
 
     <sc-if value="{{ raidTopHas }}" hint-placeholder-val="{{ false }}">
       <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
