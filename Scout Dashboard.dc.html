@@ -344,10 +344,6 @@
   [data-do-now]>[role=button]>span:first-child{min-width:40px;height:32px;box-sizing:border-box;padding:0;border-radius:0;background:none;color:var(--text);display:inline-flex;align-items:center;justify-content:flex-start}
   [data-do-now]>[role=button]>span:last-child{color:var(--text-3)}
   [role=main] [style*="background: var(--surface-2)"][style*="border-radius: 10px"],[role=main] [style*="background: var(--surface-page)"][style*="border-radius: 10px"]{background:transparent !important;border-radius:0 !important;box-shadow:inset 2px 0 0 var(--line-strong)}
-  [role=menu] [role=menuitem]{margin:0 8px 6px;border-top:0 !important;border-radius:var(--r-md);padding:4px 12px !important;background:color-mix(in oklab,var(--surface-3) 70%,var(--menu-bg))}
-  [role=menu] [role=menuitem] svg{box-sizing:content-box;padding:7px;border-radius:50%;background:var(--surface-1)}
-  [role=menu] [role=menuitem]>div:last-child{color:var(--accent-text)}
-  [role=menu] [role=presentation]{padding-top:14px !important}
   [data-signin-card]{gap:12px}
   [data-signin-card] .ui-btn-tint{box-shadow:inset 0 0 0 1px var(--line-strong)}
   [data-empty-state]{background:var(--surface-1);border-radius:var(--r-md);box-shadow:inset 0 0 0 1px var(--line);padding:32px 24px !important}
@@ -486,6 +482,15 @@
   .hero-img{transform:perspective(700px) translateX(var(--tx,0px)) rotate(var(--rot,0deg)) rotateY(calc(var(--px,0)*12deg)) rotateX(calc(var(--py,0)*-9deg))}
   .hero-cast{translate:calc(var(--px,0)*-12px) 0;scale:calc(1 - var(--py,0)*.08) 1}
   .hero-shine{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-98px 0 0 -95px;border-radius:50%;pointer-events:none;opacity:.55;background:radial-gradient(circle at calc(50% + var(--px,0)*28%) calc(34% + var(--py,0)*22%),rgba(255,255,255,.34),transparent 52%);translate:calc(var(--px,0)*8px) calc(var(--py,0)*6px)}
+  /* ---- Design tokens (five-tab shell). New UI reads these; older screens move over screen by screen. ---- */
+  :root{--t-title:28px;--t-head:17px;--t-body:15px;--t-cap:13px;--w-reg:400;--w-strong:600;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--rad-box:14px;--rad-field:10px;--tap:44px;
+    --v-keep:var(--grass-700);--v-transfer:var(--ios-red);--v-trade:var(--type-electric);--v-build:var(--accent-text)}
+  .seg{display:flex;gap:var(--sp-1);padding:var(--sp-1);margin-bottom:var(--sp-4);border-radius:var(--rad-box);background:var(--surface-muted)}
+  .seg button{flex:1;min-width:0;justify-content:center;text-align:center;min-height:var(--tap);border-radius:var(--rad-field);font:var(--w-reg) var(--t-body) var(--font-body);color:var(--text-2)}
+  .seg button[aria-pressed=true]{background:var(--surface-1);color:var(--text);font-weight:var(--w-strong)}
+  .flat>button{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:var(--tap);padding:var(--sp-2) 0;text-align:left;font:var(--w-reg) var(--t-head) var(--font-body);color:var(--text);border-top:1px solid var(--line)}
+  .flat>button:first-child{border-top:0}
+  .flat>button>span:nth-child(2){flex:1}
   @media (prefers-reduced-motion: reduce){
     [role=main],[data-select-bar],.om-stagger,[data-swipe-row],.om-bar,[aria-label="Pokemon details"]{animation:none !important}
     [data-tilt],.hero-img,.hero-cast,.hero-shine,.om-tap:active,.om-press:active,.ui-btn-fill:active,.ui-btn-tint:active{transform:none !important;translate:none !important;scale:none !important}
@@ -639,21 +644,6 @@
           <button type="button" onClick="{{ sendChat }}" class="om-press" style="background:var(--brand-primary-strong);color:white;padding:0 16px;border-radius:var(--r-pill);font:700 12px var(--font-display)">SEND</button>
         </div>
       </div>
-    </div>
-  </sc-if>
-
-  <sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
-    <div onClick="{{ closeMore }}" style="position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:scrimIn 0.24s ease both"></div>
-    <div role="menu" aria-label="More" style="position:fixed;left:12px;right:12px;max-width:560px;margin-left:auto;margin-right:auto;bottom:calc(74px + env(safe-area-inset-bottom));max-height:calc(100dvh - 140px - env(safe-area-inset-bottom));overflow-y:auto;z-index:46;background:var(--menu-bg);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);border-radius:20px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;animation:sheetUp 0.36s var(--ios-spring) backwards;box-shadow:0 14px 40px rgba(0,0,0,.55)">
-      <sc-for list="{{ moreTabs }}" as="m" hint-placeholder-count="5">
-        <sc-if value="{{ m.header }}" hint-placeholder-val="{{ false }}"><div role="presentation" style="padding:12px 16px 4px;font:600 12px var(--font-body);color:var(--ink-400)">{{ m.header }}</div></sc-if>
-        <div onClick="{{ m.onClick }}" class="om-press" role="menuitem" aria-label="{{ m.label }}" style="cursor:pointer;display:flex;align-items:center;gap:16px;padding:4px 16px;min-height:44px;line-height:1.2;border-top:.5px solid var(--line-strong)">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{ m.color }}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.iconPath }}"/></svg>
-          <div style="flex:1;font:17px var(--font-body);color:{{ m.color }}">{{ m.label }}</div>
-          <sc-if value="{{ m.badge }}" hint-placeholder-val="{{ false }}"><span aria-label="{{ m.badge }} to review" style="min-width:20px;height:20px;padding:0 8px;border-radius:10px;background:var(--bad-fill);color:#fff;font:700 12px/20px var(--font-body);text-align:center">{{ m.badge }}</span></sc-if>
-          <div style="color:var(--ink-300);font:17px var(--font-body)">&rsaquo;</div>
-        </div>
-      </sc-for>
     </div>
   </sc-if>
 
@@ -835,6 +825,45 @@
         <button type="button" onClick="{{ carryDiscard }}" class="om-press ui-btn-plain" style="width:100%">Start with an empty account</button>
       </div>
     </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ hasSegs }}" hint-placeholder-val="{{ false }}">
+    <div class="seg" role="group" aria-label="Section">
+      <sc-for list="{{ segs }}" as="g" hint-placeholder-count="3"><button type="button" onClick="{{ g.onClick }}" class="om-press" aria-pressed="{{ g.pressed }}">{{ g.label }}</button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}">
+  <div role="main" class="su40">
+    <button type="button" onClick="{{ pickCsv }}" class="om-press ui-btn-fill" style="width:100%;min-height:var(--tap);margin-bottom:var(--sp-4)">Import roster</button>
+    <div class="flat" style="margin-bottom:var(--sp-5)">
+      <sc-for list="{{ moreRows }}" as="m" hint-placeholder-count="5">
+        <button type="button" onClick="{{ m.onClick }}" class="om-press" aria-label="{{ m.label }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ m.iconPath }}"/></svg><span>{{ m.label }}</span><sc-if value="{{ m.badge }}" hint-placeholder-val="{{ false }}"><span aria-label="{{ m.badge }} to review" style="min-width:20px;height:20px;padding:0 8px;border-radius:10px;background:var(--bad-fill);color:#fff;font:600 13px/20px var(--font-body);text-align:center">{{ m.badge }}</span></sc-if><span aria-hidden="true" style="color:var(--text-3)">&rsaquo;</span></button>
+      </sc-for>
+    </div>
+    <sc-if value="{{ promoSection }}" hint-placeholder-val="{{ false }}">
+      <div data-promo-card style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
+        <div style="font:600 22px var(--font-display);letter-spacing:-.012em;color:var(--ink-900);margin-bottom:2px">Promo codes</div>
+        <details style="margin-bottom:12px"><summary style="list-style:none;cursor:pointer;font:600 13px var(--font-body);color:var(--accent-text)">About these codes</summary><div style="font:13px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ promoNote }}</div></details>
+        <sc-for list="{{ promoRows }}" as="pc" hint-placeholder-count="2">
+          <div style="border-top:1px solid var(--line-200);padding:12px 0;opacity:{{ pc.opacity }}">
+            <div class="su11">
+              <div style="font:600 15px var(--font-body);color:var(--ink-900);min-width:0;overflow:hidden;text-overflow:ellipsis">{{ pc.name }}</div>
+              <sc-if value="{{ pc.isNew }}" hint-placeholder-val="{{ false }}"><span style="font:700 12px var(--font-display);color:var(--accent-text);flex-shrink:0">NEW</span></sc-if>
+            </div>
+            <div class="su64">{{ pc.rewards }}</div>
+            <div style="font:12px/1.4 var(--font-body);color:{{ pc.expiryColor }};margin-top:2px">{{ pc.expiry }} &middot; {{ pc.sourceLabel }}</div>
+            <code data-promo-code style="display:block;margin-top:8px;font:600 13px ui-monospace,Menlo,monospace;background:var(--surface-muted);color:var(--ink-900);padding:8px 12px;border-radius:10px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere">{{ pc.code }}</code>
+            <div class="su76">
+              <button type="button" onClick="{{ pc.onCopy }}" class="om-press ui-btn-tint" aria-label="Copy code {{ pc.code }}" style="">{{ pc.copyLabel }}</button>
+              <button type="button" onClick="{{ pc.onRedeem }}" class="om-press" aria-label="Open the Pokemon GO web store to redeem {{ pc.code }}" style="padding:8px 16px;border-radius:999px;background:var(--surface-muted);color:var(--accent-text);font:700 12px var(--font-body)">Redeem</button>
+              <button type="button" onClick="{{ pc.onDone }}" class="om-press" aria-label="{{ pc.doneAria }}" style="padding:8px 8px;color:var(--ink-500);font:600 12px var(--font-body)">{{ pc.doneLabel }}</button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
   </div>
   </sc-if>
 
@@ -1072,28 +1101,6 @@
             </div>
           </sc-for>
         </div>
-      </div>
-    </sc-if>
-    <sc-if value="{{ promoSection }}" hint-placeholder-val="{{ false }}">
-      <div data-promo-card style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
-        <div style="font:600 22px var(--font-display);letter-spacing:-.012em;color:var(--ink-900);margin-bottom:2px">Promo codes</div>
-        <details style="margin-bottom:12px"><summary style="list-style:none;cursor:pointer;font:600 13px var(--font-body);color:var(--accent-text)">About these codes</summary><div style="font:13px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ promoNote }}</div></details>
-        <sc-for list="{{ promoRows }}" as="pc" hint-placeholder-count="2">
-          <div style="border-top:1px solid var(--line-200);padding:12px 0;opacity:{{ pc.opacity }}">
-            <div class="su11">
-              <div style="font:600 15px var(--font-body);color:var(--ink-900);min-width:0;overflow:hidden;text-overflow:ellipsis">{{ pc.name }}</div>
-              <sc-if value="{{ pc.isNew }}" hint-placeholder-val="{{ false }}"><span style="font:700 12px var(--font-display);color:var(--accent-text);flex-shrink:0">NEW</span></sc-if>
-            </div>
-            <div class="su64">{{ pc.rewards }}</div>
-            <div style="font:12px/1.4 var(--font-body);color:{{ pc.expiryColor }};margin-top:2px">{{ pc.expiry }} &middot; {{ pc.sourceLabel }}</div>
-            <code data-promo-code style="display:block;margin-top:8px;font:600 13px ui-monospace,Menlo,monospace;background:var(--surface-muted);color:var(--ink-900);padding:8px 12px;border-radius:10px;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere">{{ pc.code }}</code>
-            <div class="su76">
-              <button type="button" onClick="{{ pc.onCopy }}" class="om-press ui-btn-tint" aria-label="Copy code {{ pc.code }}" style="">{{ pc.copyLabel }}</button>
-              <button type="button" onClick="{{ pc.onRedeem }}" class="om-press" aria-label="Open the Pokemon GO web store to redeem {{ pc.code }}" style="padding:8px 16px;border-radius:999px;background:var(--surface-muted);color:var(--accent-text);font:700 12px var(--font-body)">Redeem</button>
-              <button type="button" onClick="{{ pc.onDone }}" class="om-press" aria-label="{{ pc.doneAria }}" style="padding:8px 8px;color:var(--ink-500);font:600 12px var(--font-body)">{{ pc.doneLabel }}</button>
-            </div>
-          </div>
-        </sc-for>
       </div>
     </sc-if>
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
@@ -2548,7 +2555,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.549 &middot; built 2026-12-21{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.550 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3649,7 +3656,7 @@
         <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">MAX PLANNER</div>
         <div style="font:13px/1.5 var(--font-body);margin-top:6px">{{ maxPlan.balance }}</div>
         <div class="su76">
-          <input type="text" inputmode="numeric" placeholder="Max Particles you hold" onChange="{{ onMaxParticles }}" style="flex:1;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;padding:8px 12px;font:13px var(--font-body);color:var(--ink-900)" />
+          <input type="text" inputmode="numeric" placeholder="Max Particles you hold" onChange="{{ onMaxParticles }}" style="flex:1;min-width:0;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;padding:8px 12px;font:13px var(--font-body);color:var(--ink-900)" />
         </div>
         <div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:6px;text-wrap:pretty">{{ maxPlan.free }}</div>
         <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin-top:12px">DYNAMAX THESE FIRST (best Max Attack at level 3)</div>
@@ -4541,9 +4548,11 @@
 
   <sc-if value="{{ isTools }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="su40 go-card">
+    <sc-if value="{{ showModeChips }}" hint-placeholder-val="{{ true }}">
     <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-muted);margin-bottom:16px" role="group" aria-label="Tool">
       <sc-for list="{{ modeChips }}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{ m.onClick }}" class="om-press" style="flex:1;min-height:40px;border-radius:999px;background:{{ m.bg }};color:{{ m.fg }};font:700 15px var(--font-body)">{{ m.label }}</button></sc-for>
     </div>
+    </sc-if>
 
     <sc-if value="{{ isRenameMode }}" hint-placeholder-val="{{ false }}">
       <div style="background:var(--surface-card);border-radius:20px;padding:16px 16px;color:var(--ink-900);box-shadow:0 6px 24px rgba(0,0,0,.35)">
@@ -5091,7 +5100,6 @@ class Component extends DCLogic {
     importReport: [],
     importUndoable: false,
     uiZoom: 1,
-    moreOpen: false,
     ivEditIdx: null,
     snapshots: [],
     saveBlock: null, loadWarn: null,
@@ -5970,7 +5978,7 @@ class Component extends DCLogic {
     let done = null, step = 1;
     try { done = localStorage.getItem('scout.firstRun.v1'); const n = parseInt(localStorage.getItem('scout.firstRun.step'), 10); if (n >= 1 && n <= 6) step = n; } catch (e) {}
     if (!auto && done === 'done') step = 1;
-    this.setState({ firstRunOpen: true, firstRunStep: step, firstRunNote: '', moreOpen: false });
+    this.setState({ firstRunOpen: true, firstRunStep: step, firstRunNote: '' });
     // The system back gesture leaves the page instead of the app.
     try { history.pushState({ scoutFirstRun: 1 }, ''); this._frHist = true; } catch (e) { this._frHist = false; }
     if (!this._frPop) {
@@ -8395,6 +8403,7 @@ class Component extends DCLogic {
       ...(st.toolsMode === 'bulk' ? this.bulkStringVals() : {}),
       ...(st.toolsMode === 'tags' ? this.tagsVals() : {}),
       ...(st.toolsMode === 'showcase' ? this.showcaseVals() : {}),
+      showModeChips: st.toolsMode !== 'tags',
       modeChips: [['rename', 'Rename'], ['search', 'Search'], ['showcase', 'Showcase'], ['bulk', 'Transfer strings'], ['tags', 'Tags']].map(([k, l]) => ({ label: l, bg: st.toolsMode === k ? 'var(--ios-blue-fill)' : 'transparent', fg: st.toolsMode === k ? '#fff' : 'var(--ink-700)', onClick: () => this.setState({ toolsMode: k }) })),
       renameTpl: st.renameTpl, onTplChange: e => this.setState({ renameTpl: e.target.value }),
       renameQuery: st.renameQuery, onQueryChange: e => this.setState({ renameQuery: e.target.value, renameVisible: 20 }),
@@ -11784,7 +11793,7 @@ class Component extends DCLogic {
 
   // Where the person is, so "should I keep this one?" needs no name: the tab, the Pokemon whose sheet is open, the raid boss picked.
   chatScreenLine() {
-    const TAB = { today: 'Today', home: 'Home', roster: 'Roster', pvp: 'PvP rankings', recommend: 'Recommendations', raid: 'Raid counters', bulk: 'Bulk update', bestiv: 'Best IV', dittorank: 'Ditto ranking', keepreview: 'Keeper review' };
+    const TAB = { today: 'Today', home: 'Home', pvp: 'PvP rankings', raid: 'Raid counters', bulk: 'Bulk update', bestiv: 'Best IV', dittorank: 'Ditto ranking', keepreview: 'Keeper review', more: 'More', recommend: 'Transfer', roster: 'Box', attackers: 'Attackers' };
     const bits = ['Screen: ' + (TAB[this.state.tab] || this.state.tab || 'unknown')];
     const dp = this.state.detailPoke;
     if (dp && dp.idx != null) {
@@ -18239,7 +18248,7 @@ class Component extends DCLogic {
   }
 
   openRaidVs(target) {
-    this.setState({ raidBossName: target.name, raidBossTypes: target.types, moreOpen: false }, () => this.goToTab('raid'));
+    this.setState({ raidBossName: target.name, raidBossTypes: target.types }, () => this.goToTab('raid'));
   }
 
   // Calendar file for one event. Feed times without a zone are the local wall-clock times the event
@@ -19047,7 +19056,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'moreOpen', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -25328,34 +25337,24 @@ class Component extends DCLogic {
       progress: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
       tools: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3'
     };
-    const barDefs = [
-      { key: 'today', label: 'Today', navLabel: 'Today' },
-      { key: 'roster', label: 'Roster', navLabel: 'Roster' },
-      { key: 'pvp', label: 'PvP rankings', navLabel: 'PvP' },
-      { key: 'recommend', label: 'Recs, recommendations', navLabel: 'Recs' }
+    // Five hubs. state.tab still names one screen; a hub is the screens under one tab (the first is where the tab lands).
+    const hubDefs = [
+      { key: 'today', label: 'Today', icon: ICON.today, screens: [['today', 'Today']] },
+      { key: 'box', label: 'Box', icon: ICON.roster, screens: [['roster', 'Pokemon'], ['bestiv', 'Best IV'], ['dittorank', 'Ditto']] },
+      { key: 'sort', label: 'Sort', icon: ICON.keepreview, screens: [['keepreview', 'Review'], ['recommend', 'Transfer'], ['tags', 'Tag']] },
+      { key: 'battle', label: 'Battle', icon: ICON.pvp, screens: [['pvp', 'PvP'], ['raid', 'Raids & Max'], ['attackers', 'Attackers']] },
+      { key: 'more', label: 'More', icon: ICON.more, screens: [['more', 'More']] }
     ];
-    const moreDefs = [
-      { key: 'home', label: 'Settings', header: 'Account' },
-      { key: 'raid', label: 'Raid counters', header: 'Battle' },
-      { key: 'attackers', label: 'Attackers' },
-      { key: 'bulk', label: 'Bulk update', header: 'Roster tools' },
-      { key: 'bestiv', label: 'Best IV' },
-      { key: 'dittorank', label: 'Ditto ranking' },
-      { key: 'keepreview', label: 'Keeper review' },
-      { key: 'tools', label: 'Rename & search' },
-      { key: 'intel', label: 'Collection intel', header: 'Insights' },
-      { key: 'progress', label: 'Progress log' }
-    ];
-    const moreKeys = moreDefs.map(m => m.key);
-    const tabDefs = [...barDefs, ...moreDefs];
+    const screen = tab === 'tools' && this.state.toolsMode === 'tags' ? 'tags' : tab;
+    const hub = hubDefs.find(h => h.screens.some(x => x[0] === screen)) || hubDefs[4];   // Settings, Bulk update, rename, intel and log live under More
+    const openScreen = (k) => { if (k === 'tags') { this.setState({ toolsMode: 'tags' }); this.goToTab('tools'); } else this.goToTab(k); };
     const tint = on => (on ? 'var(--ios-blue)' : 'var(--ink-400)');
     // The small label needs 4.5:1 on whatever page colour shows through the translucent bar; the icon keeps the system blue.
     const labelTint = on => (on ? 'var(--accent-text)' : 'var(--ink-400)');
-    const tabList = [
-      ...barDefs.map(t => ({ key: t.key, label: t.label, navLabel: t.navLabel, badge: '', iconPath: ICON[t.key], color: tint(t.key === tab && !this.state.moreOpen), labelColor: labelTint(t.key === tab && !this.state.moreOpen), current: (t.key === tab && !this.state.moreOpen) ? 'page' : undefined, onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(t.key)) })),
-      { key: 'more', label: 'More' + (tab !== 'bulk' && this.bulkBadge() ? ', ' + this.bulkBadge() + ' pending' : ''), navLabel: 'More', badge: tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON.more, color: tint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), labelColor: labelTint(moreKeys.indexOf(tab) >= 0 || this.state.moreOpen), onClick: () => this.setState({ moreOpen: !this.state.moreOpen }) }
-    ];
-    const moreTabs = moreDefs.map(m => ({ key: m.key, label: m.label, header: m.header || '', badge: m.key === 'bulk' && tab !== 'bulk' ? this.bulkBadge() : '', iconPath: ICON[m.key], color: m.key === tab ? 'var(--accent-text)' : 'var(--ink-900)', onClick: () => this.setState({ moreOpen: false }, () => this.goToTab(m.key)) }));
+    const badge = tab !== 'bulk' ? this.bulkBadge() : '';
+    const tabList = hubDefs.map(h => ({ key: h.key, label: h.key === 'more' && badge ? h.label + ', ' + badge + ' pending' : h.label, navLabel: h.label, badge: h.key === 'more' ? badge : '', iconPath: h.icon, color: tint(h === hub), labelColor: labelTint(h === hub), current: h === hub ? 'page' : undefined, onClick: () => openScreen(h.screens[0][0]) }));
+    const segs = hub.screens.length > 1 ? hub.screens.map(([k, label]) => ({ key: k, label, pressed: k === screen ? 'true' : 'false', onClick: () => openScreen(k) })) : [];
+    const moreRows = [['bulk', 'Bulk update'], ['tools', 'Rename & search'], ['intel', 'Collection intel'], ['progress', 'Progress log'], ['home', 'Settings']].map(([k, label]) => ({ key: k, label, badge: k === 'bulk' ? badge : '', iconPath: ICON[k], onClick: () => { if (k === 'tools' && this.state.toolsMode === 'tags') this.setState({ toolsMode: 'rename' }); this.goToTab(k); } }));
 
     return {
       rootRef: (el) => this.rootRef(el),
@@ -25374,7 +25373,7 @@ class Component extends DCLogic {
         return null;
         })();
         // a plain notice does not sit on top of an open menu or the select bar; errors and notices with an Undo still show
-        return b && (this.state.moreOpen || this.state.selectMode) && !b.action && !this.state.csvError ? null : b;
+        return b && this.state.selectMode && !b.action && !this.state.csvError ? null : b;
       })(),
       headerRef: (el) => { if (el) this._headerEl = el; },
       headerSentinelRef: (el) => this.headerSentinelRef(el),
@@ -25431,9 +25430,8 @@ class Component extends DCLogic {
       ...(tab === 'bulk' && typeof this.dupCleanupVals === 'function' ? this.dupCleanupVals() : { hasDupPairs: false, dupPairCount: 0, dupPairRows: [], dupPairLabel: '', onMergeDupPairs: () => {}, hasDupReadings: false, dupReadingCount: 0, dupReadingRows: [], dupReadingLabel: '', onRemoveDupReadings: () => {}, hasDupReceipt: false, dupReceiptLine: '', onUndoDup: () => {} }),
       hasImportHold: (this.state.importHold || []).length > 0, importHoldCount: (this.state.importHold || []).length, importHoldRows: tab === 'bulk' ? this.importHoldRows() : [],
       tabList,
-      moreTabs,
-      moreOpen: !!this.state.moreOpen,
-      closeMore: () => this.setState({ moreOpen: false }),
+      segs, hasSegs: segs.length > 0,
+      isMore: tab === 'more', moreRows,
       setTab: (t) => this.goToTab(t),
       search,
       onSearchChange: (e) => this.setState({ search: e.target.value, visibleCount: 30 }),
@@ -26745,7 +26743,7 @@ class Component extends DCLogic {
       chatMessagesDisplay,
       clearChat: () => this.clearChat(),
       showLayoutInfo: () => this.showLayoutInfo(),
-      chatBubbleShow: (tab !== 'home' && !this.state.chatBubbleOff && !this.state.selectMode && !this.state.moreOpen && !this.state.chatOpen && !detail && !this.state.pendingConfirm && !this.state.importSheetOpen && !this.state.fileFallback && !this.state.ocrBusy && !this.state.ocrParsed && !(this.state.ocrQueue || []).length) ? true : null,
+      chatBubbleShow: (tab !== 'home' && !this.state.chatBubbleOff && !this.state.selectMode && !this.state.chatOpen && !detail && !this.state.pendingConfirm && !this.state.importSheetOpen && !this.state.fileFallback && !this.state.ocrBusy && !this.state.ocrParsed && !(this.state.ocrQueue || []).length) ? true : null,
       chatBubbleStyle: 'bottom:calc(' + (this.state.bubbleY || 86) + 'px + env(safe-area-inset-bottom))',
       chatBubbleRef: el => this.bindChatBubble(el),
       chatBubbleToggle: () => this.toggleChatBubble(),
@@ -26754,7 +26752,7 @@ class Component extends DCLogic {
       chatPanelOpen: this.state.chatOpen ? true : null,
       closeChatPanel: () => this.closeChatBubble(),
       chatPanelScroll: el => { if (el) el.scrollTop = el.scrollHeight; },
-      chatScreenLabel: (() => { const dp = this.state.detailPoke; return dp && dp.name ? 'Looking at ' + dp.name : 'Screen: ' + ({ today: 'Today', roster: 'Roster', pvp: 'PvP', recommend: 'Recs', raid: 'Raid counters' }[tab] || tab); })(),
+      chatScreenLabel: (() => { const dp = this.state.detailPoke; return dp && dp.name ? 'Looking at ' + dp.name : 'Screen: ' + ({ today: 'Today', roster: 'Box', pvp: 'PvP', recommend: 'Transfer', raid: 'Raid counters' }[tab] || tab); })(),
       chatInput: this.state.chatInput,
       onChatInputChange: (e) => this.setState({ chatInput: e.target.value }),
       chatBusy: this.state.chatBusy,
