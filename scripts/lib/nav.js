@@ -3,24 +3,28 @@
 // "Scout Dashboard.dc.html" (barDefs / moreDefs), change it here; go() waits for the tab key, so a stale entry fails loudly.
 const BAR = {
   TODAY: { label: 'Today', tab: 'today' },
-  ROSTER: { label: 'Roster', tab: 'roster' },
-  PVP: { label: 'PvP', tab: 'pvp' },
-  RECS: { label: 'Recs', tab: 'recommend' }
+  ROSTER: { label: 'Box', tab: 'roster' },
+  PVP: { label: 'Battle', tab: 'pvp' },
+  MORE: { label: 'More', tab: 'more' }
 };
-const MORE_BUTTON = 'More';
+// Screens behind a segmented control: tap the hub in the tab bar, then the segment.
+const SEG = {
+  BESTIV: { hub: 'Box', label: 'Best IV', tab: 'bestiv' },
+  DITTO: { hub: 'Box', label: 'Ditto', tab: 'dittorank' },
+  KEEP: { hub: 'Sort', label: 'Review', tab: 'keepreview' },
+  RECS: { hub: 'Sort', label: 'Transfer', tab: 'recommend' },
+  RAID: { hub: 'Battle', label: 'Raids & Max', tab: 'raid' },
+  ATTACK: { hub: 'Battle', label: 'Attackers', tab: 'attackers' }
+};
+// Rows of the More screen.
 const MORE = {
   HOME: { label: 'Settings', tab: 'home' },
-  RAID: { label: 'Raid counters', tab: 'raid' },
   BULK: { label: 'Bulk update', tab: 'bulk' },
   INTEL: { label: 'Collection intel', tab: 'intel' },
-  ATTACK: { label: 'Attackers', tab: 'attackers' },
   LOG: { label: 'Progress log', tab: 'progress' },
-  TOOLS: { label: 'Rename & search', tab: 'tools' },
-  BESTIV: { label: 'Best IV', tab: 'bestiv' },
-  DITTO: { label: 'Ditto ranking', tab: 'dittorank' },
-  KEEP: { label: 'Keeper review', tab: 'keepreview' }
+  TOOLS: { label: 'Rename & search', tab: 'tools' }
 };
 // The nine screens the per-screen suites (accessibility, UI quality, smoke) walk.
 const SCREENS = ['TODAY', 'ROSTER', 'PVP', 'RAID', 'HOME', 'RECS', 'INTEL', 'ATTACK', 'LOG'];
 
-module.exports = { BAR, MORE, MORE_BUTTON, SCREENS };
+module.exports = { BAR, SEG, MORE, SCREENS };

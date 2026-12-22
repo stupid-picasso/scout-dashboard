@@ -120,7 +120,7 @@ module.exports = async function suiteC() {
   await s.load(QA);
   // a file:// page cannot fetch data/promo_codes.json, so the file's content is handed to the app as the first read would
   await s.page.evaluate(f => { localStorage.setItem('scout.promo.seen.v1', JSON.stringify(f.codes.map(c => c.code))); }, promoFile());
-  await s.set({ promoCodes: promoFile() }); await s.go('TODAY');
+  await s.set({ promoCodes: promoFile() }); await s.go('MORE');
   await T('PROMO-01', 'Today', 'Today lists live promo codes with rewards, expiry and source; expired and past-date codes are hidden; Unconfirmed codes say so', async () => {
     const t = await s.text();
     expect(/Promo codes/.test(t) && /QA Berries/.test(t) && /x5 Razz Berry/.test(t) && /QACODETWO/.test(t) && /QAUNCONF/.test(t), 'live codes missing');
@@ -158,7 +158,7 @@ module.exports = async function suiteC() {
   }, 'high');
   await s.close();
   s = await session({ feed: false });
-  await s.load(QA); await s.go('TODAY');
+  await s.load(QA); await s.go('MORE');
   await T('PROMO-05', 'Today', 'With no promo file there is no card and no error', async () => { expect(!/Promo codes/.test(await s.text()) && s.errors.length === 0, s.errors[0] || 'card shown'); });
   await s.close();
   s = await session({ feed: false });
@@ -231,8 +231,8 @@ module.exports = async function suiteC() {
     await s.call('setStardust', '1,480,000'); expect((await s.state()).stardustBalance === 1480000, 'valid'); await s.call('setStardust', '-10'); expect((await s.state()).stardustBalance === null, 'negative kept');
     await s.call('setStardust', '999999999999'); expect((await s.state()).stardustBalance === null, 'huge kept'); await s.call('setStardust', '250000'); expect((await s.state()).stardustBalance === 250000);
   }, 'medium');
-  await T('HOM-14', 'Home', 'Device backup is offered without an account and never contains API keys', async () => { await openSetup();
-    await s.go('HOME'); expect(await s.page.getByRole('button', { name: 'Back up this device' }).count() === 1, 'no button'); await s.set({ geminiKey: 'SECRET-KEY-123', githubToken: 'ghp_SECRET' });
+  await T('HOM-14', 'Home', 'Device backup is offered without an account and never contains API keys', async () => { await s.go('HOME'); await openSetup();
+    expect(await s.page.getByRole('button', { name: 'Back up this device' }).count() === 1, 'no button'); await s.set({ geminiKey: 'SECRET-KEY-123', githubToken: 'ghp_SECRET' });
     const text = await s.call('deviceBackupText'); expect(!/SECRET/.test(text), 'secret leaked'); const j = JSON.parse(text); expect(j._backup.kind === 'device' && j._backup.count === 64 && (Array.isArray(j.data.roster)), JSON.stringify(j._backup));
   }, 'critical');
   await T('HOM-15', 'Home', 'A device backup restores the roster after it was cleared (with a confirmation step)', async () => { await openSetup();
@@ -350,7 +350,7 @@ module.exports = async function suiteC() {
   // ------------------------------------------------------------------ PERFORMANCE
   s = await session({ feed: feed() });
   await s.load(QA);
-  await T('PERF-01', 'Performance', 'Average tab switch (click to new content) is under 400 ms with 64 Pokemon', async () => { const ts = []; for (const l of ['Roster', 'PvP', 'Recs', 'Today', 'Roster', 'PvP', 'Recs', 'Today']) { const prev = await s.page.evaluate(() => document.body.innerText.length); const t = Date.now(); await s.page.getByText(l, { exact: true }).last().click(); await s.page.waitForFunction(p => document.body.innerText.length !== p, prev, { timeout: 5000 }).catch(() => {}); ts.push(Date.now() - t); } const avg = ts.reduce((a, b) => a + b, 0) / ts.length; expect(avg < 400, 'avg ' + avg.toFixed(0) + ' ms'); return avg.toFixed(0) + ' ms avg'; });
+  await T('PERF-01', 'Performance', 'Average tab switch (click to new content) is under 400 ms with 64 Pokemon', async () => { const ts = []; for (const l of ['Box', 'Battle', 'Sort', 'Today', 'Box', 'Battle', 'Sort', 'Today']) { const prev = await s.page.evaluate(() => document.body.innerText.length); const t = Date.now(); await s.page.getByText(l, { exact: true }).last().click(); await s.page.waitForFunction(p => document.body.innerText.length !== p, prev, { timeout: 5000 }).catch(() => {}); ts.push(Date.now() - t); } const avg = ts.reduce((a, b) => a + b, 0) / ts.length; expect(avg < 400, 'avg ' + avg.toFixed(0) + ' ms'); return avg.toFixed(0) + ' ms avg'; });
   await T('PERF-02', 'Performance', 'No long tasks over 200 ms during a full tab tour', async () => {
     const ok = await s.page.evaluate(() => { try { window.__lt = []; window.__ltObs = new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push(e.duration))); window.__ltObs.observe({ entryTypes: ['longtask'] }); return true; } catch (e) { return false; } });
     if (!ok) skip('longtask API unavailable');

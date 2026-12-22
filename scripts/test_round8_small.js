@@ -47,8 +47,7 @@ t.eq('E1 Feb 30 with an offset gives no entry', ev('2026-02-30T10:00:00+02:00'),
 { const l = ev('2026-03-01T10:00:00', '2026-02-30T12:00:00'); t.ok('E1 an impossible END is dropped, the entry stays', has(l, 'DTSTART:20260301T100000') && !has(l, 'DTEND'), l); }
 
 // F1: the nav labels are in the source (the screen code builds them on a live component, so read them from the source)
-const bar = /\{ key: 'recommend', label: '([^']+)', navLabel: '([^']+)' \}/.exec(SRC);
-t.ok('F1 the Recs button name starts with its visible text', bar && bar[1].toLowerCase().startsWith(bar[2].toLowerCase()), bar && bar.slice(1));
-const more = /\{ key: 'more', label: ('More'[^,]*(?:, [^]*?)?), navLabel: 'More'/.exec(SRC);
-t.ok('F1 the More button name starts with More and carries the badge count (not worded "to review": the badge own label ends that way and QA selects it)', !!more && /^'More'/.test(more[1]) && /bulkBadge\(\)/.test(more[1]) && /pending/.test(more[1]) && !/to review/.test(more[1]), more && more[1]);
+const nav = /const tabList = hubDefs\.map\(h => \(\{ key: h\.key, label: (h\.key === 'more' && badge \? [^:]+: h\.label), navLabel: h\.label,/.exec(SRC);
+t.ok('F1 every tab button name is its visible text', !!nav, nav && nav[1]);
+t.ok('F1 the More button name starts with More and carries the badge count (not worded "to review": the badge own label ends that way and QA selects it)', !!nav && /h\.label \+ ', ' \+ badge \+ ' pending'/.test(nav[1]) && !/to review/.test(nav[1]) && /const badge = tab !== 'bulk' \? this\.bulkBadge\(\)/.test(SRC), nav && nav[1]);
 t.exit();

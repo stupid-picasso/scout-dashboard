@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { serveRepo } = require('../lib/testkit');
-const { BAR, MORE, MORE_BUTTON } = require('../lib/nav');
+const { BAR, SEG, MORE } = require('../lib/nav');
 const pw = require(path.join(__dirname, '..', '..', 'node_modules', 'playwright'));
 const chromium = pw[process.env.QA_BROWSER || 'chromium'];
 const REPO = path.join(__dirname, '..', '..');
@@ -462,10 +462,13 @@ async function session(opts = {}) {
   // CSS animation or transition is still running. A wrong label fails at the click, a tab that never opens fails at the wait.
   const settled = s.settled = () => page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity));
   s.go = async label => {
-    const dest = MORE[label] || BAR[label];
-    if (MORE[label]) { await page.getByText(MORE_BUTTON, { exact: true }).last().click(); await page.locator('[role=menuitem][aria-label="' + dest.label + '"]').last().click(); }
-    else await page.getByText(dest ? dest.label : label, { exact: true }).last().click();
-    if (dest) await page.waitForFunction(([tab, bar]) => { const l = window.__qaFindLogic(); return !!l && l.state.tab === tab && !l.state.moreOpen && (!bar || document.querySelectorAll('nav[aria-label=Main] button[aria-current=page]').length === 1); }, [dest.tab, !!BAR[label]]);
+    const dest = MORE[label] || SEG[label] || BAR[label];
+    const bar = name => page.locator('nav[aria-label=Main] button').filter({ hasText: name }).click();
+    if (MORE[label]) { await bar('More'); await page.locator('.flat button[aria-label="' + dest.label + '"]').click(); }
+    else if (SEG[label]) { await bar(dest.hub); await page.locator('.seg').getByRole('button', { name: dest.label, exact: true }).click(); }
+    else if (dest) await bar(dest.label);
+    else await page.getByText(label, { exact: true }).last().click();
+    if (dest) await page.waitForFunction(tab => { const l = window.__qaFindLogic(); return !!l && l.state.tab === tab && document.querySelectorAll('nav[aria-label=Main] button[aria-current=page]').length === 1; }, dest.tab);
     await settled();
   };
   s.text = () => page.evaluate(() => document.body.innerText);

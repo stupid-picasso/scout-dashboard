@@ -270,6 +270,10 @@ jobs:
       - name: Smoke render
         run: node scripts/smoke_render.js
 
+      # Five-tab shell: every screen reachable through its tab and segment, Import and promo codes on More.
+      - name: Five-tab navigation
+        run: node scripts/test_nav_shell.js
+
       # W2 bug batch on the real page: dark batch buttons, dialog above the toast, sprite initials, empty cards, Recs/PvP labels, raid boss typing, saved teams, squad reasons.
       - name: W2 bug fixes
         run: node scripts/test_w2_bugs_page.js

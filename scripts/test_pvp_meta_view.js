@@ -116,7 +116,7 @@ for (const n of ['pvpMetaRows', 'metaPick', 'metaMissing', 'pvpIdealSquad']) { c
   const { session, close } = require('./qa/qa_lib');
   const CSV = process.env.META_CSV || path.join(__dirname, 'fixtures', 'qa_roster.csv');
   const s = await session({ feed: false, width: 390, height: 844 });
-  await s.load(CSV); await s.go('PvP');
+  await s.load(CSV); await s.go('PVP');
   await s.logic(() => {
     const l = window.__qaFindLogic(), P = Object.getPrototypeOf(l);
     window.__rn = 0; window.__bad = 0; window.__in = false;

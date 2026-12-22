@@ -316,7 +316,7 @@ async function openState(q, st) {
   const p = q.page;
   if (SCREENS.includes(st) || EXTRA.includes(st)) { await q.go(st); await p.waitForTimeout(900); return; }
   if (st === 'TODAY_OPEN') { await q.go('TODAY'); await p.locator('[data-today-tail-toggle]').click(); await p.waitForTimeout(500); return; }
-  if (st === 'MORE') { await q.go('TODAY'); await p.getByText('More', { exact: true }).last().click(); await p.waitForTimeout(600); return; }
+  if (st === 'MORE') { await q.go('MORE'); await p.waitForTimeout(600); return; }
   if (st === 'DETAIL') { await q.go('ROSTER'); await p.locator('[data-swipe-row]').first().click(); await p.waitForTimeout(1200); return; }
   if (st === 'DETAIL_END') { await p.evaluate(() => { const d = document.querySelector('[role=dialog][aria-label="Pokemon details"]'); if (d) d.scrollTop = d.scrollHeight; }); await p.waitForTimeout(500); return; }
   if (st === 'SELECT') { await q.go('ROSTER'); await q.call('toggleSelectMode'); await p.waitForTimeout(400); await q.call('toggleSelect', 0); await q.call('toggleSelect', 1); await p.waitForTimeout(300); return; }
@@ -325,7 +325,6 @@ async function openState(q, st) {
 }
 async function closeState(q, st) {
   const p = q.page;
-  if (st === 'MORE') await q.set({ moreOpen: false });
   if (st === 'DETAIL_END') await q.call('closeDetail').catch(() => {});
   if (st === 'SELECT') await q.call('toggleSelectMode').catch(() => {});
   if (st === 'CHAT') await q.set({ chatOpen: false });
@@ -445,34 +444,21 @@ module.exports = async function suiteE() {
   }
   // ---- pass 2 tests (UIQ-13 ...), each written to fail on the behaviour it replaced
   const gl = (a, n = +process.env.UIQ_N || 6) => a.length + ' e.g. ' + a.slice(0, n).join(' | ');
-  // UIQ-13: the More menu really scrolls: wheel and touch input, not scrollIntoView. Every row ends up fully inside the menu and not under anything.
+  // UIQ-13: every row of the More screen can be scrolled fully into view, above the tab bar and not under anything.
   if (want('UIQ-13')) for (const [w, h] of [[390, 844], [375, 667], [320, 568]]) {
     const m = await session({ collapsedTail: true, feed: false, width: w, height: h, touch: true });
     await m.load(QA); await m.page.waitForTimeout(800);
-    await m.page.waitForSelector('.ios-toast', { state: 'detached', timeout: 8000 }).catch(() => {});   // the load notice would sit on the menu for 3 s
-    await m.page.getByText('More', { exact: true }).last().click(); await m.page.waitForTimeout(700);
-    const info = await m.page.evaluate(() => { const e = document.querySelector('[role=menu][aria-label="More"]'); const r = e.getBoundingClientRect(); return { oy: getComputedStyle(e).overflowY, sh: e.scrollHeight, ch: e.clientHeight, x: r.left + r.width / 2, y: r.top + r.height / 2, n: e.querySelectorAll('[role=menuitem]').length }; });
-    const seen = new Set(); const reach = () => m.page.evaluate(() => { const e = document.querySelector('[role=menu][aria-label="More"]'); const mr = e.getBoundingClientRect(); const out = []; e.querySelectorAll('[role=menuitem]').forEach(it => { const r = it.getBoundingClientRect(); if (r.top >= mr.top - 1 && r.bottom <= mr.bottom + 1) { const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (c && it.contains(c)) out.push(it.getAttribute('aria-label')); } }); return { out, top: e.scrollTop }; });
-    await m.page.mouse.move(info.x, info.y);
-    for (let i = 0; i < 14; i++) { (await reach()).out.forEach(x => seen.add(x)); await m.page.mouse.wheel(0, 120); await m.page.waitForTimeout(120); }
-    const wheelTop = (await reach()).top;
-    // touch: back to the top with the wheel, then one real touch swipe
-    for (let i = 0; i < 14; i++) { await m.page.mouse.wheel(0, -200); await m.page.waitForTimeout(40); }
-    const tc = await touch(m); const t0 = (await reach()).top;
-    // a real touch swipe (touchStart / touchMove / touchEnd through the browser's input pipeline). WebKit cannot do this: Playwright has no touch
-    // input there, and a script-made touch event never starts the browser's own scrolling. So the touch-scroll check below is Chromium-only
-    // (tc.native); WebKit still checks the wheel scroll above, the overflow style, every row reachable, and the bubble, with the same limits.
-    await tc.start(info.x, info.y + 60);
-    for (let i = 1; i <= 12; i++) { await tc.move(info.x, info.y + 60 - i * 12); await m.page.waitForTimeout(16); }
-    await tc.end(); await m.page.waitForTimeout(500);
-    const t1 = (await reach()).top;
+    await m.page.waitForSelector('.ios-toast', { state: 'detached', timeout: 8000 }).catch(() => {});   // the load notice would sit on the rows for 3 s
+    await m.go('MORE'); await m.page.waitForTimeout(700);
+    const n = await m.page.locator('[role=main] .flat > button').count();
+    const seen = new Set(); const reach = () => m.page.evaluate(() => { const nav = document.querySelector('nav[aria-label=Main]').getBoundingClientRect(); const head = document.querySelector('header').getBoundingClientRect(); const out = []; document.querySelectorAll('[role=main] .flat > button').forEach(it => { const r = it.getBoundingClientRect(); if (r.top >= head.bottom - 1 && r.bottom <= nav.top + 1) { const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (c && it.contains(c)) out.push(it.getAttribute('aria-label')); } }); return out; });
+    await m.page.mouse.move(w / 2, h / 2);
+    for (let i = 0; i < 6; i++) { (await reach()).forEach(x => seen.add(x)); await m.page.mouse.wheel(0, 120); await m.page.waitForTimeout(120); }
     const gl2 = await m.page.evaluate(OVERLAP);
-    await T('UIQ-13-' + w + 'x' + h, 'Polish', 'More menu at ' + w + 'x' + h + ': scrolls by wheel and touch, every row can be brought fully inside it, bubble out of the way', async () => {
-      const bad = [];   // every failure is reported, so the reachability part is checked even when the overflow style is wrong
-      if (!/auto|scroll/.test(info.oy)) bad.push('overflow-y is ' + info.oy);
-      if (info.n < 10) bad.push('rows ' + info.n);
-      if (seen.size !== info.n) bad.push('rows reached by wheel ' + seen.size + ' of ' + info.n);
-      if (info.sh > info.ch + 1) { if (!(wheelTop > 0)) bad.push('wheel did not move the menu'); if (tc.native && !(t1 > t0)) bad.push('touch swipe did not move the menu (' + t0 + ' -> ' + t1 + ')'); }
+    await T('UIQ-13-' + w + 'x' + h, 'Polish', 'More screen at ' + w + 'x' + h + ': every row can be scrolled fully into view, bubble out of the way', async () => {
+      const bad = [];
+      if (n !== 5) bad.push('rows ' + n);
+      if (seen.size !== n) bad.push('rows reached ' + seen.size + ' of ' + n);
       if (gl2.length) bad.push('bubble: ' + gl2.join(', '));
       expect(bad.length === 0, bad.join('; '));
     }, 'high');
