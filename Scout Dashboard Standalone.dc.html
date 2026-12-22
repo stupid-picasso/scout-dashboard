@@ -1510,7 +1510,7 @@
   /* ---- Design tokens (five-tab shell). New UI reads these; older screens move over screen by screen. ---- */
   :root{--t-title:28px;--t-head:17px;--t-body:15px;--t-cap:13px;--w-reg:400;--w-strong:600;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--rad-box:14px;--rad-field:10px;--tap:44px;
     --v-keep:var(--grass-700);--v-transfer:var(--ios-red);--v-trade:var(--type-electric);--v-build:var(--accent-text)}
-  .seg{display:flex;gap:var(--sp-1);padding:var(--sp-1);margin-bottom:var(--sp-4);border-radius:var(--rad-box);background:var(--surface-muted)}
+  .seg{box-sizing:border-box;display:flex;gap:var(--sp-1);padding:var(--sp-1);margin-bottom:var(--sp-4);border-radius:var(--rad-box);background:var(--surface-muted)}
   .seg button{flex:1;min-width:0;justify-content:center;text-align:center;min-height:var(--tap);border-radius:var(--rad-field);font:var(--w-reg) var(--t-body) var(--font-body);color:var(--text-2)}
   .seg button[aria-pressed=true]{background:var(--surface-1);color:var(--text);font-weight:var(--w-strong)}
   .flat>button{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:var(--tap);padding:var(--sp-2) 0;text-align:left;font:var(--w-reg) var(--t-head) var(--font-body);color:var(--text);border-top:1px solid var(--line)}
