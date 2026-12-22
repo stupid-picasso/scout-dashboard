@@ -85,7 +85,7 @@ const CONTRAST = sel => {
   t.eq('B3 the weather chips are folded away', await s.page.evaluate(() => [...document.querySelectorAll('[role=main] details')].some(d => /^Weather/.test(d.querySelector('summary').textContent) && !d.open)), true);
 
   await set({ tab: 'tools', toolsMode: 'search' });
-  t.eq('B4 the tool switcher is the segment control with a pressed state', await s.page.evaluate(() => [...document.querySelectorAll('.seg button[aria-pressed=true]')].map(b => b.textContent.trim())), ['Search']);
+  t.eq('B4 the tool switcher is the segment control with a pressed state', await s.page.evaluate(() => [...document.querySelectorAll('.seg2 button[aria-pressed=true]')].map(b => b.textContent.trim())), ['Search']);
 
   // ---- C: Today and Battle ----
   await set({ tab: 'today' });
