@@ -2500,7 +2500,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.559 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.560 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4951,7 +4951,7 @@ class Component extends DCLogic {
     evoFetchBusy: false,
     evoFetchStatus: '',
     evoFetchError: '',
-    appFavourited: [],
+    appFavourited: [], appFavRefs: {},
     selfProtect: false,
     negationOk: false,
     transferSearch: '',
@@ -5104,7 +5104,7 @@ class Component extends DCLogic {
     try { const kg = localStorage.getItem('scout.keepGrade'); if (kg === 'good' || kg === 'excellent' || kg === 'top') this.setState({ keepGrade: kg }); } catch (e) {}
     try { const ts = JSON.parse(localStorage.getItem('scout.tags.v1') || 'null'); if (ts && typeof ts === 'object') this.setState({ tagSnap: ts }); } catch (e) {}
     try { const tn = JSON.parse(localStorage.getItem('scout.tagnames.v1') || 'null'); if (tn && typeof tn === 'object') this.setState({ tagNames: tn }); } catch (e) {}
-    try { const pr = JSON.parse(localStorage.getItem('scout.protect.v1') || 'null'); if (pr) this.setState({ appFavourited: Array.isArray(pr.appFavourited) ? pr.appFavourited : [], selfProtect: !!pr.selfProtect, negationOk: !!pr.negationOk }); } catch (e) {}
+    try { const pr = JSON.parse(localStorage.getItem('scout.protect.v1') || 'null'); if (pr) this.setState({ appFavRefs: pr.appFavRefs && typeof pr.appFavRefs === 'object' ? pr.appFavRefs : {}, appFavourited: Array.isArray(pr.appFavourited) ? pr.appFavourited : [], selfProtect: !!pr.selfProtect, negationOk: !!pr.negationOk }); } catch (e) {}
     try { const b = JSON.parse(localStorage.getItem('scout.briefing.v1') || 'null'); if (b && b.date && Array.isArray(b.bullets)) this.setState({ briefing: b }); } catch (e) {}
     try { if (localStorage.getItem('scout.briefingSearch') === '1') this.setState({ briefingSearch: true }); } catch (e) {}
     try { const ps = localStorage.getItem('scout.protectSizes'); if (ps === 'extreme' || ps === 'all' || ps === 'off') this.setState({ protectSizes: ps }); } catch (e) {}
@@ -8737,7 +8737,7 @@ class Component extends DCLogic {
   }
 
   applyCsvImport(valid, issues, filename, prev, own) {
-    const undo = { roster: this.state.roster || [], removedIds: this.state.removedIds || [], ivOverrides: this.state.ivOverrides || {}, addedPokemon: this.state.addedPokemon || [], at: Date.now(), label: 'Import of ' + filename };
+    const undo = { roster: this.state.roster || [], removedIds: this.state.removedIds || [], ivOverrides: this.state.ivOverrides || {}, addedPokemon: this.state.addedPokemon || [], at: Date.now(), label: 'Import of ' + filename, megaMarks: this.state.megaMarks, dupReceipt: this.state.dupReceipt };
     this._importUndo = undo;
     // A CSV numbers its rows, so "idx 1" in the new file is a different Pokemon from "idx 1" in the old one.
     // Removed marks and saved overrides that belonged to the old roster must not follow the numbers onto
@@ -8748,12 +8748,15 @@ class Component extends DCLogic {
     const addedIdx = new Set(own ? [] : (this.state.addedPokemon || []).map(q => String(q.idx)));
     const staleKey = k => oldIdx.has(String(k)) && !addedIdx.has(String(k));
     const keptOverrides = {}; Object.keys(this.state.ivOverrides || {}).forEach(k => { if (!staleKey(k)) keptOverrides[k] = this.state.ivOverrides[k]; });
+    const next = this.sanitizeRoster(valid);
+    const carry = typeof this.carryRowKeys === 'function' ? this.carryRowKeys(next) : {};
     this.setState({
       removedIds: (this.state.removedIds || []).filter(k => !staleKey(k)),
       ivOverrides: keptOverrides,
       completedIds: (this.state.completedIds || []).filter(k => !staleKey(k)),
       transferQueue: (this.state.transferQueue || []).filter(k => !staleKey(k)),
-      roster: this.sanitizeRoster(valid),
+      roster: next,
+      ...carry,
       ...(own ? { addedPokemon: [] } : {}),
       syncedFrom: filename,
       csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (own ? ' (your own Scout export, read column by column)' : '') + (prev ? ' (replaced ' + prev + ')' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
@@ -8767,7 +8770,7 @@ class Component extends DCLogic {
     const u = this._importUndo;
     if (!u) return;
     this._importUndo = null;
-    this.setState({ roster: this.sanitizeRoster(u.roster), ...(u.addedPokemon ? { addedPokemon: u.addedPokemon } : {}), ...(u.removedIds ? { removedIds: u.removedIds } : {}), ...(u.ivOverrides ? { ivOverrides: u.ivOverrides } : {}), csvNotice: 'Restored your previous roster.', importUndoable: false, importReport: [] });
+    this.setState({ roster: this.sanitizeRoster(u.roster), ...(u.addedPokemon ? { addedPokemon: u.addedPokemon } : {}), ...(u.removedIds ? { removedIds: u.removedIds } : {}), ...(u.ivOverrides ? { ivOverrides: u.ivOverrides } : {}), ...(u.megaMarks ? { megaMarks: u.megaMarks } : {}), ...(u.dupReceipt ? { dupReceipt: u.dupReceipt } : {}), csvNotice: 'Restored your previous roster.', importUndoable: false, importReport: [] });
     clearTimeout(this._csvNoticeTimer);
     this._csvNoticeTimer = setTimeout(() => this.setState({ csvNotice: '' }), 3200);
   }
@@ -9840,10 +9843,12 @@ class Component extends DCLogic {
     if (p.lucky) out.push('Lucky');
     // A favourite the app asked for (the keeper strings) stays soft, so the Keep best target can still release it; with the
     // "skip favourites" option on, or for any favourite the trainer made, it is a hard lock.
-    if (p.favorite) out.push(!this.state.selfProtect && (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0 ? 'Favourited from the keeper list' : 'Favourite');
+    if (p.favorite) out.push(!this.state.selfProtect && (typeof this.appFavouriteOf === 'function' ? this.appFavouriteOf(p, c) : (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0) ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
-    // A copy in one of your saved teams is a hard lock (saved teams point at copies by idx; the name must still fit, so a stale idx after a re-import protects nothing).
-    (this.state.savedTeams || []).forEach(t => (t.members || []).some(x => x && x.idx == p.idx && String(x.name).toLowerCase().includes(String(p.name).toLowerCase())) && out.push('In your saved team ' + t.name));
+    // A copy in one of your saved teams is a hard lock (found by identity: see teamMemberRows).
+    const locks = typeof this.savedTeamLocks === 'function' ? this.savedTeamLocks(c) : null;
+    if (locks && locks.get) (locks.get(p.idx) || []).forEach(n => out.push('In your saved team ' + n));
+    else (this.state.savedTeams || []).forEach(t => (t.members || []).some(x => x && x.idx == p.idx && String(x.name).toLowerCase().includes(String(p.name).toLowerCase())) && out.push('In your saved team ' + t.name));
     if (p.forTrade) out.push('Marked for trade');
     const isShadowP = this.isShadow(p);
     const iv = Number.isFinite(p.ivAvg) ? p.ivAvg : null;
@@ -12402,7 +12407,9 @@ class Component extends DCLogic {
 
   toggleEliteTmDone(idx) {
     const done = this.state.eliteTmDone || [];
-    const next = done.includes(idx) ? done.filter(x => x !== idx) : [...done, idx];
+    const list = typeof this.refMatches === 'function' ? this.effectiveRosterForMatch() : null, p = list && list.find(q => q.idx === idx);
+    const means = x => x === idx || (!!p && String(x).indexOf('r|') === 0 && this.refMatches(x, list).indexOf(p) >= 0);
+    const next = done.some(means) ? done.filter(x => !means(x)) : [...done, p ? this.monRef(p) : idx];
     this.setState({ eliteTmDone: next });
   }
 
@@ -19456,7 +19463,7 @@ class Component extends DCLogic {
     const out = new Map();
     // `soft` is non-empty only for a Pokemon released by the floating keep line: it has good-Pokemon reasons (IV, league copy,
     // raid role...) but the roster is over the Keep best target. The screen says so instead of calling it "unprotected".
-    const held = new Set(this.state.transferHold || []);
+    const held = typeof this.heldIdx === 'function' ? this.heldIdx() : new Set(this.state.transferHold || []);
     const add = (p, why) => { if (p && !held.has(String(p.idx)) && !out.has(p.idx) && !this.keepReasons(p, ctx).length) { const tradeFirst = typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p); out.set(p.idx, { p, why: tradeFirst ? 'Trade first, spare Legendary \u00b7 ' + why : why, soft: this.keepFull(p, ctx).soft, chosen: why === 'You chose to release it', tradeFirst }); } };
     // Pokemon the trainer chose to release go first, whatever the Keep best target says. A hard lock still wins (add() checks it).
     roster.forEach(p => { if (this.keeperOverrideOf(p) === 'release') add(p, 'You chose to release it'); });
@@ -19555,7 +19562,7 @@ class Component extends DCLogic {
   // so reloading the app or running Refresh everything brings it back, and it is judged again on its IVs.
   holdTransfer(p) {
     this.offerUndo(p.name + ' ' + p.cp + ' CP left out for now', ['transferHold']);
-    this.setState({ transferHold: [...(this.state.transferHold || []), String(p.idx)] });
+    this.setState({ transferHold: [...(this.state.transferHold || []), typeof this.monRef === 'function' ? this.monRef(p) : String(p.idx)] });
   }
 
   releaseHolds() { this.setState({ transferHold: [] }); }
@@ -19824,9 +19831,11 @@ class Component extends DCLogic {
         this.offerUndo('Recorded ' + rows.length + ' tag changes', ['tagSnap']);
         const next = { ...(this.state.tagSnap || {}) };
         this.sqTagGroups(rows).forEach(t => {
-          const ids = new Set((next[t.g.key] || []).map(String));
+          const list = typeof this.taggedIdx === 'function' ? this.effectiveRosterForMatch() : null;
+          const ids = list ? this.taggedIdx(next[t.g.key] || [], list) : new Set((next[t.g.key] || []).map(String));
           t.list.forEach(p => { if (t.add) ids.add(String(p.idx)); else ids.delete(String(p.idx)); });
-          next[t.g.key] = [...ids];
+          const byIdx = new Map((list || []).map(p => [String(p.idx), p]));
+          next[t.g.key] = [...ids].map(i => byIdx.has(i) ? this.monRef(byIdx.get(i)) : i);
         });
         this.setState({ tagSnap: next }, () => { try { localStorage.setItem('scout.tags.v1', JSON.stringify(next)); } catch (e) {} });
       } }]
@@ -19916,6 +19925,121 @@ class Component extends DCLogic {
   // ---- Keeper review ---------------------------------------------------------------------------------------------
   // Species where the app keeps more than 3 copies, so the trainer can say KEEP (hard lock) or RELEASE (goes to the front of the
   // transfer strings; a hard lock such as shiny/lucky/favourite still wins) per copy. Overrides persist on this device.
+  // ---- Stable identity ----------------------------------------------------------------------------------------------------------
+  // A re-import renumbers the rows, so anything saved about one Pokemon is saved under what it IS, never under its row number:
+  // 'r|name|form|shadow|gender|catch date|weight|height|IVs|CP|HP'. Weight, height and catch date survive a power-up.
+  monRef(p) {
+    const c = this._refOf || (this._refOf = new WeakMap());
+    if (c.has(p)) return c.get(p);
+    const s = v => String(v == null ? '' : v).toLowerCase().trim(), n = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : ''; };
+    const ivs = typeof this.ivsOf === 'function' ? this.ivsOf(p) : null;
+    const out = ['r', s(p.name), s(p.form), s(p.shadowPurified) || '0', s(p.gender), s(p.catchDate), n(p.weight), n(p.height), ivs ? ivs.join('/') : '', n(p.cp), n(p.hp)].join('|');
+    c.set(p, out);
+    return out;
+  }
+
+  // Every row of `list` that a saved identity may mean: the same record, else the same individual after a power-up, else the same
+  // species with the same CP and HP (the IVs were read since). Several rows = ambiguous, and every user of this protects them all.
+  refMatches(ref, list) {
+    if (!this._refIx || this._refIx.list !== list) {
+      const m = [new Map(), new Map(), new Map()];
+      list.forEach(p => this.refKeys(this.monRef(p)).forEach((k, i) => { if (k) (m[i].get(k) || m[i].set(k, []).get(k)).push(p); }));
+      this._refIx = { list, m };
+    }
+    const keys = this.refKeys(String(ref));
+    for (let i = 0; i < 3; i++) { const hit = keys[i] && this._refIx.m[i].get(keys[i]); if (hit) return hit; }
+    return [];
+  }
+
+  refKeys(ref) {
+    const a = ref.split('|');
+    return [ref, a[6] !== '' || a[7] !== '' || a[8] !== '' ? a.slice(1, 9).join('|') : '', a[9] !== '' ? [a[1], a[2], a[3], a[9], a[10]].join('|') : ''];
+  }
+
+  // The rows a saved-team member means. A member saved before identities existed holds a row number, a name and a CP: the row at
+  // that number if the name still fits, plus every copy of that name and CP; with neither, every copy of the name (never release one).
+  teamMemberRows(x, list) {
+    if (x.ref) { const hit = this.refMatches(x.ref, list); if (hit.length || this.refKeys(x.ref)[1]) return hit; }   // a record with no size, date or IVs cannot be followed: fall through
+    const low = v => String(v || '').toLowerCase(), label = low(x.name), bare = label.replace(/^(mega|primal) /, '').replace(/ [xy]$/, '');
+    const same = list.filter(p => low(p.name) === bare && (!x.form || low(p.form) === low(x.form)));
+    const out = list.filter(p => (p.idx == x.idx && label.includes(low(p.name))) || (x.cp != null && p.cp == x.cp && same.indexOf(p) >= 0));
+    return out.length ? out : same;
+  }
+
+  savedTeamLocks(c) {
+    if (c.teamLocks) return c.teamLocks;
+    const list = this.effectiveRosterForMatch(), map = new Map();
+    (this.state.savedTeams || []).forEach(t => (t.members || []).forEach(x => { if (x) this.teamMemberRows(x, list).forEach(p => { const names = map.get(p.idx) || map.set(p.idx, new Set()).get(p.idx); names.add(t.name); }); }));
+    c.teamLocks = map;
+    return map;
+  }
+
+  // Soft only when the app itself asked for the favourite of this very copy. More favourited look-alikes than it asked for cannot be
+  // told apart, so all of them stay a hard lock; so does every entry saved as a bare row number.
+  appFavouriteOf(p, c) {
+    if (!(this.state.appFavourited || []).length) return false;
+    const k = this.monRef(p), asked = (this.state.appFavRefs || {})[k];
+    if (!asked) return false;
+    if (!c.favRefs) { c.favRefs = new Map(); this.effectiveRosterForMatch().forEach(q => { if (q.favorite) { const r = this.monRef(q); c.favRefs.set(r, (c.favRefs.get(r) || 0) + 1); } }); }
+    return (c.favRefs.get(k) || 0) <= asked;
+  }
+
+  // Row numbers (as strings) that the saved "Keep for now" entries mean today.
+  heldIdx() {
+    const out = new Set(), list = this.effectiveRosterForMatch();
+    (this.state.transferHold || []).forEach(e => { if (String(e).indexOf('r|') === 0) this.refMatches(e, list).forEach(p => out.add(String(p.idx))); else out.add(String(e)); });
+    return out;
+  }
+
+  eliteDoneIdx() {
+    const out = new Set(), list = this.effectiveRosterForMatch();
+    (this.state.eliteTmDone || []).forEach(e => { if (String(e).indexOf('r|') === 0) this.refMatches(e, list).forEach(p => out.add(p.idx)); else out.add(e); });
+    return out;
+  }
+
+  // Row numbers of the Pokemon a saved tag list means today: one row per entry (an entry saved as a row number is kept as it is).
+  taggedIdx(had, list) {
+    const out = new Set();
+    had.forEach(e => {
+      if (String(e).indexOf('r|') !== 0) { out.add(String(e)); return; }
+      const hit = this.refMatches(e, list).find(p => !out.has(String(p.idx)));
+      if (hit) out.add(String(hit.idx));
+    });
+    return out;
+  }
+
+  // A CSV import renumbers the rows. What is still saved by number is turned into identities with the OLD roster, before it is
+  // replaced by `next`; what only means a row of the old roster (undo receipts, selections) is dropped.
+  carryRowKeys(next) {
+    const old = this.effectiveRosterForMatch(), byIdx = new Map(old.map(p => [String(p.idx), p])), st = this.state;
+    const refs = list => (list || []).map(e => String(e).indexOf('r|') === 0 ? e : byIdx.has(String(e)) ? this.monRef(byIdx.get(String(e))) : null).filter(Boolean);
+    const tagSnap = {}; Object.keys(st.tagSnap || {}).forEach(k => { tagSnap[k] = refs(st.tagSnap[k]); });
+    const savedTeams = (st.savedTeams || []).map(t => ({ ...t, members: (t.members || []).map(x => {
+      const p = x && !x.ref && byIdx.get(String(x.idx));
+      return p && String(x.name).toLowerCase().includes(String(p.name).toLowerCase()) && (x.cp == null || x.cp == p.cp) ? { ...x, ref: this.monRef(p) } : x;
+    }) }));
+    const keeperOverrides = {};
+    Object.keys(st.keeperOverrides || {}).forEach(k => {
+      const v = st.keeperOverrides[k];
+      if (k.indexOf('|') >= 0) keeperOverrides[k] = v;
+      else if (byIdx.has(k)) { const nk = this.copyKeyOf(byIdx.get(k)); if (!keeperOverrides[nk]) keeperOverrides[nk] = v; }
+    });
+    const megaMarks = {};
+    Object.keys(st.megaMarks || {}).forEach(k => {
+      const p = byIdx.get(k), hit = p && this.refMatches(this.monRef(p), next)[0];
+      if (hit) megaMarks[hit.idx] = st.megaMarks[k];
+    });
+    const out = { eliteTmDone: refs(st.eliteTmDone), transferHold: refs(st.transferHold), tagSnap, savedTeams, keeperOverrides, megaMarks,
+      dupReceipt: null, dupSkip: [], lastImport: null, recentChanged: null, twinPlan: null, selectedIdx: [] };
+    try {
+      localStorage.setItem('scout.tags.v1', JSON.stringify(tagSnap));
+      localStorage.setItem('scout.keeperOverrides.v1', JSON.stringify(keeperOverrides));
+      localStorage.setItem('scout.megaMarks.v1', JSON.stringify(megaMarks));
+      localStorage.removeItem('scout.dupReceipt.v1');
+    } catch (e) {}
+    return out;
+  }
+
   // A choice follows the Pokemon, not its row number: the key is species, form, shadow and IVs, plus which of several
   // same-IV copies it is (by CP). Identical copies are interchangeable, so releasing "the second one" releases exactly one of them.
   // The row number changes whenever the roster is re-imported, which used to put a choice on the wrong copy.
@@ -20081,7 +20205,7 @@ class Component extends DCLogic {
     const nowIdx = new Set(g.members.map(p => String(p.idx)));
     const had = snapAll[g.key];
     if (!had) return { fresh: true, stale: false, added: g.members, removed: [], prev: new Set() };
-    const prev = new Set(had.map(String));
+    const prev = typeof this.taggedIdx === 'function' ? this.taggedIdx(had, this.effectiveRosterForMatch()) : new Set(had.map(String));
     const added = g.members.filter(p => !prev.has(String(p.idx)));
     const removed = [...prev].filter(i => rosterIdx.has(i) && !nowIdx.has(i));
     return { fresh: false, stale: added.length > 0 || removed.length > 0, added, removed, prev };
@@ -20165,7 +20289,7 @@ class Component extends DCLogic {
 
   tagDone(g) {
     this.haptic('light');
-    const next = { ...(this.state.tagSnap || {}), [g.key]: g.members.map(p => String(p.idx)) };
+    const next = { ...(this.state.tagSnap || {}), [g.key]: g.members.map(p => typeof this.monRef === 'function' ? this.monRef(p) : String(p.idx)) };
     this.setState({ tagSnap: next }, () => { try { localStorage.setItem('scout.tags.v1', JSON.stringify(next)); } catch (e) {} });
   }
 
@@ -20451,11 +20575,17 @@ class Component extends DCLogic {
   keeperFavouritedDone(batch) {
     this.haptic('light');
     const ids = new Set([...(this.state.appFavourited || []), ...batch.ids]);
-    this.saveProtectPrefs({ appFavourited: [...ids] });
+    const appFavRefs = { ...(this.state.appFavRefs || {}) };
+    if (typeof this.monRef === 'function') {
+      const asked = new Set(batch.ids.map(String)), n = {};
+      this.effectiveRosterForMatch().forEach(p => { if (asked.has(String(p.idx))) { const k = this.monRef(p); n[k] = (n[k] || 0) + 1; } });
+      Object.keys(n).forEach(k => { appFavRefs[k] = Math.max(appFavRefs[k] || 0, n[k]); });
+    }
+    this.saveProtectPrefs({ appFavourited: [...ids], appFavRefs });
   }
 
   saveProtectPrefs(patch) {
-    const next = { appFavourited: this.state.appFavourited || [], selfProtect: !!this.state.selfProtect, negationOk: !!this.state.negationOk, ...patch };
+    const next = { appFavourited: this.state.appFavourited || [], appFavRefs: this.state.appFavRefs || {}, selfProtect: !!this.state.selfProtect, negationOk: !!this.state.negationOk, ...patch };
     this.setState(next, () => { try { localStorage.setItem('scout.protect.v1', JSON.stringify(next)); } catch (e) {} try { this.clearDerivedCaches(); } catch (e) {} });
   }
 
@@ -23047,10 +23177,10 @@ class Component extends DCLogic {
       id: 'tm-' + Date.now(),
       name: (league === 'ultra' ? 'Ultra' : 'Great') + ' team ' + new Date().toISOString().slice(0, 10),
       league,
-      members: teamRaw.members.map(c => { const r = c.p.megaOf || c.p; return { name: c.p.megaOf ? c.p.megaLabel : c.p.name, form: r.form || null, idx: r.idx, cp: r.cp }; }),
+      members: teamRaw.members.map(c => { const r = c.p.megaOf || c.p; return { name: c.p.megaOf ? c.p.megaLabel : c.p.name, form: r.form || null, idx: r.idx, cp: r.cp, ...(typeof this.monRef === 'function' ? { ref: this.monRef(r) } : {}) }; }),
       wins: 0, losses: 0
     };
-    const sig = t => t.league + '|' + t.members.map(x => x.idx + ':' + x.name).sort().join(',');
+    const sig = t => t.league + '|' + t.members.map(x => (x.ref || x.idx) + ':' + x.name).sort().join(',');
     const same = (this.state.savedTeams || []).find(t => Array.isArray(t.members) && sig(t) === sig(team));
     if (same) {
       clearTimeout(this._themeToastTimer);
@@ -25825,7 +25955,7 @@ class Component extends DCLogic {
       ...(tab === 'pvp' && this.state.pvpView === 'meta' && typeof this.pvpMetaVals === 'function' ? this.pvpMetaVals({ leagueKey, cupRule, tableKey, cp: seasonDef ? seasonDef.cp : (((this.mechanics && this.mechanics.leagueOf(leagueKey)) || {}).gmCp || 1500), megaMode, teamRaw, eligibleFn }) : {}),
       savedTeamRows: (this.state.savedTeams || []).map(t => ({
         name: t.name,
-        members: t.members.map(x => x.name).join(' \u00b7 '),
+        members: t.members.map(x => x.name + (typeof this.teamMemberRows === 'function' && (this.state.roster || []).length && !this.teamMemberRows(x, this.effectiveRosterForMatch()).length ? ' (not in your roster)' : '')).join(' \u00b7 '),
         record: (t.wins || 0) + 'W \u2013 ' + (t.losses || 0) + 'L' + ((t.wins || 0) + (t.losses || 0) ? ' \u00b7 ' + Math.round((t.wins || 0) / ((t.wins || 0) + (t.losses || 0)) * 100) + '% win rate' : ''),
         onWin: () => this.tallyTeam(t.id, 'wins'),
         onLoss: () => this.tallyTeam(t.id, 'losses'),
@@ -25967,7 +26097,7 @@ class Component extends DCLogic {
         }));
       })(),
       eliteTmCandidates: (() => {
-        const doneSet = new Set(this.state.eliteTmDone || []);
+        const doneSet = typeof this.eliteDoneIdx === 'function' ? this.eliteDoneIdx() : new Set(this.state.eliteTmDone || []);
         const list = roster.filter(p => !p.chargeMove2 && this.bestRank(p) >= 85 && !doneSet.has(p.idx)).sort((a, b) => this.bestRank(b) - this.bestRank(a)).slice(0, 5)
           .map(p => ({ idx: p.idx, name: p.name + (p.form ? ' (' + p.form + ')' : ''), rankDisplay: this.bestRank(p).toFixed(0) + '%', markUsed: () => this.toggleEliteTmDone(p.idx) }));
         return list.length ? list : null;
