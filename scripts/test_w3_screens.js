@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/**
+ * test_w3_screens.js - the screen redesign, on the real page (Chromium, dark theme).
+ *   A  bugs: chips readable in dark, a measured Pokemon never says "IVs are missing", trade is blue and build is amber,
+ *      no "null CP", no "0 Pokemon" heading, Today's transfer row shows the Sort queue's count
+ * USAGE: node scripts/test_w3_screens.js     SCOUT_INDEX=<abs path> runs it on another page (each check must fail on the old one)
+ */
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { checker } = require('./lib/testkit');
+const REPO = path.resolve(__dirname, '..');
+const t = checker();
+
+// WCAG contrast of every element matched, against the first opaque background behind it.
+const CONTRAST = sel => {
+  const rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.clearRect(0, 0, 1, 1); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data; };
+  const lum = d => [0, 1, 2].map(i => { const v = d[i] / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  return [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0).map(e => {
+    let n = e, bg = null; while (n && !bg) { const d = rgb(getComputedStyle(n).backgroundColor); if (d[3] > 200) bg = d; n = n.parentElement; }
+    const a = lum(rgb(getComputedStyle(e).color)), b = lum(bg || [12, 27, 31, 255]);
+    return { text: (e.innerText || '').trim().slice(0, 20), ratio: Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10 };
+  });
+};
+
+(async () => {
+  const { session, close } = require('./qa/qa_lib');
+  const s = await session({ url: 'file://' + path.resolve(REPO, process.env.SCOUT_INDEX || 'index.html'), pinTiers: true, width: 390, height: 844, feed: false, sentenceCase: true });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w3-'));
+  const base = fs.readFileSync(path.join(REPO, 'scripts', 'fixtures', 'qa_roster.csv'), 'utf8').trimEnd().split('\n');
+  const cols = base[0].split(',').length;
+  const row = s2 => { const a = s2.split(','); while (a.length < cols) a.push(''); return a.join(','); };
+  const csv = path.join(dir, 'r.csv');
+  fs.writeFileSync(csv, base.concat([
+    row('9001,Hydreigon,,635,M,3827,180,14,15,13,93.3,42,42,Bite,Brutal Swing,Dragon Pulse'),
+    row('9002,Pawniard,,624,M,,60,1,2,3,13.3,10,10,Scratch,Night Slash,')
+  ]).join('\n') + '\n');
+  await s.load(csv); await s.recalc();
+  const wait = (ms = 500) => s.page.waitForTimeout(ms);
+  const set = async o => { await s.set(o); await wait(); };
+  const main = () => s.page.evaluate(() => document.querySelector('.app-root').innerText);
+
+  // ---- A: bugs ----
+  await set({ tab: 'tools', toolsMode: 'search' });
+  const presets = (await s.page.evaluate(CONTRAST, '.app-root button[aria-pressed]')).filter(x => x.text);
+  t.ok('A1 every search chip reads at 4.5:1 or better in dark', presets.length > 10 && presets.every(x => x.ratio >= 4.5), presets.filter(x => x.ratio < 4.5).slice(0, 5));
+
+  const why = await s.logic(l => { const p = l.effectiveRosterForMatch().find(x => x.name === 'Hydreigon' && x.cp === 3827); return p ? l.verdictWhyFor(p) : null; });
+  const ivLine = why && why.find(x => x.label === 'IV RANK').text, spLine = why && why.find(x => x.label === 'PVP SPECIES').text;
+  t.ok('A2 a measured Pokemon over 2500 CP gets its Master rank, not "IVs are missing"', /master/i.test(ivLine || '') && !/missing/i.test(ivLine), ivLine);
+  t.ok('A2 its PvP species line says why there is no league', !/No league data/.test(spLine || 'No league data'), spLine);
+
+  const col = await s.page.evaluate(() => { const el = document.createElement('span'); document.body.appendChild(el); const g = v => { el.style.color = 'var(' + v + ')'; return getComputedStyle(el).color; }; const r = { trade: g('--v-trade'), build: g('--v-build'), info: g('--info'), amber: g('--amber-text') }; el.remove(); return r; });
+  t.eq('A3 trade is blue and build is amber', [col.trade, col.build], [col.info, col.amber]);
+
+  const pawn = await s.logic(l => { const p = l.effectiveRosterForMatch().find(x => x.name === 'Pawniard' && !x.cp); return p ? String(p.idx) : ''; });
+  await set({ tab: 'recommend', transferQueue: [pawn] });
+  const queue = await main();
+  t.ok('A4 a Pokemon with no CP reads "CP unknown", never "null CP"', /CP unknown/.test(queue) && !/null CP|undefined CP/.test(queue), queue.match(/.{0,30}(null|undefined) CP.{0,10}/));
+
+  await set({ tab: 'tools', toolsMode: 'bulk' });
+  const bulk = await main();
+  t.ok('A5 Transfer strings never opens with a "0 Pokemon" line', !/(^|\n)0 (Pokemon|to let go)/.test(bulk), bulk.slice(0, 200));
+
+  await set({ tab: 'recommend', transferQueue: [pawn] });
+  const look = +((await main()).match(/(\d+) to look at/) || [0, 0])[1];
+  await set({ tab: 'today' });
+  const today = await main();
+  const shown = +((today.match(/(\d+)\s*\n?\s*Transfer to look at/) || [0, -1])[1]);
+  t.ok('A6 Today shows the same transfer count as Sort, and no zero row', look > 0 && shown === look && !/Queued for transfer/.test(today), { look, shown });
+
+  t.eq('no page errors', s.errors, []);
+  await s.close(); await close();
+  t.exit();
+})().catch(e => { console.error(e); process.exit(1); });

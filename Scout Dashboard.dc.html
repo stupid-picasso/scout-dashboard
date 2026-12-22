@@ -492,7 +492,7 @@
   .hero-shine{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-98px 0 0 -95px;border-radius:50%;pointer-events:none;opacity:.55;background:radial-gradient(circle at calc(50% + var(--px,0)*28%) calc(34% + var(--py,0)*22%),rgba(255,255,255,.34),transparent 52%);translate:calc(var(--px,0)*8px) calc(var(--py,0)*6px)}
   /* ---- Design tokens (five-tab shell). New UI reads these; older screens move over screen by screen. ---- */
   :root{--t-title:28px;--t-head:17px;--t-body:15px;--t-cap:13px;--w-reg:400;--w-strong:600;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--rad-box:14px;--rad-field:10px;--tap:44px;
-    --v-keep:var(--grass-700);--v-transfer:var(--ios-red);--v-trade:var(--type-electric);--v-build:var(--accent-text)}
+    --v-keep:var(--grass-700);--v-transfer:var(--ios-red);--v-trade:var(--info);--v-build:var(--amber-text)}
   .seg{box-sizing:border-box;display:flex;gap:var(--sp-1);padding:var(--sp-1);margin-bottom:var(--sp-4);border-radius:var(--rad-box);background:var(--surface-muted)}
   .seg button{flex:1;min-width:0;justify-content:center;text-align:center;min-height:var(--tap);border-radius:var(--rad-field);font:var(--w-reg) var(--t-body) var(--font-body);color:var(--text-2)}
   .seg button[aria-pressed=true]{background:var(--surface-1);color:var(--text);font-weight:var(--w-strong)}
@@ -2500,7 +2500,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.567 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.568 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4628,7 +4628,7 @@
             <sc-if value="{{ tg.hasRem }}" hint-placeholder-val="{{ false }}">
               <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin:12px 0 6px">REMOVE THE TAG FROM</div>
               <sc-for list="{{ tg.remBatches }}" as="b" hint-placeholder-count="1">
-                <div style="background:#fff7ec;border:1.5px solid #f0d6b3;border-radius:14px;padding:12px 12px;margin-bottom:8px">
+                <div style="background:var(--surface-muted);border:1px solid var(--line-300);border-radius:14px;padding:12px 12px;margin-bottom:8px">
                   <div style="font:600 15px var(--font-display);word-break:break-all">{{ b.text }}</div>
                   <div class="su33">{{ b.expect }} {{ b.names }}</div>
                   <button type="button" onClick="{{ b.onCopy }}" class="su89 om-press ui-btn-tint">{{ b.copyLabel }}</button>
@@ -4664,7 +4664,7 @@
     <sc-if value="{{ isBulkMode }}" hint-placeholder-val="{{ false }}">
       <div style="background:var(--surface-card);border-radius:20px;padding:16px;color:var(--ink-900);box-shadow:0 6px 24px rgba(0,0,0,.35)">
         <div style="font:700 17px var(--font-display);text-align:center">Transfer strings</div>
-        <div class="su90">{{ bulkTotal }} Pokemon the app would let go. None has a hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Paste one string into the game&rsquo;s search box, check the count, select all and transfer. Then tap &ldquo;I transferred this batch&rdquo; here.</div>
+        <sc-if value="{{ bulkHasBatches }}" hint-placeholder-val="{{ false }}"><div class="su90">{{ bulkTotal }} to let go. Paste a string into the game search, check the count, transfer, then tap &ldquo;I transferred this batch&rdquo;.</div></sc-if>
         <div style="font:12px/1.4 var(--font-body);text-align:center;color:var(--ink-500);margin-top:6px">{{ bulkFreshLine }}</div>
         <sc-if value="{{ bulkNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" style="font:12px/1.4 var(--font-body);text-align:center;color:var(--ink-500);margin-top:6px">{{ bulkNote }}</div></sc-if>
         <sc-if value="{{ bulkHoldLine }}" hint-placeholder-val="{{ false }}">
@@ -8174,7 +8174,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(p.dex, p.form), initial: String(p.name || '?').charAt(0),
         picked: pick.length ? 'Selected: ' + pick.join(' / ') : 'Pick one or two types',
         canSave: pick.length > 0, saveOpacity: pick.length ? 1 : .4,
-        typeChips: all.map(t => ({ label: t, bg: pick.indexOf(t) >= 0 ? 'var(--ios-blue-fill)' : '#ffffff', fg: pick.indexOf(t) >= 0 ? '#fff' : 'var(--ink-700)', bd: pick.indexOf(t) >= 0 ? 'var(--ios-blue-fill)' : 'var(--line-300)', pressed: pick.indexOf(t) >= 0 ? 'true' : 'false',
+        typeChips: all.map(t => ({ label: t, bg: pick.indexOf(t) >= 0 ? 'var(--ios-blue-fill)' : 'var(--surface-muted)', fg: pick.indexOf(t) >= 0 ? '#fff' : 'var(--ink-700)', bd: pick.indexOf(t) >= 0 ? 'var(--ios-blue-fill)' : 'var(--line-300)', pressed: pick.indexOf(t) >= 0 ? 'true' : 'false',
           onClick: () => {
             const cur = [...pick]; const i = cur.indexOf(t);
             if (i >= 0) cur.splice(i, 1); else { if (cur.length >= 2) cur.shift(); cur.push(t); }
@@ -8466,7 +8466,7 @@ class Component extends DCLogic {
     const st = this.state;
     const R = this.renameRows();
     const sample = this.renameFor({ name: 'Ninetales', form: 'alola', atkIV: 15, defIV: 14, staIV: 13, great: { rankPct: 97 }, ultra: { rankPct: 71 }, little: { rankPct: 40 }, cp: 1801 }, st.renameTpl);
-    const mkChip = (label, on, onClick, extra) => ({ label, onClick, bg: on === 1 ? 'var(--ios-blue-fill)' : on === -1 ? '#e5484d' : '#ffffff', fg: on ? '#ffffff' : 'var(--ink-700)', bd: on === 1 ? 'var(--ios-blue-fill)' : on === -1 ? '#e5484d' : 'var(--line-300)', pressed: on ? 'true' : 'false' });
+    const mkChip = (label, on, onClick, extra) => ({ label, onClick, bg: on === 1 ? 'var(--ios-blue-fill)' : on === -1 ? '#e5484d' : 'var(--surface-muted)', fg: on ? '#ffffff' : 'var(--ink-700)', bd: on === 1 ? 'var(--ios-blue-fill)' : on === -1 ? '#e5484d' : 'var(--line-300)', pressed: on ? 'true' : 'false' });
     const flagDefs = [['xxl', 'XXL'], ['xxs', 'XXS'], ['xl', 'XL'], ['xs', 'XS'], ['shadow', 'Shadow'], ['purified', 'Purified'], ['lucky', 'Lucky'], ['shiny', 'Shiny'], ['favorite', 'Favorite'], ['legendary', 'Legendary'], ['mythical', 'Mythical'], ['costume', 'Costume'], ['background', 'Background'], ['evolve', 'Can evolve']];
     const flags = st.srchFlags || {};
     const types = ['Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
@@ -8486,7 +8486,7 @@ class Component extends DCLogic {
       tokenChips: ['name', 'form', 'iv', 'ivs', 'g', 'u', 'l', 'cp', 'stars', 'size', 'shadow', 'lucky'].map(t => ({ label: '{' + t + '}', onClick: () => this.setState({ renameTpl: (st.renameTpl || '') + '{' + t + '}' }) })),
       renameRows: R.rows, renameTotal: R.total, renameMore: R.total > R.rows.length, renameLeft: R.total - R.rows.length,
       renameShowMore: () => this.setState({ renameVisible: (st.renameVisible || 20) + 20 }),
-      presetChips: presetDefs.map(([k, l]) => ({ label: l, bg: '#ffffff', fg: 'var(--ink-700)', bd: 'var(--line-300)', pressed: 'false', onClick: () => this.applySearchPreset(k) })),
+      presetChips: presetDefs.map(([k, l]) => ({ label: l, bg: 'var(--surface-muted)', fg: 'var(--ink-700)', bd: 'var(--line-300)', pressed: 'false', onClick: () => this.applySearchPreset(k) })),
       srchName: st.srchName, onSrchName: e => this.setState({ srchName: e.target.value }),
       typeChips: types.map(t => mkChip(t, (st.srchTypes || []).indexOf(t) >= 0 ? 1 : 0, () => this.toggleInList('srchTypes', t))),
       formChips: forms.map(([k, l]) => mkChip(l, st.srchForm === k ? 1 : 0, () => this.setState({ srchForm: k }))),
@@ -18332,8 +18332,8 @@ class Component extends DCLogic {
       compare = 'Set both moves to compare against yours.';
     }
     return {
-      best: fmtRowNice(best) + (best.legacy ? ' \u00b7 needs an Elite TM' : ''),
-      noLegacy: best.legacy && bestNoLegacy ? 'Best without an Elite TM: ' + fmtRowNice(bestNoLegacy) : '',
+      best: fmtRowNice(best) + (best.legacy && !(cur && best.dps / cur.dps < 1.01) ? ' \u00b7 needs an Elite TM' : ''),
+      noLegacy: best.legacy && !(cur && best.dps / cur.dps < 1.01) && bestNoLegacy ? 'Best without an Elite TM: ' + fmtRowNice(bestNoLegacy) : '',
       compare
     };
   }
@@ -19674,7 +19674,7 @@ class Component extends DCLogic {
       const members = matched(cur).map(r => candByIdx.get(r.idx).p);
       const have = new Set(members.map(p => p.idx));
       const softN = members.filter(p => isSoft(candByIdx.get(p.idx))).length;
-      batches.push({ text: textOf(cur), pokemon: members, n: members.length, softN, names: members.map(p => p.name + ' ' + p.cp + ' CP'), rows: members.map(p => this.transferWhyRow(p, candByIdx.get(p.idx))) });
+      batches.push({ text: textOf(cur), pokemon: members, n: members.length, softN, names: members.map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')), rows: members.map(p => this.transferWhyRow(p, candByIdx.get(p.idx))) });
       remaining = remaining.filter(x => !have.has(x.idx));
     }
     return { batches, manual, tradeFirst, total: cand.length };
@@ -19685,7 +19685,7 @@ class Component extends DCLogic {
   // "Keep for now": a Pokemon the trainer wants left out of the strings this time. Held in memory only (state, never saved),
   // so reloading the app or running Refresh everything brings it back, and it is judged again on its IVs.
   holdTransfer(p) {
-    this.offerUndo(p.name + ' ' + p.cp + ' CP left out for now', ['transferHold']);
+    this.offerUndo(p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown') + ' left out for now', ['transferHold']);
     this.setState({ transferHold: [...(this.state.transferHold || []), typeof this.monRef === 'function' ? this.monRef(p) : String(p.idx)] });
   }
 
@@ -19697,7 +19697,7 @@ class Component extends DCLogic {
     const ranks = [['Little', rk('little')], ['Great', rk('great')], ['Ultra', rk('ultra')]].filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join(', ');
     const st = this.starsOf(p);
     return {
-      label: p.name + ' ' + p.cp + ' CP',
+      label: p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown'),
       detail: (ivs ? 'IV ' + ivs.join('/') + ' (' + Math.round(ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%)' : 'IVs unknown') + (st != null ? ' \u00b7 ' + st + '\u2605' : '') + (ranks ? ' \u00b7 league rank ' + ranks : ''),
       why: cand && cand.why ? cand.why : '',
       onHold: () => this.holdTransfer(p)
@@ -19911,7 +19911,7 @@ class Component extends DCLogic {
       acts: [{ label: 'KEEP', pressed: c.keepPressed, bg: c.keepBg, fg: c.keepFg, onClick: c.onKeep }, { label: 'RELEASE', pressed: c.relPressed, bg: c.relBg, fg: c.relFg, onClick: c.onRelease }]
     }))), []);
     const roster = this.effectiveRosterForMatch(), byIdx = new Map(roster.map(p => [String(p.idx), p]));
-    const name = p => p.name + (p.form ? ' (' + p.form + ')' : '') + ' ' + p.cp + ' CP';
+    const name = p => p.name + (p.form ? ' (' + p.form + ')' : '') + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown');
     const sub = p => Number.isFinite(p.ivAvg) ? 'IV ' + p.ivAvg.toFixed(0) + '%' : 'IVs unknown';
     if (screen === 'tags') {
       const rows = [];
@@ -20724,7 +20724,7 @@ class Component extends DCLogic {
     const covered = p => p.shiny || p.lucky || this.isPurified(p) || p.costume || p.background || (m && m.speciesClassFor && m.speciesClassFor(p.dex)) || this.starsOf(p) === 4;
     const rows = this.effectiveRosterForMatch().filter(covered);
     const missing = rows.filter(p => !p.favorite);
-    return { total: rows.length, missing: missing.length, sample: missing.slice(0, 5).map(p => p.name + ' ' + p.cp + ' CP') };
+    return { total: rows.length, missing: missing.length, sample: missing.slice(0, 5).map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')) };
   }
 
   // How current the roster is. The newest scan date in it is the last import: anything caught, favourited, traded or
@@ -20835,10 +20835,10 @@ class Component extends DCLogic {
         onCopy: () => this.copyText(b.text, 'bulk' + i), onDone: () => this.confirmBatchTransferred(b.pokemon)
       })),
       bulkHasTrade: (r.tradeFirst || []).length > 0,
-      bulkTrade: (r.tradeFirst || []).slice(0, 30).map(m => ({ name: m.p.name + ' ' + m.p.cp + ' CP', why: m.why })),
+      bulkTrade: (r.tradeFirst || []).slice(0, 30).map(m => ({ name: m.p.name + ' ' + (m.p.cp ? m.p.cp + ' CP' : 'CP unknown'), why: m.why })),
       bulkTradeMore: (r.tradeFirst || []).length > 30 ? r.tradeFirst.length - 30 + ' more' : '',
       bulkHasManual: r.manual.length > 0,
-      bulkManual: r.manual.slice(0, 30).map(m => ({ name: m.p.name + ' ' + m.p.cp + ' CP', why: m.why })),
+      bulkManual: r.manual.slice(0, 30).map(m => ({ name: m.p.name + ' ' + (m.p.cp ? m.p.cp + ' CP' : 'CP unknown'), why: m.why })),
       bulkManualMore: r.manual.length > 30 ? r.manual.length - 30 + ' more' : '',
       bulkProtectText: protectText,
       bulkProtectCopyLabel: copied === 'protect' ? 'Copied' : 'Copy protect string',
@@ -23389,7 +23389,10 @@ class Component extends DCLogic {
     const roster = this.effectiveRosterForMatch();
     const best = this.bestLeagueInfo(p);
     if (best) out.push({ label: 'IV RANK', text: best.rankPct.toFixed(1) + '% in ' + best.label.toLowerCase() + ' league \u2014 your IVs vs the best spread for this species.' });
-    else out.push({ label: 'IV RANK', text: 'Not available \u2014 IVs are missing.' });
+    else {
+      const iv = !!(typeof this.ivsOf === 'function' && this.ivsOf(p)), mr = iv && typeof this.freshRank === 'function' ? this.freshRank(p, 'master') : null;
+      out.push({ label: 'IV RANK', text: mr != null ? mr.toFixed(1) + '% in master league' + (p.cp > 2500 ? ' (over 2500 CP, so only Master fits).' : '.') : (iv ? 'No league rank for this species.' : 'Not available \u2014 IVs are missing.') });
+    }
     const pvp = this.pvpBest(p);
     if (pvp) {
       out.push({ label: 'PVP SPECIES', text: (pvp.tier ? pvp.tier + ' tier' : 'not ranked by PvPoke') + ' in ' + pvp.league + ' league' + (pvp.tierScore != null ? ' (score ' + pvp.tierScore + ')' : '')
@@ -23397,14 +23400,14 @@ class Component extends DCLogic {
       out.push({ label: 'PVP READY', text: this.isPvpWorthy(p) ? 'Yes \u2014 measured IVs and ' + this.keepRules().pvpReady.rank + '%+ IV rank on an S or A species.'
         : 'No \u2014 ' + (this.needsAppraisal(p) ? 'IVs are not measured yet.' : (pvp.tierRank > this.keepRules().readyTierRank ? 'the species is not S or A in the leagues.' : 'IV rank is under ' + this.keepRules().pvpReady.rank + '%.')) });
     } else {
-      out.push({ label: 'PVP SPECIES', text: 'No league data for this species.' });
+      out.push({ label: 'PVP SPECIES', text: p.cp > 2500 ? 'Over 2500 CP, so only Master League.' : 'No league data for this species.' });
     }
     const prof = this.raidProfile(p);
     if (prof && (prof.now || prof.ceil)) {
       const role = this.hasRaidRole(p, this.raidRoleTypeBest(roster));
       const bits = [];
       if (prof.now) bits.push('now ' + prof.now.dps.toFixed(1) + ' DPS');
-      if (prof.ceil) bits.push('best possible ' + prof.ceil.dps.toFixed(1) + ' DPS' + (prof.ceil.legacy ? ' (needs an Elite TM' + this.eventFreeNote(p) + ')' : ''));
+      if (prof.ceil) bits.push('best possible ' + prof.ceil.dps.toFixed(1) + ' DPS' + (prof.ceil.legacy && !(prof.now && prof.ceil.dps - prof.now.dps < 0.05) ? ' (needs an Elite TM' + this.eventFreeNote(p) + ')' : ''));
       out.push({ label: 'RAID', text: (role ? 'Has a raid role \u2014 within ' + Math.round(this.keepRules().raidRoleBand * 100) + '% of your best attacker of its type' : 'No raid role \u2014 another of your attackers of its type rates clearly higher') + ' (' + bits.join(', ') + ').' });
     } else {
       out.push({ label: 'RAID', text: 'No damage data for its moves, so no raid rating.' });
@@ -25768,6 +25771,7 @@ class Component extends DCLogic {
     // every one of them is a Pokemon whose raid DPS the app can't compute, so
     // this doubles as "how much of Attackers/Raid Counters is unverified".
     const unverifiedDpsCount = this.missingMoveNames().length;
+    const toLookAt = tab !== 'today' || typeof this.sqCandidates !== 'function' ? 0 : new Set((this.state.transferQueue || []).map(String).concat(this.sqCandidates().map(c => String(c.p.idx)))).size;
     const fmt = n => Number(n || 0).toLocaleString('en-US');
     const candyLabelFor = evo => {
       if (evo.need == null) return 'candy cost unknown';
@@ -26658,20 +26662,20 @@ class Component extends DCLogic {
       todayChips: [
         { label: 'To evolve', count: evoQueueAll.length, key: 'evolve' },
         { label: 'To review', count: triageAll.length, key: 'review' },
-        { label: 'Queued for transfer', count: (this.state.transferQueue || []).length, key: 'queued' },
+        { label: 'Transfer to look at', count: toLookAt, key: 'queued' },
         { label: 'New dex entries', count: dexGapsAll.length, key: 'dex' }
       ]
         // The dex section only renders when it has entries, and the review card
         // only when there is something to review, so a zero chip would point at
         // markup that is not there. TRANSFER LIST is always present.
-        .filter(c => c.count > 0 || c.key === 'queued')
+        .filter(c => c.count > 0)
         .map(c => ({
           label: c.label,
           count: c.count,
           color: 'var(--ink-900)',
           bg: 'var(--surface-card)',
           border: 'var(--line-200)',
-          onClick: () => this.jumpToSection(c.key)
+          onClick: c.key === 'queued' ? () => this.goToTab('recommend') : () => this.jumpToSection(c.key)
         }))
         // Separate from the section-jump chips above: this one jumps tabs
         // rather than scrolling, since move data lives on Attackers, not Today.
@@ -26752,7 +26756,7 @@ class Component extends DCLogic {
         ? Math.min(100, Math.round((dustAlloc.pvp.spend + dustPlan.spend) / dustAlloc.budget * 100)) + '%'
         : '0%',
       dustPvpSection: dustAlloc.pvp.rows.length || dustAlloc.pvp.blocked.length ? true : null,
-      dustPvpNote: (() => { const a = dustAlloc.pvp; const parts = ['PvP builds first: ' + fmt(a.spend) + ' for ' + a.rows.length + ' Pokemon' + (a.xl ? ' (' + a.xl + ' Candy XL)' : '') + '.']; if (a.short > 0) parts.push('All ' + (a.rows.length + a.blocked.length) + ' builds need ' + fmt(a.need) + ', so you are ' + fmt(a.short) + ' short.'); return parts.join(' '); })(),
+      dustPvpNote: (() => { const a = dustAlloc.pvp; if (!a.rows.length) return a.blocked.length ? 'Not enough dust for any PvP build yet.' : ''; const parts = ['PvP builds first: ' + fmt(a.spend) + ' for ' + a.rows.length + ' Pokemon' + (a.xl ? ' (' + a.xl + ' Candy XL)' : '') + '.']; if (a.short > 0) parts.push('All ' + (a.rows.length + a.blocked.length) + ' builds need ' + fmt(a.need) + ', so you are ' + fmt(a.short) + ' short.'); return parts.join(' '); })(),
       dustPvpRows: dustAlloc.pvp.rows.map(r => ({
         name: r.p.name + (r.p.form ? ' \u00b7 ' + r.p.form : ''),
         spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form),
