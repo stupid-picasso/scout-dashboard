@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout-v620';
+const CACHE_NAME = 'scout-v621';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST. The first six are REQUIRED: all must be cached for an install to succeed (a failed
 // fetch fails the install, so the old worker and its cache stay). The two design-canvas pages are best effort.
@@ -14,8 +14,9 @@ const SHELL_ASSETS = [
 ];
 const REQUIRED_SHELL = SHELL_ASSETS.slice(0, 6);
 
-// Icons, served cache-first.
+// Icons and the fonts (app-fonts.js, written by scripts/build_index.js), served cache-first.
 const IMMUTABLE_ASSETS = [
+  './app-fonts.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -56,9 +57,9 @@ self.addEventListener('activate', function (event) {
 });
 
 // Anything that is app code (or an unknown same-origin document/script) is
-// treated as shell. Only sprites and icons get cache-first.
+// treated as shell. Only sprites, icons and the fonts get cache-first.
 function isImmutable(pathname) {
-  return /\/sprites\//.test(pathname) || /\/icons\//.test(pathname);
+  return /\/sprites\//.test(pathname) || /\/icons\//.test(pathname) || /\/app-fonts\.js$/.test(pathname);
 }
 
 // Fetch app code from the network and keep a copy for offline use.
