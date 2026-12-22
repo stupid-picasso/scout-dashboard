@@ -9727,7 +9727,8 @@ class Component extends DCLogic {
     if (p.favorite) out.push(!this.state.selfProtect && (typeof this.appFavouriteOf === 'function' ? this.appFavouriteOf(p, c) : (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0) ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
     // A copy in one of your saved teams is a hard lock (found by identity: see teamMemberRows).
-    if (typeof this.savedTeamLocks === 'function') (this.savedTeamLocks(c).get(p.idx) || []).forEach(n => out.push('In your saved team ' + n));
+    const locks = typeof this.savedTeamLocks === 'function' ? this.savedTeamLocks(c) : null;
+    if (locks && locks.get) (locks.get(p.idx) || []).forEach(n => out.push('In your saved team ' + n));
     else (this.state.savedTeams || []).forEach(t => (t.members || []).some(x => x && x.idx == p.idx && String(x.name).toLowerCase().includes(String(p.name).toLowerCase())) && out.push('In your saved team ' + t.name));
     if (p.forTrade) out.push('Marked for trade');
     const isShadowP = this.isShadow(p);
