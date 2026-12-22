@@ -3526,7 +3526,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.562 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.563 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4623,6 +4623,106 @@
       <div class="su93">Name the boss or pick its types to rank your Pokemon by damage per second.</div><details class="ui-more"><summary>More</summary><div>STAB, type effectiveness and optional weather) weighted by how well each one survives the boss&rsquo;s own types. It assumes the boss uses moves of its own types, so it is an estimate, not a battle simulation. Pokemon whose moves aren&rsquo;t in the move database are left out rather than guessed.</div></details>
     </div>
 
+    <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:12px">
+      <input type="text" placeholder="Boss name, e.g. Mega Gardevoir" value="{{ raidBossName }}" onChange="{{ onRaidBossName }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
+      <sc-if value="{{ raidBossHint }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:13px var(--font-body);color:var(--ink-700)">{{ raidBossHint }}</div></sc-if>
+      <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em">BOSS TYPES (PICK UP TO 2)</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px">
+        <sc-for list="{{ raidTypeChips }}" as="c" hint-placeholder-count="18">
+          <div onClick="{{ c.onClick }}" class="om-tap" style="cursor:pointer;font:700 12px var(--font-display);letter-spacing:.05em;padding:8px 12px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin:-6px 0 6px">WEATHER (OPTIONAL, +20% DAMAGE TO MATCHING MOVE TYPES)</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px">
+      <sc-for list="{{ raidWeatherChips }}" as="w" hint-placeholder-count="7">
+        <div onClick="{{ w.onClick }}" class="om-tap" style="cursor:pointer;font:700 12px var(--font-display);letter-spacing:.05em;padding:8px 12px;border-radius:var(--r-pill);background:{{ w.bg }};color:{{ w.fg }}">{{ w.label }}</div>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ raidTopHas }}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
+        <div style="font:600 17px var(--font-display);letter-spacing:-.01em;margin-bottom:8px">Your best right now</div>
+        <div class="su3">
+          <sc-for list="{{ raidTop }}" as="t" hint-placeholder-count="3">
+            <div onClick="{{ t.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:12px">
+              <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 17px var(--font-display);color:var(--ink-400)">{{ t.initial }}</span><img ref="{{ t.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+              <div class="su16"><div class="su51">{{ t.name }}</div><div style="font:500 13px var(--font-body);color:var(--ink-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.moveLine }}</div></div>
+              <div class="su50"><div style="font:700 17px var(--font-display);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ t.dps }}</div><div style="font:500 12px var(--font-body);color:{{ t.effColor }}">{{ t.effLabel }}</div></div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ raidPartyHas }}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><div style="font:600 17px var(--font-display);letter-spacing:-.01em">Party of 6</div><div style="font:700 15px var(--font-display);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ raidPartyTotal }}</div></div>
+        <div style="font:500 13px var(--font-body);color:var(--ink-500);margin-bottom:12px">One of each species, so the party does not repeat itself.</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <sc-for list="{{ raidParty }}" as="m" hint-placeholder-count="6">
+            <div onClick="{{ m.onClick }}" class="om-tap" style="cursor:pointer;text-align:center;min-width:0">
+              <div style="width:52px;height:52px;margin:0 auto;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden"><span aria-hidden="true" class="su17">{{ m.initial }}</span><img ref="{{ m.spriteRef }}" alt="" class="su28"></div>
+              <div class="su80">{{ m.name }}</div>
+              <div style="font:600 12px var(--font-body);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ m.dps }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ raidHasBoss }}" hint-placeholder-val="{{ false }}">
+      <div class="su3">
+        <sc-for list="{{ raidRows }}" as="r" hint-placeholder-count="6">
+          <div onClick="{{ r.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:stretch;overflow:hidden;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-pill)">
+            <div style="flex-shrink:0;width:70px;background:{{ r.rail }};display:flex;align-items:center;justify-content:center;position:relative">
+              <span aria-hidden="true" style="position:absolute;font:700 17px var(--font-display);color:oklch(20% 0.02 50 / .55)">{{ r.initial }}</span>
+              <img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,.5)) drop-shadow(0 0 10px {{ r.railGlow }})" />
+            </div>
+            <div style="flex:1;min-width:0;padding:12px 12px;display:flex;align-items:center;gap:12px">
+              <div class="su16">
+                <div class="su75">
+                  <div style="font:700 12px var(--font-display);color:var(--ink-400)">{{ r.rank }}</div>
+                  <div class="su54">{{ r.name }}</div>
+                  <div style="font:700 12px var(--font-display);letter-spacing:.05em;color:{{ r.effColor }}">{{ r.effLabel }}</div>
+                </div>
+                <div style="font:12px var(--font-display);color:var(--ink-500);margin-top:4px">{{ r.moveLine }}</div>
+                <div style="font:12px var(--font-display);color:var(--ink-400);margin-top:3px">{{ r.levelLine }}</div>
+                <sc-if value="{{ r.upside }}" hint-placeholder-val="{{ false }}">
+                  <div style="font:12px var(--font-body);color:var(--type-water);margin-top:4px;text-wrap:pretty">{{ r.upside }}</div>
+                </sc-if>
+              </div>
+              <div class="su50">
+                <div style="font:700 22px var(--font-display);line-height:1;color:var(--type-electric)">{{ r.dps }}</div>
+                <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.1em;margin-top:3px">DPS</div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <section aria-label="Max Battle attackers" style="margin-top:24px">
+        <div style="font:700 13px var(--font-display);letter-spacing:.05em">MAX ATTACKERS vs THIS BOSS</div>
+        <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);margin:4px 0 10px;text-wrap:pretty">Confirmed Dynamax and Gigantamax Pokemon first; CHECK means only the species is known to Dynamax. Ranked by one Max Attack (STAB, type effectiveness, the Max Attack level you scanned) weighted by bulk.</div><details class="ui-more"><summary>More</summary><div>An estimate: it ignores Max Energy timing and party effects.</div></details>
+        <div class="su3">
+          <sc-for list="{{ maxRows }}" as="mr" hint-placeholder-count="0">
+            <button type="button" onClick="{{ mr.onClick }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border-radius:14px;padding:12px 16px">
+              <div class="su16">
+                <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font:700 12px var(--font-display);color:var(--ink-400)">{{ mr.rank }}</span><span class="su65">{{ mr.name }}</span><span style="font:700 12px var(--font-display);letter-spacing:.05em;color:{{ mr.effColor }}">{{ mr.effLabel }}</span></div>
+                <div class="su69">{{ mr.moveLine }}</div>
+              </div>
+              <div class="su50"><div style="font:700 22px var(--font-display);color:var(--purple-text)">{{ mr.damage }}</div><div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.1em">PER MAX HIT</div></div>
+            </button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ maxEmpty }}" hint-placeholder-val="{{ false }}">
+          <div style="background:var(--surface-card);border-radius:14px;padding:16px;font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty">No Max-capable Pokemon to rank. A Pokemon needs measured IVs, a fast move on file and the Max tag: import a screenshot that shows the Dynamax mark, or tag one by hand on its detail screen.</div>
+        </sc-if>
+      </section>
+      <sc-if value="{{ raidEmpty }}" hint-placeholder-val="{{ false }}">
+        <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;font:13px/1.6 var(--font-body);color:var(--ink-500);text-wrap:pretty">No counters to rank yet. This needs move damage numbers &mdash; run MOVE DATABASE on the Attackers tab first.</div>
+      </sc-if>
+    </sc-if>
     <sc-if value="{{ maxPlan }}" hint-placeholder-val="{{ false }}">
       <section aria-label="Max planner" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
         <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">MAX PLANNER</div>
@@ -4634,11 +4734,14 @@
         <div style="font:700 12px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin-top:12px">DYNAMAX THESE FIRST (best Max Attack at level 3)</div>
         <div class="su72">
           <sc-for list="{{ maxPlan.rows }}" as="pr" hint-placeholder-count="0">
+            <div style="display:flex;flex-direction:column;gap:4px">
             <button type="button" onClick="{{ pr.onClick }}" style="text-align:left;background:var(--surface-sunken);border-radius:14px;padding:12px 12px">
               <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font:700 12px var(--font-display);color:var(--ink-500)">{{ pr.rank }}</span><span class="su65">{{ pr.name }}</span></div>
               <div class="su64">{{ pr.sub }}</div>
               <div style="font:700 12px/1.4 var(--font-display);color:{{ pr.color }};margin-top:3px">{{ pr.next }}</div>
             </button>
+            <sc-if value="{{ pr.onConfirm }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ pr.onConfirm }}" class="om-press ui-btn-tint" style="align-self:flex-start">This one can Dynamax</button></sc-if>
+            </div>
           </sc-for>
         </div>
         <sc-if value="{{ maxPlan.empty }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.5 var(--font-body);color:var(--ink-500);margin-top:8px">{{ maxPlan.empty }}</div></sc-if>
@@ -4681,106 +4784,6 @@
         <sc-if value="{{ maxPlan.healer }}" hint-placeholder-val="{{ false }}"><div class="su67">{{ maxPlan.healer }}</div></sc-if>
         <div style="font:12px/1.4 var(--font-body);color:var(--ink-500);margin-top:10px;text-wrap:pretty">{{ maxPlan.note }}</div>
       </section>
-    </sc-if>
-
-    <sc-if value="{{ raidTopHas }}" hint-placeholder-val="{{ false }}">
-      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
-        <div style="font:600 17px var(--font-display);letter-spacing:-.01em;margin-bottom:8px">Your best right now</div>
-        <div class="su3">
-          <sc-for list="{{ raidTop }}" as="t" hint-placeholder-count="3">
-            <div onClick="{{ t.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:12px">
-              <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 17px var(--font-display);color:var(--ink-400)">{{ t.initial }}</span><img ref="{{ t.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
-              <div class="su16"><div class="su51">{{ t.name }}</div><div style="font:500 13px var(--font-body);color:var(--ink-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.moveLine }}</div></div>
-              <div class="su50"><div style="font:700 17px var(--font-display);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ t.dps }}</div><div style="font:500 12px var(--font-body);color:{{ t.effColor }}">{{ t.effLabel }}</div></div>
-            </div>
-          </sc-for>
-        </div>
-      </div>
-    </sc-if>
-
-    <sc-if value="{{ raidPartyHas }}" hint-placeholder-val="{{ false }}">
-      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;margin-bottom:16px">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><div style="font:600 17px var(--font-display);letter-spacing:-.01em">Party of 6</div><div style="font:700 15px var(--font-display);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ raidPartyTotal }}</div></div>
-        <div style="font:500 13px var(--font-body);color:var(--ink-500);margin-bottom:12px">One of each species, so the party does not repeat itself.</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-          <sc-for list="{{ raidParty }}" as="m" hint-placeholder-count="6">
-            <div onClick="{{ m.onClick }}" class="om-tap" style="cursor:pointer;text-align:center;min-width:0">
-              <div style="width:52px;height:52px;margin:0 auto;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden"><span aria-hidden="true" class="su17">{{ m.initial }}</span><img ref="{{ m.spriteRef }}" alt="" class="su28"></div>
-              <div class="su80">{{ m.name }}</div>
-              <div style="font:600 12px var(--font-body);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ m.dps }}</div>
-            </div>
-          </sc-for>
-        </div>
-      </div>
-    </sc-if>
-
-    <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:12px">
-      <input type="text" placeholder="Boss name, e.g. Mega Gardevoir" value="{{ raidBossName }}" onChange="{{ onRaidBossName }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
-      <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em">BOSS TYPES (PICK UP TO 2)</div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px">
-        <sc-for list="{{ raidTypeChips }}" as="c" hint-placeholder-count="18">
-          <div onClick="{{ c.onClick }}" class="om-tap" style="cursor:pointer;font:700 12px var(--font-display);letter-spacing:.05em;padding:8px 12px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</div>
-        </sc-for>
-      </div>
-    </div>
-
-    <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin:-6px 0 6px">WEATHER (OPTIONAL, +20% DAMAGE TO MATCHING MOVE TYPES)</div>
-    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:16px">
-      <sc-for list="{{ raidWeatherChips }}" as="w" hint-placeholder-count="7">
-        <div onClick="{{ w.onClick }}" class="om-tap" style="cursor:pointer;font:700 12px var(--font-display);letter-spacing:.05em;padding:8px 12px;border-radius:var(--r-pill);background:{{ w.bg }};color:{{ w.fg }}">{{ w.label }}</div>
-      </sc-for>
-    </div>
-
-    <sc-if value="{{ raidHasBoss }}" hint-placeholder-val="{{ false }}">
-      <div class="su3">
-        <sc-for list="{{ raidRows }}" as="r" hint-placeholder-count="6">
-          <div onClick="{{ r.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:stretch;overflow:hidden;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-pill)">
-            <div style="flex-shrink:0;width:70px;background:{{ r.rail }};display:flex;align-items:center;justify-content:center;position:relative">
-              <span aria-hidden="true" style="position:absolute;font:700 17px var(--font-display);color:oklch(20% 0.02 50 / .55)">{{ r.initial }}</span>
-              <img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,.5)) drop-shadow(0 0 10px {{ r.railGlow }})" />
-            </div>
-            <div style="flex:1;min-width:0;padding:12px 12px;display:flex;align-items:center;gap:12px">
-              <div class="su16">
-                <div class="su75">
-                  <div style="font:700 12px var(--font-display);color:var(--ink-400)">{{ r.rank }}</div>
-                  <div class="su54">{{ r.name }}</div>
-                  <div style="font:700 12px var(--font-display);letter-spacing:.05em;color:{{ r.effColor }}">{{ r.effLabel }}</div>
-                </div>
-                <div style="font:12px var(--font-display);color:var(--ink-500);margin-top:4px">{{ r.moveLine }}</div>
-                <div style="font:12px var(--font-display);color:var(--ink-400);margin-top:3px">{{ r.levelLine }}</div>
-                <sc-if value="{{ r.upside }}" hint-placeholder-val="{{ false }}">
-                  <div style="font:12px var(--font-body);color:var(--type-water);margin-top:4px;text-wrap:pretty">{{ r.upside }}</div>
-                </sc-if>
-              </div>
-              <div class="su50">
-                <div style="font:700 22px var(--font-display);line-height:1;color:var(--type-electric)">{{ r.dps }}</div>
-                <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.1em;margin-top:3px">DPS</div>
-              </div>
-            </div>
-          </div>
-        </sc-for>
-      </div>
-      <section aria-label="Max Battle attackers" style="margin-top:24px">
-        <div style="font:700 13px var(--font-display);letter-spacing:.05em">MAX ATTACKERS vs THIS BOSS</div>
-        <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);margin:4px 0 10px;text-wrap:pretty">Your Dynamax and Gigantamax Pokemon ranked by one Max Attack (STAB, type effectiveness, the Max Attack level you scanned) weighted by bulk.</div><details class="ui-more"><summary>More</summary><div>An estimate: it ignores Max Energy timing and party effects.</div></details>
-        <div class="su3">
-          <sc-for list="{{ maxRows }}" as="mr" hint-placeholder-count="0">
-            <button type="button" onClick="{{ mr.onClick }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border-radius:14px;padding:12px 16px">
-              <div class="su16">
-                <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font:700 12px var(--font-display);color:var(--ink-400)">{{ mr.rank }}</span><span class="su65">{{ mr.name }}</span><span style="font:700 12px var(--font-display);letter-spacing:.05em;color:{{ mr.effColor }}">{{ mr.effLabel }}</span></div>
-                <div class="su69">{{ mr.moveLine }}</div>
-              </div>
-              <div class="su50"><div style="font:700 22px var(--font-display);color:var(--purple-text)">{{ mr.damage }}</div><div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.1em">PER MAX HIT</div></div>
-            </button>
-          </sc-for>
-        </div>
-        <sc-if value="{{ maxEmpty }}" hint-placeholder-val="{{ false }}">
-          <div style="background:var(--surface-card);border-radius:14px;padding:16px;font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty">No Max-capable Pokemon to rank. A Pokemon needs measured IVs, a fast move on file and the Max tag: import a screenshot that shows the Dynamax mark, or tag one by hand on its detail screen.</div>
-        </sc-if>
-      </section>
-      <sc-if value="{{ raidEmpty }}" hint-placeholder-val="{{ false }}">
-        <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;font:13px/1.6 var(--font-body);color:var(--ink-500);text-wrap:pretty">No counters to rank yet. This needs move damage numbers &mdash; run MOVE DATABASE on the Attackers tab first.</div>
-      </sc-if>
     </sc-if>
   </div>
   </sc-if>
@@ -11122,6 +11125,16 @@ class Component extends DCLogic {
     return { rankPct, rankNum: null, statProd, evolvesTo: (p.great && p.great.evolvesTo) || p.name };
   }
 
+  // The Master League has no CP cap, so no stored rank: every copy is ranked here from its IVs. One list per roster (effectiveRosterForMatch keeps its array while the data is unchanged).
+  withMasterRank(list) {
+    const c = this._masterRanks || (this._masterRanks = new WeakMap()), k = String(this.state.pvpMaxLevel || 50) + !!this.mechanics;
+    const hit = c.get(list);
+    if (hit && hit.k === k) return hit.v;
+    const v = list.map(p => p.megaOf ? p : ({ ...p, master: this.masterRankFor(p) }));
+    c.set(list, { k, v });
+    return v;
+  }
+
   // ---- Move database -------------------------------------------------------
   // The app reads move NAMES off the detail screen but has no damage numbers,
   // which is why the attacker board could only rank on raw stats. This fills
@@ -11812,15 +11825,16 @@ class Component extends DCLogic {
     const info = m.speciesInfo ? m.speciesInfo(formName, p.form || '') : null;
     const types = info ? info.types : [];
     const own = [p.chargeMove, p.chargeMove2].filter(Boolean);
-    const key = [leagueKey, base.join('_'), ivs.join(','), shadow ? 1 : 0, types.join('/'), p.quickMove, own.join('|'), this.state.pvpMaxLevel || 50].join('#');
+    const key = [leagueKey, formName, base.join('_'), ivs.join(','), shadow ? 1 : 0, types.join('/'), p.quickMove, own.join('|'), this.state.pvpMaxLevel || 50].join('#');
     this._simMuCache = this._simMuCache || new Map();
     if (this._simMuCache.has(key)) return this._simMuCache.get(key);
     let res = null;
     try {
-      let f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, p.quickMove, own), assumed = false;
+      const sid = String(formName).toLowerCase();
+      let f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, p.quickMove, own, sid), assumed = false;
       if (!f) {
         const ms = m.pvpMovesetFor ? m.pvpMovesetFor(formName, shadow, leagueKey, p.form) : null;
-        if (ms) { f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, ms.fastId || ms.fast, ms.charged); assumed = true; }
+        if (ms) { f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, ms.fastId || ms.fast, ms.charged, sid); assumed = true; }
       }
       if (f) {
         const counters = [], matchups = [];
@@ -11860,7 +11874,8 @@ class Component extends DCLogic {
     const Q0 = typeof this.teamQualityRules === 'function' ? this.teamQualityRules() : null;
     const meta = !!(opts && opts.meta) && !!Q0 && typeof this.metaGapsFor === 'function';
     const wantMega = !!(opts && opts.mega) && typeof this.megaSwapRoster === 'function';
-    const source = wantMega ? this.megaSwapRoster(this.effectiveRosterForMatch(), leagueKey, tableKey) : this.effectiveRosterForMatch();
+    const own = wantMega ? this.megaSwapRoster(this.effectiveRosterForMatch(), leagueKey, tableKey) : this.effectiveRosterForMatch();
+    const source = leagueKey === 'master' && typeof this.withMasterRank === 'function' ? this.withMasterRank(own) : own;
     const pool = [];
     source.forEach(p => {
       if (this.needsAppraisal(p)) return;
@@ -11902,7 +11917,8 @@ class Component extends DCLogic {
     const gapN = c => (c.a.movesOk === false ? 1 : 0) + (this.inBand(c.p, leagueKey) ? 0 : 1) + (c.a.rank < R.pvpReady.rank || (c.grade && (c.grade.grade === 'junk' || c.grade.grade === 'ok')) ? 1 : 0);
     // Final tie-break on every squad sort: species dex, then form, then roster idx, so equal scores never follow the roster order.
     const copyOrder = (u, v) => { const c = (q, r) => (q < r ? -1 : q > r ? 1 : 0); return c(u.dex == null ? -1 : u.dex, v.dex == null ? -1 : v.dex) || c(String(u.form || ''), String(v.form || '')) || c(u.idx == null ? '' : u.idx, v.idx == null ? '' : v.idx); };
-    pool.sort((x, y) => (wantMega ? (!!y.p.megaOf - !!x.p.megaOf) : 0) || (meta ? gapN(x) - gapN(y) : 0) || ((y.a.movesOk === true) - (x.a.movesOk === true)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))) || copyOrder(x.p, y.p));
+    const up = c => leagueKey === 'master' && !c.evolves && typeof this.evalLevelOf === 'function' && this.evalLevelOf(c.p).level >= 40 ? 1 : 0;
+    pool.sort((x, y) => (wantMega ? (!!y.p.megaOf - !!x.p.megaOf) : 0) || (meta ? gapN(x) - gapN(y) : 0) || ((y.a.movesOk === true) - (x.a.movesOk === true)) || (up(y) - up(x)) || ((y.a.rank - (y.evolves ? 1 : 0)) - (x.a.rank - (x.evolves ? 1 : 0))) || copyOrder(x.p, y.p));
     const bySpecies = new Map();
     pool.forEach(c => { if (!bySpecies.has(c.sp)) bySpecies.set(c.sp, c); });
     // A Pokemon missing its recommended moves is rated on moves it does not have, so Pokemon that already have them come first (the Meta team ranks on the species score alone).
@@ -11961,7 +11977,7 @@ class Component extends DCLogic {
       return !form || form === 'normal' || want.slice(nm.length + 1).indexOf(form) >= 0;
     };
     const named = p => namedAs(p, p.name) || namedAs(p, evolvedName(p));
-    const owned = this.effectiveRosterForMatch().filter(named);
+    const owned = (leagueKey === 'master' && typeof this.withMasterRank === 'function' ? this.withMasterRank(this.effectiveRosterForMatch()) : this.effectiveRosterForMatch()).filter(named);
     if (!owned.length) return 'You do not own one.';
     const inTeam = team && team.members.find(c => named(c.p));
     if (inTeam) return 'In your squad (' + Math.round(inTeam.a.rank) + '% IV rank).';
@@ -12244,13 +12260,14 @@ class Component extends DCLogic {
   setRaidBossName(val) {
     const name = String(val || '');
     const patch = { raidBossName: name };
-    // Auto-fill the boss's types when this species is already in the type table.
-    const info = name.trim() && this.mechanics && this.mechanics.speciesInfo ? this.mechanics.speciesInfo(name.trim()) : null;
-    const known = info && info.types && info.types.length ? info.types.join('/') : (this.state.typeTable || {})[name.trim().toLowerCase()];
+    // Auto-fill the boss's types from the name (Mega, Primal, Shadow, regional and "(form)" names too).
+    const hit = name.trim() ? this.raidBossTarget(name.trim()) : null;
+    const known = hit ? hit.types.join('/') : (this.state.typeTable || {})[name.trim().toLowerCase()];
     if (known) {
       patch.raidBossTypes = String(known).split('/').map(s => s.trim())
         .filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
-    }
+    } else if (this._raidTypesFromName) patch.raidBossTypes = [];   // never keep the previous boss's types under a new name
+    this._raidTypesFromName = !!known;
     this.setState(patch);
   }
 
@@ -12281,6 +12298,7 @@ class Component extends DCLogic {
     const i = cur.indexOf(type);
     if (i >= 0) cur.splice(i, 1);
     else if (cur.length < 2) cur.push(type); // a Pokemon never has more than two
+    this._raidTypesFromName = false;   // picked by hand: kept while the name changes
     this.setState({ raidBossTypes: cur });
   }
 
@@ -12302,7 +12320,8 @@ class Component extends DCLogic {
       if (lv.level == null) return;
       const fast = this.lookupMove(p.quickMove);
       if (!fast || fast.kind !== 'fast') return;
-      const ownTypes = this.typesOf(p);
+      // One evaluation per shape the copy can take: itself, and its Mega or Primal forms (not Shadow, not a regional form).
+      const run = (base, ownTypes, mega) => {
       const opts = { ownTypes, defenderTypes, weatherTypes, isShadow: this.isShadow(p) };
       // How hard the boss hits this Pokemon: average effectiveness of the boss's
       // own types against its typing.
@@ -12327,12 +12346,19 @@ class Component extends DCLogic {
       });
       const boosted = !!(weatherTypes && (weatherTypes.indexOf(fast.type) >= 0 || weatherTypes.indexOf(best.chargedMove.type) >= 0));
       rows.push({
-        p, dps: best.r.dps, score: best.score, charged: best.charged, fast: p.quickMove,
+        p, mega, dps: best.r.dps, score: best.score, charged: best.charged, fast: p.quickMove,
         level: lv.level, exact: lv.exact, dps50, score50, cost, incoming, boosted,
         eff: m.typeMultiplier(best.chargedMove.type, defenderTypes)
       });
+      };
+      run(base, this.typesOf(p), '');
+      if (this.isShadow(p) || /alola|galar|hisui|paldea/i.test(p.form || '')) return;
+      const forms = [].concat(m.megaFormsFor ? m.megaFormsFor(p.name) : [], m.primalFormsFor ? m.primalFormsFor(p.name) : []);
+      forms.forEach(f => run(f.base, f.types, (f.form === 'primal' ? 'Primal ' : 'Mega ') + p.name + (f.form && f.form !== 'primal' ? ' ' + f.form.toUpperCase() : '')));
     });
-    return rows.sort((a, b) => b.score - a.score).slice(0, 12);
+    // Mega / Primal: one row per form, the best copy.
+    const seen = new Set();
+    return rows.sort((a, b) => b.score - a.score).filter(r => !r.mega || (!seen.has(r.mega) && !!seen.add(r.mega))).slice(0, 12);
   }
 
   // ---- Data-quality triage ------------------------------------------------
@@ -19384,17 +19410,23 @@ class Component extends DCLogic {
     let mega = null;
     const mm = n.match(/^mega\s+(.+?)(?:\s+([xy]))?$/i);
     if (mm) { mega = mm[2] ? mm[2].toLowerCase() : ''; n = mm[1]; }
+    const primal = /^primal\s+/i.test(n);
+    if (primal) n = n.replace(/^primal\s+/i, '');
+    let region = '';
+    const rg = n.match(/^(alolan|galarian|hisuian|paldean)\s+(.+)$/i);
+    if (rg) { n = rg[2]; region = { alolan: 'alola', galarian: 'galarian', hisuian: 'hisuian', paldean: 'paldea' }[rg[1].toLowerCase()]; }
     const fm = n.match(/^(.+?)\s*\((.+)\)$/);
     const base = fm ? fm[1].trim() : n;
     const form = fm ? fm[2].trim() : '';
     let types = null;
+    if (primal && m.primalFormsFor) { const f = m.primalFormsFor(base)[0]; if (f) types = f.types; }
     if (mega !== null && m.megaFormsFor) {
       const forms = m.megaFormsFor(base);
       const hit = forms.find(f => (f.form || '') === mega) || forms[0];
       if (hit) types = hit.types;
     }
     if (!types && m.speciesInfo) {
-      const info = m.speciesInfo(base, form) || m.speciesInfo(base);
+      const info = m.speciesInfo(base, region || form) || m.speciesInfo(base);
       if (info) types = info.types;
     }
     if (!types) return null;
@@ -19409,6 +19441,7 @@ class Component extends DCLogic {
   }
 
   openRaidVs(target) {
+    this._raidTypesFromName = true;
     this.setState({ raidBossName: target.name, raidBossTypes: target.types }, () => this.goToTab('raid'));
   }
 
@@ -19889,6 +19922,11 @@ class Component extends DCLogic {
     return this.learnedMaxSpecies().has(String(p.name || '').toLowerCase());
   }
 
+  // Evidence that THIS copy can Dynamax: a scanned or hand-set Dynamax / Gigantamax mark or Max Move level. The species list alone is not evidence.
+  maxConfirmed(p) { return !!p && p.dynamax !== false && !!(p.dynamax || p.gigantamax || p.maxAttackLevel != null || Number(p.maxGuardLevel) > 0 || Number(p.maxSpiritLevel) > 0); }
+  confirmedFirst(rows) { return rows.slice().sort((a, b) => this.maxConfirmed(b.p) - this.maxConfirmed(a.p)); }
+  confirmMaxCapable(p) { this.haptic('light'); this.patchMon(p.idx, { dynamax: true }, { push: 'soon' }); }
+
   // Manual correction for species the built-in list does not know (or knows wrongly).
   toggleMaxCapable(p) {
     const now = !this.isMaxCapable(p);
@@ -20021,11 +20059,11 @@ class Component extends DCLogic {
   maxParty(typesIn) {
     const types = typesIn || this.state.raidBossTypes || [];
     if (!types.length) return null;
-    const rows = this.maxAttackers(types, 400);
+    const rows = this.confirmedFirst(this.maxAttackers(types, 400));
     if (!rows.length) return { types, members: [], verdict: 'none', damage: 0 };
     const attackers = rows.slice(0, 2);
     const rest = rows.filter(r => attackers.indexOf(r) < 0)
-      .map(r => ({ r, tank: (r.r.hp * r.r.def) / (r.incoming || 1) * (1 + (r.info.guard > 0 ? 0.15 : 0)) })).sort((a, b) => b.tank - a.tank);
+      .map(r => ({ r, tank: (r.r.hp * r.r.def) / (r.incoming || 1) * (1 + (r.info.guard > 0 ? 0.15 : 0)) })).sort((a, b) => this.maxConfirmed(b.r.p) - this.maxConfirmed(a.r.p) || b.tank - a.tank);
     const members = attackers.map(r => ({ role: 'Attacker', r }));
     if (rest[0]) members.push({ role: 'Tank', r: rest[0].r });
     const avgEff = attackers.reduce((a, r) => a + r.eff, 0) / attackers.length;
@@ -20096,7 +20134,10 @@ class Component extends DCLogic {
       cand.push({ p, info, now, top, bulk: top.hp * top.def, kept: ctx ? this.keepReasons(p, ctx).length > 0 : true });
     });
     const keptRows = cand.filter(c => c.kept);
-    const attackers = keptRows.slice().sort((a, b) => b.top.score - a.top.score).slice(0, 8);
+    // Confirmed copies first, then one per species and Max type.
+    const sure = c => this.maxConfirmed(c.p) ? 1 : 0, one = new Set();
+    const attackers = keptRows.slice().sort((a, b) => sure(b) - sure(a) || b.top.score - a.top.score)
+      .filter(c => { const k = String(c.p.name).toLowerCase() + '|' + (c.p.form || '') + '|' + c.info.moveType + '|' + c.info.gmax; return !one.has(k) && !!one.add(k); }).slice(0, 8);
     const stock = p => this.candyStockFor(p) || {};
     const rows = attackers.map((c, i) => {
       const lvl = Math.min(3, c.info.level);
@@ -20114,9 +20155,9 @@ class Component extends DCLogic {
       const gain = nextPower ? Math.round((nextPower / c.info.power - 1) * 100) : 0;
       return { c, rank: i + 1, cost, short, gain, perK: cost && cost.mp ? gain / (cost.mp / 1000) : 0, ready: !!cost && short.length === 0 && ((cost.usesDust ? haveDust : have) != null) };
     });
-    const tank = keptRows.slice().sort((a, b) => b.bulk - a.bulk)[0] || null;
+    const tank = keptRows.slice().sort((a, b) => sure(b) - sure(a) || b.bulk - a.bulk)[0] || null;
     const guardCost = tank ? this.maxCostFor(tank.p, 'guard', tank.info.guard, Math.min(3, tank.info.guard + 1)) : null;
-    const healer = keptRows.filter(c => !tank || c.p.idx !== tank.p.idx).sort((a, b) => b.bulk - a.bulk)[0] || null;
+    const healer = keptRows.filter(c => !tank || c.p.idx !== tank.p.idx).sort((a, b) => sure(b) - sure(a) || b.bulk - a.bulk)[0] || null;
     const spiritCost = healer ? this.maxCostFor(healer.p, 'spirit', healer.info.spirit, Math.min(3, healer.info.spirit + 1)) : null;
     const tiers = have != null ? [1, 3, 5].map(t => ({ star: t, mp: m.maxEntryCost(t), battles: Math.floor(have / m.maxEntryCost(t)) })) : [];
     // The next Max events on the calendar and the best of your Max attackers for each named boss.
@@ -20124,7 +20165,7 @@ class Component extends DCLogic {
     const events = feed.filter(e => (e.type === 'max-battles' || e.type === 'max-mondays') && new Date(e.end).getTime() >= nowT)
       .sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 3).map(e => {
         const bosses = this.maxBossNames(e.name).map(n => ({ n, t: this.raidBossTarget(n) })).filter(x => x.t).slice(0, 2);
-        const best = bosses.map(b => { const r = this.maxAttackers(b.t.types)[0]; return r ? { boss: b.n, name: r.p.name + (r.info.gmax ? ' (G-Max)' : ''), dmg: Math.round(r.r.damage), eff: r.eff } : null; }).filter(Boolean);
+        const best = bosses.map(b => { const r = this.confirmedFirst(this.maxAttackers(b.t.types, 400))[0]; return r ? { boss: b.n, name: r.p.name + (r.info.gmax ? ' (G-Max)' : '') + (this.maxConfirmed(r.p) ? '' : ' (not confirmed)'), dmg: Math.round(r.r.damage), eff: r.eff } : null; }).filter(Boolean);
         return { e, bosses, best };
       });
     return { have, events, rows, tank: tank && { c: tank, cost: guardCost }, healer: healer && { c: healer, cost: spiritCost }, tiers, total: cand.length };
@@ -24249,14 +24290,16 @@ class Component extends DCLogic {
   saveTeam(teamRaw) {
     if (!teamRaw) return;
     const league = teamRaw.league;
+    const lg = this.mechanics && this.mechanics.leagueOf && this.mechanics.leagueOf(league);
+    const label = String(teamRaw.cupName || (lg ? lg.name : league === 'ultra' ? 'Ultra' : 'Great')).replace(/ League$/i, '');
     const team = {
       id: 'tm-' + Date.now(),
-      name: (league === 'ultra' ? 'Ultra' : 'Great') + ' team ' + new Date().toISOString().slice(0, 10),
-      league,
+      name: label + ' team ' + new Date().toISOString().slice(0, 10),
+      league, ...(teamRaw.cupName ? { cup: teamRaw.cupName } : {}),
       members: teamRaw.members.map(c => { const r = c.p.megaOf || c.p; return { name: c.p.megaOf ? c.p.megaLabel : c.p.name, form: r.form || null, idx: r.idx, cp: r.cp, ...(typeof this.monRef === 'function' ? { ref: this.monRef(r) } : {}) }; }),
       wins: 0, losses: 0
     };
-    const sig = t => t.league + '|' + t.members.map(x => (x.ref || x.idx) + ':' + x.name).sort().join(',');
+    const sig = t => t.league + '|' + (t.cup || '') + '|' + t.members.map(x => (x.ref || x.idx) + ':' + x.name).sort().join(',');
     const same = (this.state.savedTeams || []).find(t => Array.isArray(t.members) && sig(t) === sig(team));
     if (same) {
       clearTimeout(this._themeToastTimer);
@@ -25570,7 +25613,7 @@ class Component extends DCLogic {
     const megaMode = !!(seasonDef && seasonDef.mega);
     const cupRule = seasonDef ? seasonDef.cup : null, tableKey = seasonDef ? seasonDef.tableKey : null;
     const band = this.leagueBand(leagueKey);
-    const rosterForLeague = leagueKey === 'master' ? roster.map(p => ({ ...p, master: this.masterRankFor(p) })) : roster;
+    const rosterForLeague = leagueKey === 'master' ? this.withMasterRank(roster) : roster;
     // Only Pokemon whose CP already fits under the league's cap can play it.
     const leaguePool = (league === 'season' && !seasonDef) ? [] : rosterForLeague.filter(p => p[leagueKey] && Number.isFinite(p[leagueKey].rankPct) && this.leagueUsable(p, leagueKey) && (!cupRule || this.cupAllows(cupRule, p)));
     // Species meta tier (S/A/B/C) is a DIFFERENT thing from rankPct: rankPct
@@ -25635,7 +25678,7 @@ class Component extends DCLogic {
     // Mega Edition cups only: a mode (no Megas / my marked Megas) and a second, Meta-first team that lists what each member lacks. Every other cup builds exactly the one team below.
     const megaEdition = megaMode;
     const megaOn = megaEdition && !!this.state.pvpMegaMode;
-    const eligibleFn = cupRule ? p => this.cupAllows(cupRule, p) : null;
+    const eligibleFn = league === 'season' && !seasonDef ? () => false : cupRule ? p => this.cupAllows(cupRule, p) : null;   // no live cup: no team (it would be saved as a Great team)
     const megaInfo = {};
     if (megaOn) { try { this.megaSwapRoster(roster, leagueKey, tableKey, undefined, megaInfo); } catch (e) { megaInfo.marked = []; } }
     const teamRaw = megaEdition ? this.pvpTeamFor(leagueKey, eligibleFn, tableKey, { mega: megaOn }) : this.pvpTeamFor(leagueKey, eligibleFn, tableKey);
@@ -25646,7 +25689,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(real.dex, real.form),
         badgeColor: this.dsTypeColor(real),
         initial: (c.p.name || '?').charAt(0),
-        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% rank' + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
+        line: (c.a.tier || '') + ' tier \u00b7 ' + c.a.rank.toFixed(0) + '% rank' + (leagueKey === 'master' ? (lv => c.evolves ? ' \u00b7 evolve and power up first' : lv != null && lv < 40 ? ' \u00b7 power up first (L' + lv + ')' : '')(this.evalLevelOf(real).level) : '') + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
         spreadLine: typeof this.copyGradeText === 'function' ? this.copyGradeText(c.grade) : '',
         moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
         needsTm: c.a.movesOk === false,
@@ -25657,7 +25700,7 @@ class Component extends DCLogic {
       title: seasonDef ? 'BEST ' + String(seasonDef.name).toUpperCase() + ' TEAM' : 'BEST ' + lgName(leagueKey) + ' TEAM',
       sub: megaEdition ? 'Field today: ready moves and a good spread.' : '',
       members: teamRaw.members.map(squadMember),
-      onSave: () => this.saveTeam(teamRaw),
+      onSave: () => this.saveTeam(seasonDef && teamRaw ? { ...teamRaw, cupName: seasonDef.name } : teamRaw),
       typeLine: teamRaw.typeLine || '',
       moveLine: teamRaw.moveLine || '',
       sharedSummary: 'Shared weaknesses: ' + teamRaw.shared.length + (teamRaw.shared.length === 1 ? ' opponent' : ' opponents'),
@@ -25684,7 +25727,7 @@ class Component extends DCLogic {
       summary: (sameIdx ? 'Same three as the team you can field today. ' : '') + (nGap ? nGap + ' of 3 lack something.' : 'None of them lacks anything.'),
       typeLine: metaRaw.typeLine || '',
       moveLine: metaRaw.moveLine || '',
-      onSave: () => this.saveTeam(metaRaw)
+      onSave: () => this.saveTeam(seasonDef && metaRaw ? { ...metaRaw, cupName: seasonDef.name } : metaRaw)
     } : null;
     const megaModeLine = !megaEdition ? '' : (!megaOn
       ? 'No Megas: your Pokemon are rated as they are now.'
@@ -27800,6 +27843,7 @@ class Component extends DCLogic {
       })),
       tradeDupeEmpty: tradeAdv.dupes.length === 0,
       raidBossName: this.state.raidBossName || '',
+      raidBossHint: String(this.state.raidBossName || '').trim() && !(this.state.raidBossTypes || []).length ? 'Boss not recognised: pick its types below.' : '',
       onRaidBossName: (e) => this.setRaidBossName(e.target.value),
       raidTypeChips: this.allTypes().map(t => {
         const on = (this.state.raidBossTypes || []).indexOf(t) >= 0;
@@ -27914,13 +27958,13 @@ class Component extends DCLogic {
       raidBossLine: (this.state.raidBossTypes || []).join(' / '),
       raidRows: raidRowsRaw.map((r, i) => ({
         rank: '#' + (i + 1),
-        name: r.p.name || '?',
+        name: r.mega || r.p.name || '?',
         spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form),
         initial: (r.p.name || '?').charAt(0),
         rail: this.typeLook(r.p).rail,
         railGlow: this.typeLook(r.p).glow,
         dps: r.dps.toFixed(1),
-        moveLine: r.fast + ' / ' + r.charged,
+        moveLine: r.fast + ' / ' + r.charged + (r.mega ? (r.mega.indexOf('Primal ') === 0 ? ' \u00b7 needs Primal Reversion' : ' \u00b7 needs Mega Energy') : ''),
         levelLine: 'L' + r.level + (r.exact ? '' : ' (approx)') + ' \u00b7 boss hits it ' + r.incoming.toFixed(2) + '\u00d7' + (r.boosted ? ' \u00b7 weather boosted' : ''),
         // 1.6 per super-effective stage; call it out because it is the single
         // biggest lever in counter choice.
@@ -27938,12 +27982,13 @@ class Component extends DCLogic {
         if (!pl) return null;
         const fmt = n => Number(n).toLocaleString('en-US');
         const costText = c => c ? (c.usesDust ? fmt(c.dust || 0) + ' Stardust' : fmt(c.mp) + ' Max Particles') + (c.candy ? ' + ' + c.candy + ' Candy' : '') + (c.xl ? ' + ' + c.xl + (c.mine || c.group ? '' : '\u201355') + ' Candy XL' : '') + (c.mine && c.mine === c.steps ? ' (your cost)' : c.mine ? ' (partly your cost)' : ' (estimate)') : '';
-        const nm = c => c.p.name + (c.info.gmax ? ' (G-Max)' : '') + ' ' + (c.p.cp != null ? c.p.cp + ' CP' : '');
+        const nm = c => c.p.name + (c.info.gmax ? ' (G-Max)' : '') + ' ' + (c.p.cp != null ? c.p.cp + ' CP' : '') + (this.maxConfirmed(c.p) ? '' : ' (not confirmed)');
         return {
           balance: pl.have != null ? fmt(pl.have) + ' Max Particles' + (pl.tiers.length ? ' \u00b7 ' + pl.tiers.map(t => t.battles + '\u00d7 ' + t.star + '\u2605 (' + t.mp + ')').join(' \u00b7 ') : '') : 'Max Particles balance not known yet \u2014 type it below or scan your Max screen',
           free: 'Free Particles: 800 a day (Power Spot 100, 120 the first of the day; 300 per 2 km walked); you can hold 1,500; a battle takes them only when you win.',
           rows: pl.rows.map(r => ({
-            rank: '#' + r.rank,
+            rank: this.maxConfirmed(r.c.p) ? '#' + r.rank : 'CHECK',
+            onConfirm: this.maxConfirmed(r.c.p) ? null : () => this.confirmMaxCapable(r.c.p),
             name: nm(r.c),
             sub: r.c.info.moveName + ' (' + r.c.info.moveType + ') level ' + Math.min(3, r.c.info.level) + (r.c.info.levelsKnown ? '' : ' (not scanned)') + ' \u00b7 ' + Math.round(r.c.now.damage) + ' per hit now, ' + Math.round(r.c.top.damage) + ' at level 3',
             next: r.cost ? 'Next: level ' + (Math.min(3, r.c.info.level) + 1) + ' = +' + r.gain + '% damage for ' + costText(r.cost) + (r.ready ? ' \u2014 you can afford it' : (r.short.length ? ' \u2014 short ' + r.short.join(', ') : '')) : 'Max Attack is at level 3',
@@ -27955,7 +28000,7 @@ class Component extends DCLogic {
           party: (() => {
             const pt = this.maxParty();
             if (!pt) return null;
-            const nm2 = r => r.p.name + (r.info.gmax ? ' (G-Max)' : '') + ' ' + (r.p.cp != null ? r.p.cp + ' CP' : '');
+            const nm2 = r => r.p.name + (r.info.gmax ? ' (G-Max)' : '') + ' ' + (r.p.cp != null ? r.p.cp + ' CP' : '') + (this.maxConfirmed(r.p) ? '' : ' (not confirmed)');
             return {
               title: 'PARTY OF 3 vs ' + (this.state.raidBossName || pt.types.join('/')) + ' (' + pt.types.join('/') + ')',
               verdict: pt.verdict === 'none' ? 'No Max-capable Pokemon with a fast move on file to build a party from.' : 'Type matchup: ' + pt.verdict + ' \u00b7 party damage ' + pt.damage + ' per round of Max Attacks. This is a type matchup, not a win chance: boss HP and Max Meter speed are not published.',
@@ -27980,9 +28025,9 @@ class Component extends DCLogic {
         };
       })(),
       onMaxParticles: v => this.setMaxParticles(v && v.target ? v.target.value : v),
-      maxRows: (() => this.maxAttackers().map((r, i) => ({
-        rank: '#' + (i + 1), name: (r.p.name || '?') + (r.info.gmax ? ' (G-Max)' : ''),
-        moveLine: (r.info.moveName || 'Max attack') + ' \u00b7 Lv ' + r.info.level + (r.info.levelsKnown ? '' : ' assumed') + ' \u00b7 power ' + r.info.power + ' \u00b7 L' + r.level,
+      maxRows: (() => this.confirmedFirst(this.maxAttackers(null, 400)).slice(0, 12).map((r, i) => ({
+        rank: this.maxConfirmed(r.p) ? '#' + (i + 1) : 'CHECK', name: (r.p.name || '?') + (r.info.gmax ? ' (G-Max)' : ''),
+        moveLine: (this.maxConfirmed(r.p) ? '' : 'Not confirmed it can Dynamax \u00b7 ') + (r.info.moveName || 'Max attack') + ' \u00b7 Lv ' + r.info.level + (r.info.levelsKnown ? '' : ' assumed') + ' \u00b7 power ' + r.info.power + ' \u00b7 L' + r.level,
         damage: String(r.r.damage),
         effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.4 ? 'DOUBLE RESISTED' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL',
         effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)',
@@ -27990,13 +28035,13 @@ class Component extends DCLogic {
       })))(),
       maxEmpty: (this.state.raidBossTypes || []).length > 0 && this.maxAttackers().length === 0,
       raidTopHas: raidRowsRaw.length > 0 && (this.state.raidBossTypes || []).length > 0,
-      raidTop: raidRowsRaw.slice(0, 3).map(r => ({ name: r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', moveLine: r.fast + ' / ' + r.charged, effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL', effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)', onClick: () => this.openDetail(r.p) })),
+      raidTop: raidRowsRaw.slice(0, 3).map(r => ({ name: r.mega || r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', moveLine: r.fast + ' / ' + r.charged, effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL', effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)', onClick: () => this.openDetail(r.p) })),
       ...(() => {
         const seen = new Set(); const party = [];
-        raidRowsRaw.forEach(r => { const k = r.p.dex + '|' + (r.p.form || ''); if (party.length < 6 && !seen.has(k)) { seen.add(k); party.push(r); } });
+        raidRowsRaw.forEach(r => { const k = r.p.dex + '|' + (r.p.form || ''); if (party.length < 6 && !seen.has(k) && !(r.mega && party.some(x => x.mega))) { seen.add(k); party.push(r); } });
         const total = party.reduce((a, r) => a + r.dps, 0);
         return { raidPartyHas: party.length >= 2 && (this.state.raidBossTypes || []).length > 0, raidPartyTotal: total.toFixed(1) + ' DPS total',
-          raidParty: party.map(r => ({ name: r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', onClick: () => this.openDetail(r.p) })) };
+          raidParty: party.map(r => ({ name: r.mega || r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', onClick: () => this.openDetail(r.p) })) };
       })(),
       raidEmpty: raidRowsRaw.length === 0,
       snapshotError: this.state.snapshotError || '',
