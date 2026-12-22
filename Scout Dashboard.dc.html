@@ -2493,7 +2493,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.552 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.553 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19014,7 +19014,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone', 'sq']);
+    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -19645,8 +19645,6 @@ class Component extends DCLogic {
     return val;
   }
 
-  sqSet(patch) { const q = this.state.sq || {}; this.setState({ sq: { ...q, ...patch } }); }
-
   sqRows(screen, kr) {
     if (screen === 'keepreview') return (kr.krGroups || []).reduce((out, g) => out.concat(g.copies.map((c, i) => ({
       key: c.key, p: c.p, head: i ? '' : g.title + ': ' + g.sub, name: c.name, sub: c.iv, reason: c.why, pick: true,
@@ -19750,9 +19748,9 @@ class Component extends DCLogic {
         this.sqTagGroups(n ? picked : rows).forEach((t, j) => {
           const ids = new Set(t.g.members.map(p => String(p.idx))), stay = new Set([...ids].filter(i => t.st.prev.has(i)));
           const ok = t.add ? new Set([...ids, ...t.st.prev]) : new Set(roster.map(p => String(p.idx)).filter(i => !stay.has(i)));
-          const r = this.isolationStrings(t.list, ok), mine = rows.filter(x => x.g.key === t.g.key && x.add === t.add && t.list.indexOf(x.p) >= 0);
+          const r = this.isolationStrings(t.list, ok), hand = new Set(r.manual), mine = rows.filter(x => x.g.key === t.g.key && x.add === t.add && t.list.indexOf(x.p) >= 0 && !hand.has(x.p));
           manual = manual.concat(r.manual);
-          r.batches.forEach((b, i) => batches.push(batch(b, (t.add ? 'Add ' : 'Remove ') + this.tagNameOf(t.g.key), 'sq' + j + '-' + i, i ? [] : [{ label: 'I tagged these', onClick: () => this.sqTagDone(mine) }])));
+          r.batches.forEach((b, i) => batches.push(batch(b, (t.add ? 'Add ' : 'Remove ') + this.tagNameOf(t.g.key), 'sq' + j + '-' + i, i < r.batches.length - 1 ? [] : [{ label: r.batches.length > 1 ? 'I tagged all ' + mine.length : 'I tagged these', onClick: () => this.sqTagDone(mine) }])));
         });
       }
     } else {
@@ -25525,7 +25523,7 @@ class Component extends DCLogic {
       isBestIv: tab === 'bestiv',
       isDitto: tab === 'dittorank',
       isKeepReview: tab === 'keepreview',
-      ...(() => { const sort = ['keepreview', 'recommend', 'tags'].indexOf(screen) >= 0 && roster.length, kr = tab === 'keepreview' ? this.keeperReviewVals() : {}; return { ...kr, sq: sort ? this.sortVals(screen, kr) : null }; })(),
+      ...(() => { const sort = ['keepreview', 'recommend', 'tags'].indexOf(screen) >= 0 && (roster.length || screen === 'keepreview'), kr = tab === 'keepreview' ? this.keeperReviewVals() : {}; return { ...kr, sq: sort ? this.sortVals(screen, kr) : null }; })(),
       openQueue: () => this.goToTab('recommend'),
       openQueueLabel: 'Transfer list' + ((this.state.transferQueue || []).length ? ' \u00b7 ' + this.state.transferQueue.length + ' queued' : ''),
       ...(tab === 'dittorank' ? this.dittoVals() : {}),
