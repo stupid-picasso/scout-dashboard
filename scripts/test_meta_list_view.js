@@ -107,7 +107,7 @@ const D = (o) => Object.assign({ leagueKey: 'great', cupRule: null, tableKey: 'c
     const s = await session({ feed: false, width: 390, height: 844 });
     let hits = 0;
     await s.page.route('**/data/meta_signals.json*', r => { hits++; return present ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(REAL) }) : r.fulfill({ status: 404, body: 'no' }); });
-    await s.load(CSV); await s.go('PvP');
+    await s.load(CSV); await s.go('PVP');
     await s.logic(() => {
       const l = window.__qaFindLogic(), P = Object.getPrototypeOf(l);
       window.__rn = 0; window.__bad = 0; window.__in = false;

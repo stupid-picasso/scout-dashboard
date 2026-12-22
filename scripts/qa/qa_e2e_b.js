@@ -1218,8 +1218,7 @@ module.exports = async function suiteB() {
     const st0 = await s.state();
     await s.set({ addedPokemon: [mk('kr1', [15, 15, 15], 2100, { favorite: true }), mk('kr2', [15, 15, 14], 2200, { favorite: true }), mk('kr3', [15, 14, 14], 2300), mk('kr4', [14, 14, 14], 2400), mk('kr5', [14, 14, 13], 2500, { shiny: true })], roster: [], ivOverrides: {}, keeperOverrides: {}, transferHold: [], tab: 'home' }); await s.recalc();
     const L = fn => s.logic((l, f) => { const ros = l.effectiveRosterForMatch(); const ctx = l.keepContext(ros); const get = id => ros.find(p => p.idx === id); return (new Function('l', 'ros', 'ctx', 'get', 'return (' + f + ')'))(l, ros, ctx, get); return null; }, fn);
-    await s.page.getByText('More', { exact: true }).last().click(); await s.page.waitForTimeout(350);
-    await s.page.getByText('Keeper review', { exact: true }).last().click(); await s.page.waitForTimeout(700);
+    await s.go('KEEP'); await s.page.waitForTimeout(700);
     let t = await s.page.evaluate(() => document.body.innerText);
     expect(/Machamp/.test(t) && /5 copies kept or chosen/.test(t) && /RELEASE/.test(t), 'species with 5 kept copies is listed: ' + t.slice(0, 400));
     await L("l.setKeeperOverride(get('kr4'), 'release')"); await L("l.setKeeperOverride(get('kr5'), 'release')"); await L("l.setKeeperOverride(get('kr3'), 'keep')"); await s.page.waitForTimeout(500);
@@ -1650,7 +1649,7 @@ module.exports = async function suiteB() {
       l.setState({ chatInput: 'should I keep this one?' }); await new Promise(r => setTimeout(r, 100)); await l.sendChat();
       const out = { a, b, reply: (l.state.chatMessages || []).map(m => m.content).join('|'), faded: (() => { const el = document.querySelector('button[aria-label="Ask the Professor"]'); document.dispatchEvent(new Event('scroll')); return !!el; })() };
       l.setState({ detailPoke: null, chatOpen: false, chatMessages: [] }); return out; return null; });
-    const rqB = gc.generated().find(r => r.text.includes('should I keep this one?')); const sentBubble = rqB ? rqB.parts[0].text : null; r.hasScreen = !!sentBubble && /Screen: Roster; the details sheet is open on Gengar/.test(sentBubble);
+    const rqB = gc.generated().find(r => r.text.includes('should I keep this one?')); const sentBubble = rqB ? rqB.parts[0].text : null; r.hasScreen = !!sentBubble && /Screen: Box; the details sheet is open on Gengar/.test(sentBubble);
     await gc.stop();
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, chatMessages: st0.chatMessages || [], chatOpen: false, detailPoke: null, tab: 'home', geminiKey: st0.geminiKey || '', geminiKeys: st0.geminiKeys || [] });
     // the Home checkbox brings a hidden bubble back
@@ -1663,7 +1662,7 @@ module.exports = async function suiteB() {
     expect(boxCount === 1 && backOn === 1, 'the Home checkbox brings a hidden chat bubble back: ' + boxCount + '/' + backOn);
     expect(onToday === 1 && onHome === 0, 'the bubble is on Today and not on Home: ' + onToday + '/' + onHome);
     expect(opened === 1, 'tapping the bubble opens the chat sheet');
-    expect(/^Screen: Roster/.test(r.a) && /the details sheet is open on Gengar 2400 CP IV 14\/14\/14/.test(r.b), 'the screen line names the tab and the open Pokemon: ' + r.a + ' || ' + r.b);
+    expect(/^Screen: Box/.test(r.a) && /the details sheet is open on Gengar 2400 CP IV 14\/14\/14/.test(r.b), 'the screen line names the tab and the open Pokemon: ' + r.a + ' || ' + r.b);
     expect(r.hasScreen && /should I keep this one\?\|ok/.test(r.reply), 'the model is sent the screen line and the same chat holds the reply: ' + JSON.stringify(r));
   });
   await T('SHELL-01', 'Layout', 'App shell (an opt-in experiment; classic scrolling is the default): the page does not scroll, the app root does, and the tab bar stays on the bottom edge at any scroll depth; tab changes and jump chips scroll the root; Classic scrolling puts the old layout back', async () => {
@@ -1928,10 +1927,9 @@ module.exports = async function suiteB() {
     const mk = (idx, name, dex, iv, cp) => ({ idx, name, dex, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 15.5, lvlMax: 15.5, ivMeasured: true, great: { rankPct: 50 }, ultra: { rankPct: 50 }, little: { rankPct: 0 }, scanDate: '2026-10-30' });
     const st0 = await s.state();
     await s.set({ addedPokemon: [mk('dt1', 'Melmetal', 809, [0, 15, 14], 1492)], roster: [], ivOverrides: {}, dtQuery: '', dtSel: null, dtForm: 'normal', dtShadow: false, tab: 'home' }); await s.page.waitForTimeout(500);
-    await s.page.getByText('More', { exact: true }).last().click(); await s.page.waitForTimeout(350);
-    await s.page.getByText('Ditto ranking', { exact: true }).last().click(); await s.page.waitForTimeout(600);
+    await s.go('DITTO'); await s.page.waitForTimeout(600);
     let t = await s.page.evaluate(() => document.body.innerText);
-    expect(/Ranks every IV spread the way Dittobase does/.test(t), 'page opens from More: ' + t.slice(0, 200));
+    expect(/Ranks every IV spread the way Dittobase does/.test(t), 'page opens from Box: ' + t.slice(0, 200));
     await s.page.locator('input[aria-label="Search species for Ditto ranking"]').fill('melmetal'); await s.page.waitForTimeout(400);
     await s.page.getByRole('button', { name: 'Melmetal', exact: true }).first().click(); await s.page.waitForTimeout(700);
     t = await s.page.evaluate(() => document.body.innerText);
