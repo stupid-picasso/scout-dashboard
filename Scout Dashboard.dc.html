@@ -274,8 +274,8 @@
   h1,h2,h3{font-weight:600 !important}
   [style*="color:var(--type-electric)"],[style*="color: var(--type-electric)"]{color:var(--ink-900) !important}
   [style*="background:var(--type-electric)"],[style*="background: var(--type-electric)"]{background-color:var(--accent-fill) !important;background-image:var(--fill-grad) !important;color:#fff !important}
-  .stat-strip{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:16px;padding-bottom:2px}
-  .stat-strip>div{flex-shrink:0;display:flex;align-items:baseline;gap:8px;padding:8px 12px;border-radius:10px;background:var(--surface-card);white-space:nowrap}
+  .stat-strip{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:16px}
+  .stat-strip>div{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
   .stat-strip .n{font:600 15px var(--font-display);font-variant-numeric:tabular-nums}
   .stat-strip .l{font:500 12px var(--font-body);color:var(--ink-500)}
   ::-webkit-scrollbar{width:0;height:0}
@@ -926,12 +926,12 @@
       </section>
     </sc-if>
 
-    <div data-do-now style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px 8px">
-      <div style="font:600 22px var(--font-display);letter-spacing:-.012em;color:var(--ink-900);margin-bottom:4px">Do now</div>
+    <div data-do-now>
+      <div style="font:600 17px var(--font-display);letter-spacing:-.012em;color:var(--ink-900);margin-bottom:4px">Do now</div>
       <sc-for list="{{ todayChips }}" as="c" hint-placeholder-count="4">
         <div onClick="{{ c.onClick }}" class="om-press" role="button" style="cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;border-top:.5px solid var(--line-strong)">
-          <span style="min-width:32px;font:600 17px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ c.count }}</span>
-          <span style="flex:1;font:15px var(--font-body);color:var(--ink-700)">{{ c.label }}</span>
+          <span style="min-width:40px;font:600 17px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ c.count }}</span>
+          <span style="flex:1;font:15px var(--font-body);color:var(--ink-900)">{{ c.label }}</span>
           <span aria-hidden="true" style="font:17px var(--font-body);color:var(--ink-300)">&rsaquo;</span>
         </div>
       </sc-for>
@@ -943,15 +943,15 @@
       <div data-feed-no-upcoming role="status" style="border-radius:14px;background:var(--surface-card);padding:12px 14px;font:600 13px var(--font-body)"><span style="color:var(--ios-yellow)">●</span> {{ feedNoUpcomingText }}</div>
     </sc-if>
     <sc-if value="{{ hasFeedEvents }}" hint-placeholder-val="{{ false }}">
-      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-          <div style="font:600 22px var(--font-display);letter-spacing:-.012em;color:var(--ink-900)">Events &middot; next 14 days</div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px">
+          <div style="font:600 17px var(--font-display);color:var(--ink-900)">Events &middot; next 14 days</div>
           <button type="button" onClick="{{ toggleReminders }}" class="ui-btn-tint" style="font:600 15px var(--font-body);padding:4px 14px;min-height:36px">{{ remindLabel }}</button>
         </div>
         <div style="font:13px var(--font-body);color:var(--ink-500);margin:0 0 12px">Reminders appear while the app is open.</div>
                 <sc-for list="{{ feedEventRows }}" as="fe" hint-placeholder-count="3">
           <sc-if value="{{ fe.show }}" hint-placeholder-val="{{ true }}">
-          <div style="background:var(--surface-2);border-radius:10px;padding:12px;margin-bottom:8px">
+          <div style="border-top:1px solid var(--line-200);padding:12px 0">
             <div class="su65">{{ fe.title }}</div>
             <div class="su69">{{ fe.when }}</div>
             <div style="font:13px/1.4 var(--font-body);color:var(--ink-600);margin-top:4px">{{ fe.bonus }}</div>
@@ -984,8 +984,8 @@
       </div>
     </sc-if>
     <sc-if value="{{ hasGbl }}" hint-placeholder-val="{{ false }}">
-      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
-        <div style="font:600 22px var(--font-display);letter-spacing:-.012em;color:var(--ink-900);margin-bottom:4px">GO Battle League</div>
+      <div>
+        <div style="font:600 17px var(--font-display);color:var(--ink-900)">GO Battle League</div>
         <details style="margin-bottom:12px"><summary class="om-tap" style="cursor:pointer;list-style:none;font:12px var(--font-body);color:var(--ink-500);display:flex;align-items:center;gap:8px;min-height:28px"><span style="width:8px;height:8px;border-radius:50%;background:var(--ios-green,#30d158)"></span>{{ feedShort }} <span style="color:var(--ink-400)">&middot; details</span></summary>
           <div class="su63">{{ feedStamp }}</div>
           <div style="font:12px/1.45 var(--font-body);color:var(--ink-500);margin-top:2px">{{ feedVerify }}</div>
@@ -3272,14 +3272,14 @@
     <sc-if value="{{ tierStale }}" hint-placeholder-val="{{ false }}">
       <div data-tier-stale="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 10px">{{ tierStaleLine }}</div>
     </sc-if>
-    <div data-pvp-view="1" role="group" aria-label="PvP view" style="display:flex;gap:8px;margin:0 0 12px">
+    <div data-pvp-view="1" class="seg" role="group" aria-label="PvP view" style="margin-bottom:12px">
       <sc-for list="{{ pvpViewChips }}" as="vc" hint-placeholder-count="2">
-        <button type="button" onClick="{{ vc.onClick }}" aria-pressed="{{ vc.pressed }}" aria-label="{{ vc.aria }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);border:0;background:{{ vc.bg }};color:{{ vc.fg }};font:700 12px var(--font-display);min-height:36px">{{ vc.label }}</button>
+        <button type="button" onClick="{{ vc.onClick }}" aria-pressed="{{ vc.pressed }}" aria-label="{{ vc.aria }}" class="om-press">{{ vc.label }}</button>
       </sc-for>
     </div>
-    <div data-scroller="1" class="om-scroll sub-sticky" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;gap:8px;margin:-6px -14px 16px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch">
+    <div data-scroller="1" class="om-scroll sub-sticky" style="position:sticky;top:72px;z-index:20;background:var(--surface-page);display:flex;flex-wrap:wrap;gap:8px;margin:-6px -14px 16px;padding:8px 16px">
       <sc-for list="{{ leagueList }}" as="lg" hint-placeholder-count="3">
-        <div onClick="{{ lg.onClick }}" style="cursor:pointer;flex-shrink:0;padding:8px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap;background:{{ lg.bg }};color:{{ lg.fg }}">{{ lg.label }}</div>
+        <div onClick="{{ lg.onClick }}" style="cursor:pointer;flex:1 0 auto;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;border-radius:10px;font:600 13px var(--font-body);white-space:nowrap;background:{{ lg.bg }};color:{{ lg.fg }}">{{ lg.label }}</div>
       </sc-for>
     </div>
     <sc-if value="{{ hasSeasonPills }}" hint-placeholder-val="{{ false }}">
@@ -3335,7 +3335,7 @@
             <div style="font:700 13px var(--font-display);font-variant-numeric:tabular-nums">{{ p.cp }}</div>
             <div class="su6">
               <span style="flex-shrink:0;width:17px;height:17px;border-radius:6px;background:{{ p.tierColor }};color:var(--surface-page);font:700 12px var(--font-display);display:flex;align-items:center;justify-content:center">{{ p.tierLabel }}</span>
-              <span style="font:700 13px var(--font-display);color:var(--grass-700)">{{ p.rankPctDisplay }}</span>
+              <span style="font:600 13px var(--font-body);color:var(--ink-900)">{{ p.rankPctDisplay }}</span>
             </div>
             <div style="font:600 12px var(--font-display);color:var(--ink-500);text-align:right">{{ p.levelDisplay }}</div>
           </div>
@@ -10744,7 +10744,7 @@ class Component extends DCLogic {
   }
 
   // The badge colour of a PvPoke tier: S, A and B each have one, anything else is the muted grey.
-  tierColor(t) { return t === 'S' ? 'var(--type-fairy)' : t === 'A' ? 'var(--grass-700)' : t === 'B' ? 'var(--type-electric)' : 'var(--ink-400)'; }
+  tierColor(t) { return t === 'S' || t === 'A' ? 'var(--ink-700)' : 'var(--ink-400)'; }
 
   // The species a league rank is FOR: a Meltan's Great League rank is Melmetal's, so its tier and moves are too.
   pvpFormName(p, leagueKey) {
@@ -24672,7 +24672,7 @@ class Component extends DCLogic {
       } catch (e) {}
       const evoTo = this.evolvesToName(p);
       return {
-        moveNote, moveNoteColor: as && as.movesOk === true ? 'var(--grass-700)' : 'var(--type-electric)',
+        moveNote, moveNoteColor: as && as.movesOk === true ? 'var(--ink-500)' : 'var(--amber-text)',
         displayName: p.name + (p.form ? ' (' + p.form + ')' : '') + (this.megaMarkOf(p) ? ' \u00b7 ' + this.megaMarkTag(p) : ''),
         spriteRef: this.makeSpriteRefByDex(p.dex, p.form),
         badgeColor: this.dsTypeColor(p),
@@ -26650,34 +26650,21 @@ class Component extends DCLogic {
       evoFetchLabel: this.state.evoFetchBusy ? 'LOOKING UP\u2026' : 'RUN EVOLUTION DATA',
       evoFetchStatus: this.state.evoFetchError || this.state.evoFetchStatus,
 
+      // Four things to do, in the order they pay off. A count of zero is not an action, so the next one takes its place.
       todayChips: [
-        { label: 'To evolve', count: evoQueueAll.length, key: 'evolve' },
-        { label: 'To review', count: triageAll.length, key: 'review' },
+        { label: 'Ready to evolve', count: evoQueueAll.length, key: 'evolve' },
         { label: 'Transfer to look at', count: toLookAt, key: 'queued' },
-        { label: 'New dex entries', count: dexGapsAll.length, key: 'dex' }
+        { label: 'To review', count: triageAll.length, key: 'review' },
+        { label: 'Battle teams', count: '', key: 'pvp', tab: 'pvp' },
+        { label: 'Raid counters', count: '', key: 'raid', tab: 'raid' }
       ]
-        // The dex section only renders when it has entries, and the review card
-        // only when there is something to review, so a zero chip would point at
-        // markup that is not there. TRANSFER LIST is always present.
-        .filter(c => c.count > 0)
+        .filter(c => c.count !== 0)
+        .slice(0, 4)
         .map(c => ({
           label: c.label,
           count: c.count,
-          color: 'var(--ink-900)',
-          bg: 'var(--surface-card)',
-          border: 'var(--line-200)',
-          onClick: c.key === 'queued' ? () => this.goToTab('recommend') : () => this.jumpToSection(c.key)
-        }))
-        // Separate from the section-jump chips above: this one jumps tabs
-        // rather than scrolling, since move data lives on Attackers, not Today.
-        .concat(unverifiedDpsCount > 0 ? [{
-          label: 'Moves to verify',
-          count: unverifiedDpsCount,
-          color: 'var(--ink-900)',
-          bg: 'var(--surface-card)',
-          border: 'var(--line-200)',
-          onClick: () => this.goToTab('attackers')
-        }] : []),
+          onClick: c.tab ? () => this.goToTab(c.tab) : (c.key === 'queued' ? () => this.goToTab('recommend') : () => this.jumpToSection(c.key))
+        })),
 
       todayEvolveCount: evoQueueAll.length ? evoQueueAll.length + ' ready' + (this._evolveSkipped ? ' \u00b7 ' + this._evolveSkipped + ' hidden: you would transfer them' : '') + (this._evolveHeld ? ' \u00b7 ' + this._evolveHeld + ' waiting for an event' : '') + (evoGated.length ? ' \u00b7 ' + evoGated.length + ' waiting on a lure, task or time' : '') : (evoGated.length ? evoGated.length + ' waiting on a lure, task or time' : ''),
       todayEventSection: (eventOpps.length || eventWatch.length || (this.state.eventMoves && this.state.eventMoves.health && this.state.eventMoves.health.status === 'degraded')) ? true : null,

@@ -87,6 +87,14 @@ const CONTRAST = sel => {
   await set({ tab: 'tools', toolsMode: 'search' });
   t.eq('B4 the tool switcher is the segment control with a pressed state', await s.page.evaluate(() => [...document.querySelectorAll('.seg button[aria-pressed=true]')].map(b => b.textContent.trim())), ['Search']);
 
+  // ---- C: Today and Battle ----
+  await set({ tab: 'today' });
+  const acts = await s.page.evaluate(() => [...document.querySelectorAll('[data-do-now] [role=button]')].map(e => e.innerText.replace(/\s+/g, ' ').trim()));
+  t.ok('C1 Today has four actions, no zero rows and no app upkeep', acts.length === 4 && !acts.some(a => /^0 |Moves to verify|dex entries/i.test(a)), acts);
+  await set({ tab: 'pvp' });
+  const lg = await s.page.evaluate(() => { const r = document.querySelector('.sub-sticky'); return { over: r.scrollWidth - r.clientWidth, h: [...r.children].map(c => Math.round(c.getBoundingClientRect().height)), right: Math.max(...[...r.children].map(c => c.getBoundingClientRect().right)) }; });
+  t.ok('C2 every PvP league chip is on screen and 44px tall', lg.right <= 390 && lg.over <= 0 && lg.h.length >= 3 && lg.h.every(h => h >= 44), lg);
+
   t.eq('no page errors', s.errors, []);
   await s.close(); await close();
   t.exit();
