@@ -3538,7 +3538,7 @@
         <button type="button" onClick="{{ pickCsv }}" class="su89 om-press ui-btn-fill">Import roster</button>
       </div>
     </sc-if>
-    <div style="display:flex;align-items:baseline;justify-content:space-between;margin:2px 2px 12px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 2px">
       <div style="font:600 17px var(--font-display);letter-spacing:-.012em;color:var(--ink-900)">Pokemon</div>
       <div style="display:flex;align-items:center;gap:16px">
         <div class="su2">{{ rosterCountLabel }}</div>
@@ -3556,7 +3556,7 @@
         </div>
       </details>
     </sc-if>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center">
       <input type="text" placeholder="Search roster" aria-label="Search by name, move or type" value="{{ search }}" onChange="{{ onSearchChange }}" style="background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:15px var(--font-display);padding:12px 16px;border-radius:10px;flex:1 1 160px;min-width:140px" />
       <select aria-label="Sort roster" onChange="{{ onSortChange }}" value="{{ sortField }}" style="background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:13px var(--font-display);padding:12px 16px;border-radius:10px;flex:0 1 150px;min-width:0;max-width:150px">
         <option value="cp">Sort: CP</option>
@@ -3571,7 +3571,7 @@
       </select>
     </div>
     <sc-if value="{{ typeData.missing }}" hint-placeholder-val="{{ false }}">
-      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px 12px 16px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:2px 8px 2px 16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div class="su73">
           <div class="su54">Types not looked up yet</div>
           <div style="font:400 13px var(--font-body);color:var(--ink-400);margin-top:2px">{{ typeData.known }} of {{ typeData.total }} Pokemon have a type</div>
@@ -3587,7 +3587,7 @@
         <div style="font:600 15px var(--font-body);color:var(--accent-text)">Review</div>
       </div>
     </sc-if>
-    <div data-scroller="1" class="om-scroll" style="display:flex;flex-wrap:nowrap;gap:8px;margin:0 -2px 16px;padding:2px;overflow-x:auto;scrollbar-width:none">
+    <div data-scroller="1" class="om-scroll" style="display:flex;flex-wrap:nowrap;gap:8px;margin:0 -2px 4px;padding:2px;overflow-x:auto;scrollbar-width:none">
       <sc-for list="{{ rosterFilterChips }}" as="c" hint-placeholder-count="6">
         <div onClick="{{ c.onClick }}" class="om-press" style="cursor:pointer;flex-shrink:0;white-space:nowrap;padding:8px 16px;border-radius:10px;font:600 13px var(--font-display);letter-spacing:.05em;color:{{ c.color }};background:{{ c.bg }};border:1px solid {{ c.border }}">{{ c.label }}</div>
       </sc-for>
