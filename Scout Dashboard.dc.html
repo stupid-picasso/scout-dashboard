@@ -2500,7 +2500,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.558 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.559 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5287,9 +5287,11 @@ class Component extends DCLogic {
   mergeIvOverrides(local, remote) {
     const out = { ...(remote || {}) };
     const mine = local || {};
+    // An entry the cloud already held (the sync baseline) and no longer does was removed or replaced elsewhere: it is not put back.
+    const was = (this._syncBase && this._syncBase.ivOverrides) || {};
     for (const idx of Object.keys(mine)) {
       const l = mine[idx];
-      if (l && l.ivMeasured && !(out[idx] && out[idx].ivMeasured)) out[idx] = l;
+      if (l && l.ivMeasured && !(out[idx] && out[idx].ivMeasured) && JSON.stringify(l) !== JSON.stringify(was[idx])) out[idx] = l;
     }
     return out;
   }
@@ -5512,10 +5514,65 @@ class Component extends DCLogic {
       if (!this._dirtyUntilPush || !this._syncBase) { localStorage.removeItem(this.syncMetaKey(uid)); return; }
       const base = {}, sig = {};
       Object.keys(this._syncBase).forEach(k => { if (this.SYNC_MERGE_KEYS.indexOf(k) >= 0) base[k] = this._syncBase[k]; else sig[k] = this.hashSig(this._syncBase[k]); });
-      localStorage.setItem(this.syncMetaKey(uid), JSON.stringify({ v: 1, base, sig }));
+      // For the keys merged entry by entry, the baseline value of just the entries changed since (the rest equals the device copy).
+      const d = {};
+      if (typeof this.syncDelta === 'function') Object.keys(sig).forEach(k => { const x = this.syncDelta(k, this._syncBase[k], (this.state || {})[k]); if (x) d[k] = x; });
+      try { localStorage.setItem(this.syncMetaKey(uid), JSON.stringify({ v: 1, base, sig, d })); }
+      catch (e) { localStorage.setItem(this.syncMetaKey(uid), JSON.stringify({ v: 1, base, sig })); }
     } catch (e) { this.noteLocalSave(true); /* no baseline kept: say so, the offline edits are not safe across a restart */ }
   }
-  // First snapshot after a restart, with edits left unsent: {key: value} to lay over the cloud copy (shared lists merged item by item
+  // The entries of a keyed value: Pokemon rows by idx, id lists by value, objects by key. null for a single value.
+  syncEntries(key, v) {
+    const rows = key === 'roster' || key === 'addedPokemon';
+    if (!rows && ['removedIds', 'completedIds', 'transferQueue', 'eliteTmDone'].indexOf(key) < 0) return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+    if (!Array.isArray(v)) return null;
+    const o = {};
+    v.forEach(x => { const k0 = rows ? 'r' + (x && x.idx) : 'v' + JSON.stringify(x); let k = k0, n = 1; while (k in o) k = k0 + '#' + (++n); o[k] = x; });
+    return o;
+  }
+  syncDelta(key, base, local) {
+    const B = this.syncEntries(key, base), L = this.syncEntries(key, local);
+    if (!B || !L) return null;
+    const d = {};
+    Object.keys({ ...B, ...L }).forEach(k => { if (JSON.stringify(B[k]) !== JSON.stringify(L[k])) d[k] = B[k] === undefined ? [] : [B[k]]; });
+    return d;
+  }
+  syncBaseFrom(key, local, d) {
+    const L = this.syncEntries(key, local);
+    if (!L) return undefined;
+    const o = { ...L };
+    Object.keys(d).forEach(k => { if (d[k].length) o[k] = d[k][0]; else delete o[k]; });
+    return Array.isArray(local) ? Object.values(o) : o;
+  }
+
+  // CSV rows are numbered, so after one device loaded a different file "idx 1" is another Pokemon there. Then that device's roster, and its
+  // idx-keyed state for the old rows, stands: the other side's changes to them are set back to the baseline (in place, in copies).
+  dropRenumbered(was, mine, theirs) {
+    const base = Array.isArray(was.roster) ? was.roster : [];
+    const replaced = side => {
+      if (!Array.isArray(side.roster)) return false;
+      const now = new Map(side.roster.map(p => [String(p && p.idx), p]));
+      const gone = base.filter(p => { const q = now.get(String(p && p.idx)); return !q || q.dex !== p.dex || (p.dex == null && q.name !== p.name); }).length;
+      return gone > Math.max(2, base.length * 0.05);
+    };
+    const loser = replaced(mine) ? theirs : replaced(theirs) ? mine : null;
+    if (!loser) return;
+    const old = new Set(base.map(p => String(p && p.idx)));
+    loser.roster = was.roster;
+    ['ivOverrides', 'removedIds', 'completedIds', 'transferQueue', 'eliteTmDone'].forEach(k => {
+      const a = loser[k], b = was[k];
+      if (!a || !b) return;
+      if (Array.isArray(a)) loser[k] = a.filter(i => !old.has(String(i))).concat(b.filter(i => old.has(String(i))));
+      else {
+        const o = {};
+        Object.keys(a).forEach(i => { if (!old.has(i)) o[i] = a[i]; });
+        Object.keys(b).forEach(i => { if (old.has(i)) o[i] = b[i]; });
+        loser[k] = o;
+      }
+    });
+  }
+
+  // First snapshot after a restart, with edits left unsent: {key: value} to lay over the cloud copy (keyed values merged entry by entry
   // against the saved baseline, other keys changed here kept), or null.
   offlineOverrides(remote, patch) {
     try {
@@ -5526,17 +5583,23 @@ class Component extends DCLogic {
       const local = this.unpackCloudBlob(JSON.parse(raw));
       if (!local || (local._unpackFailed && local._unpackFailed.length)) return null;
       const sig = o => { try { return JSON.stringify(o); } catch (e) { return ''; } };
-      const out = {};
+      const was = {}, mine = {}, theirs = {};
       this.dataFields().forEach(f => {
         const k = f.key, lv = local[k];
         if (lv === undefined || (f.kind === 'array' && !Array.isArray(lv))) return;
-        const mine = f.norm ? f.norm(lv, this) : lv;
-        if (this.SYNC_MERGE_KEYS.indexOf(k) >= 0) {
-          const was = (meta.base && Array.isArray(meta.base[k])) ? meta.base[k] : [];
-          if (sig(mine) === sig(patch[k])) return;
-          const m = this.mergeSyncList(k, was, mine, patch[k]);
-          if (sig(m) !== sig(patch[k])) out[k] = m;
-        } else if (meta.sig && meta.sig[k] !== undefined && this.hashSig(lv) !== meta.sig[k] && sig(mine) !== sig(patch[k])) out[k] = mine;
+        mine[k] = f.norm && k !== 'ivOverrides' ? f.norm(lv, this) : lv;
+        theirs[k] = patch[k];
+        if (this.SYNC_MERGE_KEYS.indexOf(k) >= 0) was[k] = (meta.base && Array.isArray(meta.base[k])) ? meta.base[k] : [];
+        else if (!meta.sig || meta.sig[k] === undefined || this.hashSig(lv) === meta.sig[k]) was[k] = mine[k];   // not changed here: the cloud's value
+        else was[k] = meta.d && meta.d[k] && typeof this.syncBaseFrom === 'function' ? this.syncBaseFrom(k, mine[k], meta.d[k]) : undefined;
+      });
+      if (typeof this.dropRenumbered === 'function') this.dropRenumbered(was, mine, theirs);
+      const out = {};
+      Object.keys(mine).forEach(k => {
+        if (sig(mine[k]) === sig(patch[k])) return;
+        // No baseline (a single value, or written by an older build): this device's value stands.
+        const m = was[k] === undefined ? mine[k] : this.mergeSyncList(k, was[k], mine[k], theirs[k]);
+        if (sig(m) !== sig(patch[k])) out[k] = m;
       });
       return Object.keys(out).length ? out : null;
     } catch (e) { return null; }
@@ -5787,7 +5850,7 @@ class Component extends DCLogic {
     this._cloudUid = null;
     this.detachCloudListener();
     clearTimeout(this._pushTimer); clearTimeout(this._localTimer); clearTimeout(this._retryTimer);
-    this._hydrated = false; this._dirtyUntilPush = false; this._writeInFlight = false; this._writeGen = (this._writeGen || 0) + 1; this._syncBase = null;
+    this._hydrated = false; this._dirtyUntilPush = false; this._needRead = false; this._writeInFlight = false; this._writeGen = (this._writeGen || 0) + 1; this._syncBase = null;
     this._lastBlobBytes = 0; this._lastSnapshotAt = 0; this._snapIndex = []; this._docExists = false;
     this._lastSyncSig = undefined; this._lastSyncRefs = null;
     this._remoteCount = 0; this._lastRemoteRaw = null; this._allowEraseUntil = 0; this._shrinkSnapFor = null; this._shrinkSnap = null;
@@ -5896,6 +5959,7 @@ class Component extends DCLogic {
       // "Not in the cache" is not "the account is empty": offline, or when the server is slow to answer, the SDK reports a missing
       // document from its cache. Taking that for a new account loaded an empty roster that the next save then wrote over the real one.
       if (snap.metadata && snap.metadata.fromCache && !snap.exists) { this.setState({ syncStatus: 'waiting for the cloud copy to load, nothing is saved until it does' }); return; }
+      if (!(snap.metadata && snap.metadata.fromCache)) this._needRead = false;
       this._docExists = !!snap.exists;
       const raw = snap.exists ? snap.data() : {};
       // Signed in to an account with no Pokemon while this device holds a roster built before signing in: ask, never overwrite either side.
@@ -6104,8 +6168,8 @@ class Component extends DCLogic {
   // A save used to replace the whole cloud document, so the last device to write won everything: an event added on one phone vanished when
   // another, which had been offline, saved. Now (1) a save writes only the keys changed on this device since it last read or wrote the
   // cloud copy (changedSyncKeys; _syncBase holds that baseline), and (2) for the shared lists in SYNC_MERGE_KEYS, when the other device's
-  // copy arrives while this device has unsaved edits, the two are merged item by item against the baseline (mergeSyncList). Everything
-  // else, the roster included, stays last writer wins per key.
+  // copy arrives while this device has unsaved edits, the two are merged against the baseline (mergeSyncList): lists item by item, Pokemon
+  // by idx, maps by entry and field. Only a single value changed on both devices (stardust, a setting) keeps this device's.
   get SYNC_MERGE_KEYS() { return ['events', 'savedTeams', 'history', 'maxBattles', 'chatMessages']; }
 
   syncItemKey(key, x) {
@@ -6113,8 +6177,29 @@ class Component extends DCLogic {
   }
 
   // Three-way merge of one list. Added anywhere: kept. Removed on one side and untouched on the other: removed. Changed on both: the newer
-  // (updatedAt or at), else this device's. -> the merged list.
+  // (updatedAt or at), else this device's. -> the merged list. Every other key: the same three-way rule, entry by entry and field by field.
   mergeSyncList(key, base, local, remote) {
+    if (this.SYNC_MERGE_KEYS.indexOf(key) < 0) {
+      const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+      const eq = (a, b) => a === b || (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((v, i) => eq(v, b[i]))
+        : isObj(a) && isObj(b) && Object.keys({ ...a, ...b }).every(k => eq(a[k], b[k])));
+      const three = (b, l, r) => {
+        if (eq(l, r) || eq(r, b)) return l;
+        if (eq(l, b)) return r;
+        if (!isObj(l) || !isObj(r)) return l;
+        const was = isObj(b) ? b : {}, o = {};
+        Object.keys({ ...l, ...r }).forEach(k => {
+          if (l[k] !== undefined && r[k] !== undefined) { o[k] = three(was[k], l[k], r[k]); return; }
+          const v = l[k] !== undefined ? l[k] : r[k];
+          if (was[k] === undefined || !eq(v, was[k])) o[k] = v;       // added or changed on one side; else removed on the other
+        });
+        return o;
+      };
+      const rows = key === 'roster' || key === 'addedPokemon';
+      if (!rows && ['removedIds', 'completedIds', 'transferQueue', 'eliteTmDone'].indexOf(key) < 0) return three(base, local, remote);
+      const map = list => { const o = {}; (Array.isArray(list) ? list : []).forEach(x => { const k0 = rows ? 'r' + (x && x.idx) : 'v' + JSON.stringify(x); let k = k0, n = 1; while (k in o) k = k0 + '#' + (++n); o[k] = x; }); return o; };
+      return Object.values(three(map(base), map(local), map(remote)));
+    }
     const arr = v => (Array.isArray(v) ? v : []);
     const keyed = list => { const seen = {}, m = new Map(); arr(list).forEach(x => { let k = this.syncItemKey(key, x); seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '#' + seen[k]; m.set(k, x); }); return m; };
     const B = keyed(base), L = keyed(local), R = keyed(remote);
@@ -6135,18 +6220,30 @@ class Component extends DCLogic {
     return cap ? (key === 'history' ? out.slice(0, cap) : out.slice(-cap)) : out;
   }
 
-  // The cloud copy arrived while this device has edits not yet written: bring in the other device's changes to the shared lists.
+  // The cloud copy arrived while this device has edits not yet written: bring in the other device's changes. What was brought in is then
+  // the baseline, so a later removal of it is seen as a removal.
   mergeRemoteWhileDirty(remote) {
     const base = this._syncBase;
     if (!base || !remote) return false;
     const sig = o => { try { return JSON.stringify(o); } catch (e) { return ''; } };
-    const patch = {};
+    const was = {}, mine = {}, theirs = {}, cloud = {};
     this.dataFields().forEach(f => {
-      if (this.SYNC_MERGE_KEYS.indexOf(f.key) < 0 || !Array.isArray(remote[f.key])) return;
-      const theirs = f.norm ? f.norm(remote[f.key], this) : remote[f.key], mine = this.state[f.key], was = base[f.key];
-      if (sig(theirs) === sig(mine) || sig(theirs) === sig(was)) return;          // nothing new there, or this device already has it
-      patch[f.key] = sig(mine) === sig(was) ? theirs : this.mergeSyncList(f.key, was, mine, theirs);
+      const k = f.key, r = remote[k];
+      // A key an older copy lacks, or holds in another shape, is not news.
+      if (r === undefined || r === null || ((f.kind === 'array' || Array.isArray(f.def)) ? !Array.isArray(r) : (f.def && typeof f.def === 'object' && (typeof r !== 'object' || Array.isArray(r))))) return;
+      // Not the ivOverrides norm: it puts this device's entries into the copy, which would undo a removal made on the other one.
+      cloud[k] = theirs[k] = f.norm && k !== 'ivOverrides' ? f.norm(r, this) : r;
+      was[k] = base[k]; mine[k] = this.state[k];
     });
+    if (typeof this.dropRenumbered === 'function') this.dropRenumbered(was, mine, theirs);
+    const patch = {}, seen = {};
+    Object.keys(cloud).forEach(k => {
+      if (sig(cloud[k]) === sig(base[k])) { if (sig(mine[k]) !== sig(this.state[k])) patch[k] = mine[k]; return; }   // nothing new there
+      seen[k] = cloud[k];
+      const m = sig(mine[k]) === sig(was[k]) ? theirs[k] : this.mergeSyncList(k, was[k], mine[k], theirs[k]);
+      if (sig(m) !== sig(this.state[k])) patch[k] = m;
+    });
+    this._syncBase = { ...base, ...seen };
     if (!Object.keys(patch).length) return false;
     this.setState(patch);   // the edit is noticed like any other and saved with the rest
     return true;
@@ -6605,6 +6702,9 @@ class Component extends DCLogic {
     clearTimeout(this._pushTimer);
     // The save guard: see saveGuardCheck. Nothing is written, and nothing on screen is touched.
     if (typeof this.saveGuardCheck === 'function' && this.saveGuardCheck()) return;
+    // Offline, the SDK would keep the write and send it blind on reconnect, over what another device saved meanwhile. It waits for a read.
+    if (((typeof navigator !== 'undefined' && navigator.onLine === false) || this._needRead) && !(Date.now() < (this._allowEraseUntil || 0))
+      && typeof this.readBeforeWrite === 'function') { this.readBeforeWrite(); return; }
     // A hidden page saves but never reads (SYNC-08, the Firestore read quota): its write carries only what this device holds.
     const blob = this.buildCloudBlob();
     let safeBlob = blob;
@@ -6784,6 +6884,25 @@ class Component extends DCLogic {
       this._dirtyUntilPush = true;
       this.setState({ syncStatus: 'error: ' + ((err && err.message) || err) });
     }
+  }
+
+  // After being offline: one server read, merged into this device's edits (applyRemote), before anything is written.
+  readBeforeWrite() {
+    this._needRead = true;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.setState({ syncStatus: 'saved on this device, syncs when online' });
+      if (!this._readOnOnline) { this._readOnOnline = () => { this._readOnOnline = null; if (this._dirtyUntilPush) this.pushCloud(); }; window.addEventListener('online', this._readOnOnline, { once: true }); }
+      return;
+    }
+    if (this._reading || document.hidden) return;   // shown again, the listener reads
+    const uid = this._cloudUid;
+    this._reading = true;
+    this.db.collection('scoutUsers').doc(uid).get({ source: 'server' }).then(snap => {
+      this._reading = false;
+      if (uid !== this._cloudUid) return;
+      this._needRead = false;
+      if (snap.exists) this.applyRemote(snap.data()); else this.pushCloud();
+    }).catch(() => { this._reading = false; if (typeof this.scheduleCloudRetry === 'function') this.scheduleCloudRetry(); });
   }
 
   // One retry of a refused cloud write: in 10 minutes, or as soon as the browser reports the device online, whichever comes first.
