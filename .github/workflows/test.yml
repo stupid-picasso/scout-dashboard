@@ -279,6 +279,10 @@ jobs:
       - name: Sort queue
         run: node scripts/test_sort_queue.js
 
+      # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
+      - name: Verdict consistency
+        run: node scripts/test_verdict_consistency.js
+
       # A measured 3-star or better is never released just for being over the Keep best target.
       - name: Three-star protection
         run: node scripts/test_three_star_protect.js

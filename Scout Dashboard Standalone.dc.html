@@ -3526,7 +3526,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.560 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.562 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5208,7 +5208,7 @@
 
       <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:8px">WORTH A LUCKY TRADE</div>
       <sc-if value="{{ tradeLuckyEmpty }}" hint-placeholder-val="{{ false }}">
-        <div style="font:12px var(--font-body);color:var(--ink-500);margin-bottom:16px">No lucky trade would improve a Pokemon right now.</div>
+        <div style="font:12px var(--font-body);color:var(--ink-500);margin-bottom:16px">Not needed: no raid or Master League copy is worth a lucky re-roll right now.</div>
       </sc-if>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
         <sc-for list="{{ tradeLuckyRows }}" as="t" hint-placeholder-count="3">
@@ -10652,10 +10652,42 @@ class Component extends DCLogic {
     let w = m.get(p);
     if (!w) {
       const why = p.forTrade ? null : this.keepReasons(p, c);
-      w = !why ? 'Trade' : !why.length ? (this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
+      // "Keep for now" takes a copy out of the Sort queue, so it reads Keep everywhere.
+      w = !why ? 'Trade' : !why.length ? (typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx)) ? 'Keep' : this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
       m.set(p, w);
     }
     return w;
+  }
+
+  // The one verdict every screen gives: the Box word (the Sort queue's list), with the queue's own reason when the copy is let go.
+  queueVerdict(p) {
+    const roster = this.effectiveRosterForMatch(), c = this.keepContext(roster);
+    const q = roster.find(x => x.idx === p.idx) || p, word = this.boxVerdict(q, c);
+    if (word === 'Keep') return { word, reason: '' };
+    if (word === 'Build') return { word, reason: this.keepReasons(q, c).find(x => x.indexOf('Worth building') === 0) };
+    if (q.forTrade) return { word, reason: 'Marked for trade' };
+    const cand = this.sqCandidates(), row = cand.find(x => String(x.p.idx) === String(q.idx));
+    return { word, reason: row ? this.queueReason(row, this.queueGroups(cand)) : 'No league, raid or rarity value' };
+  }
+
+  // Each kind (species and form, normal and shadow apart) with its copies, and the row numbers the queue lets go.
+  queueGroups(cand) {
+    const kind = p => this.keepKey(p) + '|' + !!this.isShadow(p), by = new Map();
+    this.effectiveRosterForMatch().forEach(p => { const k = kind(p); (by.get(k) || by.set(k, []).get(k)).push(p); });
+    return { kind, by, gone: new Set(cand.map(c => String(c.p.idx))) };
+  }
+
+  // Why a queue row is there: the list's reason, its best league rank, where it stands among your copies, and which copy stays.
+  queueReason(c, g) {
+    const p = c.p, why = c.why === 'No league, raid or rarity value' && this.isLowValueMon(p) ? this.whyLine(p, 'transfer') : c.why;
+    const all = g.by.get(g.kind(p)) || [p], best = this.bestLeagueInfo(p), lk = best && best.rankPct > 0 ? best.label.toLowerCase() : null;
+    const val = q => { if (!lk) return Number.isFinite(q.ivAvg) ? q.ivAvg : 0; const fr = this.freshRank(q, lk); return fr != null ? fr : (q[lk] && q[lk].rankPct) || 0; };
+    const out = [why];
+    if (lk) out.push('best rank ' + lk.charAt(0).toUpperCase() + lk.slice(1) + ' ' + Math.round(best.rankPct) + '%');
+    if (all.length > 1) out.push('#' + (1 + all.filter(q => val(q) > val(p)).length) + ' of ' + all.length + (lk ? '' : ' by IV'));
+    const stay = all.filter(q => !g.gone.has(String(q.idx))).sort((a, b) => val(b) - val(a))[0];
+    if (!/^(Replaced by|Beaten on)/.test(c.why)) out.push(stay ? 'keeping your ' + (stay.cp || '?') + ' CP' : all.length > 1 ? 'no copy stays' : 'your only one');
+    return out.join(' \u00b7 ');
   }
 
   keepReasons(p, ctx) {
@@ -12452,10 +12484,12 @@ class Component extends DCLogic {
       const floor = this.ivFloorOf(p);
       if (floor == null || floor >= LUCKY_FLOOR) return false;
       // Only worth the lucky trade if the species is actually worth investing in.
-      return this.bestRank(p) >= 70;
+      return typeof this.luckyTradeWorth === 'function' ? this.luckyTradeWorth(p, ctx) : this.bestRank(p) >= 70;
     }).map(p => ({
-      p, floor: this.ivFloorOf(p), rank: this.bestRank(p)
-    })).sort((a, b) => b.rank - a.rank).slice(0, 8);
+      p, floor: this.ivFloorOf(p), rank: this.bestRank(p),
+      // Expected IV points gained: a lucky trade lands each IV in 12 to 15, 13.5 on average.
+      gain: Math.round(40.5 - (p.ivAvg || 0) * 0.45), atkGain: 13.5 - ((typeof this.ivsOf === 'function' && this.ivsOf(p)) || [0])[0]
+    })).sort((a, b) => (b.gain - a.gain) || (b.atkGain - a.atkGain) || (b.rank - a.rank)).slice(0, 8);
 
     // Duplicates where one individual is beaten outright: trade the loser away instead of transferring
     // it. Same species AND form, and the keep check has the last word: a trade is as final as a transfer.
@@ -12482,6 +12516,13 @@ class Component extends DCLogic {
     });
     dupes.sort((a, b) => (b.winnerRank - b.loserRank) - (a.winnerRank - a.loserRank));
     return { lucky, dupes: dupes.slice(0, 10) };
+  }
+
+  // A lucky trade forces 12+ Attack: it only helps a species used in raids or Master League, and it destroys a high league spread.
+  luckyTradeWorth(p, ctx) {
+    const m = this.mechanics, R = this.keepRules();
+    if (this.bestRank(p) >= R.luckyTradeKeepRank) return false;
+    return this.hasRaidRole(p, ctx.typeBest) || this.evoChainNames(p).some(n => { const t = m.pvpTierFor(n, false, 'master', p.form); return !!t && m.TIER_RANK[t.tier] <= R.maxGoodTierRank; });
   }
 
   // Which raid upgrades are worth the resources, using the same rating as the
@@ -20830,13 +20871,14 @@ class Component extends DCLogic {
     const ctx = this.keepContext(roster), cand = this.sqCandidates();
     const queued = (this.state.transferQueue || []).map(i => byIdx.get(String(i))).filter(Boolean), isQ = new Set(queued.map(p => String(p.idx)));
     const gone = p => ({ label: 'Gone', onClick: () => this.confirmRemove(p) });
+    const info = this.queueGroups(cand);
     const rank = c => c.tradeFirst ? 3 : c.soft && c.soft.length ? 2 : c.chosen ? 0 : 1;
     return queued.map(p => {
       const why = this.keepReasons(p, ctx);
       return { key: String(p.idx), p, name: name(p), sub: sub(p), pick: !why.length, reason: why.length ? 'You queued it, but the app would keep it: ' + why[0] : 'You queued it', acts: [{ label: 'Unqueue', onClick: () => this.unqueueTransfer(p.idx) }, gone(p)] };
     }).concat(cand.filter(c => !isQ.has(String(c.p.idx))).sort((a, b) => rank(a) - rank(b)).map(c => ({
       key: String(c.p.idx), p: c.p, name: name(c.p), sub: sub(c.p), pick: !c.tradeFirst,
-      reason: c.why === 'No league, raid or rarity value' && this.isLowValueMon(c.p) ? this.whyLine(c.p, 'transfer') : c.why,
+      reason: this.queueReason(c, info),
       acts: c.tradeFirst ? [gone(c.p)] : [{ label: 'Keep for now', onClick: () => this.holdTransfer(c.p) }, gone(c.p)]
     })));
   }
@@ -21119,9 +21161,12 @@ class Component extends DCLogic {
       const f = this.keepFull(p, ctx), o = this.keeperOverrideOf(p);
       if (!(f.all.length || o === 'release' || f.released)) return;
       const k = p.dex + '_' + (p.form || '') + '_' + (this.isShadow(p) ? 's' : 'n');
-      (groups[k] = groups[k] || []).push({ p, f, o });
+      // A copy the floating keep line lets go is not a kept one (a RELEASE choice has its own label).
+      const gone = !o && !this.keepReasons(p, ctx).length && !(typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx)));
+      (groups[k] = groups[k] || []).push({ p, f, o, gone });
     });
-    const list = Object.values(groups).filter(g => g.length > 3).sort((a, b) => b.length - a.length || String(a[0].p.name).localeCompare(String(b[0].p.name)));
+    const keptN = g => g.filter(x => !x.gone).length;
+    const list = Object.values(groups).filter(g => keptN(g) > 3).sort((a, b) => keptN(b) - keptN(a) || String(a[0].p.name).localeCompare(String(b[0].p.name)));
     const shown = list.slice(0, this.state.krVisible || 12);
     const btn = (on, color) => ({ bg: on ? color : 'var(--surface-muted)', fg: on ? '#fff' : 'var(--ink-900)' });
     return {
@@ -21132,14 +21177,14 @@ class Component extends DCLogic {
       krGroups: shown.map(g => ({
         key: g[0].p.dex + '_' + (g[0].p.form || ''),
         title: g[0].p.name + (g[0].p.form ? ' (' + g[0].p.form + ')' : '') + (this.isShadow(g[0].p) ? ' \u00b7 Shadow' : ''),
-        sub: g.length + ' copies kept or chosen',
+        sub: keptN(g) + ' copies kept or chosen' + (g.length > keptN(g) ? ' \u00b7 ' + (g.length - keptN(g)) + ' over your target' : ''),
         copies: g.sort((a, b) => (b.p.ivAvg || 0) - (a.p.ivAvg || 0) || (b.p.cp || 0) - (a.p.cp || 0)).map(x => {
           const ivs = this.ivsOf(x.p), locked = x.f.hard.length > 0 && !x.f.hard.every(r => r === 'You chose to keep it');
           const kb = btn(x.o === 'keep', '#1b7f3b'), rb = btn(x.o === 'release', '#b3261e'), cb = btn(false, '');
           return {
             key: String(x.p.idx), p: x.p, name: x.p.name + ' ' + x.p.cp + ' CP',
             iv: ivs ? 'IV ' + ivs.join('/') + ' \u00b7 IV total ' + Math.round(ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%' : 'IVs unknown',
-            why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.f.all.slice(0, 3).join(' \u00b7 ')),
+            why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.gone ? 'Over your target: will be transferred' : x.f.all.slice(0, 3).join(' \u00b7 ')),
             keepBg: kb.bg, keepFg: kb.fg, relBg: rb.bg, relFg: rb.fg, clearBg: cb.bg, clearFg: cb.fg, hasChoice: !!x.o,
             keepPressed: String(x.o === 'keep'), relPressed: String(x.o === 'release'),
             onKeep: () => this.setKeeperOverride(x.p, x.o === 'keep' ? null : 'keep'),
@@ -21638,7 +21683,9 @@ class Component extends DCLogic {
     const cap = this.storageCap(), used = this.effectiveRosterForMatch().length, free = cap - used;
     const safe = this.transferCandidates().filter(c => !c.tradeFirst).length;
     const need = Math.max(0, BUFFER - free);
-    if (free <= 0) return { level: 'full', free, cap, safe, need, text: 'Storage is FULL: ' + used + ' of ' + cap + '. You cannot catch or receive more until you transfer some. ' + (safe >= -free + 1 ? safe + ' can be transferred safely.' : 'Only ' + safe + ' pass the keep check. Buy more storage or loosen a keep rule.') };
+    // 1,075 is only a guess until the real bag size is entered: a roster past it proves the guess wrong, never that storage is full.
+    if (!(this.state.bagCapacity > 0) && used > cap) return { level: 'unknown', free, cap, safe, need: 0, text: 'You have ' + used + ' Pokemon. Enter your bag size (Settings, Pokemon storage) to see how much room is left. ' + safe + ' can be transferred safely.' };
+    if (free <= 0) return { level: 'full', free, cap, safe, need, text: 'Storage is FULL: ' + used + ' of ' + cap + '. You cannot catch or receive more until you transfer some. ' + (safe >= -free + 1 ? safe + ' can be transferred safely.' : 'Only ' + safe + ' can be transferred safely and you are ' + (-free) + ' over. Buy more storage or loosen a keep rule.') };
     if (need > safe) return { level: 'blocked', free, cap, safe, need, text: 'Only ' + safe + ' Pokemon are safe to transfer, but you need ' + need + ' more free slots to keep a buffer of ' + BUFFER + ' (' + free + ' free of ' + cap + '). Buy more storage, or loosen a keep rule or raise the Keep best target.' };
     if (free <= LOW) return { level: 'almost', free, cap, safe, need, text: 'Almost full: ' + free + ' free of ' + cap + '. ' + safe + ' can be transferred safely.' };
     if (free < BUFFER) return { level: 'low', free, cap, safe, need, text: 'Buffer low: ' + free + ' free of ' + cap + ' (aim for ' + BUFFER + '). ' + safe + ' can be transferred safely.' };
@@ -21722,7 +21769,8 @@ class Component extends DCLogic {
           bulkNeedMoreText: this.state.transferJunkOnly && need > 0 ? 'To reach your Keep best target of ' + target + ' you need ' + need + ' more slots than the junk gives. They would have to come from normally kept Pokemon: raise the target, or buy more storage.' : ''
         };
       })(),
-      bulkTotal: r.total,
+      // While the freshness gate hides the strings the count is still the real one.
+      bulkTotal: fresh.gated ? this.transferCandidates().filter(c => !c.tradeFirst && !(this.state.transferJunkOnly && c.soft && c.soft.length)).length : r.total,
       bulkHasBatches: r.batches.length > 0,
       bulkBatches: r.batches.map((b, i) => ({
         title: 'Batch ' + (i + 1) + ' of ' + r.batches.length, kindText: b.softN ? 'Includes ' + b.softN + ' normally kept' : 'Junk only: no keep reasons', kindColor: 'var(--ink-700)', text: b.text, expect: 'The game should show exactly ' + b.n + ' Pokemon. If it shows a different number, do not transfer.',
@@ -22000,6 +22048,8 @@ class Component extends DCLogic {
   }
 
   computeRecommendation(p) {
+    const q = typeof this.queueVerdict === 'function' ? this.queueVerdict(p) : null;
+    if (q && q.word !== 'Keep') return ({ Transfer: 'Transfer it. ', Trade: 'Trade it. ', Build: 'Build it. ' })[q.word] + q.reason + '.';
     const bestRank = this.bestRank(p);
     const notFullyEvolved = !!this.evolvesToName(p);
     const isShadow = p.shadowPurified === '1' || p.shadowPurified === 1;
@@ -24303,7 +24353,7 @@ class Component extends DCLogic {
     const flags = [p.lucky ? 'Lucky' : '', this.isShadow(p) ? 'Shadow' : '', p.favorite ? 'Favorite' : '', p.shiny ? 'Shiny' : ''].filter(Boolean);
     out.push({ label: 'PROTECTED', text: flags.length ? flags.join(', ') + ' \u2014 never advised for transfer.' : 'No protecting flags.' });
     const tri = this.triageQueue().find(t => t.p.idx === p.idx);
-    if (tri) out.push({ label: 'TRANSFER RULE', text: tri.reason });
+    if (tri && !this.keepReasons(p).length) out.push({ label: 'TRANSFER RULE', text: tri.reason });
     return out;
   }
 
@@ -24311,6 +24361,8 @@ class Component extends DCLogic {
   // Weighted in the order the trainer ranked them: Little Cup rank, raid DPS,
   // last-of-species, legacy move, then shiny/lucky/shadow status.
   verdictFor(p) {
+    const q = typeof this.queueVerdict === 'function' ? this.queueVerdict(p) : null;
+    if (q && q.word !== 'Keep') return { verdict: q.word.toUpperCase(), reason: q.reason, number: Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(1) + '% IV' : 'unmeasured' };
     const little = this.leagueUsable(p, 'little') && p.little ? p.little.rankPct : null;
     const rank = this.bestRank(p);
     const roster = this.effectiveRosterForMatch();
@@ -24347,13 +24399,6 @@ class Component extends DCLogic {
     if (this.sizeProtected(p)) {
       const t = this.sizeTagOf(p);
       return { verdict: 'KEEP', reason: t + ' size \u2014 keep it for Pokestop showcases', number: p.height + ' \u00b7 ' + t };
-    }
-    if (typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) && !this.keepReasons(p, this.keepContext(this.effectiveRosterForMatch())).length) {
-      return { verdict: 'KEEP', reason: 'Spare Legendary: trade it first, do not transfer it', number: 'trade first' };
-    }
-    const tri = this.triageQueue().find(t => t.p.idx === p.idx);
-    if (tri) {
-      return { verdict: 'TRANSFER', reason: tri.reason, number: (p.ivAvg != null ? Number(p.ivAvg).toFixed(1) + '% IV' : 'unmeasured') };
     }
     if (this.needsAppraisal(p)) {
       return { verdict: 'APPRAISE', reason: 'IVs are still a guess from CP and HP', number: p.ivRange || 'unmeasured' };
@@ -24409,7 +24454,8 @@ class Component extends DCLogic {
     // Ties in rank break by CP then idx, so the same picks come back whatever order the roster is in.
     const byRank = (a, b) => (b.rank - a.rank) || ((b.p.cp || 0) - (a.p.cp || 0)) || (String(a.p.idx) < String(b.p.idx) ? -1 : String(a.p.idx) > String(b.p.idx) ? 1 : 0);
     // Dust or a second move is only advised for a copy a league wants, not for a high rank on a species no league uses.
-    const used = p => (typeof this.goodLeagues === 'function' ? this.goodLeagues(p).length > 0 || !!this.masterBestFor(p) : true);
+    const used = p => (typeof this.boxVerdict !== 'function' || !/^(Transfer|Trade)$/.test(this.boxVerdict(p, this.keepContext(roster))))   // never dust for a copy the queue lets go
+      && (typeof this.goodLeagues === 'function' ? this.goodLeagues(p).length > 0 || !!this.masterBestFor(p) : true);
     const powerUp = withRank.filter(x => x.rank >= R.powerUpRank && !x.p.favorite && notDone(x.p) && used(x.p)).sort(byRank).slice(0, 5).map(x => x.p);
     // Only what the evolve queue itself lists: its candy, item, keep and event-hold rules decide, not a second copy of them here.
     const soonPool = roster.filter(p => this.evolvesToName(p) && (p.ivAvg || 0) >= R.evolveIv && notDone(p));
@@ -26130,6 +26176,8 @@ class Component extends DCLogic {
         'POWER UP': ['#64b5ff', 'color-mix(in oklab, var(--ios-blue) 20%, var(--surface-card))', 'color-mix(in oklab, var(--ios-blue) 50%, var(--surface-card))'],
         'COLLECT CANDY': ['var(--ios-yellow)', 'var(--surface-muted)', 'color-mix(in oklab, var(--ios-yellow) 40%, var(--surface-card))'],
         'APPRAISE': ['#8fd3ff', 'color-mix(in oklab, #54c8ff 16%, var(--surface-card))', 'color-mix(in oklab, #54c8ff 45%, var(--surface-card))'],
+        'TRADE': ['var(--ios-yellow)', 'var(--surface-muted)', 'color-mix(in oklab, var(--ios-yellow) 40%, var(--surface-card))'],
+        'BUILD': ['#64b5ff', 'color-mix(in oklab, var(--ios-blue) 20%, var(--surface-card))', 'color-mix(in oklab, var(--ios-blue) 50%, var(--surface-card))'],
         'TRANSFER': ['#ff8a80', 'color-mix(in oklab, var(--ios-red) 16%, var(--surface-card))', 'color-mix(in oklab, var(--ios-red) 45%, var(--surface-card))']
       };
       const vdc = vdColors[vd.verdict] || vdColors.KEEP;
@@ -27066,6 +27114,10 @@ class Component extends DCLogic {
           color = 'var(--grass-700)';
           tip = 'Comfortable buffer — ' + free + ' spots open, above the ~' + REC_BUFFER + ' we would recommend keeping free' + rateNote + '.';
         }
+        if (!(this.state.bagCapacity > 0)) {
+          if (free < 0) return { used, capacity: '?', free: 0, freeLabel: 'bag size not set', pct: '0', color: 'var(--ink-700)', tip: 'Enter your bag size above to see how much room is left.' };
+          tip += ' Assumes a bag of ' + capacity + ' until you enter yours.';
+        }
         return { used, capacity, free, freeLabel: (free >= 0 ? (free + ' free') : (Math.abs(free) + ' over')), pct: pct.toFixed(0), color, tip };
       })(),
       pvpLevelChoices: [40, 50, 51].map(n => ({
@@ -27733,7 +27785,7 @@ class Component extends DCLogic {
         initial: (r.p.name || '?').charAt(0),
         rail: this.typeLook(r.p).rail,
         line: 'lowest IV is ' + r.floor + ' \u00b7 a lucky trade floors all three at 12',
-        rankLine: r.rank.toFixed(0) + '% rank',
+        rankLine: '+' + r.gain + ' IV expected',
         onClick: () => this.openDetail(r.p)
       })),
       tradeLuckyEmpty: tradeAdv.lucky.length === 0,
