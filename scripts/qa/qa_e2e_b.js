@@ -1178,7 +1178,7 @@ module.exports = async function suiteB() {
   await T('ORDER-01', 'Safety', 'Transfer batches put junk first, say which batches include normally-kept Pokemon, and JUNK ONLY leaves those out', async () => {
     const mk = (idx, name, dex, iv, cp, extra) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01', ...extra });
     const st0 = await s.state();
-    const sh = { shadowPurified: '1' }; const roster = [mk('o1', 'Nidoran', 29, [12, 12, 12], 300, sh), mk('o2', 'Zubat', 41, [12, 13, 11], 310, sh), mk('o3', 'Oddish', 43, [11, 13, 12], 320, sh), mk('o4', 'Pidgey', 16, [2, 3, 2], 120), mk('o5', 'Rattata', 19, [1, 2, 1], 100)];
+    const sh = { shadowPurified: '1' }; const roster = [mk('o1', 'Nidoran', 29, [12, 12, 12], 300, sh), mk('o2', 'Zubat', 41, [12, 13, 11], 310, sh), mk('o3', 'Oddish', 43, [11, 13, 12], 320, sh), mk('o4', 'Sentret', 161, [2, 3, 2], 120), mk('o5', 'Kricketot', 401, [1, 2, 1], 100)];
     await s.set({ addedPokemon: [...(st0.addedPokemon || []), ...roster], cutTarget: 100000, transferJunkOnly: false, transferHold: [], transferFreshAck: new Date().toISOString().slice(0, 10) }); await s.page.waitForTimeout(300);
     const baseTotal = (await s.call('effectiveRosterForMatch')).length;
     await s.set({ cutTarget: Math.max(3, baseTotal - 40) }); await s.page.waitForTimeout(500);

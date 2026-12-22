@@ -272,6 +272,14 @@ jobs:
       - name: Smoke render
         run: node scripts/smoke_render.js
 
+      # Fonts and touch icon live outside index.html (PWA-12 size limit): app-fonts.js loads them over http, file:// and offline.
+      - name: Fonts split out of index.html
+        run: node scripts/test_fonts_split.js
+
+      # The Transfer queue never releases the better PvP copy while a lower-ranked one of the same Pokemon stays.
+      - name: Queue keeps the battle copy
+        run: node scripts/test_queue_battle_copy.js
+
       # Five-tab shell: every screen reachable through its tab and segment, Import and promo codes on More.
       - name: Five-tab navigation
         run: node scripts/test_nav_shell.js
