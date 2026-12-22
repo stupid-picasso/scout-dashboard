@@ -3526,7 +3526,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.564 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.567 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10656,7 +10656,8 @@ class Component extends DCLogic {
     if (!w) {
       const why = p.forTrade ? null : this.keepReasons(p, c);
       // "Keep for now" takes a copy out of the Sort queue, so it reads Keep everywhere.
-      w = !why ? 'Trade' : !why.length ? (typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx)) ? 'Keep' : this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
+      if (why && !why.length && !c.battle) c.battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+      w = !why ? 'Trade' : !why.length ? ((typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx))) || c.battle.has(String(p.idx)) ? 'Keep' : this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
       m.set(p, w);
     }
     return w;
@@ -10684,13 +10685,53 @@ class Component extends DCLogic {
   queueReason(c, g) {
     const p = c.p, why = c.why === 'No league, raid or rarity value' && this.isLowValueMon(p) ? this.whyLine(p, 'transfer') : c.why;
     const all = g.by.get(g.kind(p)) || [p], best = this.bestLeagueInfo(p), lk = best && best.rankPct > 0 ? best.label.toLowerCase() : null;
-    const val = q => { if (!lk) return Number.isFinite(q.ivAvg) ? q.ivAvg : 0; const fr = this.freshRank(q, lk); return fr != null ? fr : (q[lk] && q[lk].rankPct) || 0; };
+    const val = q => this.standingIn(q, lk);
     const out = [why];
     if (lk) out.push('best rank ' + lk.charAt(0).toUpperCase() + lk.slice(1) + ' ' + Math.round(best.rankPct) + '%');
     if (all.length > 1) out.push('#' + (1 + all.filter(q => val(q) > val(p)).length) + ' of ' + all.length + (lk ? '' : ' by IV'));
     const stay = all.filter(q => !g.gone.has(String(q.idx))).sort((a, b) => val(b) - val(a))[0];
     if (!/^(Replaced by|Beaten on)/.test(c.why)) out.push(stay ? 'keeping your ' + (stay.cp || '?') + ' CP' : all.length > 1 ? 'no copy stays' : 'your only one');
     return out.join(' \u00b7 ');
+  }
+
+  // Where a copy stands against its twins: its rank in a league, or its IV average when there is no league. The queue's "#n of m" and keepBattleCopy share it.
+  standingIn(q, lk) {
+    if (!lk) return Number.isFinite(q.ivAvg) ? q.ivAvg : 0;
+    const fr = this.freshRank(q, lk);
+    return fr != null ? fr : (q[lk] && q[lk].rankPct) || 0;
+  }
+
+  // Is this copy's species (the form its league rank is for, so what it evolves into) played in a PvP league? Great and Ultra: tier S, A or B;
+  // Little Cup: tier S or A. The species bar goodLeagues uses, without its IV grade.
+  playedIn(p, lk) {
+    const m = this.mechanics;
+    if (!m || !m.pvpTierFor || !p[lk] || !Number.isFinite(p[lk].rankPct) || !this.leagueUsable(p, lk)) return false;
+    const t = m.pvpTierFor(this.pvpFormName(p, lk), this.isShadow(p), lk, p.form);
+    return !!t && m.TIER_RANK[t.tier] <= (lk === 'little' ? this.keepRules().readyTierRank : this.keepRules().maxGoodTierRank);
+  }
+
+  // Owner rule: the better PvP copy is never let go while a lower-ranked one of the same kind (species and form, shadow apart) stays, but only in a league
+  // where the species is played (playedIn); the weak ones stay on the list. Best rank first. It only takes rows off the list (nothing is released in its
+  // place), and a copy the trainer chose to release stays on it. The row numbers taken off travel with the list as .battle.
+  keepBattleCopy(roster, list) {
+    const kind = p => this.keepKey(p) + '|' + !!this.isShadow(p), gone = new Set(list.map(c => String(c.p.idx))), stays = new Map(), battle = new Set();
+    const add = p => { const k = kind(p); (stays.get(k) || stays.set(k, []).get(k)).push(p); };
+    roster.forEach(p => { if (!gone.has(String(p.idx))) add(p); });
+    list.filter(c => !c.chosen)
+      .map(c => { const at = ['great', 'ultra', 'little'].filter(lk => this.playedIn(c.p, lk)).map(lk => ({ lk, v: this.standingIn(c.p, lk) })); return { c, at, top: Math.max(0, ...at.map(x => x.v)) }; })
+      .filter(r => r.at.length).sort((a, b) => b.top - a.top)
+      .forEach(r => {
+        const left = stays.get(kind(r.c.p));
+        if (left && r.at.some(x => left.every(q => this.standingIn(q, x.lk) < x.v))) { battle.add(String(r.c.p.idx)); add(r.c.p); }
+      });
+    const out = list.filter(c => !battle.has(String(c.p.idx)));
+    out.battle = battle;
+    return out;
+  }
+
+  // The copies keepBattleCopy took off the queue: every other release list and verdict leaves them alone too.
+  battleHeld() {
+    return (typeof this.sqCandidates === 'function' && this.sqCandidates().battle) || new Set();
   }
 
   keepReasons(p, ctx) {
@@ -13207,7 +13248,8 @@ class Component extends DCLogic {
       const after = this.refreshSnapshot();
       const ids = Object.keys(after.rows);
       const cut = (() => { try { const r = this.effectiveRosterForMatch(); return this.cutSafeSummary(r, Math.max(0, r.length - (Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300))); } catch (e) { return null; } })();
-      step('keep', 'done', ids.filter(i => after.rows[i].keep).length + ' protected' + (cut ? ' \u00b7 ' + cut.show.length + ' safe to cut' : ''));
+      const battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+      step('keep', 'done', ids.filter(i => after.rows[i].keep).length + ' protected' + (cut ? ' \u00b7 ' + cut.show.filter(x => !battle.has(String(x.p.idx))).length + ' safe to cut' : ''));
 
       step('squads', 'run'); await wait(60);
       const squadNotes = [];
@@ -20598,7 +20640,7 @@ class Component extends DCLogic {
     roster.forEach(p => { const x = this.keepFull(p, ctx).extra; if (x) add(p, 'Extra copy: you own ' + x.n + ' ' + p.name + ' of this kind and the ' + x.kept + ' that stay already cover it (' + x.jobs.join(', ') + ')'); });
     // Measured, nothing marks it as valuable and no league wants it: the app's rule is to let it go.
     roster.forEach(p => { if (!this.needsAppraisal(p)) add(p, 'No league, raid or rarity value'); });
-    return [...out.values()];
+    return typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
   }
 
   // The game reads "a,b & cp1,cp2 & 0*,1*" as (a or b) AND (cp1 or cp2) AND (0* or 1*) (checked on a real account).
@@ -21203,7 +21245,7 @@ class Component extends DCLogic {
       if (!(f.all.length || o === 'release' || f.released)) return;
       const k = p.dex + '_' + (p.form || '') + '_' + (this.isShadow(p) ? 's' : 'n');
       // A copy the floating keep line lets go is not a kept one (a RELEASE choice has its own label).
-      const gone = !o && !this.keepReasons(p, ctx).length && !(typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx)));
+      const gone = !o && !this.keepReasons(p, ctx).length && !(typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx))) && !((typeof this.battleHeld === 'function' && this.battleHeld()) || new Set()).has(String(p.idx));
       (groups[k] = groups[k] || []).push({ p, f, o, gone });
     });
     const keptN = g => g.filter(x => !x.gone).length;
@@ -21225,7 +21267,7 @@ class Component extends DCLogic {
           return {
             key: String(x.p.idx), p: x.p, name: x.p.name + ' ' + x.p.cp + ' CP',
             iv: ivs ? 'IV ' + ivs.join('/') + ' \u00b7 IV total ' + Math.round(ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%' : 'IVs unknown',
-            why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.gone ? 'Over your target: will be transferred' : x.f.all.slice(0, 3).join(' \u00b7 ')),
+            why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.gone ? 'Over your target: will be transferred' : x.f.all.slice(0, 3).join(' \u00b7 ') || 'Better PvP copy than the one that stays'),
             keepBg: kb.bg, keepFg: kb.fg, relBg: rb.bg, relFg: rb.fg, clearBg: cb.bg, clearFg: cb.fg, hasChoice: !!x.o,
             keepPressed: String(x.o === 'keep'), relPressed: String(x.o === 'release'),
             onKeep: () => this.setKeeperOverride(x.p, x.o === 'keep' ? null : 'keep'),
@@ -22105,7 +22147,7 @@ class Component extends DCLogic {
     if (!pvp && bestRank >= 85) return 'Strong IVs for Little Cup. Worth keeping for that league only.';
     if (isShadow && bestRank >= 70) return 'Shadow attacker with real PvP value — consider purifying only if you need it for PvP; keep shadow for raids otherwise.';
     if (notFullyEvolved && (p.ivAvg || 0) >= 60) return 'Decent IV and not fully evolved yet — worth evolving to see final stats.';
-    if (this.isLowValueMon(p) && !this.keepReasons(p).length) return 'Low IV, no league value — safe to transfer for candy.';
+    if (this.isLowValueMon(p) && !this.keepReasons(p).length && !(typeof this.battleHeld === 'function' && (this.battleHeld() || new Set()).has(String(p.idx)))) return 'Low IV, no league value — safe to transfer for candy.';
     return 'No urgent action. Keep as roster depth.';
   }
 
@@ -23421,8 +23463,14 @@ class Component extends DCLogic {
     return out.sort((a, b) => (a.ivAvg || 0) - (b.ivAvg || 0));
   }
 
+  // The triage card and line: the triage list without the better battle copies (the Transfer queue reads triageQueue itself and takes them off there).
+  triageShown() {
+    const battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+    return this.triageQueue().filter(t => !battle.has(String(t.p.idx)));
+  }
+
   triageKeepCurrent() {
-    const list = this.triageQueue();
+    const list = typeof this.triageShown === 'function' ? this.triageShown() : this.triageQueue();
     if (!list.length) return;
     const keep = { ...(this.state.triageKeep || {}) };
     keep[this.triageSignature(list[0].p)] = true;
@@ -23430,7 +23478,7 @@ class Component extends DCLogic {
   }
 
   triageTransferCurrent() {
-    const list = this.triageQueue();
+    const list = typeof this.triageShown === 'function' ? this.triageShown() : this.triageQueue();
     if (!list.length) return;
     const q = [...(this.state.transferQueue || []), list[0].p.idx];
     this.setState({ transferQueue: q }, () => this.pushNow());
@@ -24395,7 +24443,7 @@ class Component extends DCLogic {
     else if (evo) out.push({ label: 'EVOLUTION', text: 'Evolves to ' + evo.to + (evo.need != null ? ' \u2014 ' + (evo.have != null ? evo.have : '?') + '/' + evo.need + ' candy' : '') + (evo.ready ? ' (ready)' : '') + '.' });
     const flags = [p.lucky ? 'Lucky' : '', this.isShadow(p) ? 'Shadow' : '', p.favorite ? 'Favorite' : '', p.shiny ? 'Shiny' : ''].filter(Boolean);
     out.push({ label: 'PROTECTED', text: flags.length ? flags.join(', ') + ' \u2014 never advised for transfer.' : 'No protecting flags.' });
-    const tri = this.triageQueue().find(t => t.p.idx === p.idx);
+    const tri = (typeof this.triageShown === 'function' ? this.triageShown() : this.triageQueue()).find(t => t.p.idx === p.idx);
     if (tri && !this.keepReasons(p).length) out.push({ label: 'TRANSFER RULE', text: tri.reason });
     return out;
   }
@@ -24474,7 +24522,8 @@ class Component extends DCLogic {
   // one (PROJECT_HANDOFF: a raid role is a keep reason, and the keep check is the single gate for every transfer suggestion).
   isLowValueMon(p) { const t = this.keepRules().transfer; return Number.isFinite(p.ivAvg) && p.ivAvg < t.ivBelow && this.bestRank(p) < t.rankBelow; }
   transferSafePool(roster, keepCtx, typeBest, notDone) {
-    return roster.filter(p => !(typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) && this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
+    const battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+    return roster.filter(p => !battle.has(String(p.idx)) && !(typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) && this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
   }
 
   // Lucky-trade fodder (buildOptimizePlan): never a copy a league wants (best league rank at luckyTradeKeepRank or more), and the pick is the
@@ -24530,7 +24579,7 @@ class Component extends DCLogic {
       .sort(byRank)
       .slice(0, 6)
       .map(x => x.p);
-    return { powerUp, evolveSoon, transferSafe, luckyTrade, buddySuggestion, needsSecondMove };
+    return { powerUp, evolveSoon, transferSafe, luckyTrade: luckyTrade.filter(p => !((typeof this.battleHeld === 'function' && this.battleHeld()) || new Set()).has(String(p.idx))), buddySuggestion, needsSecondMove };
   }
 
   // Candy per species family for the chat: the model used to see candy only inside a few per-Pokemon rows, so "how many candies do I have for Axew"
@@ -26728,7 +26777,7 @@ class Component extends DCLogic {
     const evoQueueAll = this.evolveQueue();
     const eventOpps = this.eventEvolveOpps(roster);
     const eventWatch = this.eventWatchList();
-    const triageAll = this.triageQueue();
+    const triageAll = typeof this.triageShown === 'function' ? this.triageShown() : this.triageQueue();
     const dustAlloc = this.dustAllocator();
     const dustPlan = dustAlloc.raid;
     const candyAiBusy = this.state.candyAiBusy;
@@ -27184,17 +27233,19 @@ class Component extends DCLogic {
         const target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
         const overBy = Math.max(0, roster.length - target);
         const sum = overBy > 0 ? this.cutSafeSummary(roster, overBy) : null;
-        const shown = sum ? sum.show.length : 0;
+        const battle = sum && (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+        const show = sum ? sum.show.filter(r => !battle.has(String(r.p.idx))) : [];
+        const shown = show.length;
         const fl = overBy > 0 ? this.floatCut(this.keepContext(roster)) : null;
         const headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
-            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
+            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
-        const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, sum.show) : [];
+        const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, show) : [];
         let wipeWarning = wiped.length ? 'Warning: this cut releases every copy of ' + wiped.length + (wiped.length === 1 ? ' species: ' : ' species: ') + wiped.slice(0, 8).map(w => 'all ' + w.n + ' of your ' + w.name).join(', ') + (wiped.length > 8 ? ', and ' + (wiped.length - 8) + ' more' : '') + '. Favourite one of each, or raise the target, to keep it.' : '';
-        const only = sum && typeof this.cutWipedSingles === 'function' ? this.cutWipedSingles(roster, sum.show) : [];
+        const only = sum && typeof this.cutWipedSingles === 'function' ? this.cutWipedSingles(roster, show) : [];
         const onlyLine = only.length ? only.length + (only.length === 1 ? ' species has' : ' species have') + ' their only copy on the cut list (' + only.slice(0, 6).map(w => w.name).join(', ') + (only.length > 6 ? ', and ' + (only.length - 6) + ' more' : '') + ').' : '';
         if (onlyLine) wipeWarning = wipeWarning ? wipeWarning + ' ' + onlyLine : 'Warning: ' + onlyLine;
         return { target, overBy, headline, buttonLabel, wipeWarning };
@@ -27204,7 +27255,8 @@ class Component extends DCLogic {
         const target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
         const overBy = Math.max(0, roster.length - target);
         if (!overBy) return null;
-        return this.cutSafeSummary(roster, overBy).show.map(({ p, reason }) => ({
+        const battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
+        return this.cutSafeSummary(roster, overBy).show.filter(r => !battle.has(String(r.p.idx))).map(({ p, reason }) => ({
           idx: p.idx,
           displayName: p.name + (p.form ? ' (' + p.form + ')' : ''),
           spriteRef: this.makeSpriteRefByDex(p.dex, p.form),
