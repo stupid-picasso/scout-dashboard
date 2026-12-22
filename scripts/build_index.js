@@ -54,7 +54,7 @@ async function build() {
   const s0 = m.index + m[0].length, e0 = tpl.indexOf('</script>', s0);
   const code = tpl.slice(s0, e0);
   const r = await minify(code, {
-    compress: { passes: 1 },
+    compress: { passes: 2 },
     // Method and property names are referenced from the template ({{ name }}) and via this.x,
     // so only local variables are renamed; the class keeps its name for the runtime.
     mangle: { keep_classnames: true, reserved: ['Component', 'DCLogic'] },
@@ -70,7 +70,9 @@ async function build() {
   const head = t => { const h = t.indexOf('</helmet>'); return h < 0 ? t : t.slice(0, h) + requote(t.slice(h)); };   // the <helmet> head (meta, link, title) keeps its quotes: tests and tools read it
   const requote = t => t.split(/(<(script|style)\b[\s\S]*?<\/\2>)/i).filter((x, i) => i % 3 !== 2).map((x, i) => i % 2 ? x
     : x.replace(TAG, tag => tag.replace(/(=\s*)"([^"']*)"/g, "$1'$2'"))).join('');
-  const newTpl = head(flat(tpl.slice(0, m.index))) + flat(tpl.slice(m.index, s0)) + r.code + requote(flat(tpl.slice(e0)));
+  // Stylesheet comments are for the source; the shipped page does not need them.
+  const bare = t => t.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, x => x.replace(/\/\*[\s\S]*?\*\//g, ''));
+  const newTpl = head(bare(flat(tpl.slice(0, m.index)))) + flat(tpl.slice(m.index, s0)) + r.code + requote(flat(tpl.slice(e0)));
   const esc = JSON.stringify(newTpl).replace(/<\/([sS][cC][rR][iI][pP][tT])/g, '<\\u002F$1');
   return withCsp(src.slice(0, a) + '\n' + esc + '\n' + src.slice(b));
 }
