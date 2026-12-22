@@ -69,6 +69,24 @@ const CONTRAST = sel => {
   const shown = +((today.match(/(\d+)\s*\n?\s*Transfer to look at/) || [0, -1])[1]);
   t.ok('A6 Today shows the same transfer count as Sort, and no zero row', look > 0 && shown === look && !/Queued for transfer/.test(today), { look, shown });
 
+  // ---- B: Settings, detail, Raids, Search ----
+  await set({ tab: 'home' });
+  const home = await main();
+  t.ok('B1 Settings has no unrelated stat tiles and leads with Planning', !/great league projects/i.test(home) && home.indexOf('Planning') >= 0 && home.indexOf('Planning') < home.indexOf('Refresh everything'), home.slice(0, 200));
+
+  await s.logic(l => l.openDetail(l.effectiveRosterForMatch().find(x => x.name === 'Hydreigon' && x.cp === 3827))); await wait(1200);
+  const det = await s.page.evaluate(() => { const d = document.querySelector('[role=dialog][aria-label="Pokemon details"]'); return d.innerText; });
+  t.eq('B2 the detail sheet shows the CP once above the fold', (det.slice(0, det.search(/Candy/i)).replace(/\n/g, ' ').match(/3827/g) || []).length, 1);
+  t.ok('B2 no empty stardust cell and no filler recommendation', !/—\s*\n\s*stardust/i.test(det) && !/No urgent action/.test(det), det.slice(0, 400));
+  t.ok('B2 moves come before the Max Battle block', det.search(/\nmoves/i) >= 0 && det.search(/\nmoves/i) < det.search(/max battles/i), [det.search(/\nmoves/i), det.search(/max battles/i)]);
+  await s.logic(l => l.closeDetail()); await wait();
+
+  await set({ tab: 'raid' });
+  t.eq('B3 the weather chips are folded away', await s.page.evaluate(() => [...document.querySelectorAll('[role=main] details')].some(d => /^Weather/.test(d.querySelector('summary').textContent) && !d.open)), true);
+
+  await set({ tab: 'tools', toolsMode: 'search' });
+  t.eq('B4 the tool switcher is the segment control with a pressed state', await s.page.evaluate(() => [...document.querySelectorAll('.seg button[aria-pressed=true]')].map(b => b.textContent.trim())), ['Search']);
+
   t.eq('no page errors', s.errors, []);
   await s.close(); await close();
   t.exit();
