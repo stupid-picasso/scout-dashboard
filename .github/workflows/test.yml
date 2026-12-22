@@ -274,6 +274,14 @@ jobs:
       - name: Five-tab navigation
         run: node scripts/test_nav_shell.js
 
+      # Box verdict words and the single Sort queue: rows, batch select, unchanged transfer strings, confirm and undo.
+      - name: Sort queue
+        run: node scripts/test_sort_queue.js
+
+      # A measured 3-star or better is never released just for being over the Keep best target.
+      - name: Three-star protection
+        run: node scripts/test_three_star_protect.js
+
       # Scrolled: header below the status bar, PvP league row right under it, in both scroll modes.
       - name: Sticky header
         run: node scripts/test_sticky_header.js

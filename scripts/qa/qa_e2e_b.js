@@ -114,7 +114,7 @@ module.exports = async function suiteB() {
   // ------------------------------------------------------------------ RECS
   await s.go('RECS');
   await T('REC-01', 'Recs', 'Power-up candidates list high-rank, not-yet-favourited Pokemon', async () => expect(/POWER UP CANDIDATES/.test(await s.text())));
-  await T('REC-02', 'Recs', 'Transfer candidates never include Lucky, Shadow or Favourite Pokemon', async () => { const t = await s.text(); const seg = (t.split('TRANSFER CANDIDATES')[1] || '').split('REFRESH')[0]; const protect = roster.filter(p => p.lucky || p.favorite || (p.shadowPurified === '1' || p.shadowPurified === 1)).map(p => p.name); const leak = protect.filter(n => new RegExp('\\n' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\n').test(seg)); expect(leak.length === 0, leak.join(',')); }, 'critical');
+  await T('REC-02', 'Recs', 'Transfer queue never suggests a Lucky or Favourite Pokemon, even far over the Keep best target', async () => { const before = (await s.state()).cutTarget; await s.set({ cutTarget: 1 }); await s.page.waitForTimeout(700); const r = await s.logic(l => { const ids = new Set(l.sqRows('recommend', {}).map(x => x.key)); return { n: ids.size, leak: l.effectiveRosterForMatch().filter(p => ids.has(String(p.idx)) && (p.lucky || p.favorite)).map(p => p.name) }; }); await s.set({ cutTarget: before }); expect(r.n > 0, 'the queue is empty'); expect(r.leak.length === 0, r.leak.join(',')); }, 'critical');
   await T('REC-03', 'Recs', 'Dominated-duplicates section explains its rule', async () => expect(/DOMINATED DUPLICATES/.test(await s.text())));
   await T('REC-04', 'Recs', 'MARK DONE removes an item from the power-up list', async () => { const b = s.page.getByText('MARK DONE', { exact: true }).first(); if (!(await b.count())) skip('none'); const seg = async () => ((await s.text()).split('POWER UP CANDIDATES')[1] || '').split('\n').filter(x => x.length > 3)[2]; const first0 = await seg(); await b.click(); await s.page.waitForTimeout(400); expect((await seg()) !== first0, 'first item unchanged: ' + first0); });
   await T('REC-05', 'Recs', 'USE A TM search finds a Pokemon by name', async () => { const f = s.page.getByPlaceholder(/Search roster/); await f.fill('Gyarados'); await s.page.waitForTimeout(500); expect(/Gyarados/.test(await s.text())); await f.fill(''); });
@@ -515,7 +515,7 @@ module.exports = async function suiteB() {
   await T('KEEP-03', 'Safety', 'Floating keep line: over the Keep best target the weakest unlocked Pokemon go first, hard locks never move, and nothing floats under target', async () => {
     const mk = (idx, dex, name, iv, cp, extra) => ({ idx, name, dex, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01', ...extra });
     const locked = [mk('L1', 19, 'Rattata', [1, 1, 1], 80, { shiny: true }), mk('L2', 21, 'Spearow', [1, 1, 1], 80, { lucky: true }), mk('L3', 23, 'Ekans', [1, 1, 1], 80, { favorite: true })];
-    const good = [mk('G1', 29, 'Nidoran', [15, 15, 15], 300), mk('G2', 32, 'Nidoran', [14, 14, 14], 300), mk('G3', 41, 'Zubat', [14, 15, 13], 300), mk('G4', 43, 'Oddish', [13, 14, 14], 300)];
+    const sh = { shadowPurified: '1' }; const good = [mk('G1', 29, 'Nidoran', [15, 15, 15], 300), mk('G2', 32, 'Nidoran', [13, 12, 11], 300, sh), mk('G3', 41, 'Zubat', [12, 13, 11], 300, sh), mk('G4', 43, 'Oddish', [11, 13, 12], 300, sh)];
     const weak = [mk('W1', 16, 'Pidgey', [2, 3, 2], 120), mk('W2', 19, 'Rattata', [1, 2, 1], 100), mk('W3', 21, 'Spearow', [0, 1, 1], 90), mk('W4', 46, 'Paras', [3, 2, 2], 130), mk('W5', 60, 'Poliwag', [2, 2, 3], 110)];
     // stronger peers of every type, so the weak ones have no raid role of their own
     const peers = [mk('S1', 143, 'Snorlax', [15, 15, 15], 3000), mk('S2', 130, 'Gyarados', [15, 15, 15], 3000), mk('S3', 123, 'Scyther', [15, 15, 15], 3000), mk('S4', 3, 'Venusaur', [15, 15, 15], 3000), mk('S5', 169, 'Crobat', [15, 15, 15], 3000)];
@@ -881,9 +881,9 @@ module.exports = async function suiteB() {
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], cutTarget: 300, cutTargetDraft: '300' });
   });
   await T('WHY-02', 'Safety', 'A good Pokemon released only by the Keep best target says what keeps it normally and that the target is the reason', async () => {
-    const mk = (idx, name, dex, iv, cp) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01' });
+    const mk = (idx, name, dex, iv, cp) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, shadowPurified: '1', great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01' });
     const st0 = await s.state();
-    await s.set({ addedPokemon: [mk('wz0', 'Snorlax', 143, [14, 14, 14], 3000), mk('wz1', 'Machamp', 68, [14, 14, 13], 3000), mk('wz2', 'Gengar', 94, [14, 13, 14], 3000)], roster: [], cutTarget: 1, cutTargetDraft: '1', appFavourited: [], selfProtect: false, negationOk: false, transferFreshAck: new Date().toISOString().slice(0, 10) });
+    await s.set({ addedPokemon: [mk('wz0', 'Snorlax', 143, [12, 12, 12], 3000), mk('wz1', 'Machamp', 68, [13, 12, 11], 3000), mk('wz2', 'Gengar', 94, [12, 11, 13], 3000)], roster: [], cutTarget: 1, cutTargetDraft: '1', appFavourited: [], selfProtect: false, negationOk: false, transferFreshAck: new Date().toISOString().slice(0, 10) });
     await s.recalc();
     const v = await s.call('bulkStringVals');
     const rows = v.bulkBatches.flatMap(b => b.whyRows);
@@ -1178,7 +1178,7 @@ module.exports = async function suiteB() {
   await T('ORDER-01', 'Safety', 'Transfer batches put junk first, say which batches include normally-kept Pokemon, and JUNK ONLY leaves those out', async () => {
     const mk = (idx, name, dex, iv, cp, extra) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01', ...extra });
     const st0 = await s.state();
-    const roster = [mk('o1', 'Nidoran', 29, [14, 14, 14], 300), mk('o2', 'Zubat', 41, [14, 15, 13], 310), mk('o3', 'Oddish', 43, [13, 14, 14], 320), mk('o4', 'Pidgey', 16, [2, 3, 2], 120), mk('o5', 'Rattata', 19, [1, 2, 1], 100)];
+    const sh = { shadowPurified: '1' }; const roster = [mk('o1', 'Nidoran', 29, [12, 12, 12], 300, sh), mk('o2', 'Zubat', 41, [12, 13, 11], 310, sh), mk('o3', 'Oddish', 43, [11, 13, 12], 320, sh), mk('o4', 'Pidgey', 16, [2, 3, 2], 120), mk('o5', 'Rattata', 19, [1, 2, 1], 100)];
     await s.set({ addedPokemon: [...(st0.addedPokemon || []), ...roster], cutTarget: 100000, transferJunkOnly: false, transferHold: [], transferFreshAck: new Date().toISOString().slice(0, 10) }); await s.page.waitForTimeout(300);
     const baseTotal = (await s.call('effectiveRosterForMatch')).length;
     await s.set({ cutTarget: Math.max(3, baseTotal - 40) }); await s.page.waitForTimeout(500);

@@ -1084,7 +1084,7 @@
   @media (display-mode: standalone){ html.shell{height:calc(100% + env(safe-area-inset-top, 0px))} }
   html.shell .ios-nav{position:sticky;bottom:0}
   html:not(.shell) .app-root{position:relative;min-height:100dvh;overflow-x:clip}
-  @media (min-width:700px){.app-root>[role=main],.app-root>.stat-strip,.app-root>.seg{max-width:560px;margin-left:auto;margin-right:auto}.app-root>.app-header>div{box-sizing:border-box;max-width:none;margin:0;padding-left:calc((100% - 560px) / 2) !important;padding-right:calc((100% - 560px) / 2) !important}}
+  @media (min-width:700px){.app-root>[role=main],.app-root>[data-sort-queue],.app-root>.stat-strip,.app-root>.seg{max-width:560px;margin-left:auto;margin-right:auto}.app-root>.app-header>div{box-sizing:border-box;max-width:none;margin:0;padding-left:calc((100% - 560px) / 2) !important;padding-right:calc((100% - 560px) / 2) !important}}
   html:not(.shell) .ios-nav{position:fixed;left:0;right:0;bottom:0;margin:0 !important}
   ::selection{background:var(--type-electric);color:var(--surface-page)}
   a{color:var(--type-electric);}
@@ -1444,6 +1444,7 @@
   .su55{font:12px/1.4 var(--font-body);color:var(--ink-500)}
   .su56{margin-top:4px}
   .su57{display:flex;flex-direction:column;gap:12px;animation:fadeSlideIn 0.36s ease}
+  .sq-card{background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
   .su58{margin:0;font:600 22px/1.2 var(--font-display)}
   .su59{padding:16px 12px;font:13px/1.45 var(--font-body);color:var(--ink-500)}
   .su60{display:flex;gap:8px}
@@ -2392,58 +2393,7 @@
       </div>
     </div>
 
-    <div data-today-section="queued" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
-      <div class="su24">
-        <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">TRANSFER LIST</div>
-        <sc-if value="{{ transferQueueCount }}" hint-placeholder-val="{{ false }}">
-          <div onClick="{{ clearTransferQueue }}" class="om-press" style="cursor:pointer;font:700 12px var(--font-display);color:var(--ink-500);white-space:nowrap">CLEAR ALL</div>
-        </sc-if>
-      </div>
-
-      <sc-if value="{{ transferQueueCount }}" hint-placeholder-val="{{ false }}">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
-          <sc-for list="{{ transferQueueList }}" as="row" hint-placeholder-count="3">
-            <div onClick="{{ row.onRemove }}" class="om-press" style="cursor:pointer;display:flex;align-items:center;gap:8px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:999px;padding:4px 12px 4px 4px">
-              <div style="width:26px;height:26px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
-              </div>
-              <div style="font:700 12px var(--font-display);color:var(--type-fighting);white-space:nowrap">{{ row.short }}</div>
-              <div style="font:13px var(--font-display);color:var(--type-fighting)">&times;</div>
-            </div>
-          </sc-for>
-        </div>
-      </sc-if>
-
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-        <input type="text" placeholder="Search Pokemon" aria-label="Search any Pokemon to transfer" value="{{ transferSearch }}" onChange="{{ onTransferSearch }}" style="flex:1;min-width:0;box-sizing:border-box;background:var(--surface-sunken);border:1px solid var(--type-fighting);color:var(--ink-900);padding:12px 12px;border-radius:10px;font:13px var(--font-body)" />
-      </div>
-
-      <sc-if value="{{ transferPickHint }}" hint-placeholder-val="{{ true }}">
-        <div style="font:12px/1.5 var(--font-body);color:var(--ink-400);text-wrap:pretty">{{ transferPickHint }}</div>
-      </sc-if>
-
-      <div class="su3">
-        <sc-for list="{{ transferPickList }}" as="row" hint-placeholder-count="0">
-          <div style="background:var(--surface-sunken);border:1px solid var(--type-fighting);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:8px">
-            <div onClick="{{ row.onOpen }}" style="cursor:pointer;width:38px;height:38px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
-              <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
-            </div>
-            <div onClick="{{ row.onOpen }}" style="cursor:pointer;flex:1;min-width:0">
-              <div style="font:700 13px var(--font-body);color:var(--ink-900);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.name }}</div>
-              <div class="su14">{{ row.sub }}</div>
-            </div>
-            <sc-if value="{{ row.warn }}" hint-placeholder-val="{{ false }}">
-              <div style="font:12px var(--font-display);color:var(--type-electric);background:var(--surface-muted);border-radius:6px;padding:4px 8px;white-space:nowrap;flex-shrink:0">{{ row.warn }}</div>
-            </sc-if>
-            <div onClick="{{ row.onQueue }}" class="om-press" style="cursor:pointer;flex-shrink:0;padding:8px 12px;border-radius:var(--r-pill);background:var(--bad-fill);color:white;font:700 12px var(--font-display);white-space:nowrap">{{ row.queueLabel }}</div>
-          </div>
-        </sc-for>
-      </div>
-      <sc-if value="{{ transferPickMore }}" hint-placeholder-val="{{ false }}">
-        <div style="font:12px var(--font-display);color:var(--ink-300);margin-top:8px">{{ transferPickMore }}</div>
-      </sc-if>
-    </div>
+    <div data-today-section="queued"><button type="button" onClick="{{ openQueue }}" class="om-press ui-row-link" style="padding:0 16px;background:var(--surface-card);border-radius:var(--r-lg)"><span>{{ openQueueLabel }}</span><span aria-hidden="true">&#8250;</span></button></div>
 
     <sc-if value="{{ dexGapHasAny }}" hint-placeholder-val="{{ false }}">
       <div data-today-section="dex" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
@@ -3469,19 +3419,7 @@
           <div style="font:700 12px var(--font-display);color:var(--type-fighting);letter-spacing:.05em">3. TRANSFER THESE SAFELY</div>
           <div class="su2">{{ optimizePlanDisplay.transferCount }}</div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px">
-          <sc-for list="{{ optimizePlanDisplay.transferSafe }}" as="p" hint-placeholder-count="3">
-            <div onClick="{{ p.onClick }}" style="cursor:pointer;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-pill);padding:12px;display:flex;flex-direction:column;gap:8px;transition:border-color 0.1s ease,background 0.1s ease,transform 0.1s ease" style-hover="border-color:var(--type-fighting);background:var(--bad-fill);transform:translateY(-1px)" style-active="transform:translateY(0)">
-              <div class="su6">
-                <div style="width:32px;height:32px;border-radius:50%;background:{{ p.badgeColor }};position:relative;overflow:hidden;flex-shrink:0"><img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" class="su25" /></div>
-                <div class="su31">{{ p.displayName }}</div>
-              </div>
-              <div class="su8">{{ p.sub }}</div>
-              <div class="su13">{{ p.why }}</div>
-              <div onClick="{{ p.markTransferred }}" style="cursor:pointer;text-align:center;padding:4px;border-radius:var(--r-pill);background:var(--bad-fill);color:var(--ink-900);font:700 12px var(--font-display)" style-hover="background:var(--bad-fill)">TRANSFERRED &mdash; REMOVE</div>
-            </div>
-          </sc-for>
-        </div>
+        <button type="button" onClick="{{ openQueue }}" class="om-press ui-btn-tint">Open the transfer queue</button>
       </div>
       <div>
         <div class="su35">
@@ -3588,7 +3526,7 @@
         <div onClick="{{ sendChat }}" style="align-self:center;cursor:pointer;background:var(--brand-primary-strong);color:white;padding:12px 16px;border-radius:var(--r-pill);font:700 12px var(--font-display);white-space:nowrap">SEND</div>
       </div>
     </div>
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.551 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.558 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3707,6 +3645,7 @@
           <div data-sprite="1" style="order:2;flex-shrink:0;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 50% 38%, color-mix(in oklab, {{ p.typeAccent }} 34%, transparent), color-mix(in oklab, {{ p.typeAccent }} 5%, transparent) 72%)">
             <span aria-hidden="true" style="position:absolute;font:700 22px var(--font-display);color:rgba(255,255,255,.14)">{{ p.initial }}</span>
             <img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))" />
+            <sc-if value="{{ p.vw }}" hint-placeholder-val="{{ true }}"><span data-verdict="1" style="position:absolute;bottom:-4px;padding:0 8px;border-radius:999px;background:var(--surface-card);font:700 12px/1.4 var(--font-body);color:{{ p.vc }}">{{ p.vw }}</span></sc-if>
           </div>
           <div style="order:3;flex:0 1 auto;width:100%;min-width:0">
             <div class="su73">
@@ -4950,30 +4889,71 @@
   </div>
   </sc-if>
 
-  <sc-if value="{{ isKeepReview }}" hint-placeholder-val="{{ false }}">
-  <div role="main" class="su57">
-    <div style="font:600 22px var(--font-display);letter-spacing:-.012em">Keeper review</div>
-    <details class="su22"><summary style="list-style:none;cursor:pointer">For species where the app keeps more than 3 copies. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Keep locks a copy: it is never offered for transfer. Release puts it first in the transfer strings, right away, whatever your Keep best target says. A shiny, lucky, favourite or other hard lock still wins over Release. Tap a choice again to undo it.</div></details>
-    <sc-if value="{{ krNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500)">{{ krNote }}</div></sc-if>
-    <div style="font:700 12px var(--font-display);color:var(--ink-400);letter-spacing:.05em">{{ krCount }}</div>
-    <sc-if value="{{ krEmpty }}" hint-placeholder-val="{{ false }}"><div class="su7">{{ krEmpty }}</div></sc-if>
-    <sc-for list="{{ krGroups }}" as="g" hint-placeholder-count="3">
+  <sc-if value="{{ sq }}" hint-placeholder-val="{{ false }}">
+  <div data-sort-queue="1" role="{{ sq.role }}" aria-label="{{ sq.title }}" class="su57" style="margin-bottom:16px">
+    <div style="font:600 22px var(--font-display);letter-spacing:-.012em">{{ sq.title }}</div>
+    <details class="su22"><summary style="list-style:none;cursor:pointer;color:var(--accent-text);font-weight:600">How this works</summary><div class="su56">{{ sq.help }}</div></details>
+    <sc-if value="{{ krNote }}" hint-placeholder-val="{{ false }}"><div data-keep-note="1" role="status" class="su7">{{ krNote }}</div></sc-if>
+    <div class="su7">{{ sq.count }}</div>
+    <div class="su5"><sc-for list="{{ sq.btns }}" as="b" hint-placeholder-count="2"><button type="button" onClick="{{ b.onClick }}" class="om-press ui-btn-tint">{{ b.label }}</button></sc-for></div>
+    <sc-for list="{{ sq.lines }}" as="l" hint-placeholder-count="0"><div role="status" class="su7">{{ l }}</div></sc-for>
+    <sc-for list="{{ sq.batches }}" as="b" hint-placeholder-count="0">
+      <div class="sq-card">
+        <div style="font:700 13px var(--font-body)">{{ b.title }}</div>
+        <div style="font:600 13px/1.5 ui-monospace,Menlo,monospace;word-break:break-all;user-select:all">{{ b.text }}</div>
+        <div class="su55">{{ b.expect }} {{ b.names }}</div>
+        <div class="su5"><sc-for list="{{ b.acts }}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{ a.onClick }}" class="om-press ui-btn-tint">{{ a.label }}</button></sc-for></div>
+      </div>
+    </sc-for>
+    <sc-for list="{{ sq.rows }}" as="r" hint-placeholder-count="4">
+      <div class="sq-card" data-sort-row="{{ r.key }}">
+        <sc-if value="{{ r.head }}" hint-placeholder-val="{{ false }}"><div class="su18">{{ r.head }}</div></sc-if>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <sc-if value="{{ r.pick }}" hint-placeholder-val="{{ true }}"><input type="checkbox" checked="{{ r.on }}" onChange="{{ r.onToggle }}" aria-label="Select {{ r.name }}" style="width:22px;height:22px;flex-shrink:0" /></sc-if>
+          <div style="flex:1;min-width:0">
+            <button type="button" onClick="{{ r.onOpen }}" style="font:700 15px var(--font-body);color:var(--ink-900);text-align:left">{{ r.name }}</button>
+            <div class="su55">{{ r.sub }}</div>
+            <div style="font:13px/1.4 var(--font-body);color:var(--ink-700)">{{ r.reason }}</div>
+          </div>
+        </div>
+        <div class="su5"><sc-for list="{{ r.acts }}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{ a.onClick }}" aria-pressed="{{ a.pressed }}" class="om-press ui-btn-tint" style="background:{{ a.bg }};color:{{ a.fg }}">{{ a.label }}</button></sc-for></div>
+      </div>
+    </sc-for>
+    <sc-if value="{{ sq.more }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ sq.onMore }}" class="om-press ui-btn-plain">{{ sq.more }}</button></sc-if>
+    <sc-if value="{{ sq.picker }}" hint-placeholder-val="{{ false }}">
+    <div class="sq-card">
+      <div style="font:700 15px var(--font-body)">Queue any Pokemon</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <input type="text" placeholder="Search Pokemon" aria-label="Search any Pokemon to transfer" value="{{ transferSearch }}" onChange="{{ onTransferSearch }}" style="flex:1;min-width:0;box-sizing:border-box;background:var(--surface-sunken);border:1px solid var(--type-fighting);color:var(--ink-900);padding:12px 12px;border-radius:10px;font:13px var(--font-body)" />
+      </div>
+
+      <sc-if value="{{ transferPickHint }}" hint-placeholder-val="{{ true }}">
+        <div style="font:12px/1.5 var(--font-body);color:var(--ink-400);text-wrap:pretty">{{ transferPickHint }}</div>
+      </sc-if>
+
       <div class="su3">
-        <div><div style="font:700 17px var(--font-display)">{{ g.title }}</div><div class="su18">{{ g.sub }}</div></div>
-        <sc-for list="{{ g.copies }}" as="c" hint-placeholder-count="4">
-          <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px">
-            <div style="font:700 15px var(--font-body)">{{ c.name }}</div>
-            <div class="su30">{{ c.iv }}</div>
-            <div style="font:13px/1.4 var(--font-body);color:var(--ink-700)">{{ c.why }}</div>
-            <div class="su60">
-              <button type="button" onClick="{{ c.onKeep }}" aria-pressed="{{ c.keepPressed }}" class="om-press" style="flex:1;border-radius:var(--r-pill);background:{{ c.keepBg }};color:{{ c.keepFg }};font:700 12px var(--font-display)">KEEP</button>
-              <button type="button" onClick="{{ c.onRelease }}" aria-pressed="{{ c.relPressed }}" class="om-press" style="flex:1;border-radius:var(--r-pill);background:{{ c.relBg }};color:{{ c.relFg }};font:700 12px var(--font-display)">RELEASE</button>
+        <sc-for list="{{ transferPickList }}" as="row" hint-placeholder-count="0">
+          <div style="background:var(--surface-sunken);border:1px solid var(--type-fighting);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:8px">
+            <div onClick="{{ row.onOpen }}" style="cursor:pointer;width:38px;height:38px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
+              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
+              <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
             </div>
+            <div onClick="{{ row.onOpen }}" style="cursor:pointer;flex:1;min-width:0">
+              <div style="font:700 13px var(--font-body);color:var(--ink-900);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.name }}</div>
+              <div class="su14">{{ row.sub }}</div>
+            </div>
+            <sc-if value="{{ row.warn }}" hint-placeholder-val="{{ false }}">
+              <div style="font:12px var(--font-display);color:var(--type-electric);background:var(--surface-muted);border-radius:6px;padding:4px 8px;white-space:nowrap;flex-shrink:0">{{ row.warn }}</div>
+            </sc-if>
+            <div onClick="{{ row.onQueue }}" class="om-press" style="cursor:pointer;flex-shrink:0;padding:8px 12px;border-radius:var(--r-pill);background:var(--bad-fill);color:white;font:700 12px var(--font-display);white-space:nowrap">{{ row.queueLabel }}</div>
           </div>
         </sc-for>
       </div>
-    </sc-for>
-    <sc-if value="{{ krMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onKrMore }}" class="om-press" style="align-self:center;font:500 15px var(--font-body);color:var(--accent-text);padding:12px 16px">Show more</button></sc-if>
+      <sc-if value="{{ transferPickMore }}" hint-placeholder-val="{{ false }}">
+        <div style="font:12px var(--font-display);color:var(--ink-300);margin-top:8px">{{ transferPickMore }}</div>
+      </sc-if>
+    </div>
+    </sc-if>
   </div>
   </sc-if>
 
@@ -5127,24 +5107,6 @@
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-lg);padding:20px">
       <div class="go-sec go-rib" style="font:700 13px var(--font-display);color:var(--type-fighting);letter-spacing:.05em;margin-bottom:4px">DOMINATED DUPLICATES &middot; {{ dominatedCount }}</div>
       <details class="su83"><summary style="list-style:none;cursor:pointer">Same species and form, every IV equal or lower, no higher level, and none of them Lucky, Shadow or favorited. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Each one loses to another Pokemon you already own on every axis at once, so there is nothing to weigh up.</div></details>
-      <sc-if value="{{ dominatedList }}" hint-placeholder-val="{{ true }}">
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">
-          <sc-for list="{{ dominatedList }}" as="d" hint-placeholder-count="6">
-            <div onClick="{{ d.onClick }}" class="om-stagger om-tap" data-tilt="1" style="--i:{{ $index }};cursor:pointer;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-md);padding:12px;display:flex;flex-direction:column;gap:8px">
-              <div class="su6">
-                <div style="width:30px;height:30px;border-radius:50%;background:{{ d.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                  <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken)">{{ d.initial }}</span>
-                  <img ref="{{ d.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
-                </div>
-                <div class="su36">{{ d.displayName }}</div>
-              </div>
-              <div style="font:12px var(--font-display);color:var(--ink-600)">{{ d.loserLine }}</div>
-              <div style="font:12px var(--font-body);color:var(--ink-400);text-wrap:pretty">{{ d.winnerLine }}</div>
-              <div onClick="{{ d.markTransferred }}" class="om-press" style="cursor:pointer;align-self:flex-start;padding:4px 12px;border-radius:var(--r-pill);background:color-mix(in oklab, var(--type-fighting) 18%, var(--surface-card));color:var(--type-fighting);font:700 12px var(--font-display);letter-spacing:.04em">MARK TRANSFERRED</div>
-            </div>
-          </sc-for>
-        </div>
-      </sc-if>
     </div>
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-lg);padding:20px">
       <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">POWER UP CANDIDATES</div>
@@ -5170,24 +5132,8 @@
       </div>
     </div>
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-lg);padding:20px">
-      <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">TRANSFER CANDIDATES</div>
-      <div style="font:13px var(--font-body);color:var(--ink-500);margin-bottom:16px">Low IV, no PvP rank, no raid role, not Lucky, Shadow or Favorite.</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
-        <sc-for list="{{ transferList }}" as="p" hint-placeholder-count="4">
-          <div class="om-stagger" data-tilt="1" style="--i:{{ $index }};background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
-            <div class="su6">
-              <div style="width:30px;height:30px;border-radius:50%;background:{{ p.badgeColor }};display:flex;align-items:center;justify-content:center;font:700 13px var(--font-display);color:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
-                <span aria-hidden="true" class="su96">{{ p.initial }}</span>
-                <img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
-              </div>
-              <div class="su36">{{ p.displayName }}</div>
-            </div>
-            <div style="font:var(--font-display);font-size:12px;color:var(--type-fighting)">IV {{ p.ivDisplay }} &middot; {{ p.cp }} CP</div>
-            <div class="su13">{{ p.why }}</div>
-            <div onClick="{{ p.markTransferred }}" style="cursor:pointer;text-align:center;padding:8px;margin-top:auto;border-radius:var(--r-pill);background:var(--bad-fill);color:var(--ink-900);font:700 12px var(--font-display)">TRANSFERRED &mdash; REMOVE</div>
-          </div>
-        </sc-for>
-      </div>
+      <div style="font:600 22px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">CLOSE CALLS</div>
+      <div class="su7">Kept for now, but only just.</div>
       <sc-if value="{{ showClosestMissButton }}" hint-placeholder-val="{{ false }}">
         <div style="margin-top:16px;border-top:1px solid color-mix(in oklab, var(--type-fighting) 30%, var(--surface-card));padding-top:12px">
           <div onClick="{{ toggleClosestMiss }}" class="om-press" style="cursor:pointer;text-align:center;padding:8px;border-radius:var(--r-pill);background:color-mix(in oklab, var(--type-fighting) 18%, var(--surface-card));color:var(--type-fighting);font:700 12px var(--font-display);letter-spacing:.04em">{{ closestMissRevealed }} REFRESH &mdash; SHOW CLOSEST CANDIDATE</div>
@@ -10578,6 +10524,18 @@ class Component extends DCLogic {
     } catch (e) { return []; }
   }
 
+  // Box verdict word, from the same keep check the transfer strings use. Cached on the keep context; only the rows shown are judged.
+  boxVerdict(p, c) {
+    const m = c.words || (c.words = new Map());
+    let w = m.get(p);
+    if (!w) {
+      const why = p.forTrade ? null : this.keepReasons(p, c);
+      w = !why ? 'Trade' : !why.length ? (this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
+      m.set(p, w);
+    }
+    return w;
+  }
+
   keepReasons(p, ctx) {
     const c = ctx || this.keepContext(this.effectiveRosterForMatch());
     const full = this.keepFull(p, c);
@@ -10889,7 +10847,8 @@ class Component extends DCLogic {
 
   // The floating keep line. Over the keep target (the Keep best box), the weakest Pokemon with no hard lock are
   // let go, lowest score first, exactly as many as it takes to reach the target. Better catches push the line up
-  // on their own. Under target nothing floats and every soft reason holds.
+  // on their own. Under target nothing floats and every soft reason holds. A measured 3-star or better is never
+  // let go for being over the target, and nothing else is released in its place.
   floatCut(c) {
     const roster = c.roster;
     const target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
@@ -10901,7 +10860,7 @@ class Component extends DCLogic {
     // Ranked with favourites ignored, so a favourite never moves the line: it only takes its copy out of the set (more locks, never more released).
     const bc = roster.some(p => p.favorite) ? this.keepContext(roster.map(p => ({ ...p, favorite: 0, o: p })), 1) : c;
     const rows = this.cutScoreRows(bc.roster, bc);
-    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || out.set.add(q.idx); });
+    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3) || out.set.add(q.idx); });
     out.taken = out.set.size;
     const kept = rows.filter(r => !out.set.has(r.p.idx));
     const ivs = kept.map(r => r.p.ivAvg).filter(Number.isFinite);
@@ -20091,7 +20050,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -20159,6 +20118,7 @@ class Component extends DCLogic {
     this._undoSnap = null;
     clearTimeout(this._undoTimer);
     this.haptic('light');
+    [['keeperOverrides', 'scout.keeperOverrides.v1'], ['tagSnap', 'scout.tags.v1']].forEach(([k, ls]) => { if (k in snap) try { localStorage.setItem(ls, JSON.stringify(snap[k] || {})); } catch (e) {} });
     this.setState({ ...snap, undoLabel: '' }, () => { this.pushNow(); });
   }
 
@@ -20437,7 +20397,7 @@ class Component extends DCLogic {
   // So a batch selects every Pokemon whose name, CP and stars are each in the lists, which can include Pokemon that
   // were not meant. Each batch is therefore built against the WHOLE roster: a Pokemon joins a batch only if nothing
   // outside the transfer list would be selected by it. Anything that cannot be isolated goes to a by-hand list.
-  buildTransferBatches() {
+  buildTransferBatches(only) {
     const MAX = 90;   // characters per pasted string
     const roster = this.effectiveRosterForMatch();
     // Pokemon with no keep reason come first; normally-kept ones (released only by the Keep best target) go last, and with
@@ -20446,7 +20406,7 @@ class Component extends DCLogic {
     const isSoft = c => !!(c.soft && c.soft.length);
     const allCand = this.transferCandidates();
     const tradeFirst = allCand.filter(c => c.tradeFirst).map(c => ({ p: c.p, why: c.why }));
-    const cand = allCand.filter(c => !c.tradeFirst && !(junkOnly && isSoft(c))).sort((a, b) => (isSoft(a) - isSoft(b))).slice(0, 600);
+    const cand = allCand.filter(c => !c.tradeFirst && !(junkOnly && isSoft(c)) && (!only || only.has(String(c.p.idx)))).sort((a, b) => (isSoft(a) - isSoft(b))).slice(0, 600);
     const candByIdx = new Map(cand.map(c => [c.p.idx, c]));
     // With "skip favourites" on (and the game's NOT operator verified), every string ends in `& !favorite`: the game itself
     // leaves out anything favourited, even a Pokemon this app has no record of. It costs characters, so batches are smaller.
@@ -20710,6 +20670,156 @@ class Component extends DCLogic {
     return out;
   }
 
+  // ---- Sort queue -----------------------------------------------------------------------------------------------
+  // Review, Transfer and Tag are one list: a row per Pokemon with its reason, batch select, a game string, a confirm and an undo.
+  // Transfer strings come from the same builder as before; with nothing ticked they are exactly the same.
+  sqCandidates() {
+    const deps = this.memoDeps();
+    if (this._sqc && this.sameDeps(this._sqc.deps, deps)) return this._sqc.val;
+    const val = this.transferCandidates();
+    this._sqc = { deps, val };
+    return val;
+  }
+
+  sqRows(screen, kr) {
+    if (screen === 'keepreview') return (kr.krGroups || []).reduce((out, g) => out.concat(g.copies.map((c, i) => ({
+      key: c.key, p: c.p, head: i ? '' : g.title + ': ' + g.sub, name: c.name, sub: c.iv, reason: c.why, pick: true,
+      acts: [{ label: 'KEEP', pressed: c.keepPressed, bg: c.keepBg, fg: c.keepFg, onClick: c.onKeep }, { label: 'RELEASE', pressed: c.relPressed, bg: c.relBg, fg: c.relFg, onClick: c.onRelease }]
+    }))), []);
+    const roster = this.effectiveRosterForMatch(), byIdx = new Map(roster.map(p => [String(p.idx), p]));
+    const name = p => p.name + (p.form ? ' (' + p.form + ')' : '') + ' ' + p.cp + ' CP';
+    const sub = p => Number.isFinite(p.ivAvg) ? 'IV ' + p.ivAvg.toFixed(0) + '%' : 'IVs unknown';
+    if (screen === 'tags') {
+      const rows = [];
+      this.tagGroups().forEach(g => {
+        const st = this.tagStatus(g);
+        if (!st.fresh && !st.stale) return;
+        const tag = this.tagNameOf(g.key);
+        const add = (p, on) => p && rows.push({ key: g.key + (on ? '+' : '-') + p.idx, p, g, st, add: on, name: name(p), sub: sub(p), pick: true, acts: [], reason: on ? 'Add the tag ' + tag : 'Remove the tag ' + tag + ': no longer in the group' });
+        st.added.forEach(p => add(p, true));
+        st.removed.forEach(i => add(byIdx.get(i), false));
+      });
+      return rows;
+    }
+    const ctx = this.keepContext(roster), cand = this.sqCandidates();
+    const queued = (this.state.transferQueue || []).map(i => byIdx.get(String(i))).filter(Boolean), isQ = new Set(queued.map(p => String(p.idx)));
+    const gone = p => ({ label: 'Gone', onClick: () => this.confirmRemove(p) });
+    const rank = c => c.tradeFirst ? 3 : c.soft && c.soft.length ? 2 : c.chosen ? 0 : 1;
+    return queued.map(p => {
+      const why = this.keepReasons(p, ctx);
+      return { key: String(p.idx), p, name: name(p), sub: sub(p), pick: !why.length, reason: why.length ? 'You queued it, but the app would keep it: ' + why[0] : 'You queued it', acts: [{ label: 'Unqueue', onClick: () => this.unqueueTransfer(p.idx) }, gone(p)] };
+    }).concat(cand.filter(c => !isQ.has(String(c.p.idx))).sort((a, b) => rank(a) - rank(b)).map(c => ({
+      key: String(c.p.idx), p: c.p, name: name(c.p), sub: sub(c.p), pick: !c.tradeFirst,
+      reason: c.why === 'No league, raid or rarity value' && this.isLowValueMon(c.p) ? this.whyLine(c.p, 'transfer') : c.why,
+      acts: c.tradeFirst ? [gone(c.p)] : [{ label: 'Keep for now', onClick: () => this.holdTransfer(c.p) }, gone(c.p)]
+    })));
+  }
+
+  // Tag strings and confirms go per tag and per direction: each pasted search gets one tag added or removed.
+  sqTagGroups(rows) {
+    const out = new Map();
+    rows.forEach(r => { const k = r.g.key + r.add; (out.get(k) || out.set(k, { g: r.g, st: r.st, add: r.add, list: [] }).get(k)).list.push(r.p); });
+    return [...out.values()];
+  }
+
+  sqTagDone(rows) {
+    this.askConfirm({
+      title: 'Did you update ' + rows.length + ' tag' + (rows.length === 1 ? '' : 's') + ' in the game?',
+      message: rows.slice(0, 8).map(r => (r.add ? '+ ' : '\u2212 ') + r.name).join(', ') + (rows.length > 8 ? ' and ' + (rows.length - 8) + ' more' : ''),
+      actions: [{ label: 'YES, TAGGED', style: 'primary', run: () => {
+        this.closeConfirm();
+        this.offerUndo('Recorded ' + rows.length + ' tag changes', ['tagSnap']);
+        const next = { ...(this.state.tagSnap || {}) };
+        this.sqTagGroups(rows).forEach(t => {
+          const ids = new Set((next[t.g.key] || []).map(String));
+          t.list.forEach(p => { if (t.add) ids.add(String(p.idx)); else ids.delete(String(p.idx)); });
+          next[t.g.key] = [...ids];
+        });
+        this.setState({ tagSnap: next }, () => { try { localStorage.setItem('scout.tags.v1', JSON.stringify(next)); } catch (e) {} });
+      } }]
+    });
+  }
+
+  sqKeeper(rows, v) {
+    const label = v === 'keep' ? 'Keep' : 'Release';
+    this.askConfirm({
+      title: label + ' ' + rows.length + ' Pokemon?',
+      message: v === 'keep' ? 'They are locked: never offered for transfer.' : 'They go first in the transfer strings. A shiny, lucky, favourite or other hard lock still wins.',
+      actions: [{ label: label.toUpperCase() + ' ' + rows.length, style: 'primary', run: () => {
+        this.closeConfirm();
+        this.offerUndo(label + ' set on ' + rows.length + ' Pokemon', ['keeperOverrides']);
+        const cur = { ...(this.state.keeperOverrides || {}) };
+        rows.forEach(r => { delete cur[String(r.p.idx)]; cur[this.copyKeyOf(r.p)] = v; });
+        this.setState({ keeperOverrides: cur }, () => { try { localStorage.setItem('scout.keeperOverrides.v1', JSON.stringify(cur)); } catch (e) {} this.clearDerivedCaches(); });
+      } }]
+    });
+  }
+
+  sortVals(screen, kr) {
+    const q = this.state.sq && this.state.sq.at === screen ? this.state.sq : { at: screen, sel: [] };
+    const rows = this.sqRows(screen, kr), sel = new Set(q.sel || []);
+    const picked = rows.filter(r => r.pick && sel.has(r.key)), pickable = rows.filter(r => r.pick), n = picked.length;
+    const cp = (text, key) => ({ label: this.state.copiedKey === key ? 'Copied' : 'Copy string', onClick: () => this.copyText(text, key) });
+    const batch = (b, title, key, more) => ({ title, text: b.text, expect: 'The game should show ' + b.n + ' Pokemon.', names: b.names.join(' \u00b7 '), acts: [cp(b.text, key)].concat(more || []) });
+    const btns = [], lines = [];
+    let batches = [], title, help, count, manual = [];
+    if (pickable.length) btns.push({ label: n ? 'Clear ' + n : 'Select all', onClick: () => this.setState({ sq: { ...q, sel: n ? [] : pickable.map(r => r.key) } }) });
+    if (rows.length) btns.push({ label: q.open ? 'Hide strings' : 'Copy game string', onClick: () => this.setState({ sq: { ...q, open: !q.open } }) });
+    if (screen === 'keepreview') {
+      title = 'Keeper review'; count = kr.krEmpty || kr.krCount;
+      help = 'For species where the app keeps more than 3 copies. Keep locks a copy: it is never offered for transfer. Release puts it first in the transfer strings, right away, whatever your Keep best target says. A shiny, lucky, favourite or other hard lock still wins over Release. Tap a choice again to undo it.';
+      if (n) btns.push({ label: 'Keep ' + n, onClick: () => this.sqKeeper(picked, 'keep') }, { label: 'Release ' + n, onClick: () => this.sqKeeper(picked, 'release') });
+      if (q.open) {
+        const list = n ? picked : pickable;
+        const r = this.isolationStrings(list.map(x => x.p), new Set(list.map(x => String(x.p.idx))));
+        batches = r.batches.map((b, i) => batch(b, 'Find these in the game, ' + (i + 1) + ' of ' + r.batches.length, 'sq' + i));
+        manual = r.manual;
+      }
+    } else if (screen === 'tags') {
+      title = 'Tag changes'; count = rows.length ? rows.length + ' to make in the game' : 'Every tag is up to date.';
+      help = 'Paste a string into the game search, check the count, select all, then add or remove the tag named above it. Tap I tagged these so the app remembers.';
+      if (n) btns.push({ label: 'I tagged ' + n, onClick: () => this.sqTagDone(picked) });
+      if (q.open) {
+        const roster = this.effectiveRosterForMatch();
+        this.sqTagGroups(n ? picked : rows).forEach((t, j) => {
+          const ids = new Set(t.g.members.map(p => String(p.idx))), stay = new Set([...ids].filter(i => t.st.prev.has(i)));
+          const ok = t.add ? new Set([...ids, ...t.st.prev]) : new Set(roster.map(p => String(p.idx)).filter(i => !stay.has(i)));
+          const r = this.isolationStrings(t.list, ok), hand = new Set(r.manual), mine = rows.filter(x => x.g.key === t.g.key && x.add === t.add && t.list.indexOf(x.p) >= 0 && !hand.has(x.p));
+          manual = manual.concat(r.manual);
+          r.batches.forEach((b, i) => batches.push(batch(b, (t.add ? 'Add ' : 'Remove ') + this.tagNameOf(t.g.key), 'sq' + j + '-' + i, i < r.batches.length - 1 ? [] : [{ label: r.batches.length > 1 ? 'I tagged all ' + mine.length : 'I tagged these', onClick: () => this.sqTagDone(mine) }])));
+        });
+      }
+    } else {
+      const roster = this.effectiveRosterForMatch();
+      title = 'Transfer queue'; count = rows.length ? rows.length + ' to look at' : 'Nothing to transfer.';
+      help = 'Pokemon the app would let go, plus any you queued. Suggestions have no hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Copy the string, check the count in the game, transfer, then tap I transferred this batch.';
+      const stale = this.tierStaleNote(this.keepContext(roster)).join('. ');
+      if (stale) lines.push(stale);
+      if (n) btns.push({ label: 'I transferred ' + n, onClick: () => this.confirmBatchTransferred(picked.map(r => r.p)) });
+      if ((this.state.transferQueue || []).length) btns.push({ label: 'Clear queue', onClick: () => { this.offerUndo('Cleared the queue', ['transferQueue']); this.clearTransferQueue(); } });
+      if (q.open) {
+        const v = this.bulkStringVals(n ? new Set(picked.map(r => r.key)) : null);
+        lines.push(...[v.bulkGateText, v.bulkFreshLine, v.bulkStorageText, v.bulkSoftText, v.bulkSplitText, v.bulkNeedMoreText, v.bulkHoldLine].filter(Boolean));
+        if (v.bulkTrade.length) lines.push('Trade first, not in any string: ' + v.bulkTrade.map(m => m.name).join(', ') + (v.bulkTradeMore ? ' and ' + v.bulkTradeMore : ''));
+        lines.push(...v.bulkManual.map(m => 'Transfer by hand: ' + m.name + '. ' + m.why));
+        if (v.bulkManualMore) lines.push(v.bulkManualMore + ' by hand');
+        if (v.bulkGate) btns.push({ label: 'NOTHING HAS CHANGED: SHOW THE STRINGS', onClick: v.onBulkFresh });
+        else btns.push({ label: v.junkOnlyLabel, onClick: v.onJunkOnlyToggle });
+        if (v.bulkHoldLine) btns.push({ label: 'Put held back', onClick: v.onBulkHoldClear });
+        batches = v.bulkBatches.map(b => ({ title: b.title + ' \u00b7 ' + b.kindText, text: b.text, expect: b.expect, names: b.names, acts: [{ label: b.copyLabel, onClick: b.onCopy }, { label: 'I transferred this batch', onClick: b.onDone }] }));
+      }
+      btns.push({ label: 'More string tools', onClick: () => { this.setState({ toolsMode: 'bulk' }); this.goToTab('tools'); } });
+    }
+    if (manual.length) lines.push('By hand (a search would catch others): ' + manual.slice(0, 8).map(p => p.name + ' ' + p.cp + ' CP').join(', '));
+    const max = screen === 'keepreview' ? rows.length : q.n || 30;
+    return {
+      title, help, count, btns, lines, batches, picker: screen === 'recommend', role: screen === 'keepreview' ? 'main' : 'region',
+      rows: rows.slice(0, max).map(r => ({ ...r, head: r.head || '', on: sel.has(r.key), onToggle: () => { const s = new Set(sel); if (!s.delete(r.key)) s.add(r.key); this.setState({ sq: { ...q, sel: [...s] } }); }, onOpen: () => this.openDetail(r.p) })),
+      more: screen === 'keepreview' ? (kr.krMore ? 'Show more' : '') : rows.length > max ? 'Show more (' + (rows.length - max) + ' left)' : '',
+      onMore: screen === 'keepreview' ? kr.onKrMore : () => this.setState({ sq: { ...q, n: max + 30 } })
+    };
+  }
+
   // ---- Keeper review ---------------------------------------------------------------------------------------------
   // Species where the app keeps more than 3 copies, so the trainer can say KEEP (hard lock) or RELEASE (goes to the front of the
   // transfer strings; a hard lock such as shiny/lucky/favourite still wins) per copy. Overrides persist on this device.
@@ -20784,7 +20894,7 @@ class Component extends DCLogic {
           const ivs = this.ivsOf(x.p), locked = x.f.hard.length > 0 && !x.f.hard.every(r => r === 'You chose to keep it');
           const kb = btn(x.o === 'keep', '#1b7f3b'), rb = btn(x.o === 'release', '#b3261e'), cb = btn(false, '');
           return {
-            key: String(x.p.idx), name: x.p.name + ' ' + x.p.cp + ' CP',
+            key: String(x.p.idx), p: x.p, name: x.p.name + ' ' + x.p.cp + ' CP',
             iv: ivs ? 'IV ' + ivs.join('/') + ' \u00b7 IV total ' + Math.round(ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%' : 'IVs unknown',
             why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.f.all.slice(0, 3).join(' \u00b7 ')),
             keepBg: kb.bg, keepFg: kb.fg, relBg: rb.bg, relFg: rb.fg, clearBg: cb.bg, clearFg: cb.fg, hasChoice: !!x.o,
@@ -21300,9 +21410,9 @@ class Component extends DCLogic {
 
   ackTransferFresh() { this.setState({ transferFreshAck: this.todayKey() }); }
 
-  bulkStringVals() {
+  bulkStringVals(only) {
     const fresh = this.transferFreshness();
-    const r = fresh.gated ? { batches: [], manual: [], total: 0 } : this.buildTransferBatches();
+    const r = fresh.gated ? { batches: [], manual: [], total: 0 } : this.buildTransferBatches(only);
     const copied = this.state.copiedKey;
     const protectText = 'shiny,lucky,purified,legendary,mythical,ultrabeast,costume,background,4*';
     const cov = this.protectCoverage();
@@ -21341,7 +21451,7 @@ class Component extends DCLogic {
       onNegationReset: () => this.saveProtectPrefs({ negationOk: false, selfProtect: false }),
       keeperTotal: kb.total,
       keeperHas: kb.batches.length > 0,
-      keeperIntro: kb.total ? kb.total + ' more Pokemon are kept for a real reason (IV 90+, best league copy, rising or cup pick, raid role) but are not favourited in the game. Favourite them and the game asks before any of them can be transferred. The app still lets the Keep best target release them if you go over it.' : 'Every Pokemon the app keeps for a real reason is already favourited, or covered by the protect string above.',
+      keeperIntro: kb.total ? kb.total + ' more Pokemon are kept for a real reason (IV 90+, best league copy, rising or cup pick, raid role) but are not favourited in the game. Favourite them and the game asks before any of them can be transferred. The app still lets the Keep best target release those under 3 stars if you go over it.' : 'Every Pokemon the app keeps for a real reason is already favourited, or covered by the protect string above.',
       keeperBatches: kb.batches.map((b, i) => ({
         title: 'Keepers ' + (i + 1) + ' of ' + kb.batches.length, text: b.text, expect: 'The game should show ' + b.n + ' Pokemon.',
         names: b.names.slice(0, 8).join(' \u00b7 ') + (b.names.length > 8 ? ' \u00b7 and ' + (b.names.length - 8) + ' more' : ''),
@@ -25050,7 +25160,9 @@ class Component extends DCLogic {
     const totalFiltered = filtered.length;
     const visibleCount = this.state.visibleCount;
     const pagedFiltered = filtered.slice(0, visibleCount);
+    const verdictCtx = tab === 'roster' ? this.keepContext(roster) : null;
     const filteredRoster = pagedFiltered.map((p, i) => {
+      const vw = verdictCtx ? this.boxVerdict(p, verdictCtx) : '';
       const best = this.bestLeagueInfo(p);
       const rs = this.rowSpread(p), tl = this.typeLook(p), tcol = this.dsTypeColor(p);
       const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p), p.forTrade ? 'TRADE' : ''].filter(Boolean).join(' ');
@@ -25095,6 +25207,7 @@ class Component extends DCLogic {
         bestLeagueLabel: (best && Number.isFinite(best.rankPct)) ? best.label + ' ' + best.rankPct.toFixed(0) + '%' : '',
         bestLeagueColor: best ? leagueColor(best.label) : 'var(--ink-300)',
         flags: flags,
+        vw, vc: vw ? 'var(--v-' + vw.toLowerCase() + ')' : '',
         stardustLine: this.state.stardustBalance != null ? '\u2727 ' + this.state.stardustBalance.toLocaleString() : '',
         showManualIv: !rs.measured,
         rowRadius: !rs.measured ? '14px 14px 0 0' : '14px',
@@ -26446,7 +26559,9 @@ class Component extends DCLogic {
       isBestIv: tab === 'bestiv',
       isDitto: tab === 'dittorank',
       isKeepReview: tab === 'keepreview',
-      ...(tab === 'keepreview' ? this.keeperReviewVals() : {}),
+      ...(() => { const sort = ['keepreview', 'recommend', 'tags'].indexOf(screen) >= 0 && (roster.length || screen === 'keepreview'), kr = tab === 'keepreview' ? this.keeperReviewVals() : {}; return { ...kr, sq: sort ? this.sortVals(screen, kr) : null }; })(),
+      openQueue: () => this.goToTab('recommend'),
+      openQueueLabel: 'Transfer list' + ((this.state.transferQueue || []).length ? ' \u00b7 ' + this.state.transferQueue.length + ' queued' : ''),
       ...(tab === 'dittorank' ? this.dittoVals() : {}),
       ...(tab === 'bestiv' ? this.bestIvVals() : {}),
       isRecommend: tab === 'recommend',
@@ -26730,7 +26845,7 @@ class Component extends DCLogic {
         const headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
-            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, the best Great, Ultra or Little copy of a species, or IVs not measured), so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
+            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, sum.show) : [];
@@ -27319,18 +27434,6 @@ class Component extends DCLogic {
       triageTransfer: () => this.triageTransferCurrent(),
       triageKeep: () => this.triageKeepCurrent(),
 
-      transferQueueCount: queueIdx.length || null,
-      transferQueueList: queueIdx.map(idx => {
-        const p = rosterByIdx[idx];
-        const keepWhy = p ? this.keepReasons(p, recKeepCtx) : [];
-        return {
-          short: p ? p.name + ' ' + (p.cp != null ? p.cp : '?') + (keepWhy.length ? ' \u26a0 KEEP: ' + keepWhy[0] : '') : String(idx),
-          spriteRef: p ? this.makeSpriteRefByDex(p.dex, p.form) : (() => {}),
-          badgeColor: p ? this.dsTypeColor(p) : 'var(--line-300)',
-          onRemove: () => this.unqueueTransfer(idx)
-        };
-      }),
-      clearTransferQueue: () => this.clearTransferQueue(),
 
       transferSearch: this.state.transferSearch || '',
       onTransferSearch: (e) => this.setState({ transferSearch: e.target.value }),
