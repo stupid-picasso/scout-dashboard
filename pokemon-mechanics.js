@@ -6399,8 +6399,8 @@ function pvpSimulate(a, b, shieldsA, shieldsB, trace, opts) {
 
 // A simulator fighter for one of the trainer's own Pokemon: its IVs at the highest level under the league cap, its own moves.
 // `fastName` / `chargedNames` are move names as the app stores them ("Shadow Claw", "Dark Pulse"); returns null when a move
-// is not in the PvP tables or the spread cannot fit the cap.
-function pvpSimFighterFor(base, ivs, leagueKey, isShadow, types, fastName, chargedNames) {
+// is not in the PvP tables or the spread cannot fit the cap. `id` is the species ("mimikyu", "cramorant"): the simulator keys Disguise and Gulp Missile on it.
+function pvpSimFighterFor(base, ivs, leagueKey, isShadow, types, fastName, chargedNames, id) {
   const cap = LEAGUE_CAPS[leagueKey];
   if (!cap || !Array.isArray(base) || !Array.isArray(ivs) || ivs.some(v => !Number.isFinite(v))) return null;
   const key = n => String(n || '').toLowerCase().replace(/\+$/, '').trim().replace(/[\s-]+/g, '_');
@@ -6413,7 +6413,7 @@ function pvpSimFighterFor(base, ivs, leagueKey, isShadow, types, fastName, charg
   if (lvl == null) return null;
   const cpm = CPM[lvl];
   const atk = (base[0] + ivs[0]) * cpm, def = (base[1] + ivs[1]) * cpm;
-  return { id: 'own', cmp: atk, atk: isShadow ? atk * 1.2 : atk, def: isShadow ? def * 0.83333331 : def, hp: hpAt(base[2] + ivs[2], cpm),
+  return { id: id || 'own', cmp: atk, atk: isShadow ? atk * 1.2 : atk, def: isShadow ? def * 0.83333331 : def, hp: hpAt(base[2] + ivs[2], cpm),
     types: (types || []).map(t => String(t).charAt(0).toUpperCase() + String(t).slice(1).toLowerCase()), fast, charged, level: lvl };
 }
 // Name -> [fast, charged...] helper for the app: a species' recommended PvP moves as fighter inputs is pvpMovesetFor.
