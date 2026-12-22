@@ -106,6 +106,7 @@ jobs:
           node scripts/test_event_verdict_mega.js
           node scripts/test_roster_search_normalise.js
           node scripts/test_cloud_merge.js
+          node scripts/test_sync_entry_merge.js
           node scripts/test_sync_offline_restart.js
           node scripts/test_hidden_list_no_overwrite.js
           node scripts/test_feed_all_ended_note.js
