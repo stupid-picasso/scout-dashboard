@@ -274,6 +274,10 @@ jobs:
       - name: Five-tab navigation
         run: node scripts/test_nav_shell.js
 
+      # Box verdict words and the single Sort queue: rows, batch select, unchanged transfer strings, confirm and undo.
+      - name: Sort queue
+        run: node scripts/test_sort_queue.js
+
       # W2 bug batch on the real page: dark batch buttons, dialog above the toast, sprite initials, empty cards, Recs/PvP labels, raid boss typing, saved teams, squad reasons.
       - name: W2 bug fixes
         run: node scripts/test_w2_bugs_page.js
