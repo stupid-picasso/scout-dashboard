@@ -2499,7 +2499,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.572 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.573 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8410,7 +8410,7 @@ class Component extends DCLogic {
       for (const k of Object.keys(get)) { if (flags[k] === 1 && !get[k](p)) return false; if (flags[k] === -1 && get[k](p)) return false; }
       if ((st.srchStars || []).length) { const sx = this.starsOf(p); if (sx == null || st.srchStars.indexOf(sx) < 0) return false; }
       if (Number.isFinite(lo) && !(p.cp >= lo)) return false;
-      if (Number.isFinite(hi) && !(p.cp <= hi)) return false;
+      if (Number.isFinite(hi) && !(p.cp != null && p.cp <= hi)) return false;
       return true;
     }).length;
   }
@@ -8497,7 +8497,7 @@ class Component extends DCLogic {
       onCpMin: e => this.setState({ srchCpMin: e.target.value.replace(/\D/g, '') }), onCpMax: e => this.setState({ srchCpMax: e.target.value.replace(/\D/g, '') }),
       searchOut: out || '(nothing selected)', hasSearchOut: !!out,
       searchWarn: typeof this.searchWarnFor === 'function' ? this.searchWarnFor(out) : '',
-      searchMatches: out ? this.searchMatchCount() + ' of your Pokemon match' + (typeof this.searchPrefixNote === 'function' ? this.searchPrefixNote() : '') : 'Pick filters below',
+      searchMatches: out ? (flags.evolve ? 'Can evolve is checked in game only' : this.searchMatchCount() + ' of your Pokemon match') + (typeof this.searchPrefixNote === 'function' ? this.searchPrefixNote() : '') : 'Pick filters below',
       searchCopyLabel: st.copiedKey === 'search' ? 'Copied' : 'Copy',
       onSearchCopy: () => out && this.copyText(out, 'search')
     };
@@ -8722,6 +8722,11 @@ class Component extends DCLogic {
     const { valid, issues } = this.validateImportRows(parsed);
     if (!valid.length) {
       this.setState({ csvError: 'No usable rows in ' + filename + '. ' + (issues[0] ? issues[0].text : ''), csvNotice: '', importReport: issues.slice(0, 40) });
+      return;
+    }
+    // Some other CSV: no row has a CP or a species name, so it must not be offered as a new roster.
+    if (!own && this.mechanics && this.mechanics.resolveDexByName && !valid.some(r => r.cp != null || this.mechanics.resolveDexByName(r.name) != null)) {
+      this.setState({ csvError: filename + ' does not look like a Pokemon export.', csvNotice: '' });
       return;
     }
     const prev = (this.state.roster || []).length;
@@ -24443,7 +24448,19 @@ class Component extends DCLogic {
     const sTokens = search && String(search).trim() ? String(search).trim().split(/\s+/).map(w => this.searchKey(w)).filter(Boolean) : [];
     const nWord = sTokens.join('');
     if (!nWord) return null;
-    const sWord = String(search).toLowerCase().trim(), sExact = !!sWord && roster.some(q => String(q.name || '').toLowerCase() === sWord);
+    const sWord = String(search).toLowerCase().trim();
+    // A query that is one keyword asks about the Pokemon, not the text of its name or moves ("!" in front means NOT). Read before searchKey drops the symbols.
+    if (sWord[0] === '!') { const no = this.rosterSearchPredicate(sWord.slice(1), roster); if (no) return p => !no(p); }
+    const word = { shiny: p => !!p.shiny, lucky: p => !!p.lucky, favorite: p => !!p.favorite, favourite: p => !!p.favorite,
+      shadow: p => this.isShadow(p), purified: p => this.isPurified(p),
+      xxl: p => this.sizeTagOf(p) === 'XXL', xxs: p => this.sizeTagOf(p) === 'XXS', xl: p => this.sizeTagOf(p) === 'XL', xs: p => this.sizeTagOf(p) === 'XS',
+      legendary: p => !!this.mechanics && this.mechanics.speciesClassFor(p.dex) === 'L', mythical: p => !!this.mechanics && this.mechanics.speciesClassFor(p.dex) === 'M' }[sWord];
+    if (word) return word;
+    const num = /^#?(\d+)$/.exec(sWord), stars = /^([0-4])\*$/.exec(sWord), cp = /^cp(\d*)-(\d*)$/.exec(sWord);
+    if (num) return p => p.dex === +num[1];
+    if (stars) return p => this.starsOf(p) === +stars[1];
+    if (cp && (cp[1] || cp[2])) return p => p.cp != null && p.cp >= +(cp[1] || 0) && p.cp <= +(cp[2] || Infinity);
+    const sExact = !!sWord && roster.some(q => String(q.name || '').toLowerCase() === sWord);
     const whole = sExact || roster.some(q => this.searchKey(q.name) === nWord);
     return p => {
       const nm = this.searchKey(p.name), fm = this.searchFormKey(p.form || '');
