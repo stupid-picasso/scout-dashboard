@@ -3525,7 +3525,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.592 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.593 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -7841,6 +7841,8 @@ class Component extends DCLogic {
     if (this._applyingRemote) return;
     // A direct call (setState callback) may arrive while the debounce is pending: it supersedes that timer, so no second write follows.
     clearTimeout(this._pushTimer);
+    // One transaction at a time: a second one would read the first one's write as another device's. An explicit write does not wait.
+    if (this._txBusy && !this._fullNextPush && !(Date.now() < (this._allowEraseUntil || 0))) { this._pushTimer = setTimeout(() => this.pushCloud(), 500); return; }
     // The save guard: see saveGuardCheck. Nothing is written, and nothing on screen is touched.
     if (typeof this.saveGuardCheck === 'function' && this.saveGuardCheck()) return;
     // Offline, the SDK would keep the write and send it blind on reconnect, over what another device saved meanwhile. It waits for a read.
@@ -7991,8 +7993,22 @@ class Component extends DCLogic {
     if (explicitWrite) this._allowEraseUntil = 0;
     try {
       const scrub = this.secretScrubFields();
-      this.db.collection('scoutUsers').doc(this.state.cloudUser.uid).set({ ...toWrite, ...scrub }, { merge: true })
-        .then(() => {
+      const uid = this.state.cloudUser.uid, ref = this.db.collection('scoutUsers').doc(uid), data = { ...toWrite, ...scrub };
+      (typeof this.cloudWrite === 'function' ? this.cloudWrite(ref, data, sentKeys) : ref.set(data, { merge: true }))
+        .then(moved => {
+          // Another device saved first: nothing was written. Merge its copy into this one, then save again.
+          if (moved) {
+            this._writeInFlight = false;
+            if (!this.state.cloudUser || this.state.cloudUser.uid !== uid) return;   // signed out or switched meanwhile
+            const theirs = this.unpackCloudBlob(moved);
+            this.noteRemoteCount(theirs, moved);
+            this.mergeRemoteWhileDirty(theirs);
+            if ((this._moved = (this._moved || 0) + 1) > 3) { this._moved = 0; this.scheduleCloudRetry(); return; }
+            clearTimeout(this._pushTimer);
+            this._pushTimer = setTimeout(() => this.pushCloud(), 150);
+            return;
+          }
+          this._moved = 0;
           if (this._syncBase) this._syncBase = { ...this._syncBase, ...sentVals };
           if (Object.keys(scrub).length) this._remoteSecrets = [];
           this._writeInFlight = false;
@@ -8025,6 +8041,38 @@ class Component extends DCLogic {
       this._dirtyUntilPush = true;
       this.setState({ syncStatus: 'error: ' + ((err && err.message) || err) });
     }
+  }
+
+  // Two devices saving moments apart: a plain write replaced what the other had just written. The write now goes in a transaction
+  // that reads the document first; if a key being written changed since this device last looked, nothing is written and the
+  // document read is returned. Full writes, a hidden page (which never reads) and an SDK without transactions write as before.
+  // Offline never gets here (pushCloud reads first); a transaction that cannot reach the server fails and is retried.
+  cloudWrite(ref, data, keys) {
+    if (!keys || !keys.length || typeof this.db.runTransaction !== 'function' || (typeof document !== 'undefined' && document.hidden)) return ref.set(data, { merge: true });
+    this._txBusy = true;
+    const done = () => { this._txBusy = false; };
+    const run = this.db.runTransaction(tx => tx.get(ref).then(snap => {
+      const raw = snap.exists ? snap.data() : null;
+      if (this._deleting) return null;   // a rerun must not bring a deleted account's document back
+      // Entries keyed by row number are only safe while the roster is the one they were made on.
+      if (raw && this.movedSinceRead(raw, keys.concat('roster'))) return raw;
+      tx.set(ref, data, { merge: true });
+      return null;
+    }));
+    run.then(done, done);
+    return run;
+  }
+
+  // Did another device change one of these keys? Compared as mergeRemoteWhileDirty reads them; the order of map keys is not a change.
+  movedSinceRead(raw, keys) {
+    const now = this.unpackCloudBlob(raw);
+    if (now._unpackFailed) throw new Error('cloud copy unreadable (' + now._unpackFailed.join(', ') + '): kept this device\u2019s data');
+    const sig = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, i) => { o[i] = x[i]; return o; }, {}) : x));
+    return this.dataFields().some(f => {
+      const k = f.key, r = now[k];
+      if (keys.indexOf(k) < 0 || r === undefined || r === null || ((f.kind === 'array' || Array.isArray(f.def)) ? !Array.isArray(r) : (f.def && typeof f.def === 'object' && (typeof r !== 'object' || Array.isArray(r))))) return false;
+      return sig(f.norm && k !== 'ivOverrides' ? f.norm(r, this) : r) !== sig(this._syncBase[k]);
+    });
   }
 
   // After being offline: one server read, merged into this device's edits (applyRemote), before anything is written.
