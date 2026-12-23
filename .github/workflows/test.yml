@@ -318,6 +318,10 @@ jobs:
       - name: W2 bug fixes
         run: node scripts/test_w2_bugs_page.js
 
+      # Master "ready now" card, lead / safe swap / closer, shields grid, memoised squad.
+      - name: Squad roles and shields
+        run: node scripts/test_squad_roles.js
+
       # A 1,500-Pokemon roster must not be re-analysed by counter frames, status text or the echo of its own save (the cause of "Page Unresponsive").
       - name: Render cache perf guard
         run: node scripts/test_render_cache_perf.js
