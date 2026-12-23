@@ -135,6 +135,7 @@ jobs:
           node scripts/test_pvp_team_quality.js
           node scripts/test_battle_advice.js
           node scripts/test_squad_tiebreak.js
+          node scripts/test_squad_sim.js
           node scripts/test_mega_modes.js
           node scripts/test_pvp_type_strong.js
           node scripts/test_pvp_coverage.js
