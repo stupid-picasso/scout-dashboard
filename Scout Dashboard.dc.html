@@ -2503,7 +2503,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.593 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.594 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -9859,7 +9859,7 @@ class Component extends DCLogic {
   }
 
   // Owner rule: the better PvP copy is never let go while a lower-ranked one of the same kind (species and form, shadow apart) stays, but only in a league
-  // where the species is played (playedIn); the weak ones stay on the list. Best rank first. It only takes rows off the list (nothing is released in its
+  // where the species is played (playedIn); if none stays, the best one does. The weak ones stay on the list. Best rank first. It only takes rows off the list (nothing is released in its
   // place), and a copy the trainer chose to release stays on it. The row numbers taken off travel with the list as .battle.
   keepBattleCopy(roster, list) {
     const kind = p => this.keepKey(p) + '|' + !!this.isShadow(p), gone = new Set(list.map(c => String(c.p.idx))), stays = new Map(), battle = new Set();
@@ -9870,7 +9870,7 @@ class Component extends DCLogic {
       .filter(r => r.at.length).sort((a, b) => b.top - a.top)
       .forEach(r => {
         const left = stays.get(kind(r.c.p));
-        if (left && r.at.some(x => left.every(q => this.standingIn(q, x.lk) < x.v))) { battle.add(String(r.c.p.idx)); add(r.c.p); }
+        if (r.at.some(x => (left || []).every(q => this.standingIn(q, x.lk) < x.v))) { battle.add(String(r.c.p.idx)); add(r.c.p); }
       });
     const out = list.filter(c => !battle.has(String(c.p.idx)));
     out.battle = battle;
