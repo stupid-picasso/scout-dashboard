@@ -100,9 +100,12 @@ function ctxOf(teams) {
   const small = await s.page.evaluate(() => [...document.querySelectorAll('[data-my-teams] button, [data-my-teams] [role=button]')].filter(b => b.getBoundingClientRect().height < 44).map(b => b.innerText));
   t.eq('4 every control is at least 44px tall', small, []);
   t.ok('4 no sideways scroll', await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await s.set({ league: 'master' }); await wait();
-  const master = await s.page.evaluate(() => (document.querySelector('[data-squad-card]') || {}).innerText || '');
-  t.ok('5 a squad with no simulator data says it uses the counter lists', /From PvPoke.s counter lists/.test(master) && !/simulated matchups/.test(master), master.slice(0, 300));
+  // A cup with its own table is never simulated. The table is the test's own, so a data refresh cannot remove it.
+  await s.page.evaluate(() => { const M = window.PokemonMechanics; M.PVP_CUP_TABLES['qa@1500'] = M.PVP_TIER_GREAT; });
+  const day = n => new Date(Date.now() + n * 86400000).toISOString();
+  await s.set({ league: 'season', seasonSel: null, feed: { source: 'qa', fetchedAt: day(0), events: [], gbl: [{ start: day(-1), end: day(5), season: 'QA', leagues: [{ name: 'QA Cup', cp: 1500, mega: false, rules: [], pvpoke: 'qa@1500' }] }] } }); await wait();
+  const cup = await s.page.evaluate(() => (document.querySelector('[data-squad-card]') || {}).innerText || '');
+  t.ok('5 a squad with no simulator data says it uses the counter lists', /From PvPoke.s counter lists/.test(cup) && !/simulated matchups/.test(cup), cup.slice(0, 300));
   t.ok('4 no page errors', !(s.errors || []).length, s.errors);
   await close();
   t.exit();
