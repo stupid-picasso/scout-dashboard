@@ -124,6 +124,13 @@ jobs:
           rm -f "$IMPORT_FILE"
           echo "Cleared $IMPORT_FILE - this session starts clean."
 
+      # The app imports data/appraisal_import_latest.json. data/appraisal_import.json is the pinned baseline the tests read, so a
+      # run that continues a session starts from the latest reads, not the baseline.
+      - name: Continue from the latest IV reads
+        if: inputs.mode == 'appraisal' && inputs.fresh_import == 'false'
+        run: |
+          if [ -f data/appraisal_import_latest.json ]; then cp data/appraisal_import_latest.json "$IMPORT_FILE"; fi
+
       - name: Extract (repo folder)
         if: steps.check_videos.outputs.count > 0
         run: |
@@ -201,8 +208,11 @@ jobs:
             DBG=""
             [ -d data/debug_settle ] && DBG="$DBG data/debug_settle"
             [ -d data/debug_card ] && DBG="$DBG data/debug_card"
+            # Publish as the latest reads (what the app imports) and put the pinned baseline back.
+            cp "$IMPORT_FILE" data/appraisal_import_latest.json
+            git checkout -q -- "$IMPORT_FILE"
             # shellcheck disable=SC2086
-            scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE" $DBG
+            scripts/ci_push.sh "Auto-extract IV ratings from appraisal video [skip ci]" "$IMPORT_FILE" data/appraisal_import_latest.json $DBG
           elif [ "$IN_MODE" = "grid" ]; then
             if [ ! -f "$IMPORT_FILE" ]; then
               echo "::error::$IMPORT_FILE was never written - the extraction step produced no output. Check the extraction step log above for the real error (no frames, Gemini quota, or no frame read)."
