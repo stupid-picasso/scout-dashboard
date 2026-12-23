@@ -38,7 +38,8 @@ function ctxOf(teams) {
   c.setTeamLead('a', team().log && team().log[0].at, 'quagsire_shadow');
   t.ok('1 the picked lead goes on that entry and the box closes', !!team().log && team().log[0].opp === 'quagsire_shadow' && c.state.teamLead === null, team());
   t.eq('1 most-lost line', c.teamLossLine(team()), 'You lose most to: Quagsire (Shadow) (1)');
-  for (let i = 0; i < 2; i++) { c.tallyTeam('a', 'losses'); c.setTeamLead('a', (c.state.teamLead || {}).at, 'azumarill'); }
+  const tick = () => { for (const n = Date.now(); Date.now() === n;); };   // entries are told apart by their time: give each logged loss its own millisecond
+  for (let i = 0; i < 2; i++) { tick(); c.tallyTeam('a', 'losses'); c.setTeamLead('a', (c.state.teamLead || {}).at, 'azumarill'); }
   t.eq('1 the lead you lose to most often', c.teamLossLine(team()), 'You lose most to: Azumarill (2)');
   t.ok('1 the other team is untouched', !c.state.savedTeams[1].log && c.state.savedTeams[1].losses === 0, c.state.savedTeams[1]);
   for (let i = 0; i < 205; i++) c.tallyTeam('a', 'wins');
