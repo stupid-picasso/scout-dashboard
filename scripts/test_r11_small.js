@@ -75,6 +75,17 @@ const t = checker();
   t.ok('a 95%+ rank does not read "No league"', q.reason.startsWith('Its species is not used in leagues or raids \u00b7 best rank Great 96%'), q.reason);
   t.ok('the protected count says it is part of the locked ones', /\d+ of the locked ones are held only by top IV 98%\+, best league or Master S protection\./.test(q.split) && !/ protected: /.test(q.split), q.split);
 
+  // J: Favourites chip
+  await set({ tab: 'roster', rosterFilter: 'all' });
+  const chip = s.page.locator('.app-root button, .app-root [role=button]').filter({ hasText: /^favourite$/i });
+  t.eq('Box has a Favourite chip', await chip.count(), 1);
+  if (await chip.count()) {
+    await chip.click(); await wait();
+    const got = await s.logic(l => ({ filter: l.state.rosterFilter, favs: l.effectiveRosterForMatch().filter(p => p.favorite).length }));
+    const text = await main();
+    t.ok('it filters to favourites', got.filter === 'favorite' && got.favs > 0 && new RegExp('\\b' + got.favs + ' of \\d+', 'i').test(text), { got, head: text.slice(0, 300) });
+  }
+
   // Raid-1, Raid-4, Raid-3
   const raid = await s.logic(l => {
     const R = l.effectiveRosterForMatch(), [a, b, c] = R.filter(p => p.cp);

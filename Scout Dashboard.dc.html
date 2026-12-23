@@ -2499,7 +2499,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.571 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.572 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19450,7 +19450,7 @@ class Component extends DCLogic {
   }
 
   currentViewName() {
-    const f = { all: 'All', measured: 'Measured', needsAppraisal: 'Needs appraisal', pvp: 'PvP ready', lucky: 'Lucky', shadow: 'Shadow', shiny: 'Shiny', shinyCheck: 'Shiny to confirm', max: 'Max', sizeXx: 'XXL / XXS', sizeX: 'XL / XS', formCheck: 'Form to check', noType: 'No type' }[this.state.rosterFilter || 'all'] || 'View';
+    const f = { all: 'All', measured: 'Measured', needsAppraisal: 'Needs appraisal', pvp: 'PvP ready', lucky: 'Lucky', favorite: 'Favourite', shadow: 'Shadow', shiny: 'Shiny', shinyCheck: 'Shiny to confirm', max: 'Max', sizeXx: 'XXL / XXS', sizeX: 'XL / XS', formCheck: 'Form to check', noType: 'No type' }[this.state.rosterFilter || 'all'] || 'View';
     const so = { cp: 'CP', ivAvg: 'IV%', rank: 'League rank', ivFloor: 'IV floor', name: 'Name', dex: 'Dex', catchDate: 'Newest', scanDate: 'Scanned', megaReady: 'Mega ready' }[this.state.sortField] || '';
     const q = (this.state.search || '').trim();
     return [f, q ? '“' + q + '”' : '', so].filter(Boolean).join(' · ');
@@ -24477,6 +24477,7 @@ class Component extends DCLogic {
       if (rosterFilter === 'measured') return !!p.ivMeasured;
       if (rosterFilter === 'needsAppraisal') return this.needsAppraisal(p);
       if (rosterFilter === 'lucky') return !!p.lucky;
+      if (rosterFilter === 'favorite') return !!p.favorite;
       if (rosterFilter === 'forTrade') return !!p.forTrade;
       if (rosterFilter === 'shadow') return this.isShadow(p) || this.isPurified(p);
       if (rosterFilter === 'shiny') return !!p.shiny;
@@ -26037,6 +26038,7 @@ class Component extends DCLogic {
         { key: 'needsAppraisal', label: 'NEEDS APPRAISAL' },
         { key: 'pvp', label: 'PVP READY' },
         { key: 'lucky', label: 'LUCKY' },
+        { key: 'favorite', label: 'FAVOURITE' },
         { key: 'max', label: 'MAX' },
         ...(roster.some(p => p.forTrade) ? [{ key: 'forTrade', label: 'FOR TRADE' }] : []),
         ...(roster.some(p => p.cpCheck) ? [{ key: 'cpcheck', label: 'CHECK CP' }] : []),
