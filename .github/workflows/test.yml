@@ -284,6 +284,10 @@ jobs:
       - name: Five-tab navigation
         run: node scripts/test_nav_shell.js
 
+      # Screen redesign: the listed bugs, one primary action per screen, 44px targets, flat lists.
+      - name: Screen redesign
+        run: node scripts/test_w3_screens.js
+
       # Box verdict words and the single Sort queue: rows, batch select, unchanged transfer strings, confirm and undo.
       - name: Sort queue
         run: node scripts/test_sort_queue.js
