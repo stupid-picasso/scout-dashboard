@@ -46,7 +46,7 @@ module.exports = async function suiteD() {
   await T('CASE-01', 'Theme', 'Labels written in capitals are shown in sentence case, acronyms kept', async () => {
     await sl.go('HOME');
     const t = await sl.text();
-    expect(/Refresh everything/.test(t) && /Power up/.test(t) && !/POWER UP/.test(t) && !/REFRESH EVERYTHING/.test(t), 'Home labels: ' + t.slice(0, 300));
+    expect(/Refresh everything/.test(t) && /Stardust priority/.test(t) && !/STARDUST PRIORITY/.test(t) && !/REFRESH EVERYTHING/.test(t), 'Home labels: ' + t.slice(0, 300));
     await sl.go('RAID');
     const r = await sl.text();
     expect(/Boss types \(pick up to 2\)/.test(r) && /Raid counters/.test(r) && /Fire/.test(r) && !/BOSS TYPES/.test(r), 'Raid labels');

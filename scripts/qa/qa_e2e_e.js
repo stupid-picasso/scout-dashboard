@@ -250,7 +250,7 @@ const HEADINGS = () => {
     if (!filled(card) || !vis(card) || card.matches('[role=button], .ui-row-link') || card.closest('button, [role=menu], [data-swipe-row], details')) return;   // a tappable list row is not a card with a heading
     const h = card.firstElementChild; if (!h || h.children.length || !vis(h)) return; const t = h.textContent.trim(); if (t.length < 3 || t.length > 40) return;
     const cs = getComputedStyle(h); if (parseInt(cs.fontWeight, 10) < 600 || parseFloat(cs.fontSize) < 13) return;
-    if (parseFloat(cs.fontSize) !== 22 || cs.color !== body) bad.push(t.slice(0, 24) + ' ' + cs.fontSize + ' ' + cs.color);
+    if (parseFloat(cs.fontSize) !== 17 || cs.color !== body) bad.push(t.slice(0, 24) + ' ' + cs.fontSize + ' ' + cs.color);
   });
   return bad;
 };

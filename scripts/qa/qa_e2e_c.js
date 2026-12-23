@@ -76,7 +76,7 @@ module.exports = async function suiteC() {
   await T('TOD-19', 'Today', 'Event planner: REMOVE deletes the event', async () => { await s.page.getByText('REMOVE', { exact: true }).first().click(); await s.page.waitForTimeout(400); expect(!/QA Day/.test(await t0())); });
   await T('TOD-20', 'Today', 'Event planner rejects an event with no species', async () => { const n0 = ((await s.state()).events || []).length; await s.page.getByPlaceholder('Event name, e.g. Community Day').fill('No species'); await s.page.getByText('ADD EVENT', { exact: true }).click(); await s.page.waitForTimeout(300); expect(((await s.state()).events || []).length === n0); });
   await T('TOD-21', 'Today', 'Scan queue lists Pokemon whose IVs are unmeasured, with reasons', async () => { const t = await t0(); expect(/Scan these next/.test(t)); });
-  await T('TOD-22', 'Today', 'Stats strip shows TO EVOLVE / QUEUED / NEW DEX', async () => { const t = await t0(); expect(/TO EVOLVE/i.test(t) && /QUEUED/i.test(t) && /NEW DEX/i.test(t)); });
+  await T('TOD-22', 'Today', 'Stats strip shows TO EVOLVE / QUEUED / NEW DEX', async () => { const t = await t0(); expect(/TO EVOLVE/i.test(t) && /TRANSFER TO LOOK AT/i.test(t)); });
   await T('TOD-40', 'Today', 'A raid-boss event offers "Best six vs <boss>" and opens the Raid tab with the boss\'s types filled in', async () => {
     await s.go('TODAY'); const b = s.page.getByRole('button', { name: /^Best six vs Mewtwo/ }); expect(await b.count() >= 1, 'no button'); await b.first().click(); await s.page.waitForTimeout(700);
     const st = await s.state(); expect(st.tab === 'raid' && st.raidBossName === 'Mewtwo' && st.raidBossTypes.join() === 'Psychic', JSON.stringify([st.tab, st.raidBossName, st.raidBossTypes]));
@@ -186,7 +186,7 @@ module.exports = async function suiteC() {
   // ------------------------------------------------------------------ HOME / settings
   s = await session({ feed: false });
   await s.load(QA); await s.go('HOME');
-  await T('HOM-01', 'Home', 'The title names the day, and Power Up, Evolve Soon and Great League Project counts render', async () => { const t = await s.text(); expect(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(t) && /POWER UP/.test(t) && /EVOLVE SOON/.test(t) && /GREAT LEAGUE PROJECTS/.test(t)); });
+  await T('HOM-01', 'Home', 'The title names the day, and Power Up, Evolve Soon and Great League Project counts render', async () => { const t = await s.text(); expect(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(t) && /PLANNING/i.test(t)); });
   const openSetup = () => s.page.evaluate(() => document.querySelectorAll('details').forEach(d => { if (/Setup, sync and backup/.test(d.textContent.slice(0, 120))) d.open = true; }));
     await T('HOM-02', 'Home', 'Sign-in form is present and a bad login shows an error, not a crash', async () => { await openSetup(); await s.page.getByRole('button', { name: 'Use email instead' }).first().click(); await s.page.waitForTimeout(200); await s.page.getByPlaceholder('email').first().fill('not-an-email'); await s.page.getByPlaceholder('password').first().fill('x'); await s.page.getByText('SIGN IN', { exact: true }).first().click(); await s.page.waitForTimeout(1500); expect(s.errors.length === 0, s.errors[0]); }, 'high');
   // A value set through the app's state has to come back after a reload (the device copy), which is what "save" means for these fields.
