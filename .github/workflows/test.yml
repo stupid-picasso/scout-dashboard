@@ -322,6 +322,10 @@ jobs:
       - name: Squad roles and shields
         run: node scripts/test_squad_roles.js
 
+      # MY TEAMS: tappable members, rename, a battle log with the opponent's lead, and a shields test.
+      - name: Saved teams
+        run: node scripts/test_saved_teams.js
+
       # A 1,500-Pokemon roster must not be re-analysed by counter frames, status text or the echo of its own save (the cause of "Page Unresponsive").
       - name: Render cache perf guard
         run: node scripts/test_render_cache_perf.js

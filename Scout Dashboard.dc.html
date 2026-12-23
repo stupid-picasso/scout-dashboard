@@ -2499,7 +2499,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.584 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.585 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3463,7 +3463,7 @@
       <div data-squad-card style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">{{ pvpTeam.title }}</div>
         <sc-if value="{{ pvpTeam.sub }}" hint-placeholder-val="{{ false }}"><div style="font:600 13px var(--font-body);color:var(--ink-700);margin-bottom:2px">{{ pvpTeam.sub }}</div></sc-if>
-        <div class="su42">From PvPoke&rsquo;s simulated matchups, using only Pokemon with measured IVs.</div><details class="ui-more"><summary>More</summary><div>90%+ IV rank and an S/A/B species.</div></details>
+        <div class="su42">{{ pvpTeam.source }}</div><details class="ui-more"><summary>More</summary><div>90%+ IV rank and an S/A/B species.</div></details>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px">
           <sc-for list="{{ pvpTeam.members }}" as="tm" hint-placeholder-count="3">
             <div onClick="{{ tm.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
@@ -3514,21 +3514,61 @@
       </div>
     </sc-if>
     <sc-if value="{{ hasSavedTeams }}" hint-placeholder-val="{{ false }}">
-      <div style="margin-top:16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
+      <div data-my-teams style="margin-top:16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:12px">MY TEAMS</div>
         <div class="su85">
           <sc-for list="{{ savedTeamRows }}" as="st" hint-placeholder-count="1">
-            <div style="background:var(--surface-sunken);border-radius:10px;padding:12px">
-              <div class="su11">
-                <div style="font:600 13px var(--font-display)">{{ st.name }}</div>
-                <div onClick="{{ st.onRemove }}" class="om-press" style="cursor:pointer;font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">REMOVE</div>
+            <div style="background:var(--surface-sunken);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="font:600 13px var(--font-display);flex:1;min-width:0;overflow-wrap:anywhere">{{ st.name }}</div>
+                <button type="button" onClick="{{ st.onRename }}" class="om-press ui-btn-tint" style="min-height:44px;border:0">Rename</button>
+                <button type="button" onClick="{{ st.onRemove }}" class="om-press" style="min-height:44px;background:none;border:0;color:var(--ink-500);font:600 13px var(--font-body)">Remove</button>
               </div>
-              <div style="font:13px var(--font-body);color:var(--ink-600);margin-top:4px">{{ st.members }}</div>
+              <sc-if value="{{ st.renaming }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;gap:8px">
+                  <input type="text" aria-label="Team name" maxlength="40" value="{{ st.draft }}" onInput="{{ st.onDraft }}" style="flex:1;min-width:0;min-height:44px;box-sizing:border-box;background:var(--surface-card);border:1px solid var(--line-300);border-radius:10px;padding:8px 12px;color:var(--ink-900);font:17px var(--font-body)" />
+                  <button type="button" onClick="{{ st.onSaveName }}" class="om-press ui-btn-tint" style="min-height:44px;border:0">Save name</button>
+                </div>
+              </sc-if>
+              <sc-for list="{{ st.mons }}" as="mn" hint-placeholder-count="3">
+                <button type="button" data-team-member onClick="{{ mn.onClick }}" class="om-press" style="display:block;width:100%;min-height:44px;text-align:left;background:var(--surface-card);border:0;border-radius:10px;padding:8px 12px;color:var(--ink-700);font:13px var(--font-body)">
+                  <span style="display:block;font-weight:600">{{ mn.label }}</span><span style="display:block;color:var(--ink-500)">{{ mn.moveLine }}</span>
+                </button>
+              </sc-for>
               <div class="su76">
                 <div style="font:600 13px var(--font-display);color:var(--ink-700);flex:1">{{ st.record }}</div>
-                <div onClick="{{ st.onWin }}" class="om-press" style="cursor:pointer;padding:8px 16px;border-radius:var(--r-pill);background:var(--grass-700);color:var(--surface-page);font:600 13px var(--font-display)">+ WIN</div>
-                <div onClick="{{ st.onLoss }}" class="om-press" style="cursor:pointer;padding:8px 16px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-700);font:600 13px var(--font-display)">+ LOSS</div>
+                <button type="button" onClick="{{ st.onWin }}" class="om-press" style="min-height:44px;border:0;padding:8px 16px;border-radius:var(--r-pill);background:var(--grass-700);color:var(--surface-page);font:600 13px var(--font-display)">+ WIN</button>
+                <button type="button" onClick="{{ st.onLoss }}" class="om-press" style="min-height:44px;border:0;padding:8px 16px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-700);font:600 13px var(--font-display)">+ LOSS</button>
               </div>
+              <sc-if value="{{ st.lossLine }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700)">{{ st.lossLine }}</div></sc-if>
+              <sc-if value="{{ st.lead }}" hint-placeholder-val="{{ false }}">
+                <div data-team-lead style="display:flex;flex-wrap:wrap;gap:8px">
+                  <input type="text" aria-label="Their lead" placeholder="Their lead (optional)" autocomplete="off" value="{{ st.lead.q }}" onInput="{{ st.lead.onQuery }}" style="flex:1 1 100%;min-width:0;min-height:44px;box-sizing:border-box;background:var(--surface-card);border:1px solid var(--line-300);border-radius:10px;padding:8px 12px;color:var(--ink-900);font:17px var(--font-body)" />
+                  <sc-for list="{{ st.lead.picks }}" as="pk" hint-placeholder-count="3"><button type="button" onClick="{{ pk.onClick }}" class="om-press ui-btn-tint" style="min-height:44px;border:0">{{ pk.name }}</button></sc-for>
+                  <button type="button" onClick="{{ st.lead.onSkip }}" class="om-press" style="min-height:44px;background:none;border:0;color:var(--ink-500);font:600 13px var(--font-body)">Skip</button>
+                </div>
+              </sc-if>
+              <button type="button" onClick="{{ st.onTest }}" class="om-press ui-btn-tint" style="min-height:44px;border:0">{{ st.testLabel }}</button>
+              <sc-if value="{{ st.note }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-500)">{{ st.note }}</div></sc-if>
+              <sc-if value="{{ st.grid }}" hint-placeholder-val="{{ false }}">
+                <div data-team-grid>
+                  <div role="group" aria-label="Shields on each side" style="display:flex;gap:8px;margin-bottom:8px">
+                    <sc-for list="{{ st.grid.buttons }}" as="sb" hint-placeholder-count="3">
+                      <button type="button" onClick="{{ sb.onClick }}" aria-pressed="{{ sb.pressed }}" class="om-press" style="flex:1;min-height:44px;justify-content:center;text-align:center;border-radius:var(--r-pill);background:{{ sb.bg }};color:{{ sb.fg }};font:600 13px var(--font-body)">{{ sb.label }}</button>
+                    </sc-for>
+                  </div>
+                  <div style="display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:4px 8px;font:13px var(--font-body);color:var(--ink-700)">
+                    <span style="font-weight:600">Opponent</span>
+                    <sc-for list="{{ st.grid.heads }}" as="gh" hint-placeholder-count="3"><span style="font-weight:600;overflow-wrap:anywhere">{{ gh }}</span></sc-for>
+                    <sc-for list="{{ st.grid.rows }}" as="gr" hint-placeholder-count="3">
+                      <span style="overflow-wrap:anywhere">{{ gr.name }}</span>
+                      <sc-for list="{{ gr.cells }}" as="gc" hint-placeholder-count="3"><span aria-label="{{ gc.aria }}" style="font-weight:600;color:{{ gc.color }};white-space:nowrap">{{ gc.text }}</span></sc-for>
+                    </sc-for>
+                  </div>
+                  <sc-if value="{{ st.grid.empty }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-top:8px">{{ st.grid.empty }}</div></sc-if>
+                  <sc-if value="{{ st.grid.noneLine }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-top:8px">{{ st.grid.noneLine }}</div></sc-if>
+                </div>
+              </sc-if>
             </div>
           </sc-for>
         </div>
@@ -4981,6 +5021,7 @@ class Component extends DCLogic {
     restorePending: null,
     fileFallback: null,
     pendingConfirm: null,
+    teamLead: null, teamRename: null, teamTest: null,
     todayTailOpen: typeof window !== 'undefined' && !!window.__todayTailOpen,   // QA sessions start with the tail open (see qa_lib); users start collapsed
     detailNavList: [],
     detailNavIndex: -1,
@@ -19401,7 +19442,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -23532,9 +23573,101 @@ class Component extends DCLogic {
     this.haptic('light');
   }
 
+  // A win or loss counts at once; the opponent's lead is asked after and may be skipped. The last 200 results are kept.
   tallyTeam(id, field) {
-    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id ? { ...t, [field]: (t[field] || 0) + 1 } : t) });
+    const at = new Date().toISOString(), e = { r: field === 'wins' ? 'w' : 'l', opp: '', at };
+    if (typeof this.offerUndo === 'function') this.offerUndo(field === 'wins' ? 'Added a win' : 'Added a loss', ['savedTeams']);
+    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id ? { ...t, [field]: (t[field] || 0) + 1, log: [...(Array.isArray(t.log) ? t.log : []), e].slice(-200) } : t), teamLead: { id, at, q: '' } });
     this.haptic('light');
+  }
+
+  setTeamLead(id, at, opp) {
+    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id && Array.isArray(t.log) ? { ...t, log: t.log.map(e => e && e.at === at ? { ...e, opp } : e) } : t), teamLead: null });
+  }
+
+  renameTeam(id, name) {
+    const n = String(name || '').trim().slice(0, 40);
+    if (n) this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id ? { ...t, name: n } : t) });
+    this.setState({ teamRename: null });
+  }
+
+  pvpIdName(id) {
+    return String(id).replace(/_shadow$/, ' (Shadow)').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  teamLossLine(t) {
+    const n = new Map();
+    (Array.isArray(t.log) ? t.log : []).forEach(e => { if (e && e.r === 'l' && e.opp) n.set(e.opp, (n.get(e.opp) || 0) + 1); });
+    const top = [...n].sort((a, b) => b[1] - a[1])[0];
+    return top ? 'You lose most to: ' + this.pvpIdName(top[0]) + ' (' + top[1] + ')' : '';
+  }
+
+  // The shields control and grid for three fighters (rows: one row of pool ratings per member, in `names` order).
+  pvpGridView(names, rows, leagueKey, shields) {
+    const ids = this.mechanics.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id);
+    const g = this.pvpSimGrid(rows, ids), name = id => this.pvpIdName(id);
+    const at = shields + (shields === 1 ? ' shield' : ' shields');
+    const LOOK = { Win: ['\u2713', 'var(--grass-700)'], Close: ['\u2248', 'var(--type-electric)'], Loss: ['\u2715', 'var(--type-fighting)'] };
+    return {
+      buttons: [0, 1, 2].map(n => ({ label: n + (n === 1 ? ' shield' : ' shields'), pressed: n === shields, bg: n === shields ? 'var(--ink-900)' : 'var(--surface-sunken)', fg: n === shields ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => this.setState({ squadShields: n }) })),
+      heads: names,
+      rows: g.rows.map(r => ({ name: name(r.id), cells: r.cells.map((word, k) => ({ text: LOOK[word][0] + ' ' + word, color: LOOK[word][1], aria: names[k] + ' against ' + name(r.id) + ': ' + word })) })),
+      empty: g.rows.length ? '' : 'No opponent in the top ' + ids.length + ' beats two of your three at ' + at + '.',
+      noneLine: g.none.length ? 'No answer at ' + at + ': ' + g.none.slice(0, 8).map(name).join(', ') + (g.none.length > 8 ? ' and ' + (g.none.length - 8) + ' more' : '') : ''
+    };
+  }
+
+  // The shields test of a saved team: same simulator as the squad card. A cup, a Mega member or a league with no pool cannot be simulated.
+  teamTestView(t, found) {
+    if (found.length !== 3 || !found.every(Boolean)) return { note: 'All three members need to be in your roster to test.' };
+    const none = { note: 'Shield check needs simulator data, not available here.' };
+    const lg = this.mechanics && this.mechanics.leagueOf(t.league);
+    if (!lg || !(lg.sim || []).length || (t.cup && t.cup !== lg.name) || t.members.some(x => /^(mega|primal) /i.test(x.name))) return none;
+    const shields = this.state.squadShields === 0 || this.state.squadShields === 2 ? this.state.squadShields : 1;
+    const rows = found.map(p => this.pvpSimRowsAt({ p, evolves: String(this.pvpFormName(p, t.league) || p.name).toLowerCase() !== String(p.name).toLowerCase() }, t.league, shields));
+    return rows.every(Boolean) ? { grid: this.pvpGridView(found.map(p => p.name + (p.form ? ' (' + p.form + ')' : '')), rows, t.league, shields) } : none;
+  }
+
+  savedTeamView(t) {
+    const st = this.state, has = (st.roster || []).length > 0 && typeof this.teamMemberRows === 'function';
+    const list = has ? this.effectiveRosterForMatch() : [];
+    const found = (t.members || []).map(x => (has ? this.teamMemberRows(x, list)[0] : null) || null);
+    const ren = st.teamRename && st.teamRename.id === t.id ? st.teamRename : null;
+    const lead = st.teamLead && st.teamLead.id === t.id ? st.teamLead : null;
+    const testing = st.teamTest === t.id;
+    let picks = [];
+    if (lead) {
+      const m = this.mechanics, q = String(lead.q || '').trim().toLowerCase();
+      const pool = m && m.pvpSimPool ? m.pvpSimPool(t.league).map(o => o.id) : [];
+      const all = [...new Set([...pool, ...Object.keys((m && m.pvpTableFor && m.pvpTableFor(t.league)) || {})])];
+      picks = all.filter(id => this.pvpIdName(id).toLowerCase().includes(q)).slice(0, q ? 5 : 3).map(id => ({ name: this.pvpIdName(id), onClick: () => this.setTeamLead(t.id, lead.at, id) }));
+    }
+    const test = testing ? this.teamTestView(t, found) : null;
+    const games = (t.wins || 0) + (t.losses || 0);
+    return {
+      name: t.name,
+      mons: (t.members || []).map((x, i) => {
+        const p = found[i], a = p && this.pvpAssess(p, t.league);
+        return {
+          label: x.name + (p ? (p.cp != null ? ' \u00b7 ' + p.cp + ' CP' : ' (CP unknown)') : has ? ' (not in your roster)' : ''),
+          moveLine: !a ? '' : a.movesOk === true ? '\u2713 recommended moves' : a.movesOk === false ? 'needs ' + a.missing.map(n => n.replace(/\b\w/g, c => c.toUpperCase())).join(', ') : '',
+          onClick: p ? () => this.openDetail(p) : () => {}
+        };
+      }),
+      record: (t.wins || 0) + 'W \u2013 ' + (t.losses || 0) + 'L' + (games ? ' \u00b7 ' + Math.round((t.wins || 0) / games * 100) + '% win rate' : ''),
+      lossLine: this.teamLossLine(t),
+      renaming: !!ren, draft: ren ? ren.draft : '',
+      onRename: () => this.setState({ teamRename: ren ? null : { id: t.id, draft: t.name } }),
+      onDraft: e => this.setState({ teamRename: { id: t.id, draft: e.target.value } }),
+      onSaveName: () => this.renameTeam(t.id, ren ? ren.draft : ''),
+      lead: lead ? { q: lead.q, picks, onQuery: e => this.setState({ teamLead: { ...lead, q: e.target.value } }), onSkip: () => this.setState({ teamLead: null }) } : null,
+      testLabel: testing ? 'Close test' : 'Test',
+      onTest: () => this.setState({ teamTest: testing ? null : t.id }),
+      grid: (test && test.grid) || null, note: (test && test.note) || '',
+      onWin: () => this.tallyTeam(t.id, 'wins'),
+      onLoss: () => this.tallyTeam(t.id, 'losses'),
+      onRemove: () => this.removeTeam(t.id)
+    };
   }
 
   removeTeam(id) {
@@ -24934,7 +25067,7 @@ class Component extends DCLogic {
       const cost = mm.powerUpCostBetween(lv, 40, { lucky: !!c.p.lucky, shadow: this.isShadow(c.p), purified: this.isPurified(c.p) });
       return 'To L40: ' + cost.dust.toLocaleString('en-US') + ' dust \u00b7 ' + cost.candy + ' candy' + (cost.xlCandy ? ' \u00b7 ' + cost.xlCandy + ' XL' : '');
     };
-    const prettyId = id => String(id).replace(/_shadow$/, ' (Shadow)').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const prettyId = id => this.pvpIdName(id);
     const squadMember = c => { const real = c.p.megaOf || c.p; return {
         displayName: c.p.megaOf ? c.p.megaLabel : c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''),
         spriteRef: this.makeSpriteRefByDex(real.dex, real.form),
@@ -24959,17 +25092,7 @@ class Component extends DCLogic {
     let grid = null;
     const shieldRows = roles ? (shields === 1 ? teamRaw.rows : simAt(shields)) : null;
     if (shieldRows) {
-      const ids = this.mechanics.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id);
-      const g = this.pvpSimGrid(slots.map(i => shieldRows[i]), ids);
-      const at = shields + (shields === 1 ? ' shield' : ' shields');
-      const LOOK = { Win: ['\u2713', 'var(--grass-700)'], Close: ['\u2248', 'var(--type-electric)'], Loss: ['\u2715', 'var(--type-fighting)'] };
-      grid = {
-        buttons: [0, 1, 2].map(n => ({ label: n + (n === 1 ? ' shield' : ' shields'), pressed: n === shields, bg: n === shields ? 'var(--ink-900)' : 'var(--surface-sunken)', fg: n === shields ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => this.setState({ squadShields: n }) })),
-        heads: slots.map(i => memberName(teamRaw.members[i])),
-        rows: g.rows.map(r => ({ name: prettyId(r.id), cells: r.cells.map((word, k) => ({ text: LOOK[word][0] + ' ' + word, color: LOOK[word][1], aria: memberName(teamRaw.members[slots[k]]) + ' against ' + prettyId(r.id) + ': ' + word })) })),
-        empty: g.rows.length ? '' : 'No opponent in the top ' + ids.length + ' beats two of your three at ' + at + '.',
-        noneLine: g.none.length ? 'No answer at ' + at + ': ' + g.none.slice(0, 8).map(prettyId).join(', ') + (g.none.length > 8 ? ' and ' + (g.none.length - 8) + ' more' : '') : ''
-      };
+      grid = this.pvpGridView(slots.map(i => memberName(teamRaw.members[i])), slots.map(i => shieldRows[i]), leagueKey, shields);
     }
     const readyTeam = readyRaw ? {
       title: 'PLAY TODAY',
@@ -24978,6 +25101,7 @@ class Component extends DCLogic {
       members: readyRaw.members.map(squadMember)
     } : null;
     const pvpTeam = teamRaw ? {
+      source: (teamRaw.simulated ? 'From PvPoke\u2019s simulated matchups' : 'From PvPoke\u2019s counter lists') + ', using only Pokemon with measured IVs.',
       title: readyTeam ? 'AFTER POWER-UP' : seasonDef ? 'BEST ' + String(seasonDef.name).toUpperCase() + ' TEAM' : 'BEST ' + lgName(leagueKey) + ' TEAM',
       sub: megaEdition ? fieldToday(teamRaw) : '',
       members: slots.map((i, k) => ({ ...squadMember(teamRaw.members[i]), role: roles ? roles[k].role : '', roleLine: roles ? roles[k].reason : '' })),
@@ -26379,14 +26503,7 @@ class Component extends DCLogic {
       pvpMetaView: this.state.pvpView === 'meta', pvpTeamsView: this.state.pvpView !== 'meta',
       pvpViewChips: [['teams', 'Teams'], ['meta', 'Meta']].map(([k, label]) => { const on = (this.state.pvpView === 'meta') === (k === 'meta'); return { label, aria: label + (on ? ', selected' : ''), pressed: on, bg: on ? 'var(--ink-900)' : 'var(--surface-card)', fg: on ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => { this.setState({ pvpView: k }); if (k === 'meta' && typeof this.metaSignalsLoad === 'function') this.metaSignalsLoad(); } }; }),
       ...(tab === 'pvp' && this.state.pvpView === 'meta' && typeof this.pvpMetaVals === 'function' ? this.pvpMetaVals({ leagueKey, cupRule, tableKey, cp: seasonDef ? seasonDef.cp : (((this.mechanics && this.mechanics.leagueOf(leagueKey)) || {}).gmCp || 1500), megaMode, teamRaw, eligibleFn }) : {}),
-      savedTeamRows: (this.state.savedTeams || []).map(t => ({
-        name: t.name,
-        members: t.members.map(x => x.name + (typeof this.teamMemberRows === 'function' && (this.state.roster || []).length && !this.teamMemberRows(x, this.effectiveRosterForMatch()).length ? ' (not in your roster)' : '')).join(' \u00b7 '),
-        record: (t.wins || 0) + 'W \u2013 ' + (t.losses || 0) + 'L' + ((t.wins || 0) + (t.losses || 0) ? ' \u00b7 ' + Math.round((t.wins || 0) / ((t.wins || 0) + (t.losses || 0)) * 100) + '% win rate' : ''),
-        onWin: () => this.tallyTeam(t.id, 'wins'),
-        onLoss: () => this.tallyTeam(t.id, 'losses'),
-        onRemove: () => this.removeTeam(t.id)
-      })),
+      savedTeamRows: (this.state.savedTeams || []).map(t => this.savedTeamView(t)),
       hasSavedTeams: (this.state.savedTeams || []).length > 0,
       suggestedTeamDisplay,
       intelDisplay,
