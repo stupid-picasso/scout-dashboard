@@ -3525,7 +3525,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.585 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.586 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -11941,12 +11941,12 @@ class Component extends DCLogic {
 
   // This Pokemon's matchups against the league's 60 best species, from the battle simulator (1 shield each) using ITS OWN IVs at the best level
   // under the cap and its own moves (the recommended moves when it has none the PvP tables know). Same shape as pvpMatchupsFor, so the squad
-  // picker can use either. Null for Little/Master or when the simulator cannot build the fighter. Cached per stat line and moveset.
+  // picker can use either. Null when the league has no pool or the simulator cannot build the fighter. Cached per stat line and moveset.
   // recommended: rate the species' recommended moves, not the copy's (a copy that still has to evolve has the old form's moves).
   pvpSimMu(p, leagueKey, recommended) {
     const m = this.mechanics;
     if (!m || !m.pvpSimFighterFor || !m.pvpSimPool || !(m.leagueOf(leagueKey) || { sim: [] }).sim.length) return null;
-    const ivs = this.ivsOf(p), base = this.gradeBaseFor(p, leagueKey);
+    const ivs = this.ivsOf(p), base = typeof this.gradeBaseFor === 'function' ? this.gradeBaseFor(p, leagueKey) : null;
     if (!ivs || !base) return null;
     const formName = this.pvpFormName(p, leagueKey), shadow = !!this.isShadow(p);
     const info = m.speciesInfo ? m.speciesInfo(formName, p.form || '') : null;
@@ -12048,7 +12048,7 @@ class Component extends DCLogic {
   //  3. most of the threats that beat a member being answered by a teammate.
   // Candidates are measured IVs, tier S/A/B, 90%+ IV rank, one per species.
   // Great and Ultra (open leagues, simulator pool): the score also adds 20 x pvpSimCover, so the matchups pick the squad.
-  // Cups, Little and Master only see the top-5 lists, so there it is a strong filter, not a simulation of every meta matchup.
+  // Little and Master too (their own pools). Cups with their own table only see the top-5 lists, so there it is a strong filter, not a simulation.
   // opts (Mega Edition cups only; omitted everywhere else, which keeps the behaviour above):
   //   mega: Pokemon marked Mega evolved (megaMarkOf) enter the pool as their Mega form, rated on PvPoke's Mega row (megaSwapRoster); without it no Mega form is used.
   //   meta: "Meta first, flag the gaps": the same pool but a copy may be under the CP floor, lack its moves or have a weak spread (rank 80%+, metaMinRank). Teams are ranked by
@@ -26136,7 +26136,7 @@ class Component extends DCLogic {
       onSave: () => this.saveTeam(seasonDef && teamRaw ? { ...teamRaw, cupName: seasonDef.name } : teamRaw),
       typeLine: teamRaw.typeLine || '',
       moveLine: teamRaw.moveLine || '',
-      // Simulated squads list the pool opponents that beat two of the three; the others (cups, Little, Master) the top-5 counter lists.
+      // Simulated squads list the pool opponents that beat two of the three; the others (cups) the top-5 counter lists.
       ...(teamRaw.beatTwo ? (two => ({
         sharedSummary: 'Shared weaknesses: ' + two.length + ' of ' + teamRaw.poolSize + ' top opponents beat two of your three',
         sharedList: two.slice(0, 5).map(x => { const c = teamRaw.members[x.who].p; return prettyId(x.id) + ' - best answer ' + c.name + (c.form ? ' (' + c.form + ')' : '') + ' (' + (x.rating > 500 ? 'wins' : x.rating >= 400 ? 'close' : 'loses') + ')'; }).join('\n'),

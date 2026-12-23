@@ -16,6 +16,8 @@ PVP_CHARGED_MOVES charged move id -> [type, power, energy, buffs, buffTarget, ch
 PVP_SIM_GREAT / PVP_SIM_ULTRA
                  the 150 best-ranked species per league as [id, atk, def, hp, fast, charged1, charged2] (PvPoke's
                  default spread and moveset): the opponent pool the simulator fights.
+PVP_SIM_LITTLE / PVP_SIM_MASTER
+                 the same for Little Cup and Master League, 60 species each.
 PVP_META_GREAT / PVP_META_ULTRA
                  the 25 best-ranked species in each league as
                  [id, atk, def, hp, fastMoveId] using PvPoke's default spread.
@@ -28,6 +30,8 @@ https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/gamemaster/moves
 https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/gamemaster/pokemon.json
 https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/all/overall/rankings-1500.json
 https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/all/overall/rankings-2500.json
+https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/little/overall/rankings-500.json
+https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/rankings/all/overall/rankings-10000.json
 
 USAGE
 -----
@@ -45,6 +49,8 @@ MOVES_URL = BASE + "gamemaster/moves.json"
 POKEMON_URL = BASE + "gamemaster/pokemon.json"
 GREAT_URL = BASE + "rankings/all/overall/rankings-1500.json"
 ULTRA_URL = BASE + "rankings/all/overall/rankings-2500.json"
+LITTLE_URL = BASE + "rankings/little/overall/rankings-500.json"
+MASTER_URL = BASE + "rankings/all/overall/rankings-10000.json"
 MECH_PATH = "pokemon-mechanics.js"
 META_SIZE = 25
 # Fewer entries than these (live: 99 / 256 / 1624 / 150 / 25) mean a file is empty or changed shape: nothing is written.
@@ -53,6 +59,7 @@ MIN_CHARGED = 80
 MIN_SPECIES = 500
 MIN_SIM = 100
 MIN_META = 20
+MIN_SIM_SMALL = 50          # Little and Master pools (60 rows each)
 
 
 def fetch(url):
@@ -127,10 +134,11 @@ def main():
     great_rank, ultra_rank = fetch(GREAT_URL), fetch(ULTRA_URL)
     great, ultra = meta_list(great_rank), meta_list(ultra_rank)
     sim_g, sim_u = sim_list(great_rank), sim_list(ultra_rank)
-    if len(fm) < MIN_FAST or len(cm) < MIN_CHARGED or len(sm) < MIN_SPECIES or min(len(sim_g), len(sim_u)) < MIN_SIM or min(len(great), len(ultra)) < MIN_META:
+    sim_l, sim_m = sim_list(fetch(LITTLE_URL), n=60), sim_list(fetch(MASTER_URL), n=60)
+    if len(fm) < MIN_FAST or len(cm) < MIN_CHARGED or len(sm) < MIN_SPECIES or min(len(sim_g), len(sim_u)) < MIN_SIM or min(len(great), len(ultra)) < MIN_META or min(len(sim_l), len(sim_m)) < MIN_SIM_SMALL:
         raise SystemExit("PvPoke game master changed shape (%d fast moves, %d charged, %d species, sim pool %d/%d, meta %d/%d); keeping old data"
                          % (len(fm), len(cm), len(sm), len(sim_g), len(sim_u), len(great), len(ultra)))
-    print(f"charged moves: {len(cm)}, sim pool great/ultra: {len(sim_g)}/{len(sim_u)}")
+    print(f"charged moves: {len(cm)}, sim pool great/ultra: {len(sim_g)}/{len(sim_u)}, little/master: {len(sim_l)}/{len(sim_m)}")
     print(f"fast moves: {len(fm)}, species: {len(sm)}, meta great/ultra: {len(great)}/{len(ultra)}")
     print("  spot-check bulbasaur:", sm.get("bulbasaur"), "| acid:", fm.get("acid"), "| top great:", great[0])
 
@@ -141,6 +149,8 @@ def main():
         "const PVP_CHARGED_MOVES = " + json.dumps(cm, separators=(",", ":")) + ";\n"
         "const PVP_SIM_GREAT = " + json.dumps(sim_g, separators=(",", ":")) + ";\n"
         "const PVP_SIM_ULTRA = " + json.dumps(sim_u, separators=(",", ":")) + ";\n"
+        "const PVP_SIM_LITTLE = " + json.dumps(sim_l, separators=(",", ":")) + ";\n"
+        "const PVP_SIM_MASTER = " + json.dumps(sim_m, separators=(",", ":")) + ";\n"
         "const PVP_META_GREAT = " + json.dumps(great, separators=(",", ":")) + ";\n"
         "const PVP_META_ULTRA = " + json.dumps(ultra, separators=(",", ":")) + ";\n"
         "// END GENERATED BLOCK: PVPOKE_GM"

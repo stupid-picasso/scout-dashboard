@@ -38,7 +38,7 @@ t.ok('the table and its entries are frozen', Object.isFrozen(m.LEAGUES) && KEYS.
 t.eq('LEAGUE_CAPS is the table read as key -> cap', KEYS.map(k => m.LEAGUE_CAPS[k]), KEYS.map(k => m.LEAGUES[k].cap));
 t.eq('the tier tables are the exported PvPoke tables', KEYS.map(k => m.LEAGUES[k].tierTable), [m.PVP_TIER_GREAT, m.PVP_TIER_ULTRA, m.PVP_TIER_LITTLE, m.PVP_TIER_MASTER]);
 t.ok('the table points at the very objects the exports hold', KEYS.every((k, i) => m.LEAGUES[k].tierTable === [m.PVP_TIER_GREAT, m.PVP_TIER_ULTRA, m.PVP_TIER_LITTLE, m.PVP_TIER_MASTER][i]));
-t.ok('Great and Ultra have a meta list and a simulator pool, Little and Master have none', m.LEAGUES.great.meta.length > 20 && m.LEAGUES.ultra.meta.length > 20 && m.LEAGUES.great.sim.length > 20 && m.LEAGUES.ultra.sim.length > 20 && !m.LEAGUES.little.meta.length && !m.LEAGUES.master.sim.length);
+t.ok('Great and Ultra have a meta list (Little and Master have none), all four leagues have a simulator pool', m.LEAGUES.great.meta.length > 20 && m.LEAGUES.ultra.meta.length > 20 && !m.LEAGUES.little.meta.length && !m.LEAGUES.master.meta.length && KEYS.every(k => m.LEAGUES[k].sim.length > 20));
 t.eq('pvpMetaFor reads the meta list from the table', [m.pvpMetaFor('great').length, m.pvpMetaFor('ultra').length], [m.LEAGUES.great.meta.length, m.LEAGUES.ultra.meta.length]);
 t.eq('pvpSimPool reads the pool from the table (some rows cannot be built)', m.pvpSimPool('great').length > 20 && m.pvpSimPool('great').length <= m.LEAGUES.great.sim.length, true);
 t.eq('pvpTableFor returns each league\'s tier table', KEYS.map(k => m.pvpTableFor(k)), KEYS.map(k => m.LEAGUES[k].tierTable));

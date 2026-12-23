@@ -95,7 +95,7 @@ const names = team => team ? team.members.map(c => c.p.name).sort() : null;
   // 6. Master: only the copies at level 38 or more play today.
   await s.set({ league: 'master' }); await wait();
   const master = await s.logic(l => { const v = l.renderVals(); return { ready: v.readyTeam && { title: v.readyTeam.title, n: v.readyTeam.members.length, short: v.readyTeam.short }, squad: v.pvpTeam && { title: v.pvpTeam.title, grid: !!v.pvpTeam.grid, noGrid: v.pvpTeam.noGrid } }; });
-  t.ok('6 Master with no simulator data says the shield check is not available', !master.squad || (!master.squad.grid && /Shield check needs simulator data/.test(master.squad.noGrid)), master);
+  t.ok('6 the Master squad card has a shields grid from the Master pool', !master.squad || (master.squad.grid && !master.squad.noGrid), master);
   await s.logic(l => { l.pvpTeamFor('master').members.forEach(c => l.patchMon(c.p.idx, { lvlMin: 20, lvlMax: 20 })); }); await wait();
   const play = await s.page.evaluate(() => [(document.querySelector('[data-play-today]') || {}).innerText || '', (document.querySelector('[data-squad-card]') || {}).innerText || '']);
   t.ok('6 an unbuilt squad is shown after a "Play today" card', /PLAY TODAY/.test(play[0]) && /AFTER POWER-UP/.test(play[1]) && /To L40: [\d,]+ dust/.test(play[1]), [play, master]);
