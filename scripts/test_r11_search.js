@@ -4,7 +4,7 @@
  *   S1 Box search knows shiny, lucky, favourite, shadow, purified, size, legendary, mythical, dex number, CP range, stars and "!"
  *   S2 the builder does not count "Can evolve" as if the app could check it
  *   S3 a CP range does not count rows with no CP
- *   I2 a CSV that is not a Pokemon export is refused
+ *   I2 a CSV that is not a Pokemon export is refused        I3 the paste and server import summaries say what happened to every read
  * USAGE: node scripts/test_r11_search.js     SCOUT_INDEX=<path> runs it on another page (to see it fail on the old one)
  */
 const path = require('path');
@@ -70,6 +70,18 @@ const t = checker();
   });
   t.ok('I2 junk CSV shows an error and asks nothing', /x\.csv does not look like a Pokemon export\./.test(imp.junk.err) && !imp.junk.ask && imp.same, imp);
   t.ok('I2 a CSV with a known species and no CP is still offered', !imp.named.err && imp.named.ask, imp.named);
+
+  // I3: merged and dropped partial reads, then held reads, are reported
+  const items = [{ name: 'Pikachu', cp: 321, hp: 50 }, { name: 'Pikachu' }, { name: 'Snorlax' }];
+  await s.set({ pasteDraft: JSON.stringify(items) });
+  await s.call('applyPastedImport');
+  const paste = (await s.state()).pasteSummary;
+  t.ok('I3 paste summary names merged and dropped reads', / 1 merged\. 1 partial reads dropped\./.test(paste) && !/held/.test(paste), paste);
+  await s.page.evaluate(rows => { window.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(rows) }); }, items);
+  await s.logic(l => { const real = l.mergeVideoImport; l.mergeVideoImport = function (x) { l.mergeVideoImport = real; return { ...real.call(this, x), held: 2 }; }; });
+  await s.call('importFromServer'); await s.page.waitForTimeout(800);
+  const server = (await s.state()).serverImportSummary;
+  t.ok('I3 server summary names merged, dropped and held reads', / 1 merged\. 1 partial reads dropped\. 2 held for review\./.test(server), server);
 
   t.eq('no page errors', s.errors, []);
   await close(); t.exit();

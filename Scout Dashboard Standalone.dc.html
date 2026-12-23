@@ -3525,7 +3525,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.573 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.574 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -16778,6 +16778,11 @@ class Component extends DCLogic {
     return clean;
   }
 
+  // The reads an import summary would otherwise leave unexplained: partial frames joined or dropped, and rows held by the import check.
+  importExtrasText(s) {
+    return (s.fragmentsMerged ? ' ' + s.fragmentsMerged + ' merged.' : '') + (s.fragmentsDropped ? ' ' + s.fragmentsDropped + ' partial reads dropped.' : '') + (s.held ? ' ' + s.held + ' held for review.' : '');
+  }
+
   applyPastedImport() {
     const raw = (this.state.pasteDraft || '').trim();
     if (!raw) { this.setState({ pasteError: 'Paste the JSON from your AI chat first.' }); return; }
@@ -16795,7 +16800,7 @@ class Component extends DCLogic {
     this.setState({
       pasteDraft: '',
       pasteError: '',
-      pasteSummary: 'Imported ' + clean.length + ' Pokemon \u2014 updated ' + summary.updated + ', added ' + summary.inserted + ' new.'
+      pasteSummary: 'Imported ' + clean.length + ' Pokemon \u2014 updated ' + summary.updated + ', added ' + summary.inserted + ' new.' + (typeof this.importExtrasText === 'function' ? this.importExtrasText(summary) : '')
     });
     clearTimeout(this._pasteSummaryTimer);
     this._pasteSummaryTimer = setTimeout(() => this.setState({ pasteSummary: '' }), 6000);
@@ -16821,7 +16826,7 @@ class Component extends DCLogic {
         this.setState({
           serverImportBusy: false,
           serverImportError: '',
-          serverImportSummary: 'Imported ' + clean.length + ' Pokemon from server \u2014 updated ' + summary.updated + ', added ' + summary.inserted + ' new.'
+          serverImportSummary: 'Imported ' + clean.length + ' Pokemon from server \u2014 updated ' + summary.updated + ', added ' + summary.inserted + ' new.' + (typeof this.importExtrasText === 'function' ? this.importExtrasText(summary) : '')
         });
         clearTimeout(this._serverImportSummaryTimer);
         this._serverImportSummaryTimer = setTimeout(() => this.setState({ serverImportSummary: '' }), 6000);
