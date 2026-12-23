@@ -302,6 +302,14 @@ jobs:
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js
 
+      # Two online devices saving moments apart keep both edits (transaction write; fake Firestore only).
+      - name: Sync write race
+        run: node scripts/test_sync_write_race.js
+
+      # A screenshot of a powered-up Pokemon is offered as an update only when one copy fits, and saved only on a yes.
+      - name: Powered-up screenshot
+        run: node scripts/test_powerup_screenshot.js
+
       # Box verdict words and the single Sort queue: rows, batch select, unchanged transfer strings, confirm and undo.
       - name: Sort queue
         run: node scripts/test_sort_queue.js

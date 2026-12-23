@@ -1858,6 +1858,10 @@
       <sc-if value="{{ hasOcrParsed }}" hint-placeholder-val="{{ false }}">
         <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px">
           <div style="font:13px var(--font-display);color:var(--type-electric)">{{ ocrParsedDisplay.matchLine }}</div>
+          <sc-if value="{{ ocrParsedDisplay.powerUp }}" hint-placeholder-val="{{ false }}">
+            <div style="font:13px var(--font-body);color:var(--ink-900)">{{ ocrParsedDisplay.powerUp }}</div>
+            <button type="button" onClick="{{ confirmPowerUp }}" class="om-press ui-btn-tint" style="min-height:44px">YES, UPDATE IT</button>
+          </sc-if>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <sc-if value="{{ ocrParsedDisplay.cpNote }}" hint-placeholder-val="{{ false }}">
               <div style="grid-column:1 / -1;background:color-mix(in oklab, var(--type-electric) 12%, var(--surface-card));border:1px solid var(--type-electric);border-radius:10px;padding:8px 12px">
@@ -2499,7 +2503,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.592 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.593 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -6815,6 +6819,8 @@ class Component extends DCLogic {
     if (this._applyingRemote) return;
     // A direct call (setState callback) may arrive while the debounce is pending: it supersedes that timer, so no second write follows.
     clearTimeout(this._pushTimer);
+    // One transaction at a time: a second one would read the first one's write as another device's. An explicit write does not wait.
+    if (Date.now() - this._txBusy < 60000 && !this._fullNextPush && !(Date.now() < (this._allowEraseUntil || 0))) { this._pushTimer = setTimeout(() => this.pushCloud(), 500); return; }
     // The save guard: see saveGuardCheck. Nothing is written, and nothing on screen is touched.
     if (typeof this.saveGuardCheck === 'function' && this.saveGuardCheck()) return;
     // Offline, the SDK would keep the write and send it blind on reconnect, over what another device saved meanwhile. It waits for a read.
@@ -6965,8 +6971,22 @@ class Component extends DCLogic {
     if (explicitWrite) this._allowEraseUntil = 0;
     try {
       const scrub = this.secretScrubFields();
-      this.db.collection('scoutUsers').doc(this.state.cloudUser.uid).set({ ...toWrite, ...scrub }, { merge: true })
-        .then(() => {
+      const uid = this.state.cloudUser.uid, ref = this.db.collection('scoutUsers').doc(uid), data = { ...toWrite, ...scrub };
+      (typeof this.cloudWrite === 'function' ? this.cloudWrite(ref, data, sentKeys) : ref.set(data, { merge: true }))
+        .then(moved => {
+          // Another device saved first: nothing was written. Merge its copy into this one, then save again.
+          if (moved) {
+            this._writeInFlight = false;
+            if (!this.state.cloudUser || this.state.cloudUser.uid !== uid) return;   // signed out or switched meanwhile
+            const theirs = this.unpackCloudBlob(moved);
+            this.noteRemoteCount(theirs, moved);
+            this.mergeRemoteWhileDirty(theirs);
+            if ((this._moved = (this._moved || 0) + 1) > 3) { this._moved = 0; this.scheduleCloudRetry(); return; }
+            clearTimeout(this._pushTimer);
+            this._pushTimer = setTimeout(() => this.pushCloud(), 150);
+            return;
+          }
+          this._moved = 0;
           if (this._syncBase) this._syncBase = { ...this._syncBase, ...sentVals };
           if (Object.keys(scrub).length) this._remoteSecrets = [];
           this._writeInFlight = false;
@@ -6999,6 +7019,38 @@ class Component extends DCLogic {
       this._dirtyUntilPush = true;
       this.setState({ syncStatus: 'error: ' + ((err && err.message) || err) });
     }
+  }
+
+  // Two devices saving moments apart: a plain write replaced what the other had just written. The write now goes in a transaction
+  // that reads the document first; if a key being written changed since this device last looked, nothing is written and the
+  // document read is returned. Full writes, a hidden page (which never reads) and an SDK without transactions write as before.
+  // Offline never gets here (pushCloud reads first); a transaction that cannot reach the server fails and is retried.
+  cloudWrite(ref, data, keys) {
+    if (!keys || !keys.length || typeof this.db.runTransaction !== 'function' || (typeof document !== 'undefined' && document.hidden)) return ref.set(data, { merge: true });
+    this._txBusy = Date.now();
+    const done = () => { this._txBusy = 0; };
+    const run = this.db.runTransaction(tx => tx.get(ref).then(snap => {
+      const raw = snap.exists ? snap.data() : null;
+      if (this._deleting) throw new Error('account is being deleted');   // a rerun must not bring the document back
+      // Entries keyed by row number are only safe while the roster is the one they were made on.
+      if (raw && this.movedSinceRead(raw, keys.concat('roster'))) return raw;
+      tx.set(ref, data, { merge: true });
+      return null;
+    }));
+    run.then(done, done);
+    return run;
+  }
+
+  // Did another device change one of these keys? Compared as mergeRemoteWhileDirty reads them; the order of map keys is not a change.
+  movedSinceRead(raw, keys) {
+    const now = this.unpackCloudBlob(raw);
+    if (now._unpackFailed) throw new Error('cloud copy unreadable (' + now._unpackFailed.join(', ') + '): kept this device\u2019s data');
+    const sig = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, i) => { o[i] = x[i]; return o; }, {}) : x));
+    return this.dataFields().some(f => {
+      const k = f.key, r = now[k];
+      if (keys.indexOf(k) < 0 || r === undefined || r === null || ((f.kind === 'array' || Array.isArray(f.def)) ? !Array.isArray(r) : (f.def && typeof f.def === 'object' && (typeof r !== 'object' || Array.isArray(r))))) return false;
+      return sig(f.norm && k !== 'ivOverrides' ? f.norm(r, this) : r) !== sig(this._syncBase[k]);
+    });
   }
 
   // After being offline: one server read, merged into this device's edits (applyRemote), before anything is written.
@@ -13781,11 +13833,44 @@ class Component extends DCLogic {
   // a possible duplicate, missing IVs on a new record) stays in the panel exactly as before.
   autoApplyOcr() {
     const p = this.state.ocrParsed;
+    if (typeof this.powerUpCandidate === 'function' && this.powerUpCandidate(p)) return false;
     if (!this.state.ocrAutoApply || !p || this.state.ocrBusy) return false;
     if ((p.cleanNotes && p.cleanNotes.length) || p.aiError || !(p.name || p.matchedName) || (p.cpCheck && !p.cpConfirmed)) return false;
     if (p.matchedIdx != null) { this.applyOcrResult(); return true; }
     if ([p.cp, p.hp, p.atkIV, p.defIV, p.staIV].some(v => v == null)) return false;
     return this.addOcrAsNew(false, true) === true;
+  }
+
+  // A screenshot of a Pokemon powered up since it was recorded matches no CP. When exactly one owned Pokemon can be this read, it
+  // is offered, never applied unasked. A copy that cannot be ruled out (unknown IVs or moves, also fits) means no offer.
+  powerUpCandidate(p) {
+    const m = this.mechanics, rec = (p && p._rec) || {};
+    if (!m || !p || p.matchedIdx != null || !p.name || !p.cp || !p.hp || !p.fastMove || !p.chargeMove1 || (p.cpCheck && !p.cpConfirmed) || p.cpFrom) return null;
+    const low = s => String(s || '').toLowerCase().replace(/[^a-z]/g, ''), form = f => (low(f) === 'normal' ? '' : low(f));
+    const differs = (a, b) => !!a && !!b && !low(a).startsWith(low(b)) && !low(b).startsWith(low(a));
+    const found = [];
+    this.effectiveRosterForMatch().forEach(r => {
+      if (low(r.name) !== low(p.name) || (p.dex && r.dex && Number(p.dex) !== Number(r.dex)) || (p.matchedForm && form(r.form) !== form(p.matchedForm)) || r.cp >= p.cp) return;
+      const ivs = this.ivsOf(r), c = this.baseStatCandidates({ dex: r.dex, matchedForm: r.form })[0];
+      let lv = null;
+      if (ivs && c && (!form(r.form) || form(c.form) === form(r.form))) {
+        lv = m.LEVELS.filter(L => !(L <= r.lvlMin) && m.cpFor(c.base, ivs, L) === Number(p.cp) && m.hpFor(c.base, ivs[2], L) === Number(p.hp));
+        if (!lv.length) return;
+      } else if (differs(r.quickMove, p.fastMove) || differs(r.chargeMove, p.chargeMove1)) return;
+      found.push({ r, ivs, lv });
+    });
+    if (found.length !== 1 || !found[0].lv) return null;
+    const { r, ivs, lv } = found[0];
+    if (!(r.cp < p.cp) || !r.quickMove || !r.chargeMove || differs(r.quickMove, p.fastMove) || differs(r.chargeMove, p.chargeMove1) || differs(r.chargeMove2, p.chargeMove2)
+      || differs(r.gender, rec.gender) || (rec.lucky != null && !!rec.lucky !== !!r.lucky) || (rec.shadow != null && !!rec.shadow !== !!this.isShadow(r))
+      || [rec.attack_iv, rec.defense_iv, rec.stamina_iv].some((v, i) => v != null && Number(v) !== ivs[i])) return null;
+    return { idx: r.idx, name: r.name, cp: r.cp, hp: r.hp, ivs, patch: { cp: Number(p.cp), hp: Number(p.hp), lvlMin: lv[0], lvlMax: lv[lv.length - 1], cpCheck: false } };
+  }
+
+  // The user's yes: checked again against the panel as it stands, then saved like any matched read, with the new CP, HP and level.
+  confirmPowerUp() {
+    const p = this.state.ocrParsed, u = this.powerUpCandidate(p);
+    if (u) this.setState({ ocrParsed: { ...p, matchedIdx: u.idx, matchedName: u.name, powerUp: u } }, () => this.applyOcrResult());
   }
 
   // Adds the current OCR read as a brand-new roster entry — the escape hatch for
@@ -14068,6 +14153,10 @@ class Component extends DCLogic {
       put('weight', p.weight || rec.weight);
       put('height', p.height || rec.height);
       put('sizeClass', rec.size_class);
+      if (p.powerUp && p.powerUp.idx === p.matchedIdx) {
+        Object.assign(patch, p.powerUp.patch); touched = true;
+        this.setState({ removedIds: this.removedIdsWithout({ ...this.monWithOverrides(p.matchedIdx), ...p.powerUp.patch }) });
+      }
       const mp = this.maxPatch(rec, this.monWithOverrides(p.matchedIdx)); Object.keys(mp).forEach(k => { patch[k] = mp[k]; touched = true; });
       const sp = this.shinyPatch({ shiny: !!rec.shiny, shinyIcon: !!rec.shiny_icon, costume: rec.costume, background: rec.background }, this.monWithOverrides(p.matchedIdx));
       Object.keys(sp).forEach(k => { patch[k] = sp[k]; touched = true; });
@@ -25573,7 +25662,9 @@ class Component extends DCLogic {
       const c = this.state.candyInventory[dex];
       return { name: c.name, candy: c.candy != null ? c.candy : '—', xlCandy: c.xlCandy != null ? c.xlCandy : '—' };
     });
+    const powerUp = this.state.ocrParsed && typeof this.powerUpCandidate === 'function' ? this.powerUpCandidate(this.state.ocrParsed) : null;
     const ocrParsedDisplay = this.state.ocrParsed ? {
+      powerUp: powerUp ? 'CP ' + powerUp.cp + ' to ' + this.state.ocrParsed.cp + ', HP ' + (powerUp.hp ?? '?') + ' to ' + this.state.ocrParsed.hp + ', IVs ' + powerUp.ivs.join('/') + '. Not this one? Use ADD AS NEW POKEMON.' : '',
       name: this.state.ocrParsed.name || '',
       cp: this.state.ocrParsed.cp ?? '',
       hp: this.state.ocrParsed.hp ?? '',
@@ -25589,7 +25680,7 @@ class Component extends DCLogic {
       candy: this.state.ocrParsed.candy ?? '',
       xlCandy: this.state.ocrParsed.xlCandy ?? '',
       type: this.state.ocrParsed.type || '',
-      matchLine: this.state.ocrParsed.matchedIdx != null
+      matchLine: powerUp ? `Looks like your ${powerUp.name} ${powerUp.cp} CP powered up. Update it?` : this.state.ocrParsed.matchedIdx != null
         ? `Matched to ${this.state.ocrParsed.matchedName} in your roster.`
         : (this.state.ocrParsed.dex != null
             ? `Identified as ${this.state.ocrParsed.name || 'this Pokemon'} (#${this.state.ocrParsed.dex}) \u2014 not in your roster yet. Use ADD AS NEW POKEMON.`
@@ -26784,6 +26875,7 @@ class Component extends DCLogic {
       apprShotSummary: this.state.apprShotSummary || '',
       apprShotError: this.state.apprShotError || '',
       addOcrAsNew: () => this.addOcrAsNew(),
+      confirmPowerUp: () => this.confirmPowerUp(),
       onOcrName: (e) => this.updateOcrField('name', e.target.value),
       onOcrCp: (e) => this.setState({ ocrParsed: { ...this.state.ocrParsed, cp: parseInt(e.target.value, 10) || null, cpConfirmed: true }, solvedIvResult: null }),
       onOcrCandy: (e) => this.updateOcrField('candy', parseInt(e.target.value, 10) || null),
