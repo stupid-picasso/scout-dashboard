@@ -326,6 +326,10 @@ jobs:
       - name: Saved teams
         run: node scripts/test_saved_teams.js
 
+      # Build your own squad: locked picks, the slots and picker, roles / grid / save.
+      - name: Build your own team
+        run: node scripts/test_build_team.js
+
       # Little Cup and Master League squads are simulated against their own opponent pools.
       - name: Little and Master sim pools
         run: node scripts/test_sim_pools.js
