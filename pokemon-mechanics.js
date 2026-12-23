@@ -5988,16 +5988,13 @@ const META_DISAGREE = 15, META_TREND_MIN = 2;
 function metaSignalsValid(s) {
   return !!(s && typeof s === 'object' && typeof s.asof === 'string' && s.leagues && typeof s.leagues === 'object');
 }
-// What one signal row shows: Sim rank, a disagreement (not for form-change species), and "PvPoke moved" (PvPoke's own score or tier, not usage).
+// What one signal row shows: "PvPoke moved" (PvPoke's own score or tier, not usage). The file's own simulated rank is not shown.
 function metaSignalInfo(r) {
   if (!r || typeof r !== 'object' || !Number.isFinite(r.sim)) return null;
-  const d = Number.isFinite(r.d) ? r.d : 0, tr = Number.isFinite(r.tr) ? r.tr : 0;
-  const dis = r.f === 'sim-high' ? 'high' : r.f === 'sim-low' ? 'low' : '';   // the builder flags only the biggest gaps among real meta picks (top 25 of either ranking, 15+ places, at most 10% of a list)
+  const tr = Number.isFinite(r.tr) ? r.tr : 0;
   const move = tr >= META_TREND_MIN ? 'up' : tr <= -META_TREND_MIN ? 'down' : (r.f === 'up' || r.f === 'down' ? r.f : '');
-  const simText = 'Sim #' + r.sim;
-  const disText = dis ? 'Sim ranks it ' + Math.abs(d) + ' places ' + (dis === 'high' ? 'higher' : 'lower') : '';
   const moveText = move ? 'PvPoke moved ' + move + (Math.abs(tr) >= META_TREND_MIN ? ' ' + (tr > 0 ? '+' : '') + tr : '') : '';
-  return { sim: r.sim, dis, move, simText, disText, moveText, text: [simText, disText, moveText].filter(Boolean).join(', ') };
+  return { move, moveText, text: moveText };
 }
 // Rows (each with an .id) copied with .sig = metaSignalInfo for the list `key` ('great', 'cup:holiday@1500'); rows with no signal are returned as they are.
 function metaSignalsApply(rows, s, key) {
