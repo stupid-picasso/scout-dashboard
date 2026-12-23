@@ -288,6 +288,9 @@ jobs:
       - name: Screen redesign
         run: node scripts/test_w3_screens.js
 
+      - name: Small wording and display fixes (audit r11)
+        run: node scripts/test_r11_small.js
+
       # Box verdict words and the single Sort queue: rows, batch select, unchanged transfer strings, confirm and undo.
       - name: Sort queue
         run: node scripts/test_sort_queue.js

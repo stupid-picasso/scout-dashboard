@@ -2154,7 +2154,7 @@
       <details class="su42"><summary style="list-style:none;cursor:pointer">Add your own event and the species it features (the feed above covers the official calendar). <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Each species is judged from what you own and the PvPoke data: hunt it, power up, or skip.</div></details>
       <div class="su3">
         <input type="text" placeholder="Event name, e.g. Community Day" value="{{ eventTitle }}" onChange="{{ onEventTitle }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
-        <input type="text" placeholder="Date (optional), e.g. Sat 18 Oct" value="{{ eventDate }}" onChange="{{ onEventDate }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
+        <input type="text" placeholder="Date (optional), e.g. Sat 9 Jan" value="{{ eventDate }}" onChange="{{ onEventDate }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
         <input type="text" placeholder="Featured species, comma separated" value="{{ eventSpecies }}" onChange="{{ onEventSpecies }}" style="background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:10px;color:var(--ink-900);font:13px var(--font-body);padding:8px 12px" />
         <div onClick="{{ addEvent }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;align-self:flex-start">ADD EVENT</div>
       </div>
@@ -2447,6 +2447,7 @@
           <div style="font:13px var(--font-display);color:var(--ink-400);letter-spacing:.04em;margin-bottom:6px">TRAINER LEVEL</div>
           <input type="number" aria-label="Trainer level" min="1" max="50" value="{{ trainerLevelValue }}" onChange="{{ onTrainerLevelChange }}" style="display:block;background:transparent;border:none;border-bottom:1px solid var(--line-300);color:var(--ink-900);font:600 17px var(--font-display);padding:4px 0;width:90px" />
           <div style="font:13px var(--font-display);color:var(--ink-400);margin-top:4px">{{ levelCeilingNote }}</div>
+          <sc-if value="{{ trainerLevelWarn }}" hint-placeholder-val="{{ false }}"><div style="font:600 13px var(--font-body);color:var(--ink-900);margin-top:4px">{{ trainerLevelWarn }}</div></sc-if>
         </div>
         <div>
           <div style="font:13px var(--font-display);color:var(--ink-400);letter-spacing:.04em;margin-bottom:6px">STARDUST RESERVE</div>
@@ -3524,7 +3525,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.568 &middot; built 2026-12-22{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.572 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4672,6 +4673,7 @@
 
     <sc-if value="{{ raidHasBoss }}" hint-placeholder-val="{{ false }}">
       <div class="su3">
+        <div style="font:400 13px var(--font-body);color:var(--ink-500)">Ordered by DPS and how long it survives this boss.</div>
         <sc-for list="{{ raidRows }}" as="r" hint-placeholder-count="6">
           <div onClick="{{ r.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:stretch;overflow:hidden;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-pill)">
             <div style="flex-shrink:0;width:70px;background:{{ r.rail }};display:flex;align-items:center;justify-content:center;position:relative">
@@ -4730,6 +4732,7 @@
         </div>
         <div style="font:13px/1.4 var(--font-body);color:var(--ink-500);margin-top:6px;text-wrap:pretty">{{ maxPlan.free }}</div>
         <div style="font:600 13px var(--font-display);color:var(--ink-500);letter-spacing:.06em;margin-top:12px">DYNAMAX THESE FIRST (best Max Attack at level 3)</div>
+        <div style="font:400 13px var(--font-body);color:var(--ink-500);margin-top:4px">Scan your Max Pokemon, or tap each one you know can Dynamax.</div>
         <div class="su72">
           <sc-for list="{{ maxPlan.rows }}" as="pr" hint-placeholder-count="0">
             <div style="display:flex;flex-direction:column;gap:4px">
@@ -10684,7 +10687,7 @@ class Component extends DCLogic {
     const p = c.p, why = c.why === 'No league, raid or rarity value' && this.isLowValueMon(p) ? this.whyLine(p, 'transfer') : c.why;
     const all = g.by.get(g.kind(p)) || [p], best = this.bestLeagueInfo(p), lk = best && best.rankPct > 0 ? best.label.toLowerCase() : null;
     const val = q => this.standingIn(q, lk);
-    const out = [why];
+    const out = [lk && best.rankPct >= 95 && /^No league/.test(why) ? 'Its species is not used in leagues or raids' : why];
     if (lk) out.push('best rank ' + lk.charAt(0).toUpperCase() + lk.slice(1) + ' ' + Math.round(best.rankPct) + '%');
     if (all.length > 1) out.push('#' + (1 + all.filter(q => val(q) > val(p)).length) + ' of ' + all.length + (lk ? '' : ' by IV'));
     const stay = all.filter(q => !g.gone.has(String(q.idx))).sort((a, b) => val(b) - val(a))[0];
@@ -11016,7 +11019,7 @@ class Component extends DCLogic {
     const look = this.lookalikeOf(p);
     const formBad = this.formMismatchOf(p);
     const underFloor = sum.every(Number.isFinite) && typeof this.floorNote === 'function' && !!this.floorNote(p, sum);   // a spread below the floor for how it was caught is a misread or a wrong flag
-    if (!ivsOk || !avgOk || sizeBad || look || formBad || underFloor || (c.dupIdx && c.dupIdx.has(String(p.idx)))) out.push(look ? 'Data inconsistent: the name ' + p.name + ' may really be ' + look.real : formBad ? 'Data inconsistent: the form may really be ' + formBad.label + ' (its CP, HP and IVs fit only that form)' : 'Data inconsistent: check this Pokemon');
+    if (!ivsOk || !avgOk || sizeBad || look || formBad || underFloor || (c.dupIdx && c.dupIdx.has(String(p.idx)))) out.push(look ? 'Data inconsistent: the name ' + p.name + ' may really be ' + look.real : formBad ? 'Data inconsistent: the form may really be ' + formBad.label + ' (its CP, HP and IVs fit only that form)' : 'Data inconsistent: check ' + (!ivsOk ? 'the IVs' : !avgOk ? 'the IV average' : sizeBad ? 'the height (impossible for ' + p.name + ')' : underFloor ? 'the IVs or how it was caught' : 'this duplicate row'));
     if (sum.every(Number.isFinite) && !Number.isFinite(p.great && p.great.rankPct)) out.push('League rank not computed yet');
     if (iv != null && iv >= R.goodIv && this.megaTagFor(p)) out.push('Mega-capable with good IVs');
     if (iv != null && iv >= R.goodIv && !this.movesetDataNote(p)) out.push('Good IV with known moves');
@@ -12399,6 +12402,8 @@ class Component extends DCLogic {
     const seen = new Set();
     return rows.sort((a, b) => b.score - a.score).filter(r => !r.mega || (!seen.has(r.mega) && !!seen.add(r.mega))).slice(0, 12);
   }
+
+  raidName(r) { return r.mega || (r.p.name ? r.p.name + (r.p.form && r.p.form !== 'normal' ? ' (' + r.p.form + ')' : '') : '?'); }
 
   // ---- Data-quality triage ------------------------------------------------
   // Every feature in this app degrades in a specific way when a specific field
@@ -13802,7 +13807,7 @@ class Component extends DCLogic {
   // Roster row tags are written in sentence case for people ("Mega ✓", "Mega max XS"); QA sessions that read the source wording (window.__keepCaps) get the logic spelling.
   rowTag(t) {
     if (!t || (typeof window !== 'undefined' && window.__keepCaps)) return t;
-    return t === 'G-MAX' ? 'G-max' : t === 'MAX' ? 'max' : t.replace(/^MEGA/, 'Mega').replace(/^CHECK CP$/, 'Check CP');
+    return t === 'G-MAX' ? 'G-max' : t === 'MAX' ? 'max' : t === 'MAX?' ? 'max?' : t.replace(/^MEGA/, 'Mega').replace(/^CHECK CP$/, 'Check CP');
   }
 
   megaTagFor(p) {
@@ -19976,7 +19981,7 @@ class Component extends DCLogic {
 
   maxTagFor(p) {
     if (p && p.gigantamax) return 'G-MAX';
-    return this.isMaxCapable(p) ? 'MAX' : '';
+    return this.maxConfirmed(p) ? 'MAX' : this.isMaxCapable(p) ? 'MAX?' : '';
   }
 
   // The Max attack a Pokemon would use: type of its fast move (a Gigantamax Pokemon uses its
@@ -20471,7 +20476,7 @@ class Component extends DCLogic {
   }
 
   currentViewName() {
-    const f = { all: 'All', measured: 'Measured', needsAppraisal: 'Needs appraisal', pvp: 'PvP ready', lucky: 'Lucky', shadow: 'Shadow', shiny: 'Shiny', shinyCheck: 'Shiny to confirm', max: 'Max', sizeXx: 'XXL / XXS', sizeX: 'XL / XS', formCheck: 'Form to check', noType: 'No type' }[this.state.rosterFilter || 'all'] || 'View';
+    const f = { all: 'All', measured: 'Measured', needsAppraisal: 'Needs appraisal', pvp: 'PvP ready', lucky: 'Lucky', favorite: 'Favourite', shadow: 'Shadow', shiny: 'Shiny', shinyCheck: 'Shiny to confirm', max: 'Max', sizeXx: 'XXL / XXS', sizeX: 'XL / XS', formCheck: 'Form to check', noType: 'No type' }[this.state.rosterFilter || 'all'] || 'View';
     const so = { cp: 'CP', ivAvg: 'IV%', rank: 'League rank', ivFloor: 'IV floor', name: 'Name', dex: 'Dex', catchDate: 'Newest', scanDate: 'Scanned', megaReady: 'Mega ready' }[this.state.sortField] || '';
     const q = (this.state.search || '').trim();
     return [f, q ? '“' + q + '”' : '', so].filter(Boolean).join(' · ');
@@ -20869,7 +20874,7 @@ class Component extends DCLogic {
     out.bestIvLittleNote = rec && rec.to ? '' : 'Little Cup is left out: this species cannot evolve any further.';
     out.bestIvCopies = copies.slice(0, 40).map(c => {
       const tag = c.best;
-      return { name: c.p.name + ' ' + c.p.cp + ' CP', iv: 'IV ' + c.ivs.join('/') + ' \u00b7 IV total ' + Math.round(c.ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%',
+      return { name: c.p.name + ' ' + (c.p.cp ? c.p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + c.ivs.join('/') + ' \u00b7 IV total ' + Math.round(c.ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%',
         ranks: c.ranks.filter(x => x.r != null && (x.lk !== 'little' || (rec && rec.to))).map(x => x.l + ' ' + x.r.toFixed(1) + '% (top ' + (x.top < 10 ? x.top.toFixed(1) : Math.round(x.top)) + '%)').join(' · '),
         tag, tagColor: tag === 'AVERAGE' ? 'var(--ink-400)' : tag === 'GOOD' ? 'var(--type-electric)' : 'var(--grass-700)',
         app: c.kept ? 'The app keeps it' : 'The app would let it go', appColor: c.kept ? 'var(--grass-700)' : 'var(--ink-500)', onOpen: () => this.openDetail(c.p) };
@@ -20911,7 +20916,7 @@ class Component extends DCLogic {
     const copies = base ? roster.filter(p => p.dex === dex && this.formKeyOf(p) === formKey && !!this.isShadow(p) === shadow && this.ivsOf(p)) : [];
     out.dtCopies = copies.slice(0, 40).map(p => {
       const ivs = this.ivsOf(p);
-      return { name: p.name + ' ' + p.cp + ' CP', iv: 'IV ' + ivs.join('/'), onOpen: () => this.openDetail(p),
+      return { name: p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + ivs.join('/'), onOpen: () => this.openDetail(p),
         lines: leagues.map(([lk, ln]) => { const r = m.dittoRankOf(base, ivs, lk, shadow); return { text: ln.replace(' League', '').replace(' Cup', '') + (r ? ' ' + fmt(r) : ' \u2014') }; }) };
     });
     out.dtNoCopies = copies.length === 0 ? 'You have no ' + (shadow ? 'shadow ' : '') + name + ' with known IVs.' : '';
@@ -21061,7 +21066,7 @@ class Component extends DCLogic {
       }
       btns.push({ label: 'More string tools', onClick: () => { this.setState({ toolsMode: 'bulk' }); this.goToTab('tools'); } });
     }
-    if (manual.length) lines.push('By hand (a search would catch others): ' + manual.slice(0, 8).map(p => p.name + ' ' + p.cp + ' CP').join(', '));
+    if (manual.length) lines.push('By hand (a search would catch others): ' + manual.slice(0, 8).map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')).join(', '));
     const max = screen === 'keepreview' ? rows.length : q.n || 30;
     return {
       title, help, count, btns, lines, batches, picker: screen === 'recommend', role: screen === 'keepreview' ? 'main' : 'region',
@@ -21263,7 +21268,7 @@ class Component extends DCLogic {
           const ivs = this.ivsOf(x.p), locked = x.f.hard.length > 0 && !x.f.hard.every(r => r === 'You chose to keep it');
           const kb = btn(x.o === 'keep', '#1b7f3b'), rb = btn(x.o === 'release', '#b3261e'), cb = btn(false, '');
           return {
-            key: String(x.p.idx), p: x.p, name: x.p.name + ' ' + x.p.cp + ' CP',
+            key: String(x.p.idx), p: x.p, name: x.p.name + ' ' + (x.p.cp ? x.p.cp + ' CP' : 'CP unknown'),
             iv: ivs ? 'IV ' + ivs.join('/') + ' \u00b7 IV total ' + Math.round(ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%' : 'IVs unknown',
             why: x.o === 'release' ? (x.f.hard.length ? 'You chose release, but it is locked: ' + x.f.hard.slice(0, 2).join('; ') : 'You chose to release it \u00b7 first in the transfer strings') : (x.o === 'keep' ? 'You chose to keep it (hard lock)' : x.gone ? 'Over your target: will be transferred' : x.f.all.slice(0, 3).join(' \u00b7 ') || 'Better PvP copy than the one that stays'),
             keepBg: kb.bg, keepFg: kb.fg, relBg: rb.bg, relFg: rb.fg, clearBg: cb.bg, clearFg: cb.fg, hasChoice: !!x.o,
@@ -21390,7 +21395,7 @@ class Component extends DCLogic {
       if (!cur.length) { manual.push(list.find(q => String(q.idx) === remaining[0].idx)); remaining = remaining.slice(1); continue; }
       const want = new Set(cur.map(x => x.idx));
       const hit = matched(cur);
-      batches.push({ text: textOf(cur), n: hit.length, names: cur.map(x => { const q = roster.find(r => String(r.idx) === x.idx); return q.name + ' ' + q.cp + ' CP'; }) });
+      batches.push({ text: textOf(cur), n: hit.length, names: cur.map(x => { const q = roster.find(r => String(r.idx) === x.idx); return q.name + ' ' + (q.cp ? q.cp + ' CP' : 'CP unknown'); }) });
       remaining = remaining.filter(x => !want.has(x.idx));
     }
     return { batches, manual: manual.filter(Boolean) };
@@ -21581,7 +21586,7 @@ class Component extends DCLogic {
     const list = why ? w.rows.filter(r => r.why.indexOf(why) >= 0) : w.rows, vis = list.slice(0, cap);
     const rows = vis.map(r => ({ on: on.has(String(r.idx)), title: r.title, tags: r.tags, keepLine: r.keepLine,
       text: 'CP ' + (r.cp == null ? '?' : r.cp) + (r.ivs ? ' \u00b7 IV ' + r.ivs : '') + (r.date ? ' \u00b7 caught ' + r.date : ''),
-      label: 'Offer ' + r.name + ' ' + r.cp + ' CP' + (r.shiny ? ' shiny' : '') + ' for trade', onToggle: () => this.tradeSugToggle(r.idx) }));
+      label: 'Offer ' + r.name + ' ' + (r.cp ? r.cp + ' CP' : 'CP unknown') + (r.shiny ? ' shiny' : '') + ' for trade', onToggle: () => this.tradeSugToggle(r.idx) }));
     const chip = (k, label, n) => ({ label: label + ' ' + n, on: why === k, bg: why === k ? 'var(--ink-900)' : 'var(--ios-fill)', fg: why === k ? 'var(--surface-page)' : 'var(--ink-700)', onClick: () => this.setState({ tradeSugWhy: this.state.tradeSugWhy === k ? '' : k, tradeSugShown: 30 }) });
     const chips = [chip('', 'All', w.worth)].concat([['shiny', 'Shiny'], ['hundo', 'Hundo / 98%+'], ['legend', 'Legendary / regional'], ['meta', 'PvP meta']].filter(x => w.counts[x[0]] > 0).map(x => chip(x[0], x[1], w.counts[x[0]])));
     const ids = vis.map(r => String(r.idx));
@@ -21609,7 +21614,7 @@ class Component extends DCLogic {
     return { tsStrOn: true, tsStrTitle: 'Search strings for the ' + on.size + ' ticked',
       tsStrBatches: r.batches.map((b, i) => ({ text: b.text, expect: 'The game should show ' + b.n + ' Pokemon.', names: b.names.slice(0, 6).join(' \u00b7 ') + (b.names.length > 6 ? ' \u00b7 and ' + (b.names.length - 6) + ' more' : ''),
         copyLabel: copied === 'tsstr' + i ? 'Copied' : 'Copy string', onCopy: () => this.copyText(b.text, 'tsstr' + i) })),
-      tsStrManual: r.manual.length ? 'By hand (a search would catch others): ' + r.manual.slice(0, 6).map(p => p.name + ' ' + p.cp + ' CP').join(', ') : '',
+      tsStrManual: r.manual.length ? 'By hand (a search would catch others): ' + r.manual.slice(0, 6).map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')).join(', ') : '',
       tsStrCap: r.total > r.shown ? 'Strings cover the first ' + r.shown + ' of ' + r.total + ' ticked. Mark these, then tag the rest from the Trade group below.' : '',
       tsStrTagName: nm, tsStrNameLabel: copied === 'tagnametsstr' ? 'Copied' : 'Copy name', tsStrNameCopy: () => this.copyText(nm, 'tagnametsstr'),
       tsStrHint: 'Paste a string in the game search, check the count, select all, add the tag, then tap Mark here so the app remembers.' };
@@ -21670,7 +21675,7 @@ class Component extends DCLogic {
         tmNote: (g.needsTm || []).length ? 'Needs a TM for its recommended moves: ' + g.members.filter(p => g.needsTm.indexOf(String(p.idx)) >= 0).map(p => p.name + ' ' + p.cp).join(', ') : '',
         hasAdd: add.batches.length > 0, addBatches: add.batches.map((b, i) => mk(b, 'a', i)), addTitle: st.fresh ? 'TAG THESE' : 'ADD THE TAG TO',
         hasRem: rem.batches.length > 0, remBatches: rem.batches.map((b, i) => mk(b, 'r', i)),
-        manual: (add.manual.length || rem.manual.length) ? 'By hand (a search would catch others): ' + add.manual.concat(rem.manual).slice(0, 6).map(p => p.name + ' ' + p.cp + ' CP').join(', ') : '',
+        manual: (add.manual.length || rem.manual.length) ? 'By hand (a search would catch others): ' + add.manual.concat(rem.manual).slice(0, 6).map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')).join(', ') : '',
         canDone: g.members.length > 0 && !upToDate || (st.stale), onDone: () => this.tagDone(g), doneLabel: 'I TAGGED THESE'
       };
     });
@@ -21718,7 +21723,7 @@ class Component extends DCLogic {
       if (!cur.length) { manual.push({ p: cand.find(q => q.idx === remaining[0].idx), why: 'A search for it would also select Pokemon you may want to transfer' }); remaining = remaining.slice(1); continue; }
       const hit = matched(cur).filter(r => keepSet.has(r.idx));
       const have = new Set(hit.map(r => r.idx));
-      batches.push({ text: textOf(cur), ids: hit.map(r => String(r.idx)), n: matched(cur).length, names: hit.map(r => { const q = roster.find(x => x.idx === r.idx); return q.name + ' ' + q.cp + ' CP'; }) });
+      batches.push({ text: textOf(cur), ids: hit.map(r => String(r.idx)), n: matched(cur).length, names: hit.map(r => { const q = roster.find(x => x.idx === r.idx); return q.name + ' ' + (q.cp ? q.cp + ' CP' : 'CP unknown'); }) });
       remaining = remaining.filter(x => !have.has(x.idx));
     }
     return { batches, manual, total: cand.length };
@@ -21834,18 +21839,18 @@ class Component extends DCLogic {
         names: b.names.slice(0, 8).join(' \u00b7 ') + (b.names.length > 8 ? ' \u00b7 and ' + (b.names.length - 8) + ' more' : ''),
         copyLabel: copied === 'keep' + i ? 'Copied' : 'Copy string', onCopy: () => this.copyText(b.text, 'keep' + i), onDone: () => this.keeperFavouritedDone(b)
       })),
-      keeperManual: kb.manual.length ? kb.manual.length + ' keepers cannot be isolated in a search and need a star by hand: ' + kb.manual.slice(0, 6).map(m => m.p.name + ' ' + m.p.cp + ' CP').join(', ') + (kb.manual.length > 6 ? ', \u2026' : '') : '',
+      keeperManual: kb.manual.length ? kb.manual.length + ' keepers cannot be isolated in a search and need a star by hand: ' + kb.manual.slice(0, 6).map(m => m.p.name + ' ' + (m.p.cp ? m.p.cp + ' CP' : 'CP unknown')).join(', ') + (kb.manual.length > 6 ? ', \u2026' : '') : '',
       bulkCoverageColor: 'var(--ink-700)',
       bulkSoftCount: softRows.length,
       bulkSoftText: softRows.length ? softRows.length + ' of these are normally kept. They are only here because you have more than your Keep best target of ' + target
-        + '. Raise the target (More, Keep best) to keep them. Best of them: ' + softRows.slice(0, 6).map(c => c.p.name + ' ' + c.p.cp + ' CP (' + c.soft[0] + ')').join('; ') + (softRows.length > 6 ? '; and ' + (softRows.length - 6) + ' more' : '') + '.' : '',
+        + '. Raise the target (More, Keep best) to keep them. Best of them: ' + softRows.slice(0, 6).map(c => c.p.name + ' ' + (c.p.cp ? c.p.cp + ' CP' : 'CP unknown') + ' (' + c.soft[0] + ')').join('; ') + (softRows.length > 6 ? '; and ' + (softRows.length - 6) + ' more' : '') + '.' : '',
       ...(() => {
         const all = this.transferCandidates().filter(c => !c.tradeFirst), soft = all.filter(c => c.soft && c.soft.length).length, junk = all.length - soft;
         const overBy = Math.max(0, this.effectiveRosterForMatch().length - target);
         const need = Math.max(0, overBy - junk);
         const kc = this.keepContext(this.effectiveRosterForMatch()), protN = kc.roster.filter(p => { const f = this.keepFull(p, kc); return f.prot.length && f.hard.length === f.prot.length; }).length;   // held only by the three policy protections
         return {
-          bulkSplitText: (all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '') + (protN ? ' ' + protN + ' protected: top IV 98%+, best league, Master S.' : ''),
+          bulkSplitText: (all.length ? junk + ' have no keep reason (junk). ' + soft + ' are normally kept and only here because you are over the Keep best target.' : '') + (protN ? ' ' + protN + ' of the locked ones are held only by top IV 98%+, best league or Master S protection.' : ''),
           junkOnlyOn: !!this.state.transferJunkOnly, junkOnlyLabel: this.state.transferJunkOnly ? 'JUNK ONLY: ON' : 'JUNK ONLY: OFF', onJunkOnlyToggle: () => this.setState({ transferJunkOnly: !this.state.transferJunkOnly }),
           bulkNeedMoreText: this.state.transferJunkOnly && need > 0 ? 'To reach your Keep best target of ' + target + ' you need ' + need + ' more slots than the junk gives. They would have to come from normally kept Pokemon: raise the target, or buy more storage.' : ''
         };
@@ -25498,6 +25503,7 @@ class Component extends DCLogic {
       if (rosterFilter === 'measured') return !!p.ivMeasured;
       if (rosterFilter === 'needsAppraisal') return this.needsAppraisal(p);
       if (rosterFilter === 'lucky') return !!p.lucky;
+      if (rosterFilter === 'favorite') return !!p.favorite;
       if (rosterFilter === 'forTrade') return !!p.forTrade;
       if (rosterFilter === 'shadow') return this.isShadow(p) || this.isPurified(p);
       if (rosterFilter === 'shiny') return !!p.shiny;
@@ -27058,6 +27064,7 @@ class Component extends DCLogic {
         { key: 'needsAppraisal', label: 'NEEDS APPRAISAL' },
         { key: 'pvp', label: 'PVP READY' },
         { key: 'lucky', label: 'LUCKY' },
+        { key: 'favorite', label: 'FAVOURITE' },
         { key: 'max', label: 'MAX' },
         ...(roster.some(p => p.forTrade) ? [{ key: 'forTrade', label: 'FOR TRADE' }] : []),
         ...(roster.some(p => p.cpCheck) ? [{ key: 'cpcheck', label: 'CHECK CP' }] : []),
@@ -27241,7 +27248,7 @@ class Component extends DCLogic {
         const show = sum ? sum.show.filter(r => !battle.has(String(r.p.idx))) : [];
         const shown = show.length;
         const fl = overBy > 0 ? this.floatCut(this.keepContext(roster)) : null;
-        const headline = overBy > 0
+        let headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
             : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
@@ -27252,6 +27259,7 @@ class Component extends DCLogic {
         const only = sum && typeof this.cutWipedSingles === 'function' ? this.cutWipedSingles(roster, show) : [];
         const onlyLine = only.length ? only.length + (only.length === 1 ? ' species has' : ' species have') + ' their only copy on the cut list (' + only.slice(0, 6).map(w => w.name).join(', ') + (only.length > 6 ? ', and ' + (only.length - 6) + ' more' : '') + ').' : '';
         if (onlyLine) wipeWarning = wipeWarning ? wipeWarning + ' ' + onlyLine : 'Warning: ' + onlyLine;
+        if (overBy > 0 && typeof this.sqCandidates === 'function' && this.sqCandidates().length > shown) headline += ' The Transfer list also holds Pokemon it lets go for other reasons: beaten or replaced by a better copy, spare, or of no league, raid or rarity value.';
         return { target, overBy, headline, buttonLabel, wipeWarning };
       })(),
       cutList: (() => {
@@ -27870,7 +27878,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form),
         initial: (r.p.name || '?').charAt(0),
         rail: this.typeLook(r.p).rail,
-        line: 'lowest IV is ' + r.floor + ' \u00b7 a lucky trade floors all three at 12',
+        line: (r.p.cp ? r.p.cp + ' CP \u00b7 ' : '') + 'lowest IV is ' + r.floor + ' \u00b7 a lucky trade floors all three at 12',
         rankLine: '+' + r.gain + ' IV expected',
         onClick: () => this.openDetail(r.p)
       })),
@@ -27880,7 +27888,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(r.loser.dex, r.loser.form),
         initial: (r.loser.name || '?').charAt(0),
         rail: this.typeLook(r.loser).rail,
-        line: 'beaten by your ' + (r.winner.cp || '?') + ' CP ' + (r.winner.name || '?')
+        line: (r.loser.cp ? r.loser.cp + ' CP \u00b7 ' : '') + 'beaten by your ' + (r.winner.cp || '?') + ' CP ' + (r.winner.name || '?')
           + ' (' + r.winnerRank.toFixed(0) + '% vs ' + r.loserRank.toFixed(0) + '%)',
         onClick: () => this.openDetail(r.loser)
       })),
@@ -28002,7 +28010,7 @@ class Component extends DCLogic {
       raidBossLine: (this.state.raidBossTypes || []).join(' / '),
       raidRows: raidRowsRaw.map((r, i) => ({
         rank: '#' + (i + 1),
-        name: r.mega || r.p.name || '?',
+        name: this.raidName(r),
         spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form),
         initial: (r.p.name || '?').charAt(0),
         rail: this.typeLook(r.p).rail,
@@ -28079,13 +28087,13 @@ class Component extends DCLogic {
       })))(),
       maxEmpty: (this.state.raidBossTypes || []).length > 0 && this.maxAttackers().length === 0,
       raidTopHas: raidRowsRaw.length > 0 && (this.state.raidBossTypes || []).length > 0,
-      raidTop: raidRowsRaw.slice(0, 3).map(r => ({ name: r.mega || r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', moveLine: r.fast + ' / ' + r.charged, effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL', effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)', onClick: () => this.openDetail(r.p) })),
+      raidTop: raidRowsRaw.filter((r, i, a) => a.findIndex(x => x.p.idx === r.p.idx) === i).slice(0, 3).map(r => ({ name: this.raidName(r), initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', moveLine: r.fast + ' / ' + r.charged, effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL', effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)', onClick: () => this.openDetail(r.p) })),
       ...(() => {
         const seen = new Set(); const party = [];
         raidRowsRaw.forEach(r => { const k = r.p.dex + '|' + (r.p.form || ''); if (party.length < 6 && !seen.has(k) && !(r.mega && party.some(x => x.mega))) { seen.add(k); party.push(r); } });
         const total = party.reduce((a, r) => a + r.dps, 0);
         return { raidPartyHas: party.length >= 2 && (this.state.raidBossTypes || []).length > 0, raidPartyTotal: total.toFixed(1) + ' DPS total',
-          raidParty: party.map(r => ({ name: r.mega || r.p.name || '?', initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', onClick: () => this.openDetail(r.p) })) };
+          raidParty: party.map(r => ({ name: this.raidName(r), initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', onClick: () => this.openDetail(r.p) })) };
       })(),
       raidEmpty: raidRowsRaw.length === 0,
       snapshotError: this.state.snapshotError || '',
@@ -28120,6 +28128,7 @@ class Component extends DCLogic {
       hasCloudUser: !!this.state.cloudUser,
       trainerLevelValue: String(this.state.trainerLevel == null ? '' : this.state.trainerLevel),
       onTrainerLevelChange: (e) => this.setTrainerLevel(e.target.value),
+      trainerLevelWarn: (() => { const top = roster.reduce((a, p) => Math.max(a, p.lvlMin || 0), 0); return top > (this.state.trainerLevel || 36) + 2 ? 'Your roster has a level ' + top + ' Pokemon. Set your trainer level.' : ''; })(),
       dustReserveValue: String(this.state.dustReserve == null ? '' : this.state.dustReserve),
       onDustReserveChange: (e) => this.setDustReserve(e.target.value),
       deviceBackupShown: !this.state.cloudUser,
