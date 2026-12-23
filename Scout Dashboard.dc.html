@@ -2499,7 +2499,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.589 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.592 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2906,6 +2906,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <div style="background:var(--surface-muted);border-radius:10px;padding:8px 12px;font:13px var(--font-display);color:var(--ink-600);flex:1;text-align:center">Dust <strong style="color:var(--ink-900);font-weight:700">{{ detail.dust }}</strong></div>
           <button type="button" onClick="{{ detail.toggleTrade }}" aria-pressed="{{ detail.tradePressed }}" style="background:{{ detail.tradeBg }};color:{{ detail.tradeInk }};border-radius:10px;padding:8px 12px;font:600 13px var(--font-body)">For trade</button>
+          <button type="button" onClick="{{ detail.toggleBuddy }}" aria-pressed="{{ detail.buddyPressed }}" title="Ranks this copy at level 51" style="background:{{ detail.buddyBg }};color:{{ detail.buddyInk }};border-radius:10px;min-height:44px;padding:8px 12px;font:600 13px var(--font-body)">Best Buddy</button>
           <select aria-label="How it was caught" onChange="{{ detail.onCaughtHow }}" value="{{ detail.caughtHow }}" style="background:var(--surface-muted);color:var(--ink-600);border:0;border-radius:10px;padding:8px 12px;font:600 13px var(--font-body);max-width:100%">
             <option value="">How caught: unknown</option>
             <option value="wild">Wild</option>
@@ -3624,7 +3625,6 @@
     <sc-if value="{{ pvpMetaView }}" hint-placeholder-val="{{ false }}">
     <div data-pvp-meta="1">
       <div role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 4px">{{ pvpMetaFreshLine }}</div>
-      <sc-if value="{{ pvpMetaSigLine }}" hint-placeholder-val="{{ false }}"><div data-meta-sig="1" style="font:13px/1.45 var(--font-body);color:{{ pvpMetaSigColor }};margin:0 0 4px">{{ pvpMetaSigLine }}</div></sc-if>
       <sc-if value="{{ pvpMetaStale }}" hint-placeholder-val="{{ false }}"><div data-meta-stale="1" role="alert" style="font:600 13px/1.45 var(--font-body);color:var(--type-electric);margin:0 0 8px">{{ pvpMetaStaleLine }}</div></sc-if>
       <sc-if value="{{ pvpMetaNote }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 8px">{{ pvpMetaNote }}</div></sc-if>
       <div role="group" aria-label="Meta filter" style="display:flex;gap:8px;margin:8px 0 8px;flex-wrap:wrap">
@@ -3633,14 +3633,13 @@
         </sc-for>
       </div>
       <div class="go-sec" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin:0 0 6px">META SPECIES AND YOUR BEST COPY</div>
-      <sc-if value="{{ pvpMetaLegend }}" hint-placeholder-val="{{ false }}"><div data-meta-legend="1" style="font:13px/1.4 var(--font-body);color:var(--ink-500);margin:0 0 6px">{{ pvpMetaLegend }}</div></sc-if>
       <div class="go-list" role="list" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;overflow:hidden">
         <sc-for list="{{ pvpMetaRows }}" as="r" hint-placeholder-count="6">
           <div role="listitem" aria-label="{{ r.aria }}" onClick="{{ r.onClick }}" class="om-tap go-row" style="display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:12px;border-bottom:1px solid var(--surface-muted);align-items:center">
             <span aria-hidden="true" style="width:20px;height:20px;border-radius:6px;background:{{ r.tierColor }};color:var(--surface-page);font:600 13px var(--font-display);display:flex;align-items:center;justify-content:center">{{ r.tier }}</span>
             <div style="min-width:0">
               <div style="font:600 13px var(--font-body);overflow-wrap:anywhere">{{ r.name }} <span role="img" aria-label="{{ r.trendLabel }}" title="{{ r.trendLabel }}" style="font-size:11px;color:{{ r.trendColor }}">{{ r.trendGlyph }}</span></div>
-              <sc-if value="{{ r.hasSig }}" hint-placeholder-val="{{ false }}"><div data-meta-hint="1" role="img" aria-label="{{ r.sigAria }}" title="{{ r.sigAria }}" style="font:13px var(--font-body);color:var(--ink-500);overflow-wrap:anywhere">{{ r.simText }}<span style="color:var(--type-electric)">{{ r.disText }}</span><span style="color:{{ r.moveColor }}">{{ r.moveText }}</span></div></sc-if>
+              <sc-if value="{{ r.hasSig }}" hint-placeholder-val="{{ false }}"><div data-meta-hint="1" role="img" aria-label="{{ r.sigAria }}" title="{{ r.sigAria }}" style="font:13px var(--font-body);color:var(--ink-500);overflow-wrap:anywhere"><span style="color:{{ r.moveColor }}">{{ r.moveText }}</span></div></sc-if>
               <sc-if value="{{ r.owned }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-500)">{{ r.copyLine }}</div></sc-if>
             </div>
             <sc-if value="{{ r.owned }}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="Open {{ r.name }}: {{ r.label }}" style="all:unset;cursor:pointer;font:600 13px var(--font-display);color:{{ r.labelColor }};text-align:right;padding:6px 0;max-width:110px">{{ r.label }}</button></sc-if>
@@ -3786,6 +3785,7 @@
         <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);margin:4px 0 10px;text-wrap:pretty">Confirmed Dynamax and Gigantamax Pokemon first; CHECK means only the species is known to Dynamax. Ranked by one Max Attack (STAB, type effectiveness, the Max Attack level you scanned) weighted by bulk.</div><details class="ui-more"><summary>More</summary><div>An estimate: it ignores Max Energy timing and party effects.</div></details>
         <div class="su3">
           <sc-for list="{{ maxRows }}" as="mr" hint-placeholder-count="0">
+            <div style="display:flex;flex-direction:column;gap:4px">
             <button type="button" onClick="{{ mr.onClick }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border-radius:14px;padding:12px 16px">
               <div class="su16">
                 <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font:600 13px var(--font-display);color:var(--ink-400)">{{ mr.rank }}</span><span class="su65">{{ mr.name }}</span><span style="font:600 13px var(--font-display);letter-spacing:.05em;color:{{ mr.effColor }}">{{ mr.effLabel }}</span></div>
@@ -3793,8 +3793,11 @@
               </div>
               <div class="su50"><div style="font:600 17px var(--font-display);color:var(--purple-text)">{{ mr.damage }}</div><div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.1em">PER MAX HIT</div></div>
             </button>
+            <sc-if value="{{ mr.onConfirm }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ mr.onConfirm }}" class="om-press ui-btn-tint" style="align-self:flex-start">This one can Dynamax</button></sc-if>
+            </div>
           </sc-for>
         </div>
+        <sc-if value="{{ onMaxNone }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onMaxNone }}" class="om-press ui-btn-plain" style="margin-top:8px">None of these can Dynamax</button></sc-if>
         <sc-if value="{{ maxEmpty }}" hint-placeholder-val="{{ false }}">
           <div style="background:var(--surface-card);border-radius:14px;padding:16px;font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty">No Max-capable Pokemon to rank. A Pokemon needs measured IVs, a fast move on file and the Max tag: import a screenshot that shows the Dynamax mark, or tag one by hand on its detail screen.</div>
         </sc-if>
@@ -3822,6 +3825,7 @@
               <div style="font:600 13px/1.4 var(--font-display);color:{{ pr.color }};margin-top:3px">{{ pr.next }}</div>
             </button>
             <sc-if value="{{ pr.onConfirm }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ pr.onConfirm }}" class="om-press ui-btn-tint" style="align-self:flex-start">This one can Dynamax</button></sc-if>
+            <div style="display:flex;gap:4px;align-items:center"><span style="font:13px var(--font-body);color:var(--ink-500)">Max Attack level</span><sc-for list="{{ pr.levels }}" as="lv" hint-placeholder-count="3"><button type="button" onClick="{{ lv.onPick }}" aria-label="{{ lv.aria }}" aria-pressed="{{ lv.pressed }}" style="min-width:44px;min-height:44px;text-align:center;border-radius:10px;background:{{ lv.bg }};color:{{ lv.fg }};font:600 13px var(--font-display)">{{ lv.label }}</button></sc-for></div>
             </div>
           </sc-for>
         </div>
@@ -7237,7 +7241,7 @@ class Component extends DCLogic {
     if (pr.done) { removedIds = rm.filter(i => i !== pr.o); next = { ...pr, done: false }; if (pr.prev) ov[n] = pr.prev; else delete ov[n]; }
     else {
       const o = this.monWithOverrides(pr.o) || {}, c = {};
-      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed', 'caughtHow'].forEach(k => { if (o[k]) c[k] = o[k]; });
+      ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'bestBuddy', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed', 'caughtHow'].forEach(k => { if (o[k]) c[k] = o[k]; });
       if (o.shiny && !o.shinyState) { c.shiny = true; c.shinyState = null; }
       if (o.shadowPurifiedOwner) { c.shadowPurified = o.shadowPurified; c.shadowPurifiedOwner = true; }
       if (o.catchDate) c.catchDate = o.catchDate;   // the old record's date is the original one
@@ -8682,7 +8686,7 @@ class Component extends DCLogic {
       num('Max Spirit Level', 'maxSpiritLevel'), str('Max Move Name', 'maxMoveName'),
       num('Evolve Candy', 'evolveCandy'), tri('Can Evolve', 'canEvolve'), tri('No Evolve', 'noEvolve'), str('Evo Pick', 'evoPick'),
       flag('Name Reviewed', 'nameReviewed'), flag('Form Reviewed', 'formReviewed'), flag('Type Reviewed', 'typeReviewed'),
-      flag('For Trade', 'forTrade'), flag('Shadow Purified Owner', 'shadowPurifiedOwner'),
+      flag('For Trade', 'forTrade'), flag('Best Buddy', 'bestBuddy'), flag('Shadow Purified Owner', 'shadowPurifiedOwner'),
       {
         h: 'IV Range',
         get: p => { const r = p.ivRange; return r && ['atk', 'def', 'sta'].every(k => Array.isArray(r[k]) && r[k].length === 2 && r[k].every(Number.isFinite)) ? ['atk', 'def', 'sta'].map(k => r[k][0] + '-' + r[k][1]).join('/') : ''; },
@@ -8865,6 +8869,11 @@ class Component extends DCLogic {
     const staleKey = k => oldIdx.has(String(k)) && !addedIdx.has(String(k));
     const keptOverrides = {}; Object.keys(this.state.ivOverrides || {}).forEach(k => { if (!staleKey(k)) keptOverrides[k] = this.state.ivOverrides[k]; });
     const next = this.sanitizeRoster(valid);
+    // The Best Buddy mark is not in the CSV: it follows its copy to the new row number.
+    if (typeof this.refMatches === 'function') this.effectiveRosterForMatch().filter(p => p.bestBuddy).forEach(p => {
+      const hit = this.refMatches(this.monRef(p), next)[0];
+      if (hit) keptOverrides[hit.idx] = { ...keptOverrides[hit.idx], bestBuddy: true };
+    });
     const carry = typeof this.carryRowKeys === 'function' ? this.carryRowKeys(next) : {};
     this.setState({
       removedIds: (this.state.removedIds || []).filter(k => !staleKey(k)),
@@ -9294,7 +9303,7 @@ class Component extends DCLogic {
   }
 
   // The level cap a copy's ranks use: 51 for a best buddy (p.bestBuddy), else the Settings cap. atCap runs fn with it.
-  // NOTE: p.bestBuddy is currently never set anywhere (no import or screen writes it), so every copy uses the Settings cap; this is the hook for when it is.
+  // p.bestBuddy is the owner's own mark (detail sheet).
   pvpCapOf(p) { return p && p.bestBuddy ? 51 : (this.state.pvpMaxLevel || 50); }
   atCap(p, fn) { const m = this.mechanics; return m && m.withPvpMaxLevel ? m.withPvpMaxLevel(this.pvpCapOf(p), fn) : fn(); }
 
@@ -10954,16 +10963,18 @@ class Component extends DCLogic {
     const info = m.speciesInfo ? m.speciesInfo(formName, p.form || '') : null;
     const types = info ? info.types : [];
     const own = recommended ? [] : [p.chargeMove, p.chargeMove2].filter(Boolean);   // none: the recommended moves below
-    const key = [leagueKey, formName, base.join('_'), ivs.join(','), shadow ? 1 : 0, types.join('/'), p.quickMove, own.join('|'), this.state.pvpMaxLevel || 50].join('#');
+    const cap = typeof this.pvpCapOf === 'function' ? this.pvpCapOf(p) : (this.state.pvpMaxLevel || 50);
+    const fighter = (...a) => typeof this.atCap === 'function' ? this.atCap(p, () => m.pvpSimFighterFor(...a)) : m.pvpSimFighterFor(...a);
+    const key = [leagueKey, formName, base.join('_'), ivs.join(','), shadow ? 1 : 0, types.join('/'), p.quickMove, own.join('|'), cap].join('#');
     this._simMuCache = this._simMuCache || new Map();
     if (this._simMuCache.has(key)) return this._simMuCache.get(key);
     let res = null;
     try {
       const sid = String(formName).toLowerCase();
-      let f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, p.quickMove, own, sid), assumed = false;
+      let f = fighter(base, ivs, leagueKey, shadow, types, p.quickMove, own, sid), assumed = false;
       if (!f) {
         const ms = m.pvpMovesetFor ? m.pvpMovesetFor(formName, shadow, leagueKey, p.form) : null;
-        if (ms) { f = m.pvpSimFighterFor(base, ivs, leagueKey, shadow, types, ms.fastId || ms.fast, ms.charged, sid); assumed = true; }
+        if (ms) { f = fighter(base, ivs, leagueKey, shadow, types, ms.fastId || ms.fast, ms.charged, sid); assumed = true; }
       }
       if (f) {
         const counters = [], matchups = [], rows = [];
@@ -18632,9 +18643,12 @@ class Component extends DCLogic {
     let region = '';
     const rg = n.match(/^(alolan|galarian|hisuian|paldean)\s+(.+)$/i);
     if (rg) { n = rg[2]; region = { alolan: 'alola', galarian: 'galarian', hisuian: 'hisuian', paldean: 'paldea' }[rg[1].toLowerCase()]; }
+    const pre = n.match(/^(origin|crowned|black|white|armored|therian)\s+(.+)$/i);
+    let word = '';
+    if (pre) { n = pre[2]; word = pre[1].toLowerCase(); if (word === 'crowned') word = /zamazenta/i.test(n) ? 'crowned_shield' : 'crowned_sword'; }
     const fm = n.match(/^(.+?)\s*\((.+)\)$/);
     const base = fm ? fm[1].trim() : n;
-    const form = fm ? fm[2].trim() : '';
+    const form = fm ? fm[2].trim() : word;
     let types = null;
     if (primal && m.primalFormsFor) { const f = m.primalFormsFor(base)[0]; if (f) types = f.types; }
     if (mega !== null && m.megaFormsFor) {
@@ -19143,6 +19157,8 @@ class Component extends DCLogic {
   maxConfirmed(p) { return !!p && p.dynamax !== false && !!(p.dynamax || p.gigantamax || p.maxAttackLevel != null || Number(p.maxGuardLevel) > 0 || Number(p.maxSpiritLevel) > 0); }
   confirmedFirst(rows) { return rows.slice().sort((a, b) => this.maxConfirmed(b.p) - this.maxConfirmed(a.p)); }
   confirmMaxCapable(p) { this.haptic('light'); this.patchMon(p.idx, { dynamax: true }, { push: 'soon' }); }
+
+  denyMaxCapable(idxs) { this.haptic('light'); this.offerUndo(idxs.length + ' marked as not able to Dynamax', ['ivOverrides']); this.patchEach(idxs, { dynamax: false }, { push: 'soon' }); }
 
   // Manual correction for species the built-in list does not know (or knows wrongly).
   toggleMaxCapable(p) {
@@ -23260,7 +23276,7 @@ class Component extends DCLogic {
   // Filter and cap the Meta rows: 'owned' = a copy exists, 'build' = a copy that is one step from ready (power-up, evolve, TM, appraisal), 'all'.
   // `shown` caps what is drawn, so a 1,500-Pokemon roster never draws hundreds of rows.
   metaPick(rows, filter, shown) {
-    const keep = filter === 'disagree' ? r => !!(r.sig && r.sig.dis) : filter === 'owned' ? r => !!r.p : filter === 'build' ? r => !!r.p && (r.state === 'power' || r.state === 'evolve' || r.state === 'tm' || r.state === 'appraise' || r.tm) : () => true;
+    const keep = filter === 'owned' ? r => !!r.p : filter === 'build' ? r => !!r.p && (r.state === 'power' || r.state === 'evolve' || r.state === 'tm' || r.state === 'appraise' || r.tm) : () => true;
     const all = (rows || []).filter(keep);
     const n = Math.max(20, shown | 0);
     return { list: all.slice(0, n), total: all.length, more: Math.max(0, all.length - n) };
@@ -23345,23 +23361,22 @@ class Component extends DCLogic {
     const rows = d.megaMode ? [] : this.pvpMetaRows(d.leagueKey, d.cupRule, d.tableKey, d.cp);
     // The weekly sim / "PvPoke moved" hints (data/meta_signals.json) ride on copies of the rows; no list for this league or cup means today's view.
     const sigs = st.metaSignals, sk = d.tableKey || d.leagueKey;
-    const hasSig = !!(m && !d.megaMode && sigs && typeof m.metaSignalsApply === 'function' && sigs.leagues && sigs.leagues[sk]);
+    const sf = sigs && m && typeof m.metaSignalsFreshness === 'function' ? m.metaSignalsFreshness(sigs) : null;
+    const hasSig = !!(m && !d.megaMode && sigs && !(sf && sf.stale) && typeof m.metaSignalsApply === 'function' && sigs.leagues && sigs.leagues[sk]);
     let shownRows = rows;
     if (hasSig) { const c = this._metaSigCache; shownRows = c && c.rows === rows && c.sigs === sigs && c.key === sk ? c.out : (this._metaSigCache = { rows, sigs, key: sk, out: m.metaSignalsApply(rows, sigs, sk) }).out; }
-    const filter = st.metaFilter === 'owned' || st.metaFilter === 'build' || (st.metaFilter === 'disagree' && hasSig) ? st.metaFilter : 'all';
+    const filter = st.metaFilter === 'owned' || st.metaFilter === 'build' ? st.metaFilter : 'all';
     const pick = this.metaPick(shownRows, filter, st.metaShow);
-    const caveat = hasSig ? (sigs.caveat || 'Sim is our own simulation (1v1 blended with a rough team and switching estimate): a hint only.') : '';
-    const sf = hasSig && typeof m.metaSignalsFreshness === 'function' ? m.metaSignalsFreshness(sigs) : null;
     const tcolor = t => (typeof this.tierColor === 'function' ? this.tierColor(t) : 'var(--ink-400)');
     const stateColor = { ready: 'var(--grass-700)', tm: 'var(--type-electric)', power: 'var(--ios-blue)', evolve: 'var(--ios-blue)', appraise: 'var(--ios-yellow)', weak: 'var(--type-fighting)', decent: 'var(--type-electric)', none: 'var(--ink-500)' };
     const list = pick.list.map(r => ({
       key: r.id, name: r.name, tier: r.tier, tierColor: tcolor(r.tier), spriteRef: r.dex != null ? this.makeSpriteRefByDex(r.dex, null) : null, initial: String(r.name).charAt(0),
       trendGlyph: r.trend ? (r.trend.dir === 'up' ? '▲' : '▼') : '', trendLabel: r.trend ? r.trend.text : '', trendColor: r.trend && r.trend.dir === 'up' ? 'var(--grass-700)' : 'var(--type-fighting)',
       copyLine: r.p ? 'Best ' + (r.rank != null ? r.rank.toFixed(1) + '% rank' : 'copy') + ' · ' + r.cp + ' CP' + (r.iv ? ' · IV ' + r.iv : '') : '',
-      hasSig: !!r.sig, simText: r.sig ? r.sig.simText : '', disText: r.sig && r.sig.disText ? ' \u00b7 ' + r.sig.disText : '', moveText: r.sig && r.sig.moveText && !r.trend ? ' \u00b7 ' + r.sig.moveText : '',
-      moveColor: r.sig && r.sig.move === 'up' ? 'var(--grass-700)' : 'var(--type-fighting)', sigAria: r.sig ? r.sig.text + '. ' + caveat : '',
+      hasSig: !!(r.sig && r.sig.move) && !r.trend, moveText: r.sig && !r.trend ? r.sig.moveText : '',
+      moveColor: r.sig && r.sig.move === 'up' ? 'var(--grass-700)' : 'var(--type-fighting)', sigAria: r.sig && r.sig.move ? r.sig.text + ' (PvPoke\u2019s own score, not player usage)' : '',
       owned: !!r.p, notOwned: !r.p, label: r.label, labelColor: (r.state === 'weak' && r.rank >= 90 ? stateColor.decent : stateColor[r.state]) || 'var(--ink-500)',
-      aria: r.name + ', tier ' + r.tier + (r.trend ? ', ' + r.trend.text : '') + (r.sig ? ', ' + r.sig.text : '') + ', ' + (r.p ? r.label + ', ' + (r.rank != null ? r.rank.toFixed(0) + ' percent rank, ' : '') + r.cp + ' CP' : 'not owned'),
+      aria: r.name + ', tier ' + r.tier + (r.trend ? ', ' + r.trend.text : '') + (r.sig && r.sig.move ? ', ' + r.sig.text : '') + ', ' + (r.p ? r.label + ', ' + (r.rank != null ? r.rank.toFixed(0) + ' percent rank, ' : '') + r.cp + ' CP' : 'not owned'),
       onClick: () => { if (r.p) this.openDetail(r.p); }
     }));
     const chips = (items, cur, on) => items.map(([k, label]) => ({ label, aria: label + (cur === k ? ', selected' : ''), pressed: cur === k, bg: cur === k ? 'var(--ink-900)' : 'var(--surface-card)', fg: cur === k ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => on(k) }));
@@ -23377,12 +23392,10 @@ class Component extends DCLogic {
       pvpMetaFreshLine: fr ? fr.label : '', pvpMetaStale: !!(fr && fr.stale),
       pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
       pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
-      pvpMetaSigLine: sf ? sf.line + (sf.stale ? '. ' + sf.staleLine : '') : '', pvpMetaSigColor: sf && sf.stale ? 'var(--type-electric)' : 'var(--ink-500)',
-      pvpMetaLegend: hasSig ? 'Sim = our own simulation (1v1 blended with a rough team and switching estimate): a hint only, ignores real team synergy, form changes and IV spreads. It also blends in PvPoke\u2019s published counter lists, so it is not independent of PvPoke' : '',
-      pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']].concat(hasSig ? [['disagree', 'Disagreements']] : []), filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
+      pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']], filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
       pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
-      pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : filter === 'disagree' ? ' species where sim and PvPoke differ' : ' species you can build'),
-      pvpMetaEmpty: d.megaMode || list.length ? '' : (filter === 'all' ? 'No S, A or B species are ranked for this league.' : filter === 'owned' ? 'You own none of this league’s S, A or B species under the cap.' : filter === 'disagree' ? 'Sim and PvPoke agree on every species here.' : 'Nothing is one step from ready. Switch to All to see what is missing.'),
+      pvpMetaCount: d.megaMode ? '' : 'Showing ' + list.length + ' of ' + pick.total + (filter === 'all' ? ' S, A and B species' : filter === 'owned' ? ' species you own' : ' species you can build'),
+      pvpMetaEmpty: d.megaMode || list.length ? '' : (filter === 'all' ? 'No S, A or B species are ranked for this league.' : filter === 'owned' ? 'You own none of this league’s S, A or B species under the cap.' : 'Nothing is one step from ready. Switch to All to see what is missing.'),
       pvpMetaMore: pick.more > 0, pvpMetaMoreLabel: 'Show ' + Math.min(20, pick.more) + ' more (' + pick.more + ' left)', onMetaMore: () => this.setState({ metaShow: Math.max(20, st.metaShow | 0) + 20 }),
       pvpMetaYours: team ? team.members.map(c => ({ name: c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''), line: (c.a.tier || '') + ' · ' + c.a.rank.toFixed(0) + '% rank' })) : [],
       pvpMetaYoursNone: team ? '' : 'No squad yet: it needs three S/A/B species at 90%+ IV rank with measured IVs.',
@@ -26088,6 +26101,8 @@ class Component extends DCLogic {
         })(),
         toggleFav: () => this.toggleFavoriteOf(p),
         toggleTrade: () => this.toggleTradeOf(p),
+        toggleBuddy: () => { this.haptic('light'); this.patchMon(p.idx, { bestBuddy: !p.bestBuddy }, { push: 'soon', recalc: true }); },
+        buddyPressed: !!p.bestBuddy, buddyBg: p.bestBuddy ? 'var(--type-electric)' : 'var(--surface-muted)', buddyInk: p.bestBuddy ? 'var(--surface-card)' : 'var(--ink-600)',
         caughtHow: typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : '',
         onCaughtHow: (e) => this.setCaughtHow(p, e.target.value),
         floorWarn: (typeof this.floorNote === 'function' ? this.floorNote(p, this.ivsOf(p)) : '').replace(/^ \u00b7 /, ''),
@@ -27486,6 +27501,7 @@ class Component extends DCLogic {
           rows: pl.rows.map(r => ({
             rank: this.maxConfirmed(r.c.p) ? '#' + r.rank : 'CHECK',
             onConfirm: this.maxConfirmed(r.c.p) ? null : () => this.confirmMaxCapable(r.c.p),
+            levels: [1, 2, 3].map(n => { const on = r.c.info.levelsKnown && r.c.info.level === n; return { label: n, pressed: on, aria: 'Max Attack level ' + n + ' for ' + nm(r.c), bg: on ? 'var(--ink-900)' : 'var(--surface-sunken)', fg: on ? 'var(--surface-page)' : 'var(--ink-900)', onPick: () => this.setMaxLevel(r.c.p, 'attack', n) }; }),
             name: nm(r.c),
             sub: r.c.info.moveName + ' (' + r.c.info.moveType + ') level ' + Math.min(3, r.c.info.level) + (r.c.info.levelsKnown ? '' : ' (not scanned)') + ' \u00b7 ' + Math.round(r.c.now.damage) + ' per hit now, ' + Math.round(r.c.top.damage) + ' at level 3',
             next: r.cost ? 'Next: level ' + (Math.min(3, r.c.info.level) + 1) + ' = +' + r.gain + '% damage for ' + costText(r.cost) + (r.ready ? ' \u2014 you can afford it' : (r.short.length ? ' \u2014 short ' + r.short.join(', ') : '')) : 'Max Attack is at level 3',
@@ -27522,14 +27538,17 @@ class Component extends DCLogic {
         };
       })(),
       onMaxParticles: v => this.setMaxParticles(v && v.target ? v.target.value : v),
-      maxRows: (() => this.confirmedFirst(this.maxAttackers(null, 400)).slice(0, 12).map((r, i) => ({
+      ...(shown => ({
+      onMaxNone: shown.some(r => !this.maxConfirmed(r.p)) ? () => this.denyMaxCapable(shown.filter(r => !this.maxConfirmed(r.p)).map(r => r.p.idx)) : null,
+      maxRows: shown.map((r, i) => ({
+        onConfirm: this.maxConfirmed(r.p) ? null : () => this.confirmMaxCapable(r.p),
         rank: this.maxConfirmed(r.p) ? '#' + (i + 1) : 'CHECK', name: (r.p.name || '?') + (r.info.gmax ? ' (G-Max)' : ''),
         moveLine: (this.maxConfirmed(r.p) ? '' : 'Not confirmed it can Dynamax \u00b7 ') + (r.info.moveName || 'Max attack') + ' \u00b7 Lv ' + r.info.level + (r.info.levelsKnown ? '' : ' assumed') + ' \u00b7 power ' + r.info.power + ' \u00b7 L' + r.level,
         damage: String(r.r.damage),
         effLabel: r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.4 ? 'DOUBLE RESISTED' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL',
         effColor: r.eff >= 1.55 ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)',
         onClick: () => this.openDetail(r.p)
-      })))(),
+      })) }))(this.confirmedFirst(this.maxAttackers(null, 400)).slice(0, 12)),
       maxEmpty: (this.state.raidBossTypes || []).length > 0 && this.maxAttackers().length === 0,
       raidTopHas: raidRowsRaw.length > 0 && (this.state.raidBossTypes || []).length > 0,
       raidTop: raidRowsRaw.filter((r, i, a) => a.findIndex(x => x.p.idx === r.p.idx) === i).slice(0, 3).map(r => ({ name: this.raidName(r), initial: (r.p.name || '?').charAt(0), spriteRef: this.makeSpriteRefByDex(r.p.dex, r.p.form), dps: r.dps.toFixed(1) + ' DPS', moveLine: r.fast + ' / ' + r.charged, effLabel: r.eff <= 0.65 && r.fastEff >= 1.55 ? 'FAST MOVE SUPER' : r.eff >= 2.5 ? 'DOUBLE SUPER' : r.eff >= 1.55 ? 'SUPER EFFECTIVE' : r.eff <= 0.65 ? 'RESISTED' : 'NEUTRAL', effColor: r.eff >= 1.55 || (r.eff <= 0.65 && r.fastEff >= 1.55) ? 'var(--grass-700)' : r.eff <= 0.65 ? 'var(--type-fighting)' : 'var(--ink-400)', onClick: () => this.openDetail(r.p) })),
