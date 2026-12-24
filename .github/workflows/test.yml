@@ -309,6 +309,9 @@ jobs:
       - name: Lucky picks out of transfer strings; cup bans on cup tables (r12)
         run: node scripts/test_r12_safety.js
 
+      - name: Screen defects (audit r12)
+        run: node scripts/test_r12_screens.js
+
       # Best Buddy toggle, raid boss names, Max attacker confirm buttons and Max Attack levels.
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js
