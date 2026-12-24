@@ -315,6 +315,10 @@ jobs:
       - name: Advice defects (audit r12)
         run: node scripts/test_r12_advice.js
 
+      # An edit redoes the analysis once, not twice; the quicker rank maths matches the plain way.
+      - name: Speed (audit r12)
+        run: node scripts/test_r12_speed.js
+
       # Best Buddy toggle, raid boss names, Max attacker confirm buttons and Max Attack levels.
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js
