@@ -2507,7 +2507,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.607 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.608 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -13230,11 +13230,12 @@ class Component extends DCLogic {
     const key = slug ? dex + '-' + slug : String(dex);
     this._spriteCache = this._spriteCache || {};
     if (this._spriteCache[key]) return this._spriteCache[key];
-    const canLoad = (url) => new Promise((resolve) => {
+    // WebP first; the PNG next to it if that fails (missing file, or a browser without WebP).
+    const canLoad = (base, x = '.webp') => new Promise((resolve) => {
       const im = new Image();
-      im.onload = () => resolve(url);
-      im.onerror = () => resolve(null);
-      im.src = url;
+      im.onload = () => resolve(base + x);
+      im.onerror = () => resolve(x < '.w' ? 0 : canLoad(base, '.png'));
+      im.src = base + x;
     });
     // Shipped files only: nothing is read from Firestore, so drawing a roster costs no reads.
     const p = (async () => {
@@ -13242,10 +13243,10 @@ class Component extends DCLogic {
         // Local form file only. A remote per-dex URL cannot disambiguate a form,
         // so probing one costs a cross-origin round-trip (which sw.js bypasses,
         // so it hangs until onerror when offline) and returns identical pixels.
-        const local = await canLoad('sprites/' + dex + '-' + slug + '.png');
+        const local = await canLoad('sprites/' + dex + '-' + slug);
         if (local) return local;
       }
-      return 'sprites/' + dex + '.png';
+      return await canLoad('sprites/' + dex) || 'sprites/' + dex + '.png';
     })();
     this._spriteCache[key] = p;
     return p;

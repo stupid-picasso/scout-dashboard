@@ -388,6 +388,12 @@ def main():
                     sprite_fetched = True
                 except Exception as e:
                     print(f"WARNING: could not fetch sprite for dex {dex}: {e}", file=sys.stderr)
+            if os.path.exists(sprite_path):
+                try:
+                    from make_webp import make_webp  # needs Pillow; scripts/test_webp_sprites.js fails a PNG without its copy
+                    make_webp(sprite_path)
+                except Exception as e:
+                    print(f"WARNING: could not write the WebP copy for dex {dex}: {e}", file=sys.stderr)
             entry = {
                 "dex": dex, "name": info["name"], "stats": info["stats"],
                 "sprite_fetched": sprite_fetched,

@@ -282,6 +282,10 @@ jobs:
       - name: Fonts split out of index.html
         run: node scripts/test_fonts_split.js
 
+      # Each sprite has a smaller WebP copy; the app loads it and falls back to the PNG.
+      - name: WebP sprites
+        run: node scripts/test_webp_sprites.js
+
       # The Transfer queue never releases the better PvP copy while a lower-ranked one of the same Pokemon stays.
       - name: Queue keeps the battle copy
         run: node scripts/test_queue_battle_copy.js

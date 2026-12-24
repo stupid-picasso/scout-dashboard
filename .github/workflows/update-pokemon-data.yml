@@ -35,6 +35,10 @@ jobs:
       - name: Install the bundle builder's dependency
         run: npm install --no-save terser
 
+      # scripts/make_webp.py writes the WebP copy of a newly fetched sprite.
+      - name: Install the sprite converter's dependency
+        run: pip install "Pillow>=10.0.0"
+
       # Refreshes pokemon-mechanics.js and, when it changed, rebuilds the bundles that embed it (version bump included).
       - name: Run data refresh
         id: refresh
