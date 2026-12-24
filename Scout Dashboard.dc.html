@@ -2504,7 +2504,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.601 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.602 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4833,7 +4833,7 @@
       <sc-if value="{{ bulkHasTrade }}" hint-placeholder-val="{{ false }}">
         <div style="background:var(--surface-card);border-radius:14px;padding:12px 16px;margin-top:12px;color:var(--ink-900)">
           <div style="font:600 15px var(--font-display);margin-bottom:6px">Trade first</div>
-          <div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin-bottom:6px">Spare Legendaries. No transfer string selects them; offer them in a trade instead.</div>
+          <div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin-bottom:6px">Spare Legendaries and lucky picks. No transfer string selects them; offer them in a trade instead.</div>
           <sc-for list="{{ bulkTrade }}" as="m" hint-placeholder-count="0"><div style="font:13px/1.45 var(--font-body)"><b>{{ m.name }}</b> <span class="su74">{{ m.why }}</span></div></sc-for>
           <div class="su7">{{ bulkTradeMore }}</div>
         </div>
@@ -9813,7 +9813,7 @@ class Component extends DCLogic {
       const why = p.forTrade ? null : this.keepReasons(p, c);
       // "Keep for now" takes a copy out of the Sort queue, so it reads Keep everywhere.
       if (why && !why.length && !c.battle) c.battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
-      w = !why ? 'Trade' : !why.length ? ((typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx))) || c.battle.has(String(p.idx)) ? 'Keep' : this.tradeFirstOf(p) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
+      w = !why ? 'Trade' : !why.length ? ((typeof this.heldIdx === 'function' && this.heldIdx().has(String(p.idx))) || c.battle.has(String(p.idx)) ? 'Keep' : this.tradeFirstOf(p) || c.battle.lucky?.has(String(p.idx)) ? 'Trade' : 'Transfer') : why.some(x => x.indexOf('Worth building') === 0) ? 'Build' : 'Keep';
       m.set(p, w);
     }
     return w;
@@ -11780,15 +11780,16 @@ class Component extends DCLogic {
   // a Pokemon whose current floor is below 12. A regular trade re-rolls with a
   // 1/1/1 floor, which is a gamble, so it is only advised for duplicates you
   // would otherwise transfer.
-  tradeAdvice() {
+  tradeAdvice(held) {
     const roster = this.effectiveRosterForMatch();
     const ctx = this.keepContext(roster);
     const LUCKY_FLOOR = 12;
     // Shadow Pokemon and Mythicals cannot be traded at all.
     const m = this.mechanics;
     const noTrade = p => !!(this.isShadow(p) || (m && typeof m.speciesClassFor === 'function' && m.speciesClassFor(p.dex) === 'M'));
+    const battle = held || (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
     const lucky = roster.filter(p => {
-      if (typeof this.battleHeld === 'function' && this.battleHeld().has(String(p.idx))) return false;   // kept as the better PvP copy
+      if (battle.has(String(p.idx)) || this.keeperOverrideOf?.(p) === 'release') return false;   // kept as the better PvP copy, or you chose to release it
       if (noTrade(p)) return false;
       if (p.lucky) return false; // already lucky: a second lucky trade is impossible
       // A trade re-rolls the IVs, which can destroy a spread that is already valuable.
@@ -11822,7 +11823,7 @@ class Component extends DCLogic {
         .sort((a, b) => (b.rank - a.rank) || (b.iv - a.iv));
       ranked.forEach(loser => {
         if (noTrade(loser.p)) return;   // a Shadow or a Mythical cannot be traded
-        if (typeof this.battleHeld === 'function' && this.battleHeld().has(String(loser.p.idx))) return;
+        if (battle.has(String(loser.p.idx))) return;
         if (this.keepReasons(loser.p, ctx).length) return; // never advise trading these away
         const winner = ranked.find(w => w !== loser && measured(w.p) && kindOf(w.p) === kindOf(loser.p));
         if (!winner || loser.rank >= winner.rank) return;
@@ -19955,7 +19956,8 @@ class Component extends DCLogic {
     roster.forEach(p => { const x = this.keepFull(p, ctx).extra; if (x) add(p, 'Extra copy: you own ' + x.n + ' ' + p.name + ' of this kind and the ' + x.kept + ' that stay already cover it (' + x.jobs.join(', ') + ')'); });
     // Measured, nothing marks it as valuable and no league wants it: the app's rule is to let it go.
     roster.forEach(p => { if (!this.needsAppraisal(p)) add(p, 'No league, raid or rarity value'); });
-    return typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
+    const list = typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
+    return typeof window !== 'undefined' && window.ScoutLucky ? window.ScoutLucky(this, list) : list;
   }
 
   // The game reads "a,b & cp1,cp2 & 0*,1*" as (a or b) AND (cp1 or cp2) AND (0* or 1*) (checked on a real account).
@@ -24027,7 +24029,7 @@ class Component extends DCLogic {
   isLowValueMon(p) { const t = this.keepRules().transfer; return Number.isFinite(p.ivAvg) && p.ivAvg < t.ivBelow && this.bestRank(p) < t.rankBelow; }
   transferSafePool(roster, keepCtx, typeBest, notDone) {
     const battle = (typeof this.battleHeld === 'function' && this.battleHeld()) || new Set();
-    return roster.filter(p => !battle.has(String(p.idx)) && !(typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) && this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
+    return roster.filter(p => !battle.has(String(p.idx)) && !battle.lucky?.has(String(p.idx)) && !(typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p)) && this.isLowValueMon(p) && !this.hasRaidRole(p, typeBest) && notDone(p) && !this.keepReasons(p, keepCtx).length);
   }
 
   // Lucky-trade fodder (buildOptimizePlan): never a copy a league wants (best league rank at luckyTradeKeepRank or more), and the pick is the
@@ -24873,6 +24875,7 @@ class Component extends DCLogic {
     const d = typeof this.memoDeps === 'function' ? this.memoDeps() : null;
     if (!d || !this._rmKept || !this.sameDeps(d, this._rmDeps)) { this._rmKept = new Map(); this._rmDeps = d; }
     this._rm = this._rmKept;
+    if (typeof window !== 'undefined' && window.ScoutCupBan) window.ScoutCupBan(this);
     this._squadMemoOn = true;
     try { return this.renderValsInner(); } finally { this._squadMemoOn = false; this._rm = null; this.noteRender(t0); }
   }
