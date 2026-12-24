@@ -57,6 +57,7 @@ jobs:
           node scripts/test_bulk_animate_out.js
           node scripts/test_appraisal_loose_match.js
           node scripts/test_iv_only_add.js
+          node scripts/test_import_safety.js
           node scripts/test_recon_report.js
           node scripts/test_twin_merge.js
           node scripts/test_twin_prefix.js
