@@ -45,29 +45,31 @@ const t = checker();
   t.eq('no string selects it', lucky.total, lucky.unmarked);
   t.ok('it does not read Transfer', lucky.verdict !== 'TRANSFER' && lucky.safe === 0, lucky);
 
-  // 2. Cup ban lists on the cup's own PvPoke table. Mimikyu is in the shipped Holiday table.
+  // 2. Cup ban lists on the cup's own PvPoke table. The species banned here is whichever tops the shipped Holiday table.
   const feed = JSON.parse(fs.readFileSync(path.join(REPO, 'data', 'feed.json')));
   const cupFeed = ban => ({ ...feed, gbl: [{ start: '2020-01-01T00:00:00Z', end: '2099-01-01T00:00:00Z', season: 'Test', leagues: [{ name: 'Test Holiday', cp: 1500, pvpoke: 'holiday@1500', rules: [], cup: { ban } }] }] });
+  let top1 = '';
   const read = async ban => {
     await s.set({ feed: cupFeed(ban), tab: 'pvp', league: 'season', seasonSel: 'Test Holiday', pvpView: 'meta', metaShow: 500, metaFilter: 'all' }); await wait();
-    return s.logic(l => {
-      const o = l.seasonLeague(), M = l.mechanics, has = x => /mimikyu/i.test(JSON.stringify(x));
+    return s.logic((l, id) => {
+      const o = l.seasonLeague(), M = l.mechanics, sp = id || Object.keys(M.pvpTableFor(o.tableKey))[0], has = x => JSON.stringify(x).toLowerCase().includes(sp.split('_')[0]);
       const rows = Object.keys(M.pvpTableFor(o.tableKey));
-      return { rows: l.pvpMetaRows(o.league, o.cup, o.tableKey, o.cp).some(r => has(r.name)), top: has(l.leagueTopSpecies(o.cp, 500, o.cup, false, o.tableKey).map(x => x.name)),
+      return { sp, rows: l.pvpMetaRows(o.league, o.cup, o.tableKey, o.cp).some(r => has(r.name)), top: has(l.leagueTopSpecies(o.cp, 500, o.cup, false, o.tableKey).map(x => x.name)),
         ideal: has((l.pvpIdealSquad(o.league, o.cup, o.tableKey, o.cp) || { members: [] }).members.map(c => c.name)), picks: has(l.metaPicksFor(o.tableKey)),
         matchups: has(rows.map(id => M.pvpMatchupsFor(id, false, o.tableKey))), today: has(l.gblWeeks()), n: rows.length };
-    });
+    }, top1);
   };
   const open = await read([]);
-  t.ok('unbanned, the Holiday table has Mimikyu', open.top && open.rows && open.matchups, open);
-  const banned = await read(['mimikyu']);
-  ['rows', 'top', 'ideal', 'picks', 'matchups', 'today'].forEach(k => t.eq('banned Mimikyu is out of ' + k, banned[k], false));
-  t.eq('only Mimikyu left the table', banned.n, open.n - 1);
+  top1 = open.sp;
+  t.ok('unbanned, the Holiday table has its top species', open.top && open.rows && open.matchups, open);
+  const banned = await read([top1]);
+  ['rows', 'top', 'ideal', 'picks', 'matchups', 'today'].forEach(k => t.eq('the banned species is out of ' + k, banned[k], false));
+  t.eq('only that species left the table', banned.n, open.n - 1);
   await s.set({ tab: 'today' }); await wait();
   const txt = [await s.page.evaluate(() => document.querySelector('.app-root').innerText)];
   await s.set({ tab: 'pvp', pvpView: 'meta' }); await wait();
   txt.push(await s.page.evaluate(() => document.querySelector('.app-root').innerText));
-  t.ok('Today and Meta screens do not name it', txt.every(x => !/mimikyu/i.test(x)), txt.map(x => (x.match(/.{0,60}mimikyu.{0,60}/i) || [''])[0]));
+  t.ok('Today and Meta screens do not name it', txt.every(x => !x.toLowerCase().includes(top1.split('_')[0])), top1);
   const back = await read([]);
   t.eq('lifting the ban restores the table', back.n, open.n);
 
