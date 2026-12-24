@@ -1084,7 +1084,7 @@
   @media (display-mode: standalone){ html.shell{height:calc(100% + env(safe-area-inset-top, 0px))} }
   html.shell .ios-nav{position:sticky;bottom:0}
   html:not(.shell) .app-root{position:relative;min-height:100dvh;overflow-x:clip}
-  @media (min-width:700px){.app-root>[role=main],.app-root>[data-sort-queue],.app-root>.stat-strip,.app-root>.seg,.app-root>.seg2{max-width:560px;margin-left:auto;margin-right:auto}.app-root>.app-header>div{box-sizing:border-box;max-width:none;margin:0;padding-left:calc((100% - 560px) / 2) !important;padding-right:calc((100% - 560px) / 2) !important}}
+  @media (min-width:700px){.app-root>[role=main],.app-root>.su75,.app-root>[data-sort-queue],.app-root>.stat-strip,.app-root>.seg,.app-root>.seg2{max-width:560px;margin-left:auto;margin-right:auto}.app-root>.app-header>div{box-sizing:border-box;max-width:none;margin:0;padding-left:calc((100% - 560px) / 2) !important;padding-right:calc((100% - 560px) / 2) !important}}
   html:not(.shell) .ios-nav{position:fixed;left:0;right:0;bottom:0;margin:0 !important}
   ::selection{background:var(--type-electric);color:var(--surface-page)}
   a{color:var(--type-electric);}
@@ -1288,7 +1288,7 @@
   .ui-btn-tint{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 16px;border-radius:10px;background:var(--ios-fill);color:var(--accent-text);font:600 15px var(--font-body)}
   .ui-btn-plain{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 4px;color:var(--accent-text);font:600 15px var(--font-body)}
   @media (max-width:360px){.app-header .ios-icon-btn{width:32px;height:32px}}
-  .ios-icon-btn{cursor:pointer;width:36px;height:36px;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--text-2);flex-shrink:0;transition:background-color var(--dur-fast) var(--ease-out)}.ios-icon-btn:hover{background:var(--fill)}.ios-icon-btn[style*="surface-muted"]{background:transparent !important}
+  .ios-icon-btn{cursor:pointer;width:44px;height:44px;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--text-2);flex-shrink:0;transition:background-color var(--dur-fast) var(--ease-out)}.ios-icon-btn:hover{background:var(--fill)}.ios-icon-btn[style*="surface-muted"]{background:transparent !important}
   .ios-icon-btn:active{opacity:.6}
   .ios-toast{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;z-index:70;display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:14px;background:var(--toast-bg);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);color:var(--ink-900);font:15px/1.35 var(--font-body);box-shadow:var(--e2);animation:sheetUp 0.36s var(--ios-spring) backwards}
   /* ---- Unslop passes: calm type, no tracking, neutral surfaces ---- */
@@ -1347,7 +1347,7 @@
   .ios-nav button[aria-current=page]>span:last-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
   [style*="background: var(--accent-fill)"]{background-color:var(--accent-fill) !important;background-image:var(--fill-grad) !important}
   .ui-btn-tint{background:var(--fill);color:var(--text);font-weight:600}
-  .ui-btn-plain,details.ui-more>summary,[style*="color: var(--accent-text)"]:not([style*="background: var(--accent"]):not([style-hover]){color:var(--text-2) !important}
+  [style*="color: var(--accent-text)"]:not(button,summary,label,a,button *,summary *,[role=button] *,[style*=cursor]){color:var(--text-2) !important}
   /* detail: arena header above a rounded card; inner cards are a tint of the card */
   .go-body{--surface-card:var(--surface-2);--ios-fill:var(--surface-3);position:relative;margin-top:-16px;background:var(--surface-1);border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.10)}
   .go-body [style*="background: var(--surface-card)"]{box-shadow:none !important}
@@ -1359,7 +1359,6 @@
   .go-pink[style]{background:linear-gradient(100deg,#c0407a,#a82a68) !important;color:#fff !important}
   .go-evo[style]{background-color:var(--accent-fill) !important;background-image:var(--fill-grad) !important;color:#fff !important}
   .go-ribbon{background:var(--ribbon);padding:7px 26px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%,12px 50%);text-transform:uppercase;letter-spacing:.05em !important}
-  .go-body details>summary{color:var(--text-2)}
   .rg-cell [data-sep-pair]>span:first-child{display:none}
   [style*="linear-gradient(90deg, var(--grass-700), var(--grass-700))"]{background:var(--hp) !important}
   [style*="linear-gradient(90deg, var(--grass-700), var(--type-electric))"]{background:linear-gradient(90deg,var(--hp),var(--ring)) !important}
@@ -1646,7 +1645,7 @@
 
   <div class="om-scroll stat-strip" data-scroller="1">
     <div><span class="n">{{ stats.total }}</span><span class="l">Roster</span></div>
-    <div><span class="n">{{ stats.avgIV }}</span><span class="l">Avg IV%</span></div>
+    <div><span class="n">{{ stats.avgIV }}</span><span class="l">Avg IV</span></div>
     <div><span class="n">{{ stats.lucky }}</span><span class="l">Lucky</span></div>
     <div><span class="n">{{ stats.shadow }}</span><span class="l">Shadow</span></div>
     <div><span class="n">{{ stats.pvpReady }}</span><span class="l">PvP ready</span></div>
@@ -1702,7 +1701,7 @@
       <sc-for list="{{ importSheetRows }}" as="r" hint-placeholder-count="0">
         <div style="display:flex;align-items:center;gap:8px;padding:12px 2px;border-top:.5px solid var(--line-200)">
           <div class="su16"><div class="su51">{{ r.name }} <span class="su21">{{ r.cpLabel }}</span></div><div style="font:400 13px var(--font-body);color:{{ r.color }};margin-top:2px">{{ r.text }}</div></div>
-          <button type="button" onClick="{{ r.onRevert }}" class="om-press" aria-label="Undo the change to {{ r.name }}" style="flex-shrink:0;min-width:64px;border-radius:10px;background:var(--ios-fill);color:var(--ink-700);font:600 15px var(--font-body)">Undo</button>
+          <button type="button" onClick="{{ r.onRevert }}" class="om-press" aria-label="Undo the change to {{ r.name }}" style="flex-shrink:0;min-width:64px;text-align:center;border-radius:10px;background:var(--ios-fill);color:var(--ink-700);font:600 15px var(--font-body)">Undo</button>
         </div>
       </sc-for>
       <sc-if value="{{ importPairs }}" hint-placeholder-val="{{ false }}">
@@ -1710,7 +1709,7 @@
         <sc-for list="{{ importPairs }}" as="r" hint-placeholder-count="0">
           <div style="display:flex;align-items:center;gap:8px;padding:12px 2px;border-top:.5px solid var(--line-200)">
             <div class="su16"><div class="su51">{{ r.name }}</div><div style="font:400 13px var(--font-body);color:var(--ink-500);margin-top:2px">{{ r.text }}</div></div>
-            <button type="button" onClick="{{ r.onGo }}" class="om-press" aria-label="{{ r.aria }}" style="flex-shrink:0;min-width:64px;border-radius:10px;background:var(--ios-fill);color:var(--ink-700);font:600 15px var(--font-body)">{{ r.label }}</button>
+            <button type="button" onClick="{{ r.onGo }}" class="om-press" aria-label="{{ r.aria }}" style="flex-shrink:0;min-width:64px;text-align:center;border-radius:10px;background:var(--ios-fill);color:var(--ink-700);font:600 15px var(--font-body)">{{ r.label }}</button>
           </div>
         </sc-for>
       </sc-if>
@@ -1878,6 +1877,10 @@
     <div class="seg" role="group" aria-label="Section">
       <sc-for list="{{ segs }}" as="g" hint-placeholder-count="3"><button type="button" onClick="{{ g.onClick }}" class="om-press" aria-pressed="{{ g.pressed }}">{{ g.label }}</button></sc-for>
     </div>
+  </sc-if>
+
+  <sc-if value="{{ sub }}">
+  <div class="su75"><button type="button" onClick="{{ sub.back }}" class="ui-btn-plain">&lsaquo; More</button><h2 style="margin:0;font:600 17px var(--font-display)">{{ sub.label }}</h2></div>
   </sc-if>
 
   <sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}">
@@ -2437,7 +2440,7 @@
 
   <sc-if value="{{ isHome }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="flatpage" style="animation:fadeSlideIn 0.36s ease;display:flex;flex-direction:column;gap:20px">
-    <h2 style="margin:0;font:600 28px var(--font-display)">{{ digest.greeting }}</h2>
+    <div class="su7">{{ digest.greeting }}</div>
 
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:16px">
       <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">PLANNING</div>
@@ -3530,7 +3533,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.602 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.607 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3654,7 +3657,7 @@
           <div style="order:3;flex:0 1 auto;width:100%;min-width:0">
             <div class="su73">
               <div data-row-name="1" style="font:600 15px/1.2 var(--font-body);min-width:0;overflow-wrap:normal;word-break:keep-all">{{ p.displayName }}</div>
-              <sc-if value="{{ p.flags }}" hint-placeholder-val="{{ false }}"><div style="min-width:0;margin-top:2px"><span style="font:600 13px var(--font-body);color:var(--accent-text)">{{ p.flags }}</span></div></sc-if>
+              <sc-if value="{{ p.flags }}" hint-placeholder-val="{{ false }}"><div style="min-width:0;margin-top:2px"><span style="font:600 13px var(--font-body);color:var(--text-2)">{{ p.flags }}</span></div></sc-if>
             </div>
             <div style="font:13px/1.3 var(--font-body);color:var(--ink-400);margin-top:2px;display:flex;gap:0 6px;align-items:baseline;justify-content:center;flex-wrap:wrap;min-width:0">
               <sc-if value="{{ p.rowSpreadMeasured }}" hint-placeholder-val="{{ true }}">
@@ -3859,9 +3862,9 @@
                 <div style="width:46px;height:46px;position:relative">
                   <svg width="46" height="46" viewBox="0 0 56 56" style="position:absolute;inset:0">
                     <circle cx="28" cy="28" r="23" fill="none" stroke="var(--line-200)" stroke-width="5"></circle>
-                    <circle cx="28" cy="28" r="23" fill="none" class="om-arc" stroke="{{ r.color }}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{ r.dasharray }}" stroke-dashoffset="{{ r.dashoffset }}" transform="rotate(-90 28 28)" style="transition:stroke-dashoffset 0.52s ease"></circle>
+                    <circle cx="28" cy="28" r="23" fill="none" class="om-arc" stroke="var(--accent-text)" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{ r.dasharray }}" stroke-dashoffset="{{ r.dashoffset }}" transform="rotate(-90 28 28)" style="transition:stroke-dashoffset 0.52s ease"></circle>
                   </svg>
-                  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:{{ r.color }}">{{ r.value }}</div>
+                  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display)">{{ r.value }}</div>
                 </div>
                 <div style="font:600 13px var(--font-display);color:var(--ink-300);letter-spacing:.06em;margin-top:4px">{{ r.label }}</div>
               </div>
@@ -5198,7 +5201,7 @@
           <div class="su2">AI RECOMMENDED PICKS</div>
           <div onClick="{{ getTmAiRecommendations }}" class="om-press go-mini" style="cursor:pointer;padding:4px 12px;border-radius:var(--r-pill);background:var(--surface-page);border:1px solid var(--line-300);color:var(--ink-700);font:600 13px var(--font-display);letter-spacing:.03em">{{ tmAiButtonLabel }}</div>
         </div>
-        <div class="su94">Picked from your Lucky/Shadow/Favorite, genuinely Great/Ultra-ranked.</div><details class="ui-more"><summary>More</summary><div>Or heavily-leveled Pokemon &mdash; your actual standouts, not Little Cup mons that rank high just because that league's pool is thin. The suggested move itself is the AI's general Pokemon GO knowledge, not verified against this app's own data &mdash; double check it before committing an Elite TM.</div></details>
+        <div class="su94">Picked from your Lucky/Shadow/Favorite, Great/Ultra-ranked.</div><details class="ui-more"><summary>More</summary><div>Or heavily-leveled Pokemon &mdash; not Little Cup mons that rank high only because that pool is thin. The suggested move itself is the AI's general Pokemon GO knowledge, not verified against this app's own data &mdash; double check it before committing an Elite TM.</div></details>
         <sc-if value="{{ tmAiError }}" hint-placeholder-val="{{ false }}">
           <div style="font:13px var(--font-display);color:var(--type-fighting)">{{ tmAiError }}</div>
         </sc-if>
@@ -5300,7 +5303,7 @@
   <div role="main" class="flatpage" style="display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;align-content:start;gap:16px;animation:fadeSlideIn 0.36s ease">
     <div style="grid-column:1 / -1;background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px">
       <div style="font:13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-bottom:6px">WHAT IS INCOMPLETE</div>
-      <div class="su87">Each gap below disables something specific. Listed by consequence, with the fix.</div>
+      <div class="su87">Each gap below disables something specific.</div>
       <sc-if value="{{ dataQualityClean }}" hint-placeholder-val="{{ false }}">
         <div class="su81">Nothing missing &mdash; every Pokemon has IVs, a level, moves, a type and an evolution on file.</div>
       </sc-if>
@@ -5312,7 +5315,7 @@
               <div style="font:600 13px var(--font-body);color:var(--ink-900)">{{ q.label }}</div>
             </div>
             <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);margin-top:4px;text-wrap:pretty">{{ q.why }}</div>
-            <div style="font:13px/1.5 var(--font-body);color:var(--type-water);margin-top:4px;text-wrap:pretty">{{ q.fix }}</div>
+            <div style="font:13px/1.5 var(--font-body);color:var(--ink-900);margin-top:4px;text-wrap:pretty">{{ q.fix }}</div>
             <div style="font:13px var(--font-display);color:var(--ink-400);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ q.names }}</div>
             <sc-if value="{{ q.canFix }}" hint-placeholder-val="{{ false }}">
               <button type="button" onClick="{{ q.onFix }}" class="om-press" style="margin-top:8px;padding:0 16px;border:0;border-radius:10px;background:var(--type-water);color:#fff;font:600 13px var(--font-display);letter-spacing:.05em;cursor:pointer">RENAME</button>
@@ -5375,8 +5378,10 @@
       <div style="height:6px;border-radius:6px;background:var(--surface-muted);margin:12px 0;overflow:hidden">
         <div style="height:100%;width:{{ confidence.barWidth }};background:var(--grass-700);border-radius:6px"></div>
       </div>
+      <sc-if value="{{ confidence.preview }}">
       <div class="su94">Next to appraise: {{ confidence.preview }}</div>
       <div onClick="{{ confidence.goToList }}" class="om-press ui-btn-tint" role="button" style="cursor:pointer;white-space:nowrap">SHOW THEM IN ROSTER</div>
+      </sc-if>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--surface-muted);font:13px var(--font-display);color:var(--ink-500)">
         <span>Lucky {{ flagCounts.lucky }}</span>
         <span>Shadow {{ flagCounts.shadow }}</span>
@@ -6791,6 +6796,7 @@ class Component extends DCLogic {
       s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = () => reject(new Error('Failed to load ' + url));
+      setTimeout(s.onerror, 6e4);
       document.head.appendChild(s);
     });
     window.__scoutFirebaseSdkPromise = urls.reduce((p, url) => p.then(() => loadOne(url)), Promise.resolve());
@@ -8798,7 +8804,7 @@ class Component extends DCLogic {
     if (this.state.gridBusy || this.state.costumeBusy) return;
     this.setState({ gridBusy: true, gridError: '', gridMsg: 'Loading the result from GitHub', gridRes: null });
     try {
-      const res = await fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/grid_import.json?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/grid_import.json?t=' + Date.now());
       if (!res.ok) throw new Error('No result file found yet (HTTP ' + res.status + '). Start the check and wait for the workflow to finish.');
       const data = await res.json();
       const bad = this.gridFileProblem(data, this.state.gridQueuedAt);
@@ -8877,7 +8883,7 @@ class Component extends DCLogic {
     const m = this.mechanics;
     if (!m || p.dex == null) return [];
     const keys = ['normal'];
-    ['alola', 'galarian', 'hisuian', 'paldea'].forEach(f => { if (m.BASE_STATS_BY_FORM[p.dex + '_' + f]) keys.push(f); });
+    ['alola', 'galarian', 'hisuian', 'paldea', 'attack', 'defense', 'speed'].forEach(f => { if (m.BASE_STATS_BY_FORM[p.dex + '_' + f]) keys.push(f); });
     return keys;
   }
 
@@ -8918,7 +8924,7 @@ class Component extends DCLogic {
     if (this._fm.has(ck)) return this._fm.get(ck);
     let res = null;
     try {
-      if (m.hasRegionalForms(p.name, p.dex)) {
+      if (p.dex == 386 || m.hasRegionalForms(p.name, p.dex)) {
         const fit = k => {
           const base = k === 'normal' ? m.BASE_STATS[p.dex] : m.BASE_STATS_BY_FORM[p.dex + '_' + k];
           if (!base) return null;
@@ -11242,7 +11248,7 @@ class Component extends DCLogic {
     // Ranked with favourites ignored, so a favourite never moves the line: it only takes its copy out of the set (more locks, never more released).
     const bc = roster.some(p => p.favorite) ? this.keepContext(roster.map(p => ({ ...p, favorite: 0, o: p })), 1) : c;
     const rows = this.cutScoreRows(bc.roster, bc);
-    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3) || out.set.add(q.idx); });
+    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3 ? (out.three = (out.three || 0) + 1) : out.set.add(q.idx)); });
     out.taken = out.set.size;
     const kept = rows.filter(r => !out.set.has(r.p.idx));
     const ivs = kept.map(r => r.p.ivAvg).filter(Number.isFinite);
@@ -11858,7 +11864,7 @@ class Component extends DCLogic {
     const base = this.baseStatsOf(p), ivs = this.ivsOf(p);
     if (!base || !ivs) return null;
     const shadow = this.isShadow(p);
-    const key = [p.idx, ivs.join('/'), shadow ? 1 : 0, p.quickMove, p.chargeMove, p.chargeMove2, p.name, Object.keys(this.state.moveDB || {}).length].join('|');
+    const key = [p.idx, p.form, ivs.join('/'), shadow ? 1 : 0, p.quickMove, p.chargeMove, p.chargeMove2, p.name, Object.keys(this.state.moveDB || {}).length].join('|');
     const cache = this._raidCache || (this._raidCache = new Map());
     if (cache.has(key)) return cache.get(key);
     const opts = { ownTypes: this.typesOf(p), isShadow: shadow };
@@ -12788,7 +12794,7 @@ class Component extends DCLogic {
       mk('evo', 'Evolution unknown', 'Missing from the evolve queue even when candy is ready.',
         'Run the evolution lookup on the Today tab.',
         p => !this.evoRecordFor(p)),
-      mk('pvpmoves', 'PvP-ready but missing recommended moves', 'These rank ' + pvpRank + '%+ with an Excellent spread for an S/A species, but do not know the moves its PvP rating assumes (the detail sheet marks the ones that need an Elite TM, which is a one-off cost worth weighing).',
+      mk('pvpmoves', pvpRank + '%+ rank, missing moves', 'These rank ' + pvpRank + '%+ with an Excellent spread for an S/A species, but do not know the moves its PvP rating assumes (the detail sheet marks the ones that need an Elite TM, which is a one-off cost worth weighing).',
         'Open it, check PvP moves, then use a TM (or an Elite TM where marked).',
         p => !this.needsAppraisal(p) && ['great', 'ultra'].some(k => { const a = this.pvpAssess(p, k); return !!(a && a.rank >= this.keepRules().pvpReady.rank && a.tierRank <= this.keepRules().maxGoodTierRank && a.confirmed && a.movesOk === false); })),
       mk('cpfit', 'CP and IVs do not agree', 'The CP, HP and IVs on file cannot all be true at any level of this species, so one of them was misread. Ranks, power-up costs and keep/transfer advice rest on them.',
@@ -12972,7 +12978,7 @@ class Component extends DCLogic {
         const gain = x.ceil && x.ceil.rating > x.now.rating * 1.01 ? Math.round((x.ceil.rating / x.now.rating - 1) * 100) : 0;
         line = x.now.dps.toFixed(1) + ' DPS \u00b7 ' + tidy(x.now.fast) + ' / ' + tidy(x.now.charged)
           + (gain ? ' \u00b7 +' + gain + '% possible with ' + tidy(x.ceil.fast) + ' + ' + tidy(x.ceil.charged) + (x.ceil.legacy ? ' (Elite TM)' : '') : '');
-        color = 'var(--grass-700)';
+        color = 'var(--ink-500)';
         bar = Math.round(x.now.rating / topRated * 100);
       } else if (x.ceil) {
         line = 'moves not on file \u00b7 could reach ' + x.ceil.dps.toFixed(1) + ' DPS with ' + tidy(x.ceil.fast) + ' + ' + tidy(x.ceil.charged);
@@ -13337,7 +13343,8 @@ class Component extends DCLogic {
     return { rows, count: roster.length, squads: { great: squad('great'), ultra: squad('ultra') } };
   }
 
-  clearDerivedCaches() {
+  clearDerivedCaches(edit) {
+    if (edit) return;   // an edit replaces state, and every cache is keyed on it: dropping them redid the whole analysis
     this._memoStore = {}; this._keepCtx = null; this._cutSum = null; this._raidCache = null; this._effRoster = null;
   }
 
@@ -13357,7 +13364,7 @@ class Component extends DCLogic {
       if (o.before) o.before();
       try {
         if (o.push === 'soon') this.queueCloudPush();
-        this.clearDerivedCaches();
+        this.clearDerivedCaches(1);
         if (o.recalc) this.recalculateAllRanks();
       } catch (e) {}
       if (o.push === 'now') this.pushNow();
@@ -13390,7 +13397,7 @@ class Component extends DCLogic {
     const urls = ['data/feed.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
     for (const u of urls) {
       try {
-        const res = await fetch(u, { cache: 'no-store' });
+        const res = await fetch(u);
         if (!res.ok) continue;
         const f0 = await res.json();
         const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
@@ -13412,7 +13419,7 @@ class Component extends DCLogic {
     const urls = ['data/max_data.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/max_data.json?t=' + Date.now()];
     for (const u of urls) {
       try {
-        const res = await fetch(u, { cache: 'no-store' });
+        const res = await fetch(u);
         if (!res.ok) continue;
         const d = await res.json();
         if (!m.validMaxData(d)) continue;
@@ -17117,7 +17124,7 @@ class Component extends DCLogic {
   importFromServer() {
     const url = 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/pokemon_import.json?t=' + Date.now();
     this.setState({ serverImportBusy: true, serverImportError: '', serverImportSummary: '' });
-    fetch(url, { cache: 'no-store' })
+    fetch(url)
       .then(res => {
         if (!res.ok) throw new Error('No import file found yet (HTTP ' + res.status + '). Run the "Extract Pokemon Data" workflow first.');
         return res.json();
@@ -17583,7 +17590,7 @@ class Component extends DCLogic {
   // Ratings" workflow committed, then runs them through the same matcher/solver
   // the (now removed) in-app appraisal reader used. Existing records only.
   importIvFromServer() {
-    const get = f => fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + f + '?t=' + Date.now(), { cache: 'no-store' })
+    const get = f => fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + f + '?t=' + Date.now())
       .then(res => {
         if (!res.ok) throw new Error('No appraisal file yet (HTTP ' + res.status + '). Run the "Extract IV Ratings" workflow first.');
         return res.json();
@@ -19953,7 +19960,7 @@ class Component extends DCLogic {
   promoLoad() {
     try { const raw = localStorage.getItem('scout.promo.v1'); const c = raw ? JSON.parse(raw) : null; if (c && Array.isArray(c.codes)) this.setState({ promoCodes: c }); } catch (e) {}
     try { const r = JSON.parse(localStorage.getItem('scout.promo.redeemed.v1') || '[]'); if (Array.isArray(r)) this.setState({ promoRedeemed: r }); } catch (e) {}
-    fetch('data/promo_codes.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/promo_codes.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => {
         if (!c || !Array.isArray(c.codes)) return;
@@ -20626,7 +20633,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -20860,7 +20867,7 @@ class Component extends DCLogic {
       if (!row || this._openSwipeEl) return;
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { localStorage.setItem('scout.hint.swipe', '1'); return; }
       localStorage.setItem('scout.hint.swipe', '1');
-      row.style.transition = 'transform .35s cubic-bezier(.22,1,.36,1)';
+      row.style.transition = 'transform .36s cubic-bezier(.22,1,.36,1)';
       row.style.transform = 'translateX(-56px)';
       setTimeout(() => { row.style.transform = 'translateX(0)'; setTimeout(() => { row.style.transition = ''; row.style.transform = ''; }, 400); }, 900);
     } catch (e) {}
@@ -21377,6 +21384,7 @@ class Component extends DCLogic {
     if (rows.length) btns.push({ label: q.open ? 'Hide strings' : 'Copy game string', onClick: () => this.setState({ sq: { ...q, open: !q.open } }) });
     if (screen === 'keepreview') {
       title = 'Keeper review'; count = kr.krEmpty || kr.krCount;
+      if (!this.effectiveRosterForMatch().length) { count = 'No Pokemon yet'; btns.push({ label: 'Import roster', onClick: () => this.pickCsv() }); }
       help = 'For species where the app keeps more than 3 copies. Keep locks a copy: it is never offered for transfer. Release puts it first in the transfer strings, right away, whatever your Keep best target says. A shiny, lucky, favourite or other hard lock still wins over Release. Tap a choice again to undo it.';
       if (n) btns.push({ label: 'Keep ' + n, onClick: () => this.sqKeeper(picked, 'keep') }, { label: 'Release ' + n, onClick: () => this.sqKeeper(picked, 'release') });
       if (q.open) {
@@ -24034,7 +24042,7 @@ class Component extends DCLogic {
       'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
     const attempt = (i) => {
       if (i >= urls.length) { if (!this.validFeed(this.state.feed)) this.setState({ feedFailed: true }); return; }
-      fetch(urls[i], { cache: 'no-store' })
+      fetch(urls[i])
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(f0 => {
           const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
@@ -24048,12 +24056,12 @@ class Component extends DCLogic {
     this.promoLoad();
     // Events that teach a move when a Pokemon is evolved during them (data/event_moves.json, written by the same workflow).
     try { const raw = localStorage.getItem('scout.eventmoves.v1'); const c = raw ? JSON.parse(raw) : null; if (c && Array.isArray(c.moves)) this.setState({ eventMoves: c }); } catch (e) {}
-    fetch('data/event_moves.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/event_moves.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => { if (c && Array.isArray(c.moves)) { this.setState({ eventMoves: c }); try { localStorage.setItem('scout.eventmoves.v1', JSON.stringify(c)); } catch (e) {} } })
       .catch(() => {});
     // Optional cross-check against the official season page (written by the workflow).
-    fetch('data/feed_check.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/feed_check.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => { if (c && c.status) this.setState({ feedCheck: c }); })
       .catch(() => {});
@@ -24404,7 +24412,7 @@ class Component extends DCLogic {
     const urls = ['data/meta_signals.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/meta_signals.json?t=' + Date.now()];
     const attempt = i => {
       if (i >= urls.length) { this._metaSigBusy = false; return; }
-      fetch(urls[i], { cache: 'no-store' }).then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      fetch(urls[i]).then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(j => { if (!m.metaSignalsValid(j)) throw new Error('bad list'); this._metaSigBusy = false; this.setState({ metaSignals: j }); })
         .catch(() => attempt(i + 1));
     };
@@ -26468,7 +26476,7 @@ class Component extends DCLogic {
       onClick: () => this.setState({ seasonSel: o.name })
     })) : [];
     const seasonLine = league !== 'season' ? '' : (seasonDef
-      ? seasonDef.name + ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' + (seasonDef.rules ? '. ' + String(seasonDef.rules).replace(/\.*\s*$/, '.') : '') + (tableKey ? (seasonDef.rules ? ' ' : '. ') + 'Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? (seasonDef.rules ? ' ' : '. ') + 'No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (megaMode ? ' Mega Evolutions are legal here: the Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
+      ? seasonDef.name + (seasonDef.cp < 1e4 ? ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' : '') + (seasonDef.rules ? '. ' + String(seasonDef.rules).replace(/\.*\s*$/, '.') : '') + (tableKey ? (seasonDef.rules ? ' ' : '. ') + 'Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? (seasonDef.rules ? ' ' : '. ') + 'No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (seasonDef.rawCup && seasonDef.rawCup.caughtWindowUnknown ? ' Catch dates NOT checked: confirm in game.' : '') + (megaMode ? ' The Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
       : (() => {
         // Say which case it is: no feed at all, or a feed with no GBL week running today (the first week it lists, so the gap shows).
         const f = this.state.feed;
@@ -26498,19 +26506,8 @@ class Component extends DCLogic {
     // One key per Pokemon, not one per comparison: sorting 2,000 rows called pvpBest ~40,000 times on every render.
     const pvpKeyOf = new Map(powerUpPool.map(p => { const b = this.pvpBest(p); return [p, b ? (4 - Math.min(4, b.tierRank)) * 1000 + (b.movesOk ? 100 : 0) + b.rank : this.bestRank(p)]; }));
     powerUpPool.sort((a, b) => pvpKeyOf.get(b) - pvpKeyOf.get(a));
-    // One card per species and form (the best copy), and only when that copy still has levels to gain under its league's cap. A Master League
-    // pick has no capped league, so its card stays as it was.
-    const powerUpSeen = new Set(), powerUpPicks = [];
-    for (const p of powerUpPool) {
-      if (powerUpPicks.length >= 12) break;
-      const key = p.name + '|' + (p.form || '');
-      if (powerUpSeen.has(key)) continue;
-      powerUpSeen.add(key);
-      const best = this.bestLeagueInfo(p), lk = best && best.label.toLowerCase();
-      const plan = lk ? this.powerUpPlanFor(p, lk, this.leagueBand(lk)) : null;
-      if (lk && (!plan || (plan.lv != null && plan.lv >= plan.target))) continue;
-      powerUpPicks.push({ p, best, plan });
-    }
+    // Which of them get a card: pokemon-lazy.js ScoutPowerUp (none until it has loaded).
+    const powerUpPicks = typeof window !== 'undefined' && window.ScoutPowerUp ? window.ScoutPowerUp(this, powerUpPool) : [];
     const powerUpList = powerUpPicks.map(({ p, best, plan }) => {
       return {
         idx: p.idx,
@@ -26831,9 +26828,9 @@ class Component extends DCLogic {
       const p = detailPoke;
       const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.favorite ? 'Favorite' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny (unconfirmed)' : 'Shiny') : '', this.megaTagFor(p) ? (this.megaTagFor(p) === 'MEGA \u2713' ? 'Mega ready' : 'Can Mega Evolve') : ''].filter(Boolean).join('  ');
       const statRings = [
-        { label: 'ATK', value: Number.isFinite(p.atkIV) ? p.atkIV : '—', color: 'var(--type-fighting)', ...this.ringGeom((Number.isFinite(p.atkIV) ? p.atkIV : 0) / 15 * 100, 27) },
-        { label: 'DEF', value: Number.isFinite(p.defIV) ? p.defIV : '—', color: accent(75, 0.15), ...this.ringGeom((Number.isFinite(p.defIV) ? p.defIV : 0) / 15 * 100, 27) },
-        { label: 'STA', value: Number.isFinite(p.staIV) ? p.staIV : '—', color: 'var(--grass-700)', ...this.ringGeom((Number.isFinite(p.staIV) ? p.staIV : 0) / 15 * 100, 27) }
+        { label: 'ATK', value: Number.isFinite(p.atkIV) ? p.atkIV : '—', ...this.ringGeom((Number.isFinite(p.atkIV) ? p.atkIV : 0) / 15 * 100, 27) },
+        { label: 'DEF', value: Number.isFinite(p.defIV) ? p.defIV : '—', ...this.ringGeom((Number.isFinite(p.defIV) ? p.defIV : 0) / 15 * 100, 27) },
+        { label: 'STA', value: Number.isFinite(p.staIV) ? p.staIV : '—', ...this.ringGeom((Number.isFinite(p.staIV) ? p.staIV : 0) / 15 * 100, 27) }
       ];
       const idealBase = this.baseStatsOf(p);
       const allLeagues = [['GREAT', p.great], ['ULTRA', p.ultra], ['LITTLE', p.little], ['MASTER', this.masterRankFor(p)]].map(([label, o]) => {
@@ -27442,7 +27439,7 @@ class Component extends DCLogic {
       const queued = new Set(this.state.transferQueue || []);
       if (!q) {
         return { rows: [], more: null,
-          hint: 'Type a name to queue anything for transfer \u2014 including Pokemon the review above will never suggest.' };
+          hint: 'Type a name to queue anything for transfer \u2014 including Pokemon the Review tab will never suggest.' };
       }
       const hits = roster.filter(p => String(p.name || '').toLowerCase().includes(q)
         || String(p.form || '').toLowerCase().includes(q));
@@ -27591,7 +27588,7 @@ class Component extends DCLogic {
       hasImportHold: (this.state.importHold || []).length > 0, importHoldCount: (this.state.importHold || []).length, importHoldRows: tab === 'bulk' ? this.importHoldRows() : [],
       tabList,
       segs, hasSegs: segs.length > 0,
-      isMore: tab === 'more', moreRows,
+      isMore: tab === 'more', moreRows, sub: moreRows.map(m => m.key === tab && { label: m.label, back: () => this.goToTab('more') }).find(Boolean),
       setTab: (t) => this.goToTab(t),
       search,
       onSearchChange: (e) => this.setState({ search: e.target.value, visibleCount: 30 }),
@@ -27856,7 +27853,7 @@ class Component extends DCLogic {
         let headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
-            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
+            : 'Only ' + shown + ' can be cut. Of the ' + overBy + ' weakest, ' + (fl && fl.three || 0) + ' are 3-star or better and ' + (overBy - shown - (fl && fl.three || 0)) + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured). They stay, and nothing is cut in their place, so the target of ' + target + ' cannot be reached.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, show) : [];
@@ -27970,11 +27967,11 @@ class Component extends DCLogic {
           + (cooled ? ' ' + cooled + ' cooling down right now.' : '')
           + (this.state.cloudUser ? ' Synced to your account, so they survive a cache clear.' : '');
       })(),
-      geminiBadge: (this.state.geminiKeys || []).length > 1 ? '· GEMINI ×' + this.state.geminiKeys.length
-        : (this.state.geminiKey ? '· GEMINI' : '· NO KEY'),
+      geminiBadge: (this.state.geminiKeys || []).length > 1 ? 'GEMINI ×' + this.state.geminiKeys.length
+        : (this.state.geminiKey ? 'GEMINI' : 'NO KEY'),
       githubToken: this.state.githubToken || '',
       onGithubTokenChange: (e) => this.onGithubTokenChange(e),
-      githubTokenBadge: this.state.githubToken ? '· CONNECTED' : '· NOT SET',
+      githubTokenBadge: this.state.githubToken ? 'CONNECTED' : 'NOT SET',
       driveVideoLink: this.state.driveVideoLink || '',
       onDriveVideoLinkChange: (e) => this.onDriveVideoLinkChange(e),
       driveAppraisalLink: this.state.driveAppraisalLink || '',
@@ -28649,7 +28646,7 @@ class Component extends DCLogic {
           rows: pl.rows.map(r => ({
             rank: this.maxConfirmed(r.c.p) ? '#' + r.rank : 'CHECK',
             onConfirm: this.maxConfirmed(r.c.p) ? null : () => this.confirmMaxCapable(r.c.p),
-            levels: [1, 2, 3].map(n => { const on = r.c.info.levelsKnown && r.c.info.level === n; return { label: n, pressed: on, aria: 'Max Attack level ' + n + ' for ' + nm(r.c), bg: on ? 'var(--ink-900)' : 'var(--surface-sunken)', fg: on ? 'var(--surface-page)' : 'var(--ink-900)', onPick: () => this.setMaxLevel(r.c.p, 'attack', n) }; }),
+            levels: [1, 2, 3].map(n => { const on = r.c.info.levelsKnown && r.c.info.level === n; return { label: n, pressed: on, aria: 'Max Attack level ' + n + ' for ' + nm(r.c), bg: on ? 'var(--ink-900)' : 'var(--fill)', fg: on ? 'var(--surface-page)' : 'var(--ink-900)', onPick: () => this.setMaxLevel(r.c.p, 'attack', n) }; }),
             name: nm(r.c),
             sub: r.c.info.moveName + ' (' + r.c.info.moveType + ') level ' + Math.min(3, r.c.info.level) + (r.c.info.levelsKnown ? '' : ' (not scanned)') + ' \u00b7 ' + Math.round(r.c.now.damage) + ' per hit now, ' + Math.round(r.c.top.damage) + ' at level 3',
             next: r.cost ? 'Next: level ' + (Math.min(3, r.c.info.level) + 1) + ' = +' + r.gain + '% damage for ' + costText(r.cost) + (r.ready ? ' \u2014 you can afford it' : (r.short.length ? ' \u2014 short ' + r.short.join(', ') : '')) : 'Max Attack is at level 3',

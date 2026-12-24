@@ -72,8 +72,8 @@ t.ok('bounded: a team list is at most SW.teams random teams and three slots', B.
 // ---- the committed list ----
 {
   const D = JSON.parse(fs.readFileSync(path.join(path.dirname(__dirname), 'data', 'meta_signals.json'), 'utf8'));
-  // 1v1-only model on the 2026-12-18 PvPoke lists: Great 0.463, Ultra 0.489, Little 0.698, Master 0.885, Holiday 0.646.
-  const ABOVE = { great: 0.463, ultra: 0.489 }, KEEP = { little: 0.688, master: 0.875, 'cup:holiday@1500': 0.636 };
+  // 1v1-only model on the 2026-12-18 PvPoke lists: Great 0.463, Ultra 0.489, Little 0.698, Master 0.885, Holiday 0.646 (0.595 on 2026-12-24).
+  const ABOVE = { great: 0.463, ultra: 0.489 }, KEEP = { little: 0.688, master: 0.875, 'cup:holiday@1500': 0.585 };
   Object.keys(ABOVE).forEach(k => t.ok('file: ' + k + ' rank correlation is above the 1v1-only model (' + ABOVE[k] + ')', D.leagues[k] && D.leagues[k].rho > ABOVE[k], D.leagues[k] && D.leagues[k].rho));
   Object.keys(KEEP).forEach(k => t.ok('file: ' + k + ' did not drop by more than 0.01 against the 1v1-only model', !D.leagues[k] || D.leagues[k].rho >= KEEP[k], D.leagues[k] && D.leagues[k].rho));
 }

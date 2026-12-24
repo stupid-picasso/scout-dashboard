@@ -8,6 +8,14 @@
 // without those rows a maxed Pokemon has no multiplier and cannot be solved at all.
 // The half levels from 40.5 up are the root mean square of the whole levels either side
 // (what the game and PvPoke use), not a straight +0.0025 step.
+if (typeof window !== 'undefined' && window.fetch) (f => {
+  window.fetch = (u, o) => {
+    if (o && o.signal || /googleapis/.test(u)) return f(u, o);
+    const c = new AbortController(); setTimeout(() => c.abort(new TypeError('Failed to fetch')), /import/.test(u) ? 12e4 : 3e4);
+    return f(u, { ...o, signal: c.signal });
+  };
+})(window.fetch.bind(window));
+
 const CPM = {
   1: 0.094, 1.5: 0.13513743, 2: 0.16639787, 2.5: 0.19265091, 3: 0.21573247, 3.5: 0.23657265,
   4: 0.25572005, 4.5: 0.27353038, 5: 0.29024988, 5.5: 0.30605738, 6: 0.3210876, 6.5: 0.33544503,
@@ -1339,10 +1347,9 @@ function bestStatProductUnderCap(base, capCP, isShadow) {
 function ownBestStatProductUnderCap(base, ivs, capCP, isShadow) {
   const sBase = shadowAdjustedBase(base, isShadow);
   const levels = _pvpLevels();
-  for (let i = levels.length - 1; i >= 0; i--) {
-    if (cpFor(base, ivs, levels[i]) <= capCP) return statProductFor(sBase, shadowIVs(ivs, isShadow), levels[i]);
-  }
-  return 0;
+  let lo = 0, hi = levels.length - 1, i = -1;   // bisection: CP only grows with level
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (cpFor(base, ivs, levels[mid]) <= capCP) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+  return i < 0 ? 0 : statProductFor(sBase, shadowIVs(ivs, isShadow), levels[i]);
 }
 
 // The single best IV spread for a league and where it lands: { ivs, level, product }.
@@ -1423,10 +1430,11 @@ function dittoRankOf(base, ivs, leagueKey, isShadow) {
 
 // What share (percent) of all spreads rank at or above `rank`: 0.2 means the best 0.2% of spreads.
 function spreadTopPctForRank(base, leagueKey, isShadow, rank) {
-  const arr = spreadDistribution(base, leagueKey, isShadow);
-  let lo = 0, hi = arr.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < rank - 1e-9) lo = mid + 1; else hi = mid; }
-  return (arr.length - lo) / arr.length * 100;
+  // Counted, not read off spreadDistribution: sorting 4096 ranks per species cost seconds at first load.
+  const cap = LEAGUE_CAPS[leagueKey], prod = _spreadProducts(base, cap, isShadow), max = bestStatProductUnderCap(base, cap, isShadow);
+  let n = 0;
+  for (let i = 0; i < 4096; i++) if ((max > 0 ? Math.min(100, prod[i] / max * 100) : 0) >= rank - 1e-9) n++;
+  return n / 4096 * 100;
 }
 
 // The rank a spread needs to be inside the best `topPct` percent of spreads.
@@ -4748,8 +4756,16 @@ function evolutionInfoFor(name, form) {
 // The table lookup both evolutionInfoFor and evolutionCostFor use. Names are matched the way resolveDexByName matches them
 // (normalizeSpeciesName: curly apostrophes, dots, colons, accents and the Nidoran signs all fold away), so "Farfetch\u2019d",
 // "Mime Jr", "Mr Mime", "Nidoran-f" and "Type-null" find their rows. Tried exact first, so a plain hit costs what it always did.
-const _evoNormIndex = new Map();
-function _evoLookup(table, name, form) {
+const _evoNormIndex = new Map(), _evoMemo = new WeakMap();
+function _evoLookup(table, name, form) {   // remembered: the tables are fixed and every render asks for every Pokemon
+  let m = _evoMemo.get(table);
+  if (!m) _evoMemo.set(table, m = new Map());
+  const k = name + '\u0000' + form;
+  let r = m.get(k);
+  if (r === undefined) { if (m.size > 8000) m.clear(); m.set(k, r = _evoLookupRaw(table, name, form)); }
+  return r;
+}
+function _evoLookupRaw(table, name, form) {
   const n = String(name || '').toLowerCase().trim();
   const alt = n.replace(/-/g, ' ').replace(/\u00e9/g, 'e').replace(/\s+/g, ' ');
   const f = String(form || '').toLowerCase().trim();
@@ -5849,9 +5865,13 @@ function _speciesInfoRaw(name, form) {
 // typing, base stats, moves and rankings. Given the typing read off the screen ("Ice / Fairy"),
 // return the BASE_STATS_BY_FORM suffix ('alola', 'galarian', 'hisuian', 'paldea') whose typing
 // matches, 'normal' when the default form matches, or null when it cannot be told apart.
+const _regional = new Map();
 function hasRegionalForms(name, dex) {
   const d = dex != null ? dex : resolveDexByName(name);
-  return d != null && ['alola', 'galarian', 'hisuian', 'paldea'].some(f => !!BASE_STATS_BY_FORM[d + '_' + f]);
+  if (d == null) return false;
+  let r = _regional.get(d);
+  if (r === undefined) _regional.set(d, r = ['alola', 'galarian', 'hisuian', 'paldea'].some(f => !!BASE_STATS_BY_FORM[d + '_' + f]));
+  return r;
 }
 function formForTypes(name, typeText, dex) {
   const seen = String(typeText || '').split(/[\/,&]+/).map(t => t.trim().toLowerCase()).filter(Boolean).sort().join('/');
@@ -5905,6 +5925,7 @@ function sizeInfoFor(dex, form, heightM) {
   const row = (f && SIZE_DATA[dex + '_' + f]) || SIZE_DATA[String(dex)];
   if (!row) return null;
   const [baseH, baseW, xxsLo, xsLo, mLo, mUp, xlUp, xxlUp] = row;
+  if ((dex == 710 || dex == 711) && h > xxlUp + 0.006 && h <= xxlUp * 2.7) return null;   // a larger size of the four: the cut-offs are the small one's
   const cls = h < xsLo ? 'XXS' : h < mLo ? 'XS' : h <= mUp ? 'M' : h <= xlUp ? 'XL' : 'XXL';
   const edges = [xsLo, mLo, mUp, xlUp];
   // Two decimals on screen: the true height is within half a hundredth. `alt` is the class on the other side of
@@ -6743,6 +6764,27 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
   battle.lucky = picks;
   list.forEach(x => { if (!x.tradeFirst && picks.has(String(x.p.idx))) { x.tradeFirst = true; x.why = 'Lucky trade pick \u00b7 ' + x.why; } });
   return list;
+};
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (power-up advice)
+// The power-up cards: one per species and form (the best copy), only while it still has levels to gain under its league's cap. A copy that is
+// ready for Great or Ultra is not sent out of that league, and plans that need XL candy come after those that do not. pool = best first.
+if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
+  const seen = new Set(), picks = [], xl = [];
+  for (const p of pool) {
+    if (picks.length >= 12) break;
+    const key = p.name + '|' + (p.form || '');
+    if (seen.has(key)) continue;
+    const best = c.bestLeagueInfo(p), lk = best && best.label.toLowerCase();
+    if (['great', 'ultra'].some(k => { if (k === lk || !c.inBand(p, k)) return false; const a = c.pvpAssess(p, k); return !!a && a.tierRank <= 1 && a.rank >= c.keepRules().pvpReady.rank; })) continue;
+    seen.add(key);
+    const plan = lk ? c.powerUpPlanFor(p, lk, c.leagueBand(lk)) : null;
+    if (lk && (!plan || (plan.lv != null && plan.lv >= plan.target))) continue;
+    const cost = plan && c.powerUpCostFor(p, plan).cost;
+    (cost && cost.xlCandy ? xl : picks).push({ p, best, plan });
+  }
+  return picks.concat(xl).slice(0, 12);
 };
 // LAZY-CODE-END
 

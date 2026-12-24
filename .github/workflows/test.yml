@@ -36,6 +36,7 @@ jobs:
       - name: Logic tests
         run: |
           node scripts/test_ranking.js
+          node scripts/test_net_timeouts.js
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
           node scripts/test_flag_import.js
@@ -308,6 +309,16 @@ jobs:
 
       - name: Lucky picks out of transfer strings; cup bans on cup tables (r12)
         run: node scripts/test_r12_safety.js
+
+      - name: Screen defects (audit r12)
+        run: node scripts/test_r12_screens.js
+
+      - name: Advice defects (audit r12)
+        run: node scripts/test_r12_advice.js
+
+      # An edit redoes the analysis once, not twice; the quicker rank maths matches the plain way.
+      - name: Speed (audit r12)
+        run: node scripts/test_r12_speed.js
 
       # Best Buddy toggle, raid boss names, Max attacker confirm buttons and Max Attack levels.
       - name: Meta cleanup (audit r11)

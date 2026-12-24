@@ -70,7 +70,9 @@ def form_suffix(species, form):
     f = str(form).upper()
     if f in ('FORM_UNSET',) or f.endswith('_NORMAL'):
         return 'normal'
-    return f[len(species) + 1:].lower() if f.startswith(species.upper() + '_') else f.lower()
+    s = f[len(species) + 1:].lower() if f.startswith(species.upper() + '_') else f.lower()
+    # "STANDARD" (Darmanitan) is what a roster calls the normal form; "GALARIAN_STANDARD" is the Galarian one.
+    return 'normal' if s == 'standard' else re.sub(r'_standard$', '', s)
 
 
 def pack_species(entries):
