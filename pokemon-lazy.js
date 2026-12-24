@@ -182,3 +182,24 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
   return list;
 };
 // LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (power-up advice)
+// The power-up cards: one per species and form (the best copy), only while it still has levels to gain under its league's cap. A copy that is
+// ready for Great or Ultra is not sent out of that league, and plans that need XL candy come after those that do not. pool = best first.
+if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
+  const seen = new Set(), picks = [], xl = [];
+  for (const p of pool) {
+    if (picks.length >= 12) break;
+    const key = p.name + '|' + (p.form || '');
+    if (seen.has(key)) continue;
+    const best = c.bestLeagueInfo(p), lk = best && best.label.toLowerCase();
+    if (['great', 'ultra'].some(k => { if (k === lk || !c.inBand(p, k)) return false; const a = c.pvpAssess(p, k); return !!a && a.tierRank <= 1 && a.rank >= c.keepRules().pvpReady.rank; })) continue;
+    seen.add(key);
+    const plan = lk ? c.powerUpPlanFor(p, lk, c.leagueBand(lk)) : null;
+    if (lk && (!plan || (plan.lv != null && plan.lv >= plan.target))) continue;
+    const cost = plan && c.powerUpCostFor(p, plan).cost;
+    (cost && cost.xlCandy ? xl : picks).push({ p, best, plan });
+  }
+  return picks.concat(xl).slice(0, 12);
+};
+// LAZY-CODE-END
