@@ -282,6 +282,10 @@ jobs:
       - name: Queue keeps the battle copy
         run: node scripts/test_queue_battle_copy.js
 
+      # The Transfer queue never releases every copy of a PvP-played Pokemon: the best one stays.
+      - name: Queue keeps the last copy
+        run: node scripts/test_queue_last_copy.js
+
       # Five-tab shell: every screen reachable through its tab and segment, Import and promo codes on More.
       - name: Five-tab navigation
         run: node scripts/test_nav_shell.js
