@@ -3533,7 +3533,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.605 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.606 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -20866,7 +20866,7 @@ class Component extends DCLogic {
       if (!row || this._openSwipeEl) return;
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { localStorage.setItem('scout.hint.swipe', '1'); return; }
       localStorage.setItem('scout.hint.swipe', '1');
-      row.style.transition = 'transform .35s cubic-bezier(.22,1,.36,1)';
+      row.style.transition = 'transform .36s cubic-bezier(.22,1,.36,1)';
       row.style.transform = 'translateX(-56px)';
       setTimeout(() => { row.style.transform = 'translateX(0)'; setTimeout(() => { row.style.transition = ''; row.style.transform = ''; }, 400); }, 900);
     } catch (e) {}
