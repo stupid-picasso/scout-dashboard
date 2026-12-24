@@ -163,13 +163,14 @@ def plan(commit):
     """(writes, conflicts, kept): writes = {path: bytes, or None to delete}."""
     parent = commit + '^1'
     head_s, base_s, theirs_s = stamps('HEAD'), stamps(commit), stamps(parent)
-    workflows = ''.join(open(os.path.join(ROOT, '.github', 'workflows', f), encoding='utf-8').read() for f in ('test.yml', 'qa.yml'))
+    wf = os.path.join(ROOT, '.github', 'workflows')
+    workflows = ''.join(b.read(os.path.join(wf, f)) for f in sorted(os.listdir(wf)))
     writes, conflicts, kept = {}, [], []
     for path in changed(commit):
         if path in GENERATED:
             continue
         ours, base, theirs = blob('HEAD', path), blob(commit, path), blob(parent, path)
-        if path.startswith('.github/') or (theirs is None and path.startswith('scripts/') and path in workflows):
+        if path.startswith('.github/') or (theirs is None and path.startswith('scripts/') and os.path.basename(path) in workflows):
             kept.append(path)   # deleting a script the current workflows run would break them
             continue
         if None not in (ours, base, theirs) and path in ('Scout Dashboard.html', 'Scout Dashboard Standalone.dc.html'):

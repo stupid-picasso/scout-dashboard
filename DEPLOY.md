@@ -101,7 +101,8 @@ A release broke the app? GitHub > Actions > **Undo a bad release** > Run workflo
    the bundle tests and opens a pull request. It also starts Tests and QA on that branch. Nothing is live yet.
 3. Check the pull request (the title says if tests failed), then merge it. Installed apps offer the update on their next launch.
 
-* Workflow files are never undone, and neither are test scripts that the current workflows still run. The pull request lists them.
+* Workflow files are never undone, and neither are scripts that the current workflows still run.
+  The pull request lists them; a test of the removed feature will then fail there.
 * If it stops with "Revert conflict", a later change touched the same lines; nothing was changed. Undo the later commit first,
   or fix it by hand.
 * Running it again with the box empty after merging an undo stops and asks for a commit, so it cannot bring the bad change back.
