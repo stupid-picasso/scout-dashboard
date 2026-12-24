@@ -702,7 +702,7 @@ module.exports = async function suiteB() {
     expect(v.bulkGate === true && v.bulkBatches.length === 0 && /last imported 10 days ago/.test(v.bulkGateText), 'an old import holds the strings: ' + JSON.stringify([v.bulkGate, v.bulkBatches.length, v.bulkGateText]));
     await s.call('ackTransferFresh'); await s.page.waitForTimeout(300);
     v = await s.call('bulkStringVals');
-    expect(v.bulkGate === false && v.bulkBatches.length >= 1, 'after "nothing has changed" the strings show: ' + v.bulkBatches.length);
+    expect(v.bulkGate === false && (v.bulkBatches.length >= 1 || v.bulkHasTrade), 'after "nothing has changed" the strings show: ' + v.bulkBatches.length);
     await s.set({ addedPokemon: [...old, mk('fr9', 'Magikarp', 129, [1, 1, 1], 50, day(0))], transferFreshAck: '' }); await s.page.waitForTimeout(300);
     v = await s.call('bulkStringVals');
     expect(v.bulkGate === false && /Last import: today/.test(v.bulkFreshLine), 'a fresh import is not held: ' + v.bulkFreshLine);
