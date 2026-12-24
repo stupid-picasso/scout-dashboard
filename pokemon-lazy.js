@@ -137,3 +137,48 @@ if (typeof window !== 'undefined') window.ScoutImport = (function () {
   return { offer, skipped, sheet, newer };
 })();
 // LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (release safety: cup bans on the PvPoke tables, lucky-trade picks out of the transfer strings)
+// A PvPoke cup table knows nothing of the feed's ban list (the owner's hidden species are in it): each cup table is replaced by a copy without the
+// banned species, as rows and as opponents. Rebuilt from the original when the ban list changes. c = the page's logic.
+if (typeof window !== 'undefined') window.ScoutCupBan = (function () {
+  const seen = new WeakMap();
+  return function (c) {
+    const m = c.mechanics, T = m && m.PVP_CUP_TABLES, f = c.state && c.state.feed;
+    if (!T || !f || !Array.isArray(f.gbl)) return;
+    const bans = {};
+    f.gbl.forEach(w => (w.leagues || []).forEach(l => { if (l.pvpoke && l.cup && l.cup.ban) bans[l.pvpoke] = (bans[l.pvpoke] || []).concat(l.cup.ban); }));
+    let all = seen.get(T);
+    if (!all) seen.set(T, all = {});
+    Object.keys(T).forEach(k => {
+      const ban = [...new Set(bans[k] || [])].sort(), sig = ban.join();
+      if (sig === (all[k] ? all[k].sig : '')) return;
+      const orig = all[k] ? all[k].orig : T[k];
+      const banned = id => {   // "ninetales_alolan_shadow": the species is the leading parts, the form is the rest
+        const parts = String(id).replace(/_shadow$/, '').split('_');
+        return parts.some((x, i) => !c.cupAllowsSpecies({ ban }, parts.slice(0, i + 1).join(''), parts.slice(i + 1).join(''), []));
+      };
+      const out = {};
+      Object.keys(orig).forEach(id => {
+        if (banned(id)) return;
+        const e = out[id] = { ...orig[id] };
+        ['cn', 'mu', 'shadowCn', 'shadowMu'].forEach(n => { if (e[n]) e[n] = e[n].split('|').filter(x => !banned(x.split(':')[0])).join('|'); });
+      });
+      all[k] = { orig, sig };
+      T[k] = sig ? out : orig;
+      c._picksMemo = {};
+    });
+  };
+})();
+
+// A lucky-trade pick is listed "trade first", like a spare Legendary: no transfer string selects it. list = the queue; its .battle set also carries
+// the picks (.lucky), so the Box word and the other release lists agree.
+if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
+  if (typeof c.tradeAdvice !== 'function') return list;
+  const battle = list.battle || (list.battle = new Set());
+  const picks = new Set(c.tradeAdvice(battle).lucky.map(r => String(r.p.idx)));
+  battle.lucky = picks;
+  list.forEach(x => { if (!x.tradeFirst && picks.has(String(x.p.idx))) { x.tradeFirst = true; x.why = 'Lucky trade pick \u00b7 ' + x.why; } });
+  return list;
+};
+// LAZY-CODE-END
