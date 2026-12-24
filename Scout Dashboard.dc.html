@@ -1565,7 +1565,7 @@
         <details class="ui-disc">
           <summary>Paste from an AI chat</summary>
           <div class="su19">
-            <div class="su32">No API key, no limits.</div><details class="ui-more"><summary>More</summary><div>Copy the prompt, drop it plus your screenshots into any AI chat (Kimi, Claude, ChatGPT, Gemini), then paste the JSON it returns back here.</div></details>
+            <div class="su32">No API key, no limits.</div><details class="ui-more"><summary>More</summary><div>Copy the prompt, add your screenshots in any AI chat (Kimi, Claude, ChatGPT, Gemini), then paste its JSON here.</div></details>
             <div class="su5">
               <div onClick="{{ copyImportPrompt }}" style="cursor:pointer;padding:8px 16px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-700);font:600 13px var(--font-display)">{{ copyPromptLabel }}</div>
             </div>
@@ -1601,7 +1601,7 @@
         <details class="ui-disc">
           <summary>Check from Google Drive</summary>
           <div class="su19">
-            <div class="su32">For a long recording. Put it on Google Drive, shared as "Anyone with the link", paste the link and start. GitHub reads the recording for you (needs GitHub Access above) and can take several minutes. Then load the result.</div>
+            <div class="su32">For a long recording. Share it on Google Drive as "Anyone with the link", paste the link and start. GitHub reads it (needs GitHub Access above), which can take several minutes. Then load the result.</div>
             <input type="text" aria-label="Google Drive link to the Pokemon list recording" placeholder="https://drive.google.com/file/d/…" value="{{ driveGridLink }}" onChange="{{ onDriveGridLinkChange }}" spellcheck="false" autocapitalize="off" autocorrect="off" style="width:100%;box-sizing:border-box;min-height:44px;background:var(--surface-card);border:1px solid var(--line-300);color:var(--ink-900);padding:8px 12px;border-radius:6px;font:15px var(--font-body)" />
             <div class="su5">
               <button type="button" onClick="{{ runGridWorkflow }}" class="om-press ui-btn-tint">{{ driveWorkflowGridLabel }}</button>
@@ -2507,7 +2507,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.608 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.609 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4125,7 +4125,7 @@
     </sc-if>
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-lg);padding:20px">
       <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:4px">Use a TM</div>
-      <details class="su83"><summary style="list-style:none;cursor:pointer">Search a Pokemon, then tap the TM you used on it in-game. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Opens its move picker to log what it learned, and deducts 1 from your TM count on save. Greyed-out buttons mean you're logged as having none of that TM.</div></details>
+      <details class="su83"><summary style="list-style:none;cursor:pointer">Search a Pokemon, then tap the TM you used on it in-game. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Opens its move picker to log what it learned; saving uses 1 TM. Greyed-out buttons mean you have none of that TM.</div></details>
       <input type="text" value="{{ tmUseSearch }}" onChange="{{ onTmUseSearchChange }}" placeholder="Search roster" aria-label="Search your roster by name" style="width:100%;box-sizing:border-box;background:var(--surface-page);border:1px solid var(--line-300);color:var(--ink-900);padding:8px 12px;border-radius:10px;font:13px var(--font-display);margin-bottom:12px" />
       <sc-if value="{{ tmUseResults }}" hint-placeholder-val="{{ false }}">
         <div class="su3">
