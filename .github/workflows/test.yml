@@ -344,6 +344,10 @@ jobs:
       - name: Saved teams
         run: node scripts/test_saved_teams.js
 
+      # Leads logged in MY TEAMS weight the squad's matchup term and threat list from 20 battles.
+      - name: Battle-log weighting
+        run: node scripts/test_log_weight.js
+
       # Build your own squad: locked picks, the slots and picker, roles / grid / save.
       - name: Build your own team
         run: node scripts/test_build_team.js

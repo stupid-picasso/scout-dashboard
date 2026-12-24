@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout-v643';
+const CACHE_NAME = 'scout-v644';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST. The first six are REQUIRED: all must be cached for an install to succeed (a failed
 // fetch fails the install, so the old worker and its cache stay). The two design-canvas pages are best effort.
