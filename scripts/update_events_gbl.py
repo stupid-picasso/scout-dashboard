@@ -90,6 +90,15 @@ def kw(text):
     return [t for t in toks if t not in STOP]
 
 
+# Owner's choice: species their game greys out in a cup although the game master allows them.
+OWNER_HIDDEN = {'GREAT_HOLIDAY': ['mimikyu']}
+
+
+def owner_bans(key, rules):
+    extra = OWNER_HIDDEN.get(key)
+    return dict(rules, ban=sorted(set(rules.get('ban') or []) | set(extra))) if extra else rules
+
+
 def load_cups(gm):
     cups = {}
     for x in gm:
@@ -262,6 +271,7 @@ def main():
                     r = hit[1]
                     lg['cup'] = {k: r[k] for k in ('types', 'allow', 'ban', 'caught', 'level') if r.get(k)}
                     lg['cup']['src'] = 'game master COMBAT_LEAGUE_' + hit[0]
+                    lg['cup'] = owner_bans(hit[0], lg['cup'])
                     c = lg['cup']
                     # The game master only keeps past Catch Cup windows; a window that
                     # ended before this league starts is stale, so do not trust it.
