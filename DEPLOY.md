@@ -91,3 +91,18 @@ there so the client can delete them from old documents.
 * Add a budget alert and, once on the Blaze plan, a cap.
 * Authentication > Settings: authorised domains list only your Pages domain; turn email-enumeration protection on.
 * GitHub: turn on secret scanning with push protection; Actions default token read-only.
+
+# Undo a bad release
+
+A release broke the app? GitHub > Actions > **Undo a bad release** > Run workflow (branch `main`).
+
+1. Leave the box empty to undo the latest app change not made by a bot, or paste the id of the commit to undo.
+2. The run reverts it, gives the app a **higher** version number (installed apps only update when it goes up), rebuilds, runs
+   the bundle tests and opens a pull request. It also starts Tests and QA on that branch. Nothing is live yet.
+3. Check the pull request (the title says if tests failed), then merge it. Installed apps offer the update on their next launch.
+
+* Workflow files are never undone, and neither are test scripts that the current workflows still run. The pull request lists them.
+* If it stops with "Revert conflict", a later change touched the same lines; nothing was changed. Undo the later commit first,
+  or fix it by hand.
+* Running it again with the box empty after merging an undo stops and asks for a commit, so it cannot bring the bad change back.
+* It reverts code only: data already saved on a device or in Firestore is not touched.
