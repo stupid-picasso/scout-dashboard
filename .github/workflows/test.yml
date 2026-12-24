@@ -262,6 +262,7 @@ jobs:
           python3 scripts/test_extract_grid_multi_workflow.py
           python3 scripts/test_iv_publish_latest.py
           python3 scripts/test_cup_bans.py
+          python3 scripts/test_cup_hidden.py
 
       - name: Install Playwright
         run: |
