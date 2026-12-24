@@ -112,6 +112,8 @@ def load_cups(gm):
                 r['caught'] = [int(ts.get('afterTimestamp', 0)), int(ts.get('beforeTimestamp', 0))]
             elif t == 'POKEMON_LEVEL_RANGE':
                 r['level'] = c.get('pokemonLevelRange')
+        # Most cups list their bans beside the conditions, not as a POKEMON_BANLIST condition.
+        r['ban'] = sorted(set(r['ban']) | {sp_key(n) for n in cl.get('bannedPokemon', [])})
         key = x['templateId'].replace('COMBAT_LEAGUE_VS_SEEKER_', '')
         r['kw'] = kw(key.lower().replace('_', ' '))
         cups[key] = r
