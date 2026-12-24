@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scout-v654';
+const CACHE_NAME = 'scout-v655';
 
 // App shell — code that changes on every deploy. NETWORK-FIRST. The first six are REQUIRED: all must be cached for an install to succeed (a failed
 // fetch fails the install, so the old worker and its cache stay). The two design-canvas pages are best effort.
@@ -23,9 +23,25 @@ const IMMUTABLE_ASSETS = [
   './icons/icon-maskable.png'
 ];
 
+// Every request has a time limit, body included: a stalled one ends like a failed one (cached copy, old worker kept).
+const SHELL_LIMIT_MS = 120000;   // the page and its scripts, on a slow mobile connection
+const SPRITE_LIMIT_MS = 30000;
+function deadline(ms) {
+  const c = new AbortController();
+  setTimeout(function () { c.abort(); }, ms);
+  return { signal: c.signal };
+}
+// For cache.add / addAll, which take requests.
+function timed(url) {
+  return typeof AbortController === 'function' && typeof Request === 'function' ? new Request(url, deadline(SHELL_LIMIT_MS)) : url;
+}
+function limited(request, ms) {
+  return typeof AbortController === 'function' ? fetch(request, deadline(ms)) : fetch(request);
+}
+
 function cacheEach(cache, urls) {
   return Promise.all(urls.map(function (url) {
-    return cache.add(url).catch(function () {});
+    return cache.add(timed(url)).catch(function () {});
   }));
 }
 
@@ -33,7 +49,7 @@ self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(function (cache) {
-        return cache.addAll(REQUIRED_SHELL)
+        return cache.addAll(REQUIRED_SHELL.map(timed))
           .then(function () { return cacheEach(cache, SHELL_ASSETS.slice(REQUIRED_SHELL.length)); })
           .then(function () { return cacheEach(cache, IMMUTABLE_ASSETS); });
       })
@@ -65,7 +81,7 @@ function isImmutable(pathname) {
 // Fetch app code from the network and keep a copy for offline use.
 // keep(p), when given, receives the promise of the cache write so the caller can hold the worker open until it is done.
 function fetchShell(request, keep) {
-  return fetch(request).then(function (response) {
+  return limited(request, SHELL_LIMIT_MS).then(function (response) {
     // The cache-busted data feeds (data/x.json?t=...) never match a later request, so storing them only grows the cache.
     const u = new URL(request.url);
     const busted = /\/data\/[^/]+\.json$/.test(u.pathname) && /[?&]t=/.test(u.search);
@@ -91,7 +107,7 @@ function networkFirst(request) {
 }
 
 // Network-first with a time limit: if the network has not answered in SHELL_TIMEOUT_MS and a cached copy exists, serve
-// that copy. Without a cached copy keep waiting for the network. The fetch is never cancelled, so it still refreshes the cache.
+// that copy. Without a cached copy keep waiting for the network. The fetch carries on (up to SHELL_LIMIT_MS), so it still refreshes the cache.
 const SHELL_TIMEOUT_MS = 3000;
 function raceShell(event, request) {
   const quiet = function () {};
@@ -123,10 +139,10 @@ self.addEventListener('fetch', function (event) {
   if (isImmutable(url.pathname)) {
     event.respondWith(
       caches.match(request).then(function (cached) {
-        return cached || fetch(request).then(function (response) {
+        return cached || limited(request, /\/(sprites|icons)\//.test(url.pathname) ? SPRITE_LIMIT_MS : SHELL_LIMIT_MS).then(function (response) {
           if (response && response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then(function (c) { c.put(request, clone); });
+            caches.open(CACHE_NAME).then(function (c) { c.put(request, clone); }).catch(function () {});
           }
           return response;
         });

@@ -36,6 +36,7 @@ jobs:
       - name: Logic tests
         run: |
           node scripts/test_ranking.js
+          node scripts/test_net_timeouts.js
           node scripts/test_roster_logic.js
           node scripts/test_grid_reconcile.js
           node scripts/test_flag_import.js

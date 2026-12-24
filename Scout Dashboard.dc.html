@@ -2507,7 +2507,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.606 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.607 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -5770,6 +5770,7 @@ class Component extends DCLogic {
       s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = () => reject(new Error('Failed to load ' + url));
+      setTimeout(s.onerror, 6e4);
       document.head.appendChild(s);
     });
     window.__scoutFirebaseSdkPromise = urls.reduce((p, url) => p.then(() => loadOne(url)), Promise.resolve());
@@ -7777,7 +7778,7 @@ class Component extends DCLogic {
     if (this.state.gridBusy || this.state.costumeBusy) return;
     this.setState({ gridBusy: true, gridError: '', gridMsg: 'Loading the result from GitHub', gridRes: null });
     try {
-      const res = await fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/grid_import.json?t=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/grid_import.json?t=' + Date.now());
       if (!res.ok) throw new Error('No result file found yet (HTTP ' + res.status + '). Start the check and wait for the workflow to finish.');
       const data = await res.json();
       const bad = this.gridFileProblem(data, this.state.gridQueuedAt);
@@ -12370,7 +12371,7 @@ class Component extends DCLogic {
     const urls = ['data/feed.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
     for (const u of urls) {
       try {
-        const res = await fetch(u, { cache: 'no-store' });
+        const res = await fetch(u);
         if (!res.ok) continue;
         const f0 = await res.json();
         const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
@@ -12392,7 +12393,7 @@ class Component extends DCLogic {
     const urls = ['data/max_data.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/max_data.json?t=' + Date.now()];
     for (const u of urls) {
       try {
-        const res = await fetch(u, { cache: 'no-store' });
+        const res = await fetch(u);
         if (!res.ok) continue;
         const d = await res.json();
         if (!m.validMaxData(d)) continue;
@@ -16097,7 +16098,7 @@ class Component extends DCLogic {
   importFromServer() {
     const url = 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/pokemon_import.json?t=' + Date.now();
     this.setState({ serverImportBusy: true, serverImportError: '', serverImportSummary: '' });
-    fetch(url, { cache: 'no-store' })
+    fetch(url)
       .then(res => {
         if (!res.ok) throw new Error('No import file found yet (HTTP ' + res.status + '). Run the "Extract Pokemon Data" workflow first.');
         return res.json();
@@ -16563,7 +16564,7 @@ class Component extends DCLogic {
   // Ratings" workflow committed, then runs them through the same matcher/solver
   // the (now removed) in-app appraisal reader used. Existing records only.
   importIvFromServer() {
-    const get = f => fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + f + '?t=' + Date.now(), { cache: 'no-store' })
+    const get = f => fetch('https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + f + '?t=' + Date.now())
       .then(res => {
         if (!res.ok) throw new Error('No appraisal file yet (HTTP ' + res.status + '). Run the "Extract IV Ratings" workflow first.');
         return res.json();
@@ -18933,7 +18934,7 @@ class Component extends DCLogic {
   promoLoad() {
     try { const raw = localStorage.getItem('scout.promo.v1'); const c = raw ? JSON.parse(raw) : null; if (c && Array.isArray(c.codes)) this.setState({ promoCodes: c }); } catch (e) {}
     try { const r = JSON.parse(localStorage.getItem('scout.promo.redeemed.v1') || '[]'); if (Array.isArray(r)) this.setState({ promoRedeemed: r }); } catch (e) {}
-    fetch('data/promo_codes.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/promo_codes.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => {
         if (!c || !Array.isArray(c.codes)) return;
@@ -23015,7 +23016,7 @@ class Component extends DCLogic {
       'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
     const attempt = (i) => {
       if (i >= urls.length) { if (!this.validFeed(this.state.feed)) this.setState({ feedFailed: true }); return; }
-      fetch(urls[i], { cache: 'no-store' })
+      fetch(urls[i])
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(f0 => {
           const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
@@ -23029,12 +23030,12 @@ class Component extends DCLogic {
     this.promoLoad();
     // Events that teach a move when a Pokemon is evolved during them (data/event_moves.json, written by the same workflow).
     try { const raw = localStorage.getItem('scout.eventmoves.v1'); const c = raw ? JSON.parse(raw) : null; if (c && Array.isArray(c.moves)) this.setState({ eventMoves: c }); } catch (e) {}
-    fetch('data/event_moves.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/event_moves.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => { if (c && Array.isArray(c.moves)) { this.setState({ eventMoves: c }); try { localStorage.setItem('scout.eventmoves.v1', JSON.stringify(c)); } catch (e) {} } })
       .catch(() => {});
     // Optional cross-check against the official season page (written by the workflow).
-    fetch('data/feed_check.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('data/feed_check.json?t=' + Date.now())
       .then(res => (res.ok ? res.json() : null))
       .then(c => { if (c && c.status) this.setState({ feedCheck: c }); })
       .catch(() => {});
@@ -23385,7 +23386,7 @@ class Component extends DCLogic {
     const urls = ['data/meta_signals.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/meta_signals.json?t=' + Date.now()];
     const attempt = i => {
       if (i >= urls.length) { this._metaSigBusy = false; return; }
-      fetch(urls[i], { cache: 'no-store' }).then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      fetch(urls[i]).then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(j => { if (!m.metaSignalsValid(j)) throw new Error('bad list'); this._metaSigBusy = false; this.setState({ metaSignals: j }); })
         .catch(() => attempt(i + 1));
     };

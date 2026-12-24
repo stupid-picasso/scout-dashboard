@@ -8,6 +8,14 @@
 // without those rows a maxed Pokemon has no multiplier and cannot be solved at all.
 // The half levels from 40.5 up are the root mean square of the whole levels either side
 // (what the game and PvPoke use), not a straight +0.0025 step.
+if (typeof window !== 'undefined' && window.fetch) (f => {
+  window.fetch = (u, o) => {
+    if (o && o.signal || /googleapis/.test(u)) return f(u, o);
+    const c = new AbortController(); setTimeout(() => c.abort(new TypeError('Failed to fetch')), /import/.test(u) ? 12e4 : 3e4);
+    return f(u, { ...o, signal: c.signal });
+  };
+})(window.fetch.bind(window));
+
 const CPM = {
   1: 0.094, 1.5: 0.13513743, 2: 0.16639787, 2.5: 0.19265091, 3: 0.21573247, 3.5: 0.23657265,
   4: 0.25572005, 4.5: 0.27353038, 5: 0.29024988, 5.5: 0.30605738, 6: 0.3210876, 6.5: 0.33544503,
