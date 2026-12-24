@@ -2533,7 +2533,7 @@
         <details class="ui-disc">
           <summary>IV import from the server</summary>
           <div class="su19">
-            <div class="su32">Step 2, after importing Pokemon above. Run the &ldquo;Extract IV Ratings&rdquo; workflow with your <b>appraisal</b> recording, then tap below. It measures the appraisal bars and pins the exact IV on the Pokemon with the same name, CP and HP; a reading that matches none is added.</div>
+            <div class="su32">Step 2, after importing Pokemon above. Run the &ldquo;Extract IV Ratings&rdquo; workflow with your <b>appraisal</b> recording, then tap below. It measures the appraisal bars and pins the exact IV on the Pokemon with the same name, CP and HP; a reading that matches none is listed, and added only if you tap Add.</div>
             <div style="border-top:1px solid color-mix(in oklab, var(--accent-text) 30%, transparent);padding-top:8px;display:flex;flex-direction:column;gap:8px">
               <div style="font:13px var(--font-display);color:var(--ink-300);letter-spacing:.04em">RUN IT FROM HERE (needs GitHub Access above)</div>
               <div class="su12">Drive link must be shared as "Anyone with the link".</div>
@@ -2684,6 +2684,7 @@
                 <sc-for list="{{ sec.textRows }}" as="row" hint-placeholder-count="3">
                   <div style="font:13px var(--font-body);color:var(--ink-700);line-height:1.5">{{ row }}</div>
                 </sc-for>
+                <sc-if value="{{ sec.batch }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ sec.batch }}" class="om-press ui-btn-tint" style="min-height:44px">{{ sec.batchLabel }}</button></sc-if>
                 <sc-for list="{{ sec.items }}" as="it" hint-placeholder-count="2">
                   <div data-grid-extra style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:13px var(--font-body);color:var(--ink-700);line-height:1.5">
                     <div style="flex:1;min-width:120px">{{ it.text }}</div>
@@ -3529,7 +3530,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.596 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.599 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8803,6 +8804,7 @@ class Component extends DCLogic {
       const bad = this.gridFileProblem(data, this.state.gridQueuedAt);
       if (bad) throw new Error(bad);
       const f = this.gridFromFile(data);
+      this._gridAt = Date.parse(data.extractedAt) || 0;
       this.setState({ gridBusy: false, gridMsg: '', gridRes: this.gridResult(f.lists, f.heads, '') });
     } catch (e) {
       let msg = (e && e.message) || 'Could not load the result.';
@@ -9954,8 +9956,12 @@ class Component extends DCLogic {
       if (hit) keptOverrides[hit.idx] = { ...keptOverrides[hit.idx], bestBuddy: true };
     });
     const carry = typeof this.carryRowKeys === 'function' ? this.carryRowKeys(next) : {};
+    // What the owner deleted or transferred stays deleted under its new row number: as many copies of a name/CP/HP as were deleted, after the live ones.
+    const rm = new Set(this.state.removedIds || []), sig = p => String(p.name).toLowerCase() + '|' + p.cp + '|' + p.hp, live = {}, dead = {};
+    [...(this.state.roster || []), ...(this.state.addedPokemon || [])].forEach(p => { const k = sig({ ...p, ...(this.state.ivOverrides || {})[p.idx] }), n = rm.has(p.idx) ? dead : live; n[k] = (n[k] || 0) + 1; });
+    const gone = next.filter(p => { const k = sig(p); return live[k]-- > 0 ? false : dead[k]-- > 0; });
     this.setState({
-      removedIds: (this.state.removedIds || []).filter(k => !staleKey(k)),
+      removedIds: (this.state.removedIds || []).filter(k => !staleKey(k)).concat(gone.map(p => p.idx)),
       ivOverrides: keptOverrides,
       completedIds: (this.state.completedIds || []).filter(k => !staleKey(k)),
       transferQueue: (this.state.transferQueue || []).filter(k => !staleKey(k)),
@@ -9963,11 +9969,12 @@ class Component extends DCLogic {
       ...carry,
       ...(own ? { addedPokemon: [] } : {}),
       syncedFrom: filename,
-      csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (own ? ' (your own Scout export, read column by column)' : '') + (prev ? ' (replaced ' + prev + ')' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
+      csvNotice: 'Loaded ' + valid.length + ' Pokemon from ' + filename + (own ? ' (your own Scout export, read column by column)' : '') + (prev ? ' (replaced ' + prev + ')' : '') + (gone.length ? ' \u00b7 ' + gone.length + ' deleted skipped' : '') + (issues.length ? ' \u00b7 ' + issues.length + ' issue' + (issues.length > 1 ? 's' : '') + ' noted' : '') + '.',
       csvError: '', importReport: issues.slice(0, 40), importUndoable: prev > 0
     });
     clearTimeout(this._csvNoticeTimer);
     this._csvNoticeTimer = setTimeout(() => this.setState({ csvNotice: '', importUndoable: false }), 6000);
+    if (typeof window !== 'undefined' && window.ScoutImport) window.ScoutImport.skipped(this, gone);
   }
 
   undoImport() {
@@ -14950,7 +14957,7 @@ class Component extends DCLogic {
     // re-tap no longer piles up unnoticed.
     const removedSetNow = new Set(this.state.removedIds || []);
     const existingMatch = [...(this.state.roster || []), ...(this.state.addedPokemon || [])]
-      .find(p => !this.isRemoved(p, removedSetNow) && this.pokeSig(p) === this.pokeSig(mon));
+      .find(p => (auto || !this.isRemoved(p, removedSetNow)) && this.pokeSig(p) === this.pokeSig(mon));
     if (existingMatch) {
       if (auto) return false;
       this.askConfirm({
@@ -17076,7 +17083,7 @@ class Component extends DCLogic {
 
   // The reads an import summary would otherwise leave unexplained: partial frames joined or dropped, and rows held by the import check.
   importExtrasText(s) {
-    return (s.fragmentsMerged ? ' ' + s.fragmentsMerged + ' merged.' : '') + (s.fragmentsDropped ? ' ' + s.fragmentsDropped + ' partial reads dropped.' : '') + (s.held ? ' ' + s.held + ' held for review.' : '');
+    return (s.fragmentsMerged ? ' ' + s.fragmentsMerged + ' merged.' : '') + (s.fragmentsDropped ? ' ' + s.fragmentsDropped + ' partial reads dropped.' : '') + (s.held ? ' ' + s.held + ' held for review.' : '') + (s.skipped ? ' ' + s.skipped + ' deleted skipped.' : '');
   }
 
   applyPastedImport() {
@@ -17603,7 +17610,7 @@ class Component extends DCLogic {
             + (summary.contradiction ? ' \u00b7 ' + summary.contradiction + ' contradicted CP/HP' : ''),
           videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary }
         }, () => {
-          if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function') this.addIvOnlyPokemon(summary._ivOnly);
+          if (summary._ivOnly && summary._ivOnly.length && typeof this.addIvOnlyPokemon === 'function' && window.ScoutImport) window.ScoutImport.offer(this, summary._ivOnly, recon);
           if (recon && typeof this.rcSave === 'function') this.rcSave(recon);
           if (typeof this.rcMatchedSave === 'function') this.rcMatchedSave(summary);
           if (typeof this.lowSave === 'function') this.lowSave(items);
@@ -17938,7 +17945,8 @@ class Component extends DCLogic {
     // A roster row that never had a CP (hidden behind the Pokemon) is the same Pokemon as an incoming row with a CP when name, HP, weight
     // and height all agree. cpFillMap: item index -> that row, only where exactly one CP-less row fits and no other CP claims it.
     const cpFillMap = typeof this.cpLessFillPlan === 'function' ? this.cpLessFillPlan(items, roster, added, removedSet) : new Map();
-    const cpFilled = [];
+    const cpFilled = [], gone = [];
+    const dead = [...roster, ...added].filter(p => removedSet.has(p.idx)).map(p => ({ ...p, ...overrides[p.idx] }));
     items.forEach((item, i) => {
       if (item.stardust != null && Number.isFinite(item.stardust)) {
         if (seenStardust == null || item.stardust > seenStardust) seenStardust = item.stardust;
@@ -17969,6 +17977,8 @@ class Component extends DCLogic {
         touchedIdx.push(match.idx);
         revertMap[match.idx] = { kind: 'update', prev: (this.state.ivOverrides || {})[match.idx] ? { ...(this.state.ivOverrides || {})[match.idx] } : null };
         sheetRows.push({ idx: match.idx, name: match.name + (match.form ? ' (' + match.form + ')' : ''), cp: item.cp, kind: 'updated', text: changes.length ? changes.join('  \u00b7  ') : 'Details refreshed' });
+      } else if (dead.some(p => p.cp === item.cp && String(p.name).toLowerCase() === nameLower && (item.hp == null || p.hp == null || +p.hp === +item.hp) && gone.push({ idx: p.idx, name: p.name, cp: p.cp }))) {
+        this.mergeCandy(candyInv, item); return;   // the owner deleted or transferred it: it stays gone until they restore it
       } else {
         const newRec = this.newRecord(item, i, ivPatch, today);
         added.push(newRec);
@@ -17983,8 +17993,9 @@ class Component extends DCLogic {
       if (item.type && !(mechanics && mechanics.hasRegionalForms && mechanics.hasRegionalForms(item.name, item.dex))) types[nameLower] = item.type;
     });
     this.commitImport({ ivOverrides: overrides, addedPokemon: added, candyInventory: candyInv, typeTable: types, removedIds, recentChanged: { ids: touchedIdx, at: Date.now(), shown: false }, lastImport: { at: Date.now(), rows: sheetRows, revert: revertMap }, importSheetOpen: false }, seenStardust);
+    if (gone.length && typeof window !== 'undefined' && window.ScoutImport) window.ScoutImport.skipped(this, gone);
     const frag = this._fragmentStats || { mergedIn: 0, discarded: 0 };
-    return { held: heldNow, updated, inserted, total: items.length, dupes, solved, fragmentsMerged: frag.mergedIn, fragmentsDropped: frag.discarded, changeLog,
+    return { ...(gone.length ? { skipped: gone.length } : {}), held: heldNow, updated, inserted, total: items.length, dupes, solved, fragmentsMerged: frag.mergedIn, fragmentsDropped: frag.discarded, changeLog,
       ...(statusFixes.length ? { statusFixed: statusFixes.length, statusFixedRows: statusFixes } : {}),
       ...(cpFilled.length ? { cpFilled: cpFilled.length, cpFilledRows: cpFilled } : {}) };
   }
@@ -28008,11 +28019,11 @@ class Component extends DCLogic {
       onPasteDraftChange: (e) => this.setState({ pasteDraft: e.target.value, pasteError: '' }),
       applyPastedImport: () => this.applyPastedImport(),
       copyImportPrompt: () => this.copyImportPrompt(),
-      onGridUpload: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; this.gridFromVideo(f); },
+      onGridUpload: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; this._gridAt = f && f.lastModified; this.gridFromVideo(f); },
       grid: (() => {
         const st = this.state;
         if (!st.gridBusy && !st.gridError && !st.gridRes) return null;
-        const sheet = this.gridSheet(st.gridRes, this.effectiveRosterForMatch());
+        const sheet = typeof window !== 'undefined' && window.ScoutImport ? window.ScoutImport.sheet(this, st.gridRes) : this.gridSheet(st.gridRes);
         if (sheet) sheet.sections.forEach(sec => {
           sec.textRows = sec.items ? sec.rows.slice(sec.items.length) : sec.rows;
           sec.items = (sec.items || []).map(it => ({ ...it, hasSearch: !!it.search, noSearch: !it.search, canRemove: it.idx != null, searchLabel: st.copiedKey === 'gridx' + it.name + it.cp ? 'Copied' : 'Search', searchAria: 'Copy search for ' + it.name + ' CP ' + it.cp, removeAria: 'Remove ' + it.name + ' CP ' + it.cp,

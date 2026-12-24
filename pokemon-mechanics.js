@@ -6598,6 +6598,107 @@ if (typeof window !== 'undefined') window.ScoutLogWeight = (function () {
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (import safety: nothing is added, restored or removed without a tap)
+// IV import offers, deleted-stays-deleted receipts and the grid check's dated batch remove. Every change goes through a confirm sheet.
+if (typeof window !== 'undefined') window.ScoutImport = (function () {
+  const low = v => String(v || '').trim().toLowerCase();
+  const list = a => a.slice(0, 20).map(x => x.name + ' CP ' + x.cp).join(', ') + (a.length > 20 ? ' and ' + (a.length - 20) + ' more' : '');
+  const same = (p, x) => low(p.name) === low(x.name) && p.cp === x.cp && (x.hp == null || p.hp == null || +p.hp === +x.hp);
+  const deleted = c => {
+    const rm = new Set(c.state.removedIds || []), ov = c.state.ivOverrides || {};
+    return [...(c.state.roster || []), ...(c.state.addedPokemon || [])].filter(p => rm.has(p.idx)).map(p => ({ ...p, ...ov[p.idx] }));
+  };
+  // The read's own three IVs must be one of the spreads that give its CP and HP; a read without IVs is not judged.
+  const possible = (c, it) => {
+    const iv = [it.atkIV, it.defIV, it.staIV];
+    if (iv.some(v => v == null)) return true;
+    const dex = it.dex != null ? it.dex : c.mechanics.resolveDexByName(it.name);
+    return c.baseStatCandidates({ name: it.name, dex, form: '' }).some(b => (c.mechanics.solveIVs(b.base, it.cp, it.hp) || []).some(s => s.atkIV === iv[0] && s.defIV === iv[1] && s.staIV === iv[2]));
+  };
+  const restore = (c, ids) => {
+    c.closeConfirm();
+    c.offerUndo('Restored ' + ids.length + ' Pokemon', ['removedIds']);
+    c.setState({ removedIds: (c.state.removedIds || []).filter(i => ids.indexOf(i) < 0) }, () => c.pushNow());
+  };
+  const restoreActions = (c, gone) => gone.slice(0, 4).map(x => ({ label: 'RESTORE ' + x.name + ' CP ' + x.cp, run: () => restore(c, [x.idx]) }))
+    .concat(gone.length > 1 ? [{ label: 'RESTORE ALL ' + gone.length, run: () => restore(c, gone.map(x => x.idx)) }] : []);
+  const goneLine = gone => 'Skipped, because you deleted or transferred them: ' + list(gone) + '. Restore only if you still have them.';
+  const skipped = (c, found) => {
+    const gone = found.filter((x, i) => found.findIndex(y => y.idx === x.idx) === i);
+    if (gone.length) c.askConfirm({ title: gone.length + ' deleted Pokemon skipped', message: goneLine(gone), actions: restoreActions(c, gone) });
+  };
+
+  // The unmatched reads of an IV import: listed, added only on the owner's tap. recon: the reconciliation rows, "added" only after that tap.
+  const offer = (c, reads, recon) => {
+    (recon || []).forEach(r => { r.added = false; });
+    const dead = deleted(c), gone = [], bad = [], ok = [];
+    reads.forEach(it => {
+      const d = dead.find(p => same(p, it) && !gone.some(g => g.idx === p.idx));
+      if (d) gone.push({ idx: d.idx, name: d.name, cp: d.cp }); else (possible(c, it) ? ok : bad).push(it);
+    });
+    const msg = [ok.length ? 'Not in your Box: ' + list(ok) + '. Add them only if you still have them.' : '', gone.length ? goneLine(gone) : '',
+      bad.length ? 'Not offered, these IVs cannot give that CP and HP: ' + list(bad) + '.' : ''].filter(Boolean).join(' ');
+    const add = () => {
+      c.closeConfirm();
+      c.addIvOnlyPokemon(ok);
+      if (recon && typeof c.rcSave === 'function') c.rcSave(recon.map(r => (ok.some(x => x.name === r.name && x.cp === r.cp && x.hp === r.hp) ? { ...r, added: true } : r)));
+    };
+    c.askConfirm({ title: 'IV readings with no match', message: msg, actions: (ok.length ? [{ label: 'ADD ' + ok.length + ' TO BOX', style: 'primary', run: add }] : []).concat(restoreActions(c, gone)) });
+  };
+
+  // A row added, caught or re-scanned on or after the day of the check is newer than the check: it is never offered for removal. No date: nothing is.
+  const day = v => { const t = new Date(v); return isNaN(t) ? '9999' : t.toISOString().slice(0, 10); };
+  const newer = (p, at) => {
+    const m = /^(?:video|new)-(\d+)/.exec(p.idx);
+    return !!(m && +m[1] > at) || [p.scanDate, p.catchDate].some(d => d && day(d) >= day(at));
+  };
+  const older = c => (c._gridAt ? c.effectiveRosterForMatch().filter(p => !newer(p, c._gridAt)) : []);
+  const key = (c, x) => (typeof c.costumeNorm === 'function' ? c.costumeNorm(x.name) : low(x.name)) + '|' + x.cp;
+  const take = (c, items, from) => {   // the items that have a row in `from`, one row each: [[item, row]]
+    const pool = from.slice();
+    return items.map(x => { const i = pool.findIndex(p => key(c, p) === key(c, x)); return i < 0 ? null : [x, pool.splice(i, 1)[0]]; }).filter(Boolean);
+  };
+
+  const remove = (c, ids) => {
+    c.closeConfirm();
+    const rows = older(c).filter(p => ids.indexOf(p.idx) >= 0), g = c.state.gridRes;
+    if (!rows.length || !g) return;
+    c.offerUndo('Removed ' + rows.length + ' Pokemon', ['removedIds', 'gridRes']);
+    const off = new Set(take(c, rows, g.extraInApp).map(x => x[1]));
+    c.setState({ removedIds: [...new Set([...(c.state.removedIds || []), ...rows.map(p => p.idx)])],
+      gridRes: { ...g, extraInApp: g.extraInApp.filter(x => !off.has(x)), count: { ...g.count, app: Math.max(0, g.count.app - rows.length) } } }, () => c.pushNow());
+  };
+  const batch = (c, res, i) => {
+    const pairs = take(c, res.extraInApp, older(c)), all = c.gridStrings(pairs.map(x => x[0]), res.game).batches, b = all[i];
+    if (!b) return;
+    const part = b.text.split(' & '), names = part[0].split(','), cps = part[1].split(',').map(s => +s.slice(2));
+    const hit = pairs.filter(x => names.indexOf(low(x[0].name)) >= 0 && cps.indexOf(x[0].cp) >= 0), ids = hit.map(x => x[1].idx);
+    c.askConfirm({ title: 'Check in the game (' + (i + 1) + ' of ' + all.length + ')',
+      message: (typeof c.removeKeepNote === 'function' ? c.removeKeepNote(ids) : '') + 'Search ' + b.text + ' in the game. Remove these only if the game shows 0: ' + list(hit.map(x => x[0]))
+        + '. 0 also shows after a power-up or evolve, and a nicknamed one may not be found. You can undo.',
+      actions: [{ label: 'COPY SEARCH', run: () => c.copyText(b.text, 'gridb') }, { label: 'GAME SHOWS 0: REMOVE THESE ' + ids.length, style: 'danger', run: () => remove(c, ids) }]
+        .concat(i + 1 < all.length ? [{ label: 'NEXT GROUP', run: () => batch(c, res, i + 1) }] : []) });
+  };
+
+  // gridSheet with only the rows older than the check offered for removal, the check's date, and the batch button. _gridAt is set by both ways in
+  // (a recording picked, the result file; 0 = a file with no date).
+  const sheet = (c, res) => {
+    if (!res) return null;
+    const at = c._gridAt;
+    if (at === undefined) return c.gridSheet(res, c.effectiveRosterForMatch());
+    const rows = older(c), extra = res.extraInApp || [], ex = take(c, extra, rows).map(x => x[0]), r = { ...res, extraInApp: ex };
+    const s = c.gridSheet(res, rows);
+    if (!at) s.notes.push('This check has no date, so nothing is offered for removal. Run a new check.');
+    else s.notes.push('Check recorded ' + new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + '.'
+      + (extra.length > ex.length ? ' ' + (extra.length - ex.length) + ' added or scanned since that day are not offered.' : ''));
+    const sec = s.sections.find(x => x.key === 'extra');
+    if (sec && ex.length) { sec.batch = () => batch(c, r, 0); sec.batchLabel = 'Remove several (game shows 0)'; }
+    return s;
+  };
+  return { offer, skipped, sheet, newer };
+})();
+// LAZY-CODE-END
+
 if (typeof window !== 'undefined') {
   window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, ivFloorForOrigin, pruneByIvFloor, CAUGHT_HOW_FLOORS, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
