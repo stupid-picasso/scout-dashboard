@@ -3533,7 +3533,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.603 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.604 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8882,7 +8882,7 @@ class Component extends DCLogic {
     const m = this.mechanics;
     if (!m || p.dex == null) return [];
     const keys = ['normal'];
-    ['alola', 'galarian', 'hisuian', 'paldea'].forEach(f => { if (m.BASE_STATS_BY_FORM[p.dex + '_' + f]) keys.push(f); });
+    ['alola', 'galarian', 'hisuian', 'paldea', 'attack', 'defense', 'speed'].forEach(f => { if (m.BASE_STATS_BY_FORM[p.dex + '_' + f]) keys.push(f); });
     return keys;
   }
 
@@ -8923,7 +8923,7 @@ class Component extends DCLogic {
     if (this._fm.has(ck)) return this._fm.get(ck);
     let res = null;
     try {
-      if (m.hasRegionalForms(p.name, p.dex)) {
+      if (p.dex == 386 || m.hasRegionalForms(p.name, p.dex)) {
         const fit = k => {
           const base = k === 'normal' ? m.BASE_STATS[p.dex] : m.BASE_STATS_BY_FORM[p.dex + '_' + k];
           if (!base) return null;
@@ -11247,7 +11247,7 @@ class Component extends DCLogic {
     // Ranked with favourites ignored, so a favourite never moves the line: it only takes its copy out of the set (more locks, never more released).
     const bc = roster.some(p => p.favorite) ? this.keepContext(roster.map(p => ({ ...p, favorite: 0, o: p })), 1) : c;
     const rows = this.cutScoreRows(bc.roster, bc);
-    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3) || out.set.add(q.idx); });
+    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3 ? (out.three = (out.three || 0) + 1) : out.set.add(q.idx)); });
     out.taken = out.set.size;
     const kept = rows.filter(r => !out.set.has(r.p.idx));
     const ivs = kept.map(r => r.p.ivAvg).filter(Number.isFinite);
@@ -26474,7 +26474,7 @@ class Component extends DCLogic {
       onClick: () => this.setState({ seasonSel: o.name })
     })) : [];
     const seasonLine = league !== 'season' ? '' : (seasonDef
-      ? seasonDef.name + (seasonDef.cp < 1e4 ? ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' : '') + (seasonDef.rules ? '. ' + String(seasonDef.rules).replace(/\.*\s*$/, '.') : '') + (tableKey ? (seasonDef.rules ? ' ' : '. ') + 'Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? (seasonDef.rules ? ' ' : '. ') + 'No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (megaMode ? ' The Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
+      ? seasonDef.name + (seasonDef.cp < 1e4 ? ' \u00b7 \u2264 ' + seasonDef.cp + ' CP' : '') + (seasonDef.rules ? '. ' + String(seasonDef.rules).replace(/\.*\s*$/, '.') : '') + (tableKey ? (seasonDef.rules ? ' ' : '. ') + 'Ranked with PvPoke\u2019s rankings for this cup.' : (cupRule ? (seasonDef.rules ? ' ' : '. ') + 'No PvPoke ranking for this cup, so tiers are the open-league ones, filtered by its rules.' : '')) + (seasonDef.rawCup && seasonDef.rawCup.caught ? ' Catch Cup: checked against your catch dates.' : '') + (seasonDef.rawCup && seasonDef.rawCup.caughtWindowUnknown ? ' Catch dates NOT checked: confirm in game.' : '') + (megaMode ? ' The Mega-ready picks are judged on the Mega form\u2019s own stats; the lists below rank your Pokemon as they are now' + (cupRule && cupRule.types ? ', limited to the cup\u2019s types' : '') + '.' : '')
       : (() => {
         // Say which case it is: no feed at all, or a feed with no GBL week running today (the first week it lists, so the gap shows).
         const f = this.state.feed;
@@ -26504,19 +26504,8 @@ class Component extends DCLogic {
     // One key per Pokemon, not one per comparison: sorting 2,000 rows called pvpBest ~40,000 times on every render.
     const pvpKeyOf = new Map(powerUpPool.map(p => { const b = this.pvpBest(p); return [p, b ? (4 - Math.min(4, b.tierRank)) * 1000 + (b.movesOk ? 100 : 0) + b.rank : this.bestRank(p)]; }));
     powerUpPool.sort((a, b) => pvpKeyOf.get(b) - pvpKeyOf.get(a));
-    // One card per species and form (the best copy), and only when that copy still has levels to gain under its league's cap. A Master League
-    // pick has no capped league, so its card stays as it was.
-    const powerUpSeen = new Set(), powerUpPicks = [];
-    for (const p of powerUpPool) {
-      if (powerUpPicks.length >= 12) break;
-      const key = p.name + '|' + (p.form || '');
-      if (powerUpSeen.has(key)) continue;
-      powerUpSeen.add(key);
-      const best = this.bestLeagueInfo(p), lk = best && best.label.toLowerCase();
-      const plan = lk ? this.powerUpPlanFor(p, lk, this.leagueBand(lk)) : null;
-      if (lk && (!plan || (plan.lv != null && plan.lv >= plan.target))) continue;
-      powerUpPicks.push({ p, best, plan });
-    }
+    // Which of them get a card: pokemon-lazy.js ScoutPowerUp (none until it has loaded).
+    const powerUpPicks = typeof window !== 'undefined' && window.ScoutPowerUp ? window.ScoutPowerUp(this, powerUpPool) : [];
     const powerUpList = powerUpPicks.map(({ p, best, plan }) => {
       return {
         idx: p.idx,
@@ -27862,7 +27851,7 @@ class Component extends DCLogic {
         let headline = overBy > 0
           ? 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 ' + overBy + ' over. ' + (shown >= overBy
             ? 'Reevaluate to see the ' + overBy + ' weakest, the ones below your keep line.' + (fl && fl.avgIv != null ? ' Keep line: IV about ' + Math.round(fl.lineIv || 0) + '% / league rank ' + Math.round(fl.lineRank || 0) + '%; the ' + target + ' you keep average ' + fl.avgIv.toFixed(1) + '% IV.' : '')
-            : 'Only ' + shown + ' can be cut: ' + sum.protectedCount + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured), 3-star or better stays too, so the target of ' + target + ' cannot be reached. Raise the target, favourite fewer, or appraise more Pokemon, to cut further.')
+            : 'Only ' + shown + ' can be cut. Of the ' + overBy + ' weakest, ' + (fl && fl.three || 0) + ' are 3-star or better and ' + (overBy - shown - (fl && fl.three || 0)) + ' are locked (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, a tag-list member, a better PvP copy than the one that stays, the best Great, Ultra or Little copy of a species, or IVs not measured). They stay, and nothing is cut in their place, so the target of ' + target + ' cannot be reached.')
           : 'You have ' + roster.length + ' \u00b7 keep-target ' + target + ' \u00b7 within target, nothing needs cutting.';
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, show) : [];

@@ -312,6 +312,9 @@ jobs:
       - name: Screen defects (audit r12)
         run: node scripts/test_r12_screens.js
 
+      - name: Advice defects (audit r12)
+        run: node scripts/test_r12_advice.js
+
       # Best Buddy toggle, raid boss names, Max attacker confirm buttons and Max Attack levels.
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js
