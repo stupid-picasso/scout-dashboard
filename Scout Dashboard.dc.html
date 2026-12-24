@@ -2503,7 +2503,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.595 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.596 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3514,6 +3514,7 @@
             </div>
           </sc-for>
         </div>
+        <sc-if value="{{ pvpTeam.tune }}"><div class="su8">{{ pvpTeam.tune }}</div></sc-if>
         <sc-if value="{{ pvpTeam.roleNote }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-500);margin-bottom:8px">{{ pvpTeam.roleNote }}</div></sc-if>
         <sc-if value="{{ pvpTeam.sharedList }}" hint-placeholder-val="{{ false }}"><details class="ui-more" style="margin-bottom:4px"><summary>{{ pvpTeam.sharedSummary }}</summary><div style="white-space:pre-line">{{ pvpTeam.sharedList }}</div></details></sc-if><sc-if value="{{ pvpTeam.sharedNone }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.sharedLine }}</div></sc-if>
         <sc-if value="{{ pvpTeam.typeLine }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-700);margin-bottom:4px">{{ pvpTeam.typeLine }}</div></sc-if>
@@ -11076,17 +11077,23 @@ class Component extends DCLogic {
   }
 
   // The shields grid: up to 8 opponents that badly beat two of the three at this shield count, one cell per member, and the opponents none of them answers (all under 450).
-  pvpSimGrid(rows, ids) {
+  pvpSimGrid(rows, ids, mult) {
     const cell = v => (v >= 550 ? 'Win' : v >= 450 ? 'Close' : 'Loss');
-    return { rows: this.pvpSimThreats(rows, ids).slice(0, 8).map(x => ({ id: x.id, cells: rows.map(r => cell(r[ids.indexOf(x.id)])) })),
+    return { rows: this.pvpSimThreats(rows, ids, mult).slice(0, 8).map(x => ({ id: x.id, cells: rows.map(r => cell(r[ids.indexOf(x.id)])) })),
       none: ids.filter((id, i) => rows.every(r => r[i] < 450)) };
   }
 
-  // Share of the pool a trio handles, rank weighted (1/sqrt(rank)): +1 where a member wins, -1 where two members are badly lost (under 400).
-  pvpSimCover(rows) {
+  // The leads you logged (pokemon-lazy.js ScoutLogWeight): { mult, line }, or null until it has loaded.
+  logTune(leagueKey) {
+    const f = typeof window !== 'undefined' && window.ScoutLogWeight, m = this.mechanics;
+    return f && m.pvpSimPool ? f(this.state.savedTeams, leagueKey, m.leagueOf(leagueKey).name, m.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id), id => this.pvpIdName(id)) : null;
+  }
+
+  // Share of the pool a trio handles, rank weighted (1/sqrt(rank), times `mult`): +1 where a member wins, -1 where two members are badly lost (under 400).
+  pvpSimCover(rows, mult) {
     let got = 0, all = 0;
     rows[0].forEach((v, i) => {
-      const w = 1 / Math.sqrt(i + 1);
+      const w = (mult ? mult[i] : 1) / Math.sqrt(i + 1);
       all += w;
       let good = 0, bad = 0;   // plain loop: this runs for every trio on every render
       for (const r of rows) { if (r[i] > 500) good = 1; else if (r[i] < 400) bad++; }
@@ -11096,10 +11103,10 @@ class Component extends DCLogic {
   }
 
   // Pool opponents that badly beat two or more members, most dangerous first: rank weight times how far the best answer is from a full win.
-  pvpSimThreats(rows, ids) {
+  pvpSimThreats(rows, ids, mult) {
     return ids.map((id, i) => {
       const r = rows.map(x => x[i]), best = Math.max(...r);
-      return r.filter(v => v < 400).length < 2 ? null : { id, rating: best, who: r.indexOf(best), danger: (1000 - best) / Math.sqrt(i + 1) };
+      return r.filter(v => v < 400).length < 2 ? null : { id, rating: best, who: r.indexOf(best), danger: (1000 - best) * (mult ? mult[i] : 1) / Math.sqrt(i + 1) };
     }).filter(Boolean).sort((a, b) => b.danger - a.danger);
   }
 
@@ -11197,6 +11204,7 @@ class Component extends DCLogic {
     // The matchup term needs every candidate simulated against the open league's pool; if one is missing it is left out for all teams.
     const simRows = !meta && !eligible && (!tableKey || tableKey === leagueKey) && typeof this.pvpSimRows === 'function' ? cands.map(c => this.pvpSimRows(c, leagueKey)) : [];
     const useSim = simRows.length > 0 && simRows.every(Boolean);
+    const mult = useSim && typeof this.logTune === 'function' ? this.logTune(leagueKey)?.mult : null;
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
       if (held.length && [i, j, k][held.length - 1] !== held.length - 1) continue;   // every locked pick is in
       const members = [cands[i], cands[j], cands[k]];
@@ -11213,14 +11221,14 @@ class Component extends DCLogic {
       const gradePen = Q && !meta ? members.reduce((a, c) => a + ((c.grade && Q.gradePenalty[c.grade.grade]) || 0), 0) / 3 : 0;
       const mc = coverOf(members);
       const rows = useSim ? [simRows[i], simRows[j], simRows[k]] : null;
-      const score = Math.round((avg + (rows ? 20 * this.pvpSimCover(rows) : 0) - gradePen - ts.penalty - mc.penalty) * 100) / 100;
+      const score = Math.round((avg + (rows ? 20 * this.pvpSimCover(rows, mult) : 0) - gradePen - ts.penalty - mc.penalty) * 100) / 100;
       const cand = { members, threats, shared, covered, avg, ready, score, teamScore: score, typeShare: ts, moveCover: mc, rows };
       if (!best || ready > best.ready || (ready === best.ready && (score > best.score
         || (score === best.score && (shared.length < best.shared.length
           || (shared.length === best.shared.length && covered.length > best.covered.length)))))) best = cand;
     }
     if (best) { best.typeLine = best.typeShare.line; best.moveLine = best.moveCover.line; }
-    if (best && best.rows) { const ids = m.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id); best.poolSize = ids.length; best.beatTwo = this.pvpSimThreats(best.rows, ids); }
+    if (best && best.rows) { const ids = m.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id); best.poolSize = ids.length; best.beatTwo = this.pvpSimThreats(best.rows, ids, mult); }
     if (best && meta) best.members.forEach(c => { c.gaps = this.metaGapsFor(c, leagueKey, tableKey, opts.cup); });
     return best ? { league: leagueKey, simulated: best.members.filter(c => c.sim).length, ...(meta ? { meta: true } : {}), ...(wantMega ? { mega: true } : {}), ...best } : null;
   }
@@ -23400,6 +23408,7 @@ class Component extends DCLogic {
       if (all.length && all.every(Boolean)) simRows = new Map(cands.map((c, i) => [c.id, all[i]]));
     }
     let best = null;
+    const mult = simRows && typeof this.logTune === 'function' ? this.logTune(league)?.mult : null;
     const typeShare = typeof this.squadTypeShare === 'function' ? ms => this.squadTypeShare(ms.map(c => ({ name: c.name, types: c.tys }))) : () => ({ penalty: 0, line: '' });
     const cover = typeof this.squadMoveCoverage === 'function' ? ms => this.squadMoveCoverage(ms.map(c => ({ name: c.name, fast: c.fast, charged: c.charged })), tk) : () => ({ penalty: 0, line: '' });
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
@@ -23408,7 +23417,7 @@ class Component extends DCLogic {
       const threats = [...weak.keys()], shared = threats.filter(id => weak.get(id) >= 2);
       const covered = threats.filter(id => members.some(c => c.mu.matchups.some(t => t.id === id && t.rating > 500)));
       const ts = typeShare(members), mc = cover(members);
-      const score = Math.round((members.reduce((a, c) => a + c.score, 0) / 3 + (simRows ? 20 * this.pvpSimCover(members.map(c => simRows.get(c.id))) : 0) - ts.penalty - mc.penalty) * 100) / 100;
+      const score = Math.round((members.reduce((a, c) => a + c.score, 0) / 3 + (simRows ? 20 * this.pvpSimCover(members.map(c => simRows.get(c.id)), mult) : 0) - ts.penalty - mc.penalty) * 100) / 100;
       if (!best || score > best.score || (score === best.score && (shared.length < best.shared.length || (shared.length === best.shared.length && covered.length > best.covered.length)))) best = { members, score, shared, covered, typeLine: ts.line || '', moveLine: mc.line || '' };
     }
     this._idealCache = { key, deps, val: best };
@@ -23748,14 +23757,16 @@ class Component extends DCLogic {
 
   // A win or loss counts at once; the opponent's lead is asked after and may be skipped. The last 200 results are kept.
   tallyTeam(id, field) {
-    const at = new Date().toISOString(), e = { r: field === 'wins' ? 'w' : 'l', opp: '', at };
+    const id2 = Math.random().toString(36).slice(2), e = { id: id2, r: field === 'wins' ? 'w' : 'l', opp: '', at: new Date().toISOString() };
     if (typeof this.offerUndo === 'function') this.offerUndo(field === 'wins' ? 'Added a win' : 'Added a loss', ['savedTeams']);
-    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id ? { ...t, [field]: (t[field] || 0) + 1, log: [...(Array.isArray(t.log) ? t.log : []), e].slice(-200) } : t), teamLead: { id, at, q: '' } });
+    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id ? { ...t, [field]: (t[field] || 0) + 1, log: [...(Array.isArray(t.log) ? t.log : []), e].slice(-200) } : t), teamLead: { id, at: id2, q: '' } });
     this.haptic('light');
   }
 
-  setTeamLead(id, at, opp) {
-    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id && Array.isArray(t.log) ? { ...t, log: t.log.map(e => e && e.at === at ? { ...e, opp } : e) } : t), teamLead: null });
+  // `key` is the entry's id; an entry logged before ids is found by its time.
+  setTeamLead(id, key, opp) {
+    const set = log => { let i = log.findIndex(e => e && e.id === key); if (i < 0) i = log.map(e => e && e.at).lastIndexOf(key); return log.map((e, j) => j === i ? { ...e, opp } : e); };
+    this.setState({ savedTeams: (this.state.savedTeams || []).map(t => t.id === id && Array.isArray(t.log) ? { ...t, log: set(t.log) } : t), teamLead: null });
   }
 
   renameTeam(id, name) {
@@ -23778,7 +23789,7 @@ class Component extends DCLogic {
   // The shields control and grid for three fighters (rows: one row of pool ratings per member, in `names` order).
   pvpGridView(names, rows, leagueKey, shields) {
     const ids = this.mechanics.pvpSimPool(leagueKey).slice(0, 60).map(o => o.id);
-    const g = this.pvpSimGrid(rows, ids), name = id => this.pvpIdName(id);
+    const g = this.pvpSimGrid(rows, ids, typeof this.logTune === 'function' ? this.logTune(leagueKey)?.mult : null), name = id => this.pvpIdName(id);
     const at = shields + (shields === 1 ? ' shield' : ' shields');
     const LOOK = { Win: ['\u2713', 'var(--grass-700)'], Close: ['\u2248', 'var(--type-electric)'], Loss: ['\u2715', 'var(--type-fighting)'] };
     return {
@@ -25288,6 +25299,7 @@ class Component extends DCLogic {
       sub: megaEdition ? fieldToday(squadRaw) : '',
       members: slots.map((i, k) => ({ ...squadMember(squadRaw.members[i]), role: roles ? roles[k].role : '', roleLine: roles ? roles[k].reason : '' })),
       roleNote: roles ? 'Roles are an estimate: 1v1 sim, no switching.' : '',
+      tune: squadRaw.rows && typeof this.logTune === 'function' ? this.logTune(leagueKey)?.line : '',
       grid, noGrid: grid ? '' : 'Shield check needs simulator data, not available here.',
       onSave: (teamRaw => () => this.saveTeam(seasonDef && teamRaw ? { ...teamRaw, cupName: seasonDef.name } : teamRaw))(squadRaw),
       typeLine: squadRaw.typeLine || '',

@@ -6568,6 +6568,36 @@ function loadLazy(d) {
   return n;
 }
 
+// LAZY-CODE-BEGIN (shipped in pokemon-lazy.js, cut from the embedded copy: the page has no room for it)
+// Battle-log weighting: the leads logged in MY TEAMS say what you actually face. Per league, over every saved team of that league (a cup team is
+// another game and never counts). From MIN battles with a named lead, pool opponent i weighs 1 + BOOST * (times seen / those battles) on top of its
+// rank weight; a lead outside the simulated pool is only listed. Pure; memoised on the saved-teams array, which is replaced on every log change.
+if (typeof window !== 'undefined') window.ScoutLogWeight = (function () {
+  const MIN = 20, BOOST = 3, memo = new WeakMap();
+  const work = (teams, league, leagueName, ids, nameOf) => {
+    const seen = new Map();
+    let n = 0;
+    teams.forEach(t => {
+      if (!t || t.league !== league || (t.cup && t.cup !== leagueName) || !Array.isArray(t.log)) return;
+      t.log.forEach(e => { if (e && e.opp) { n++; seen.set(e.opp, (seen.get(e.opp) || 0) + 1); } });
+    });
+    if (n < MIN) return { n, mult: null, line: 'Log ' + (MIN - n) + ' more battle' + (MIN - n === 1 ? '' : 's') + ' to tune this to what you face' };
+    const out = [...seen].filter(x => ids.indexOf(x[0]) < 0).sort((a, b) => b[1] - a[1]);
+    return { n, mult: ids.map(id => 1 + BOOST * (seen.get(id) || 0) / n),
+      line: 'Weighted by your last ' + n + ' battles' + (out.length ? '. Not simulated (outside the top ' + ids.length + '): '
+        + out.slice(0, 8).map(x => nameOf(x[0]) + ' (' + x[1] + ')').join(', ') + (out.length > 8 ? ' and ' + (out.length - 8) + ' more' : '') : '') };
+  };
+  return function (teams, league, leagueName, ids, nameOf) {
+    if (!Array.isArray(teams) || !ids.length) return null;
+    let byKey = memo.get(teams);
+    if (!byKey) memo.set(teams, byKey = new Map());
+    const key = league + '|' + ids.join();
+    if (!byKey.has(key)) byKey.set(key, work(teams, league, leagueName, ids, nameOf));
+    return byKey.get(key);
+  };
+})();
+// LAZY-CODE-END
+
 if (typeof window !== 'undefined') {
   window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, ivFloorForOrigin, pruneByIvFloor, CAUGHT_HOW_FLOORS, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
