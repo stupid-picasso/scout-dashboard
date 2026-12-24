@@ -1359,13 +1359,12 @@ function bestSpreadUnderCap(base, capCP, isShadow) {
   let best = null;
   for (let a = 0; a <= 15; a++) for (let d = 0; d <= 15; d++) for (let h = 0; h <= 15; h++) {
     const ivs = [a, d, h];
-    for (let i = levels.length - 1; i >= 0; i--) {
-      if (cpFor(base, ivs, levels[i]) <= capCP) {
-        const sp = statProductFor(sBase, shadowIVs(ivs, isShadow), levels[i]);
-        if (!best || sp > best.product) best = { ivs, level: levels[i], product: sp };
-        break;
-      }
-    }
+    // Bisection, as in _spreadProducts: CP only grows with level.
+    let lo = 0, hi = levels.length - 1, i = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (cpFor(base, ivs, levels[mid]) <= capCP) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (i < 0) continue;
+    const sp = statProductFor(sBase, shadowIVs(ivs, isShadow), levels[i]);
+    if (!best || sp > best.product) best = { ivs, level: levels[i], product: sp };
   }
   _bestSpreadCache.set(key, best);
   return best;

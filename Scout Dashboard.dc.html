@@ -2503,7 +2503,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.594 &middot; built 2026-12-23{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.595 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -19580,7 +19580,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -19615,7 +19615,7 @@ class Component extends DCLogic {
     if (this._derivedCacheOn) return;
     this._derivedCacheOn = true;
     this._memoStore = {};
-    const names = ['attackerBoard', 'buddyPlan', 'raidRoleTypeBest', 'dataQualityIssues', 'dustPlan', 'dustAllocator', 'evolveQueue', 'megaWorth', 'buildOptimizePlan', 'actionableDexGaps', 'tmAiCandidates', 'tradeAdvice', 'dominatedDuplicates', 'triageQueue', 'raidCounters', 'missingMoveNames', 'missingEvoNames', 'effectiveRosterForMatch', 'learnedMaxSpecies', 'maxAttackers'];
+    const names = ['attackerBoard', 'buddyPlan', 'raidRoleTypeBest', 'dataQualityIssues', 'dustPlan', 'dustAllocator', 'evolveQueue', 'megaWorth', 'buildOptimizePlan', 'actionableDexGaps', 'tmAiCandidates', 'tradeAdvice', 'dominatedDuplicates', 'triageQueue', 'raidCounters', 'missingMoveNames', 'missingEvoNames', 'effectiveRosterForMatch', 'learnedMaxSpecies', 'maxAttackers', 'gblWeeks', 'evolveGatedRows', 'maxPlanner', 'feedEvents', 'feedNoUpcomingNow'];
     names.forEach(n => {
       const orig = this[n];
       if (typeof orig !== 'function') return;
@@ -19629,6 +19629,8 @@ class Component extends DCLogic {
         return val;
       };
     });
+    const worthy = this.isPvpWorthy;
+    if (typeof worthy === 'function') this.isPvpWorthy = p => this._rmemo('pw', p, '', () => worthy.call(this, p));
     // The squad too (it ran on every render). Render calls only; an eligibility function cannot be compared, so it carries memoTag (the cup rule).
     const team = this.pvpTeamFor;
     if (typeof team !== 'function') return;
@@ -24831,7 +24833,7 @@ class Component extends DCLogic {
   }
 
   // Within ONE render the state cannot change, so a Pokemon's assessment is the same however many places ask (a 2,000-Pokemon roster made
-  // ~40,000 identical pvpAssess calls per render). The memo exists only while renderVals runs; handlers and tests always compute fresh.
+  // ~40,000 identical pvpAssess calls per render). It is kept while the data is unchanged (memoDeps) and only used inside renderVals; handlers compute fresh.
   _rmemo(tag, obj, key, fn) {
     const m = this._rm;
     if (!m) return fn();
@@ -24846,7 +24848,9 @@ class Component extends DCLogic {
 
   renderVals() {
     const t0 = performance.now();
-    this._rm = new Map();
+    const d = typeof this.memoDeps === 'function' ? this.memoDeps() : null;
+    if (!d || !this._rmKept || !this.sameDeps(d, this._rmDeps)) { this._rmKept = new Map(); this._rmDeps = d; }
+    this._rm = this._rmKept;
     this._squadMemoOn = true;
     try { return this.renderValsInner(); } finally { this._squadMemoOn = false; this._rm = null; this.noteRender(t0); }
   }

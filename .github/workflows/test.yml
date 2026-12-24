@@ -355,6 +355,10 @@ jobs:
       - name: Render cache perf guard
         run: node scripts/test_render_cache_perf.js
 
+      # Per-Pokemon assessments and the cup / event / Max sections are not redone while the data is unchanged.
+      - name: Render speed guard
+        run: node scripts/test_render_speed.js
+
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
