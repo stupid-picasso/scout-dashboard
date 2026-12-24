@@ -6689,10 +6689,12 @@ if (typeof window !== 'undefined') window.ScoutImport = (function () {
     const rows = older(c), extra = res.extraInApp || [], ex = take(c, extra, rows).map(x => x[0]), r = { ...res, extraInApp: ex };
     const s = c.gridSheet(res, rows);
     if (!at) s.notes.push('This check has no date, so nothing is offered for removal. Run a new check.');
-    else s.notes.push('Check recorded ' + new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + '.'
-      + (extra.length > ex.length ? ' ' + (extra.length - ex.length) + ' added or scanned since that day are not offered.' : ''));
+    else {   // today's check needs no date line; an older one says when it was, and any check says what it leaves out
+      if (day(at) < day(Date.now())) s.notes.push('Check recorded ' + new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + '.');
+      if (extra.length > ex.length) s.notes.push(extra.length - ex.length + ' added or scanned on or after the check day are not offered for removal.');
+    }
     const sec = s.sections.find(x => x.key === 'extra');
-    if (sec && ex.length) { sec.batch = () => batch(c, r, 0); sec.batchLabel = 'Remove several (game shows 0)'; }
+    if (sec && ex.length > 1) { sec.batch = () => batch(c, r, 0); sec.batchLabel = 'Remove several (game shows 0)'; }   // one row has its own Remove
     return s;
   };
   return { offer, skipped, sheet, newer };
