@@ -1,0 +1,117 @@
+name: Undo a bad release
+
+# Started by hand. Reverts one commit of main, bumps the version so installed apps update, rebuilds, runs the bundle tests
+# and opens a pull request. It never pushes to main and never merges. See "Undo a bad release" in DEPLOY.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit on main to undo (empty = the latest app change not made by a bot)'
+        required: false
+        default: ''
+
+concurrency:
+  group: rollback
+  cancel-in-progress: false
+
+permissions:
+  contents: read   # default for every job; a job that commits overrides it below
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write   # only to start Tests and QA on the PR branch (workflow_dispatch); the PR itself starts neither
+    steps:
+      - name: Checkout main with its history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Install the bundle builder's dependency
+        run: npm install --no-save terser
+
+      - name: Revert, bump the version and rebuild
+        id: revert
+        env:
+          IN_COMMIT: ${{ inputs.commit }}
+        run: python3 scripts/rollback.py "$IN_COMMIT"
+
+      - name: Run the bundle tests
+        id: tests
+        run: |
+          {
+            echo '```'
+            for t in "python3 scripts/build_bundles.py --check" "python3 scripts/test_bundles_current.py" "python3 scripts/test_build_stamp.py" "node scripts/test_lazy_mechanics.js" "node scripts/test_sw_shell.mjs" "node scripts/test_sw_install.mjs"; do
+              echo "\$ $t"
+              if $t > /tmp/one_test.out 2>&1; then tail -2 /tmp/one_test.out; else tail -6 /tmp/one_test.out; echo "FAILED: $t"; echo "failed=1" >> "$GITHUB_OUTPUT"; fi
+            done
+            echo '```'
+          } > /tmp/test_report.md
+          cat /tmp/test_report.md
+
+      - name: Open the pull request
+        id: pr
+        env:
+          IN_REVERTED: ${{ steps.revert.outputs.commit }}
+          IN_KEPT: ${{ steps.revert.outputs.kept }}
+          IN_FAILED: ${{ steps.tests.outputs.failed }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          BRANCH="rollback-$IN_REVERTED-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          TITLE="Undo $IN_REVERTED"
+          if [ "$IN_FAILED" = "1" ]; then TITLE="$TITLE - TESTS FAILING, check before merging"; fi
+          git checkout -b "$BRANCH"
+          git add -u   # the script staged what it restored; this adds the rebuilt files
+          git commit -m "Undo $IN_REVERTED"
+          git push origin "$BRANCH"
+          {
+            echo "Undoes commit $IN_REVERTED, with a higher app version so installed apps pick it up."
+            if [ -n "$IN_KEPT" ]; then echo; echo "Left as they are (not undone): $IN_KEPT"; fi
+            echo
+            echo "Bundle tests:"
+            cat /tmp/test_report.md
+            echo
+            echo "Tests and QA are started by hand on branch \`$BRANCH\`; if they do not show here, look in the Actions tab. Merge only after you have looked."
+          } > /tmp/pr_body.md
+          if ! gh pr create --title "$TITLE" --body-file /tmp/pr_body.md --base main --head "$BRANCH"; then
+            echo "::error::Could not open the PR for branch $BRANCH (is 'Allow GitHub Actions to create pull requests' off?). The branch is pushed; open the PR by hand."
+            exit 1
+          fi
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Start Tests and QA on the PR branch
+        if: steps.pr.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IN_PR_BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for wf in test.yml qa.yml; do
+            if gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/dispatches" -f ref="$IN_PR_BRANCH"; then
+              echo "Started $wf on $IN_PR_BRANCH"
+            else
+              echo "::error::Could not start $wf on branch $IN_PR_BRANCH. Run it by hand from the Actions tab."
+              failed=1
+            fi
+          done
+          exit "$failed"
