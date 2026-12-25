@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+/**
+ * test_ios_capture.js - the live screen capture card of the iOS app (step 1: counts frames, reads nothing yet).
+ * The card exists only inside the Capacitor shell with the ScreenCapture plugin; the browser app is unchanged. Video import stays.
+ * Also pins what the cloud iOS build needs. Needs playwright for the page part (PW_CHROMIUM to point at a browser).
+ */
+const fs = require('fs'), path = require('path');
+const { checker, serveRepo, REPO } = require('./lib/testkit');
+const t = checker();
+const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
+
+const wf = read('.github/workflows/ios-build.yml');
+t.ok('built on the Xcode 27 runner', /runs-on: xcode-27\b/.test(wf));
+t.ok('installs the plugin from the repo', wf.includes('npm i ../native/screen-capture'));
+t.ok('sets the screen capture usage text and background mode', wf.includes('NSScreenCaptureUsageDescription') && wf.includes('["screen-capture"]'));
+t.ok('keeps the bundle id and name', wf.includes('"appId": "com.stupidpicasso.professor"') && wf.includes('"appName": "Professor"'));
+t.ok('no entitlements file, no microphone', !/entitlements|NSMicrophoneUsageDescription/i.test(wf));
+t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data-screen-capture'));
+
+(async () => {
+  let chromium; try { ({ chromium } = require('playwright')); } catch (e) { t.exit('SKIP page part (no playwright); ' + t.n + ' checks, ' + t.fail + ' failed'); return; }
+  const o = { args: ['--no-sandbox'] }; if (process.env.PW_CHROMIUM) o.executablePath = process.env.PW_CHROMIUM;
+  const br = await chromium.launch(o), srv = await serveRepo();
+  const open = async native => {
+    const ctx = await br.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(String(e)));
+    await page.route(/(gstatic\.com|googleapis\.com|firebaseio\.com|firebaseapp\.com|jsdelivr\.net|githubusercontent\.com)/, r => r.abort());
+    await page.addInitScript(n => {
+      window.__noFirstRun = true;   // as the QA harness does
+      if (!n) return;
+      window.__calls = [];
+      const say = (name, a) => { window.__calls.push(a ? name + ':' + a.mode : name); };
+      const status = { available: true, state: 'capturing', mode: 'ivs', frames: 7, backgroundFrames: 3, width: 1206, height: 2622, fps: 5, thumbnail: '', log: 'first frame' };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { ScreenCapture: {
+        start: a => { say('start', a); return Promise.resolve(); }, stop: () => { say('stop'); return Promise.resolve(); },
+        status: () => Promise.resolve(status), copyLog: () => { say('copyLog'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
+    }, native);
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
+    await page.waitForSelector('nav[aria-label=Main] button', { timeout: 30000 });
+    await page.waitForFunction(() => !!window.PokemonLazy, null, { timeout: 30000 });
+    await page.locator('nav[aria-label=Main] button').filter({ hasText: 'More' }).first().click();
+    await page.locator('.flat button').filter({ hasText: 'Settings' }).first().click();
+    await page.waitForSelector('input[type=file][accept="video/*"]', { state: 'attached' });
+    await page.waitForTimeout(800);
+    return { page, ctx, errs };
+  };
+
+  const web = await open(false);
+  t.eq('browser: no capture card', await web.page.locator('[data-screen-capture]').count(), 0);
+  t.ok('browser: screen recording import is there', await web.page.getByText('Import screen recording', { exact: false }).isVisible());
+  t.eq('browser: no page errors', web.errs, []);
+  await web.ctx.close();
+
+  const app = await open(true), card = app.page.locator('[data-screen-capture]');
+  t.eq('app: one capture card', await card.count(), 1);
+  t.ok('app: the card is visible', await card.isVisible());
+  t.ok('app: screen recording import stays', await app.page.getByText('Import screen recording', { exact: false }).isVisible());
+  for (const name of ['Read details', 'Read IVs', 'Stop', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
+  t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'copyLog']);
+  const text = await card.innerText();
+  t.ok('app: counters and log are shown', /frames 7 · while in background 3 · size 1206x2622 · 5 fps/.test(text) && text.includes('first frame'), text);
+  await app.page.locator('nav[aria-label=Main] button').filter({ hasText: 'Today' }).first().click();
+  await app.page.waitForTimeout(500);
+  t.eq('app: the card is not on other screens', await card.evaluateAll(a => a.filter(e => e.offsetParent).length), 0);
+  t.eq('app: no page errors', app.errs, []);
+  await app.ctx.close(); await br.close(); srv.close();
+  t.exit();
+})().catch(e => { console.error(e); process.exit(1); });

@@ -6993,6 +6993,68 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 };
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (iOS app only: live screen capture card on the Import screen, step 1 of screen reading)
+// Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
+  const cap = window.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || window.ScoutCapture) return;
+  const plugin = cap.Plugins && cap.Plugins.ScreenCapture;
+  if (!plugin) return;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const card = el('section', 'background:var(--surface-card);border:1px solid var(--line-300);border-radius:14px;padding:12px 16px;margin:0 0 12px;color:var(--ink-900);font:15px var(--font-body)');
+  card.setAttribute('data-screen-capture', '');
+  const row = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+  const button = (label, onTap) => {
+    const b = el('button', 'min-height:44px', label);
+    b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; row.appendChild(b); return b;
+  };
+  const note = el('div', 'margin:8px 0;font-weight:600');
+  const thumb = el('img', 'display:none;width:120px;border:1px solid var(--line-300);border-radius:6px');
+  thumb.alt = 'Last captured frame';
+  const log = el('pre', 'max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px monospace;margin:8px 0 0;user-select:text;-webkit-user-select:text');
+  const fail = e => { note.textContent = 'Error: ' + ((e && e.message) || e); };
+  const start = mode => plugin.start({ mode }).then(refresh, fail);
+  button('Read details', () => start('details'));
+  button('Read IVs', () => start('ivs'));
+  button('Stop', () => plugin.stop().then(refresh, fail));
+  const tools = el('div', 'display:flex;gap:8px;margin-top:8px');
+  const copy = button('Copy log', () => plugin.copyLog().then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy log'; }, 1500); }, fail));
+  const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
+  tools.append(copy, clear);
+  card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
+    el('div', 'margin-bottom:8px', 'Test version: it captures the screen and counts frames. It does not read Pokemon yet; use a screen recording for that.'),
+    row, note, thumb, tools, log);
+  let busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    return plugin.status().then(s => {
+      busy = false;
+      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : 'details') + ')' : '') +
+        ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
+        ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' : 'Screen capture is not available on this device (needs iOS 27).';
+      thumb.style.display = s.thumbnail ? 'block' : 'none';
+      if (s.thumbnail) thumb.src = 'data:image/jpeg;base64,' + s.thumbnail;
+      const text = s.log || '';
+      if (log.textContent !== text) { log.textContent = text; log.scrollTop = log.scrollHeight; }
+    }, e => { busy = false; fail(e); });
+  }
+  // The card sits above the Import screen's file list (the one whose screen recording input has no label of its own).
+  const place = () => {
+    const input = document.querySelector('label.ui-row-link input[type="file"][accept="video/*"]:not([aria-label])');
+    const list = input && input.closest('.ui-list');
+    if (!list) { card.remove(); return; }
+    if (card.nextSibling !== list) { list.parentNode.insertBefore(card, list); refresh(); }
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(() => { if (card.isConnected && !document.hidden && card.offsetParent) refresh(); }, 1000);
+  window.ScoutCapture = { place, refresh };
+  place();
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (search typing and near-view sprites)
 if (typeof window !== 'undefined') {
   // The search box is not bound to the state while a key press is waiting: the typed text shows at once, the list filters 160 ms after the last key.

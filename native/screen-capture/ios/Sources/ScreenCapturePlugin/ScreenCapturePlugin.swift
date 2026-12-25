@@ -1,0 +1,79 @@
+import Foundation
+import UIKit
+import Capacitor
+
+/// JS name `ScreenCapture`. Every method works (and the app opens) when capture is unavailable.
+@objc(ScreenCapturePlugin)
+public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ScreenCapturePlugin"
+    public let jsName = "ScreenCapture"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyLog", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise)
+    ]
+
+    // A CaptureEngine on iOS 27 and later; typed loosely because the class does not exist before that.
+    private var engine: AnyObject?
+
+    override public func load() {
+        CaptureLog.shared.add("app launched, iOS \(UIDevice.current.systemVersion)")
+    }
+
+    @objc func start(_ call: CAPPluginCall) {
+        let mode = call.getString("mode") ?? "details"
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *) {
+            DispatchQueue.main.async {
+                let engine = (self.engine as? CaptureEngine) ?? CaptureEngine()
+                self.engine = engine
+                engine.present(mode: mode)
+                call.resolve()
+            }
+            return
+        }
+        #endif
+        CaptureLog.shared.add("start refused: screen capture needs iOS 27")
+        call.reject("Screen capture needs iOS 27 or later")
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *), let engine = engine as? CaptureEngine {
+            DispatchQueue.main.async {
+                engine.stop()
+                call.resolve()
+            }
+            return
+        }
+        #endif
+        call.resolve()
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        var result: [String: Any] = ["available": false, "state": "unavailable"]
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *) {
+            result = (engine as? CaptureEngine)?.snapshot() ?? ["state": "idle"]
+            result["available"] = true
+        }
+        #endif
+        result["log"] = String(CaptureLog.shared.read().suffix(6000))
+        call.resolve(result)
+    }
+
+    @objc func copyLog(_ call: CAPPluginCall) {
+        let text = CaptureLog.shared.read()
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = text
+            call.resolve(["length": text.count])
+        }
+    }
+
+    @objc func clearLog(_ call: CAPPluginCall) {
+        CaptureLog.shared.clear()
+        call.resolve()
+    }
+}
