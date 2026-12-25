@@ -339,6 +339,9 @@ jobs:
       - name: Import doubles and re-scans (audit r13)
         run: node scripts/test_r13_import.js
 
+      - name: Screens audit r13
+        run: node scripts/test_r13_screens.js
+
       # Two online devices saving moments apart keep both edits (transaction write; fake Firestore only).
       - name: Sync write race
         run: node scripts/test_sync_write_race.js
