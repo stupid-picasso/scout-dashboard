@@ -7,6 +7,9 @@ name: iOS build (unsigned IPA for AltStore / Sideloadly)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     # The GitHub image that carries Xcode 27 / the iOS 27 SDK (macos-15 and macos-26 stop at Xcode 26).
