@@ -458,6 +458,7 @@
   .su94{font:13px var(--font-body);color:var(--ink-400);margin-bottom:12px;text-wrap:pretty}
   .su95{font:13px var(--font-body);color:var(--ink-900);line-height:1.55;text-wrap:pretty}
   .su96{position:absolute}
+  .su97{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
   /* ---- Depth and motion polish. Elevation tokens are built from --sh-c / --sh-k / --hi, which each theme sets, so both themes get
      layered soft shadows with a top highlight. Everything animated is transform/opacity and driven by CSS classes or direct style
      writes in event handlers, never by setState (the app's big memo is keyed on state). ---- */
@@ -1044,7 +1045,7 @@
                     <div style="display:flex;flex-direction:column;gap:2px;margin-top:8px">
                       <sc-for list="{{ lg.buildRows }}" as="br" hint-placeholder-count="5">
                         <div onClick="{{ br.onClick }}" class="om-tap" style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer">
-                          <span style="position:relative;width:40px;height:40px;border-radius:50%;background:var(--surface-card);flex:none"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--ink-400)">{{ br.initial }}</span><img ref="{{ br.spriteRef }}" alt="" class="su28"></span>
+                          <span style="position:relative;width:40px;height:40px;border-radius:50%;background:var(--surface-card);flex:none"><span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--ink-400)">{{ br.initial }}</span><img ref="{{ br.spriteRef }}" alt="" class="su28"></span>
                           <span class="su16"><span style="display:flex;align-items:baseline;gap:8px"><span class="su29">{{ br.name }}</span><span style="font:600 13px var(--font-display);color:{{ br.color }}">{{ br.status }}</span></span><span style="display:block;font:13px/1.35 var(--font-body);color:var(--ink-500)">{{ br.detail }}</span></span>
                           <span style="font:600 13px var(--font-display);color:var(--ink-400);flex:none">{{ br.tier }}</span>
                         </div>
@@ -1088,7 +1089,7 @@
           <sc-for list="{{ scanQueueRows }}" as="sq" hint-placeholder-count="5">
             <div onClick="{{ sq.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:8px">
               <div style="width:34px;height:34px;border-radius:50%;background:{{ sq.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:var(--surface-sunken)">{{ sq.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 13px var(--font-display);color:var(--surface-sunken)">{{ sq.initial }}</span>
                 <img ref="{{ sq.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
               </div>
               <div class="su16">
@@ -1109,7 +1110,7 @@
           <sc-for list="{{ megaWorthRows }}" as="mw" hint-placeholder-count="4">
             <div onClick="{{ mw.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:8px">
               <div style="width:34px;height:34px;border-radius:50%;background:{{ mw.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:var(--surface-sunken)">{{ mw.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 13px var(--font-display);color:var(--surface-sunken)">{{ mw.initial }}</span>
                 <img ref="{{ mw.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
               </div>
               <div class="su16">
@@ -1201,7 +1202,7 @@
         </div>
         <div ref="{{ triageCardRef }}" data-tilt="1" style="background:linear-gradient(160deg, var(--type-fighting) 0%, var(--surface-sunken) 70%);border:1px solid var(--type-fighting);border-radius:14px;padding:16px;touch-action:pan-y;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px">
           <div style="width:104px;height:104px;border-radius:50%;background:{{ triageCard.badgeColor }};position:relative;overflow:hidden;flex-shrink:0;box-shadow:0 8px 22px rgba(0,0,0,.4)">
-            <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 32px var(--font-display);color:var(--surface-page)">{{ triageCard.initial }}</span>
+            <span aria-hidden="true" class="su97" style="font:600 32px var(--font-display);color:var(--surface-page)">{{ triageCard.initial }}</span>
             <img ref="{{ triageCard.spriteRef }}" alt="" class="su1" />
           </div>
           <div style="font:600 17px var(--font-body);color:var(--ink-900);margin-top:8px">{{ triageCard.name }}</div>
@@ -1237,7 +1238,7 @@
         <sc-for list="{{ todayEventEvolve }}" as="ev" hint-placeholder-count="3">
           <div onClick="{{ ev.onClick }}" style="cursor:pointer;background:var(--surface-sunken);border:1px solid {{ ev.border }};border-radius:10px;padding:12px 12px;display:flex;align-items:center;gap:12px">
             <div style="width:44px;height:44px;border-radius:50%;background:{{ ev.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--surface-page)">{{ ev.initial }}</span>
+              <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--surface-page)">{{ ev.initial }}</span>
               <img ref="{{ ev.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
             </div>
             <div class="su16">
@@ -1265,7 +1266,7 @@
         <sc-for list="{{ todayEvolve }}" as="row" hint-placeholder-count="5">
           <div style="background:var(--surface-muted);border-radius:14px;padding:12px;display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:start;gap:12px">
             <div onClick="{{ row.onClick }}" style="cursor:pointer;width:44px;height:44px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
+              <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
               <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
             </div>
             <div class="su73">
@@ -1345,7 +1346,7 @@
           <sc-for list="{{ dustPvpRows }}" as="row" hint-placeholder-count="2">
             <div onClick="{{ row.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:var(--r-pill);padding:12px 12px;display:flex;align-items:center;gap:12px">
               <div style="width:44px;height:44px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
                 <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
               </div>
               <div class="su16">
@@ -1366,7 +1367,7 @@
         <sc-for list="{{ dustPlanRows }}" as="row" hint-placeholder-count="4">
           <div onClick="{{ row.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border:1px solid var(--brand-primary-strong);border-radius:var(--r-pill);padding:12px 12px;display:flex;align-items:center;gap:12px">
             <div style="width:44px;height:44px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
+              <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
               <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
             </div>
             <div class="su16">
@@ -2221,7 +2222,7 @@
             <sc-for list="{{ optimizePlanDisplay.buddyPlan }}" as="bp" hint-placeholder-count="3">
               <div onClick="{{ bp.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:8px">
                 <div style="width:34px;height:34px;border-radius:50%;background:{{ bp.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                  <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:var(--surface-sunken)">{{ bp.initial }}</span>
+                  <span aria-hidden="true" class="su97" style="font:600 13px var(--font-display);color:var(--surface-sunken)">{{ bp.initial }}</span>
                   <img ref="{{ bp.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
                 </div>
                 <div class="su16">
@@ -2507,7 +2508,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.611 &middot; built 2026-12-24{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.612 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -2540,7 +2541,7 @@
       </details>
     </sc-if>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center">
-      <input type="text" placeholder="Search roster" aria-label="Search by name, move or type" value="{{ search }}" onChange="{{ onSearchChange }}" style="background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:15px var(--font-display);padding:12px 16px;border-radius:10px;flex:1 1 160px;min-width:140px" />
+      <input type="text" placeholder="Search roster" aria-label="Search by name, move or type" ref="{{ searchRef }}" onChange="{{ onSearchChange }}" style="background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:15px var(--font-display);padding:12px 16px;border-radius:10px;flex:1 1 160px;min-width:140px" />
       <select aria-label="Sort roster" onChange="{{ onSortChange }}" value="{{ sortField }}" style="background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:13px var(--font-display);padding:12px 16px;border-radius:10px;flex:0 1 150px;min-width:0;max-width:150px">
         <option value="cp">Sort: CP</option>
         <option value="ivAvg">Sort: IV%</option>
@@ -2838,7 +2839,7 @@
                     <circle cx="28" cy="28" r="23" fill="none" stroke="var(--line-200)" stroke-width="5"></circle>
                     <circle cx="28" cy="28" r="23" fill="none" class="om-arc" stroke="var(--accent-text)" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{ r.dasharray }}" stroke-dashoffset="{{ r.dashoffset }}" transform="rotate(-90 28 28)" style="transition:stroke-dashoffset 0.52s ease"></circle>
                   </svg>
-                  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display)">{{ r.value }}</div>
+                  <div class="su97" style="font:600 13px var(--font-display)">{{ r.value }}</div>
                 </div>
                 <div style="font:600 13px var(--font-display);color:var(--ink-300);letter-spacing:.06em;margin-top:4px">{{ r.label }}</div>
               </div>
@@ -3403,7 +3404,7 @@
             <div style="display:flex;flex-direction:column;gap:2px">
               <sc-for list="{{ sg.rows }}" as="br" hint-placeholder-count="4">
                 <div onClick="{{ br.onClick }}" class="om-tap" style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer">
-                  <span style="position:relative;width:40px;height:40px;border-radius:50%;background:var(--surface-card);flex:none"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--ink-400)">{{ br.initial }}</span><img ref="{{ br.spriteRef }}" alt="" class="su28"></span>
+                  <span style="position:relative;width:40px;height:40px;border-radius:50%;background:var(--surface-card);flex:none"><span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--ink-400)">{{ br.initial }}</span><img ref="{{ br.spriteRef }}" alt="" class="su28"></span>
                   <span class="su16"><span style="display:flex;align-items:baseline;gap:8px"><span class="su29">{{ br.name }}</span><span style="font:600 13px var(--font-display);color:{{ br.color }}">{{ br.status }}</span></span><span style="display:block;font:13px/1.35 var(--font-body);color:var(--ink-500)">{{ br.detail }}</span></span>
                   <span style="font:600 13px var(--font-display);color:var(--ink-400);flex:none">{{ br.tier }}</span>
                 </div>
@@ -3432,7 +3433,7 @@
           <sc-for list="{{ metaTeam.members }}" as="tm" hint-placeholder-count="3">
             <div onClick="{{ tm.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
               <div style="width:40px;height:40px;border-radius:50%;background:{{ tm.badgeColor }};position:relative;overflow:hidden">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--surface-sunken)">{{ tm.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--surface-sunken)">{{ tm.initial }}</span>
                 <img ref="{{ tm.spriteRef }}" class="su1" />
               </div>
               <div style="font:600 13px var(--font-body)">{{ tm.displayName }}</div>
@@ -3504,7 +3505,7 @@
           <sc-for list="{{ pvpTeam.members }}" as="tm" hint-placeholder-count="3">
             <div onClick="{{ tm.onClick }}" class="om-tap" style="cursor:pointer;background:var(--surface-sunken);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px">
               <div style="width:40px;height:40px;border-radius:50%;background:{{ tm.badgeColor }};position:relative;overflow:hidden">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--surface-sunken)">{{ tm.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--surface-sunken)">{{ tm.initial }}</span>
                 <img ref="{{ tm.spriteRef }}" class="su1" />
               </div>
               <sc-if value="{{ tm.role }}" hint-placeholder-val="{{ false }}"><div style="font:600 13px var(--font-display);color:var(--ink-500);letter-spacing:.06em">{{ tm.role }}</div></sc-if>
@@ -3620,7 +3621,7 @@
           <sc-for list="{{ suggestedTeamDisplay }}" as="t" hint-placeholder-count="6">
             <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center">
               <div style="width:36px;height:36px;border-radius:50%;background:{{ t.badgeColor }};position:relative;overflow:hidden">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--surface-sunken)">{{ t.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--surface-sunken)">{{ t.initial }}</span>
                 <img ref="{{ t.spriteRef }}" class="su1" />
               </div>
               <div style="font:600 13px var(--font-body)">{{ t.displayName }}</div>
@@ -3734,7 +3735,7 @@
         <div class="su3">
           <sc-for list="{{ raidTop }}" as="t" hint-placeholder-count="3">
             <div onClick="{{ t.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:12px">
-              <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-400)">{{ t.initial }}</span><img ref="{{ t.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+              <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ t.initial }}</span><img ref="{{ t.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
               <div class="su16"><div class="su51">{{ t.name }}</div><div style="font:400 13px var(--font-body);color:var(--ink-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.moveLine }}</div></div>
               <div class="su50"><div style="font:600 17px var(--font-display);color:var(--grass-700);font-variant-numeric:tabular-nums">{{ t.dps }}</div><div style="font:400 13px var(--font-body);color:{{ t.effColor }}">{{ t.effLabel }}</div></div>
             </div>
@@ -3892,7 +3893,7 @@
       <div class="su3">
         <sc-for list="{{ bestIvRows }}" as="r" hint-placeholder-count="6">
           <button type="button" onClick="{{ r.onOpen }}" class="om-press" aria-label="{{ r.name }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:8px 12px;min-height:56px;color:var(--ink-900)">
-            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
             <div class="su16"><div style="font:600 15px var(--font-body)">{{ r.name }} <span class="su18">{{ r.dexNo }}</span></div><div class="su21">{{ r.owned }}</div></div>
             <div style="display:flex;gap:4px"><sc-for list="{{ r.tiers }}" as="t" hint-placeholder-count="3"><span style="font:600 13px var(--font-display);color:{{ t.color }}">{{ t.label }}</span></sc-for></div>
           </button>
@@ -3950,7 +3951,7 @@
       <div class="su3">
         <sc-for list="{{ dtRows }}" as="r" hint-placeholder-count="6">
           <button type="button" onClick="{{ r.onOpen }}" class="om-press" aria-label="{{ r.name }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:8px 12px;min-height:56px;color:var(--ink-900)">
-            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
             <div class="su16"><div style="font:600 15px var(--font-body)">{{ r.name }} <span class="su18">{{ r.dexNo }}</span></div><div class="su21">{{ r.owned }}</div></div>
           </button>
         </sc-for>
@@ -4032,7 +4033,7 @@
         <sc-for list="{{ transferPickList }}" as="row" hint-placeholder-count="0">
           <div style="background:var(--surface-sunken);border:1px solid var(--type-fighting);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:8px">
             <div onClick="{{ row.onOpen }}" style="cursor:pointer;width:38px;height:38px;border-radius:50%;background:{{ row.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-              <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
+              <span aria-hidden="true" class="su97" style="font:600 15px var(--font-display);color:var(--surface-page)">{{ row.initial }}</span>
               <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
             </div>
             <div onClick="{{ row.onOpen }}" style="cursor:pointer;flex:1;min-width:0">
@@ -4076,7 +4077,7 @@
               <div onClick="{{ m.onClick }}" class="om-tap" style="cursor:pointer;display:flex;align-items:center;gap:8px">
                 <div style="font:600 13px var(--font-display);color:var(--ink-300);width:20px;flex-shrink:0">{{ m.rankLabel }}</div>
                 <div style="width:32px;height:32px;border-radius:50%;background:{{ m.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                  <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:var(--surface-sunken)">{{ m.initial }}</span>
+                  <span aria-hidden="true" class="su97" style="font:600 13px var(--font-display);color:var(--surface-sunken)">{{ m.initial }}</span>
                   <img ref="{{ m.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
                 </div>
                 <div class="su16">
@@ -4400,7 +4401,7 @@
           <sc-for list="{{ intelDisplay.duplicateGroups }}" as="d" hint-placeholder-count="6">
             <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:12px;display:flex;align-items:center;gap:8px">
               <div style="width:30px;height:30px;border-radius:50%;background:{{ d.badgeColor }};position:relative;overflow:hidden;flex-shrink:0">
-                <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 13px var(--font-display);color:var(--surface-sunken)">{{ d.initial }}</span>
+                <span aria-hidden="true" class="su97" style="font:600 13px var(--font-display);color:var(--surface-sunken)">{{ d.initial }}</span>
                 <img ref="{{ d.spriteRef }}" class="su1" />
               </div>
               <div><div class="su52">{{ d.name }}</div><div class="su8">&times;{{ d.count }}</div></div>
@@ -4574,7 +4575,7 @@
             <div data-bulk-row="{{ trow.key }}" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px">
               <div class="su49">
                 <div style="width:52px;height:52px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
-                  <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-400)">{{ trow.initial }}</span>
+                  <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ trow.initial }}</span>
                   <img ref="{{ trow.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
                 </div>
                 <div class="su16">
@@ -4595,7 +4596,7 @@
             <div data-bulk-row="{{ row.key }}" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px">
               <div class="su49">
                 <div style="width:52px;height:52px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0">
-                  <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-400)">{{ row.initial }}</span>
+                  <span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ row.initial }}</span>
                   <img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" />
                 </div>
                 <div class="su16">
@@ -4648,7 +4649,7 @@
       <div class="su3">
         <sc-for list="{{ renameRows }}" as="row" hint-placeholder-count="0">
           <div style="background:var(--surface-card);border-radius:14px;padding:12px 12px;display:flex;align-items:center;gap:12px;color:var(--ink-900)">
-            <div style="width:48px;height:48px;border-radius:50%;background:var(--surface-muted);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-500)">{{ row.initial }}</span><img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+            <div style="width:48px;height:48px;border-radius:50%;background:var(--surface-muted);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-500)">{{ row.initial }}</span><img ref="{{ row.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
             <div class="su16">
               <div style="font:600 13px var(--font-body);color:var(--ink-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ row.name }} &middot; {{ row.cp }}</div>
               <div style="font:600 17px var(--font-display);color:var(--ink-900);word-break:break-all">{{ row.text }} <span style="font:600 13px var(--font-display);color:{{ row.countColor }}">{{ row.count }}</span></div>
@@ -4771,7 +4772,7 @@
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px">
         <sc-for list="{{ showcaseList }}" as="r" hint-placeholder-count="0">
           <div style="background:var(--surface-card);border-radius:14px;padding:12px 12px;display:flex;align-items:center;gap:12px;color:var(--ink-900)">
-            <div style="width:48px;height:48px;border-radius:50%;background:var(--surface-muted);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--font-display);color:var(--ink-500)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
+            <div style="width:48px;height:48px;border-radius:50%;background:var(--surface-muted);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-500)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
             <div class="su16">
               <div style="font:600 17px var(--font-body);color:var(--ink-900)">{{ r.name }} <span style="display:inline-block;padding:2px 8px;border-radius:10px;background:{{ r.clsBg }};color:{{ r.clsFg }};font:600 13px var(--font-display)">{{ r.cls }}</span></div>
               <div class="su69">{{ r.line }}</div>
@@ -8657,7 +8658,7 @@ class Component extends DCLogic {
       renameQuery: st.renameQuery, onQueryChange: e => this.setState({ renameQuery: e.target.value, renameVisible: 20 }),
       sampleText: sample || '—', sampleCount: (sample || '').length + '/12', sampleColor: (sample || '').length > 12 ? '#e5484d' : 'var(--ink-500)',
       tokenChips: ['name', 'form', 'iv', 'ivs', 'g', 'u', 'l', 'cp', 'stars', 'size', 'shadow', 'lucky'].map(t => ({ label: '{' + t + '}', onClick: () => this.setState({ renameTpl: (st.renameTpl || '') + '{' + t + '}' }) })),
-      renameRows: R.rows, renameTotal: R.total, renameMore: R.total > R.rows.length, renameLeft: R.total - R.rows.length,
+      renameRows: R.rows, renameTotal: R.total || 'NO MATCHING', renameMore: R.total > R.rows.length, renameLeft: R.total - R.rows.length,
       renameShowMore: () => this.setState({ renameVisible: (st.renameVisible || 20) + 20 }),
       presetChips: presetDefs.map(([k, l]) => ({ label: l, bg: 'var(--surface-muted)', fg: 'var(--ink-700)', bd: 'var(--line-300)', pressed: 'false', onClick: () => this.applySearchPreset(k) })),
       srchName: st.srchName, onSrchName: e => this.setState({ srchName: e.target.value }),
@@ -13361,6 +13362,7 @@ class Component extends DCLogic {
       initial('');
       el.onload = () => initial('hidden');
       el.onerror = () => { el.style.display = 'none'; initial(''); };
+      el.loading = 'lazy';
       // Pixel sprite first, painted artwork swapped in behind it. The painted
       // files run 200-800 kB each; across a 300-Pokemon roster that is enough
       // to stall a first open, so rows paint immediately from the ~5 kB pixel
@@ -13370,17 +13372,19 @@ class Component extends DCLogic {
         el.src = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/' + dex + '.png';
         el.style.imageRendering = 'pixelated';
       }
-      this.resolveSpriteSrc(dex, form).then(src => {
+      const near = () => this.resolveSpriteSrc(dex, form).then(src => {
         if (!src || !el.isConnected) return;
         const hi = new Image();
         hi.onload = () => {
           if (el.isConnected && el.dataset.spriteDex === key && el.dataset.heroHome !== '1') {
             el.src = src;
+            el.style.display = '';
             el.style.imageRendering = 'auto';
           }
         };
         hi.src = src;
       });
+      window.ScoutNear ? ScoutNear(el, near) : near();
     };
   }
 
@@ -20169,7 +20173,7 @@ class Component extends DCLogic {
         tiers: [['G', 'great'], ['U', 'ultra'], ['L', 'little']].map(([l, lk]) => { const t = tier(x.dex, lk); return { label: l + (t || '–'), color: col(t) }; }),
         onOpen: () => this.setState({ bestIvSel: x.dex, bestIvForm: 'normal', bestIvShadow: false })
       }));
-      out.bestIvCount = all.length + ' species' + (all.length > shown.length ? ', showing ' + shown.length : '');
+      out.bestIvCount = (all.length || 'No matching') + ' species' + (all.length > shown.length ? ', showing ' + shown.length : '');
       out.bestIvMore = all.length > shown.length;
       out.onBestIvMore = () => this.setState({ bestIvVisible: (st.bestIvVisible || 60) + 60 });
       return out;
@@ -20231,7 +20235,7 @@ class Component extends DCLogic {
       const shown = all.slice(0, st.dtVisible || 60), own = {};
       roster.forEach(p => { if (p.dex != null) own[p.dex] = (own[p.dex] || 0) + 1; });
       out.dtRows = shown.map(x => ({ key: String(x.dex), name: x.name, dexNo: '#' + x.dex, owned: own[x.dex] ? 'you own ' + own[x.dex] : '', spriteRef: this.makeSpriteRefByDex(x.dex, ''), initial: x.name.charAt(0), onOpen: () => this.setState({ dtSel: x.dex, dtForm: 'normal', dtShadow: false }) }));
-      out.dtCount = all.length + ' species' + (all.length > shown.length ? ', showing ' + shown.length : '');
+      out.dtCount = (all.length || 'No matching') + ' species' + (all.length > shown.length ? ', showing ' + shown.length : '');
       out.dtMore = all.length > shown.length;
       out.onDtMore = () => this.setState({ dtVisible: (st.dtVisible || 60) + 60 });
       return out;
@@ -23745,7 +23749,7 @@ class Component extends DCLogic {
       set(t ? { picks: t.members.map(c => this.monRef(c.p.megaOf || c.p)) } : { note: 'No three-species team found with these picks.' });
     };
     return {
-      idx: picked.map(p => p.idx), q: b.q || '', note: b.note || '', rows,
+      idx: picked.map(p => p.idx), q: b.q || '', note: b.note || (picked.length < 3 && !rows[0] ? 'No matching Pokemon.' : ''), rows,
       slots: [0, 1, 2].map(i => { const p = picked[i]; return { text: p ? label(p) : 'Empty', filled: !!p, onRemove: () => set({ picks: refs.filter((r, k) => k !== i) }) }; }),
       picking: picked.length < 3, canFill: picked.length > 0 && picked.length < 3, onFill: fill,
       onQuery: e => set({ q: e.target.value }), onClose: () => this.setState({ pvpBuild: null })
@@ -26135,7 +26139,7 @@ class Component extends DCLogic {
             .map(o => ({ value: o.value, label: o.label + (extras.has(normalizeMove(o.value)) ? ' \u00b7 ' + extras.get(normalizeMove(o.value)) : ''), isCurrent: o.value === current,
               choose: () => this.chooseMoveFromPicker(p, mp.field, o.value) }));
           return [{ value: '', label: clearLabel, isCurrent: current === '' || !current,
-            choose: () => this.chooseMoveFromPicker(p, mp.field, '') }, ...rows];
+            choose: () => this.chooseMoveFromPicker(p, mp.field, '') }, ...rows, ...(rows[0] || !filter ? [] : [{ label: 'No matching move' }])];
         })(),
         saveMoves: () => this.saveMovesEdit(p),
         bodyChips: (() => {
@@ -26566,7 +26570,8 @@ class Component extends DCLogic {
       isMore: tab === 'more', moreRows, sub: moreRows.map(m => m.key === tab && { label: m.label, back: () => this.goToTab('more') }).find(Boolean),
       setTab: (t) => this.goToTab(t),
       search,
-      onSearchChange: (e) => this.setState({ search: e.target.value, visibleCount: 30 }),
+      searchRef: el => el && (window.ScoutSearch ? ScoutSearch.sync(this, el) : el.value = this.state.search),
+      onSearchChange: (e) => window.ScoutSearch ? ScoutSearch.type(this, e.target.value) : this.setState({ search: e.target.value, visibleCount: 30 }),
       sortField,
       onSortChange: (e) => this.setState({ sortField: e.target.value, visibleCount: 30 }),
       confidence,
