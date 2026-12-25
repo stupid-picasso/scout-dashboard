@@ -3530,7 +3530,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.628 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.629 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -4661,6 +4661,7 @@
       <div role="status" style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 4px">{{ pvpMetaFreshLine }}</div>
       <sc-if value="{{ pvpMetaStale }}" hint-placeholder-val="{{ false }}"><div data-meta-stale="1" role="alert" style="font:600 13px/1.45 var(--font-body);color:var(--type-electric);margin:0 0 8px">{{ pvpMetaStaleLine }}</div></sc-if>
       <sc-if value="{{ pvpMetaNote }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.45 var(--font-body);color:var(--ink-500);margin:0 0 8px">{{ pvpMetaNote }}</div></sc-if>
+      <sc-if value="{{ pvpMetaOpen }}">
       <div role="group" aria-label="Meta filter" style="display:flex;gap:8px;margin:8px 0 8px;flex-wrap:wrap">
         <sc-for list="{{ pvpMetaFilters }}" as="mf" hint-placeholder-count="3">
           <button type="button" onClick="{{ mf.onClick }}" aria-pressed="{{ mf.pressed }}" aria-label="{{ mf.aria }}" class="om-press" style="padding:8px 14px;border-radius:var(--r-pill);border:0;background:{{ mf.bg }};color:{{ mf.fg }};font:600 13px var(--font-display);min-height:36px">{{ mf.label }}</button>
@@ -4683,7 +4684,7 @@
         <sc-if value="{{ pvpMetaEmpty }}" hint-placeholder-val="{{ false }}"><div class="su59">{{ pvpMetaEmpty }}</div></sc-if>
       </div>
       <div style="font:13px var(--font-body);color:var(--ink-500);margin:6px 0 0;text-align:center">{{ pvpMetaCount }}</div>
-      <sc-if value="{{ pvpMetaMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onMetaMore }}" class="om-press ui-btn-plain" style="display:flex;width:fit-content;margin:4px auto 0">{{ pvpMetaMoreLabel }}</button></sc-if>
+      <sc-if value="{{ pvpMetaMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onMetaMore }}" class="om-press ui-btn-plain" style="display:flex;width:fit-content;margin:4px auto 0">{{ pvpMetaMoreLabel }}</button></sc-if></sc-if>
 
       <div style="margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px">
         <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em;margin-bottom:8px">Squads</div>
@@ -4693,11 +4694,11 @@
             <sc-for list="{{ pvpMetaYours }}" as="y" hint-placeholder-count="3"><div style="margin-bottom:6px"><div style="font:600 13px var(--font-body)">{{ y.name }}</div><div style="font:13px var(--font-body);color:var(--ink-500)">{{ y.line }}</div></div></sc-for>
             <sc-if value="{{ pvpMetaYoursNone }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-500)">{{ pvpMetaYoursNone }}</div></sc-if>
           </div>
-          <div>
+          <sc-if value="{{ pvpMetaOpen }}"><div>
             <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-bottom:4px">IDEAL 3 FROM THE META</div>
             <sc-for list="{{ pvpMetaIdeal }}" as="im" hint-placeholder-count="3"><div style="margin-bottom:6px"><div style="font:600 13px var(--font-body)">{{ im.name }}</div><div style="font:13px var(--font-body);color:var(--ink-500)">{{ im.line }}</div></div></sc-for>
             <sc-if value="{{ pvpMetaIdealNone }}" hint-placeholder-val="{{ false }}"><div style="font:13px var(--font-body);color:var(--ink-500)">{{ pvpMetaIdealNone }}</div></sc-if>
-          </div>
+          </div></sc-if>
         </div>
         <sc-if value="{{ pvpMetaMissingLine }}" hint-placeholder-val="{{ false }}"><div data-meta-missing="1" style="white-space:pre-line;font:600 13px/1.4 var(--font-body);color:var(--ink-700);margin-top:8px">{{ pvpMetaMissingLine }}</div></sc-if>
         <sc-if value="{{ pvpMetaNotReady }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.4 var(--font-body);color:var(--ink-500);margin-top:4px">{{ pvpMetaNotReady }}</div></sc-if>
@@ -12215,6 +12216,7 @@ class Component extends DCLogic {
       } catch (e) { tys = null; }
       pool.push({ p, a, lock, grade, tys, mu: sim || mu || { counters: [], matchups: [] }, sim: !!sim, evolves, sp: String(rowKey).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') + '|' + regional, id: String(formName).toLowerCase() + (formKey && formKey !== 'normal' ? '_' + formKey : '') + (this.isShadow(p) ? '_shadow' : '') });
     });
+    globalThis.ScoutSquad?.legal(this, eligible?.cup, tableKey, leagueKey, pool);
     // A copy that still has to evolve needs one more rank point to beat one that already is the form (same rule as the keep check).
     // A marked Mega copy takes its species' slot first (it is the Pokemon that is Mega evolved now); in the Meta team the copy with the fewest gaps comes next.
     const gapN = c => (c.a.movesOk === false ? 1 : 0) + (this.inBand(c.p, leagueKey) ? 0 : 1) + (c.a.rank < R.pvpReady.rank || (c.grade && (c.grade.grade === 'junk' || c.grade.grade === 'ok')) ? 1 : 0);
@@ -24429,6 +24431,7 @@ class Component extends DCLogic {
       const ty = n => (m.pvpMoveTypeFor ? m.pvpMoveTypeFor(n) : null);
       return mu && info && info.types && info.types.length ? { id: t.id, name: t.name, tier: t.tier, score: t.score, tys: info.types.slice(), mu, fast: ms ? ty(ms.fast) : null, charged: ms ? ms.charged.map(ty).filter(Boolean) : [] } : null;
     }).filter(Boolean).slice(0, 16);
+    globalThis.ScoutSquad?.legal(this, cup, tableKey, league, cands);
     // Same matchup term as pvpTeamFor, each species as the simulator pool's own fighter.
     let simRows = null;
     if (!cup && (!tableKey || tableKey === league) && m.pvpSimPool && typeof this.pvpSimCover === 'function') {
@@ -24525,6 +24528,7 @@ class Component extends DCLogic {
     return {
       pvpMetaFreshLine: fr ? fr.label : '', pvpMetaStale: !!(fr && fr.stale),
       pvpMetaStaleLine: fr && fr.stale ? (fr.age == null ? 'No refresh date is recorded, so these tiers may be out of date.' : 'Older than 10 days: the weekly refresh may not have been merged yet, so these tiers may be out of date.') : '',
+      pvpMetaOpen: !d.megaMode,
       pvpMetaNote: d.megaMode ? 'Mega editions rank Mega forms. Use Teams for the Meta picks of this cup.' : '',
       pvpMetaFilters: chips([['owned', 'Owned only'], ['all', 'All'], ['build', 'Can build']], filter, k => this.setState({ metaFilter: k, metaShow: 20 })),
       pvpMetaRows: list, pvpMetaHasRows: list.length > 0,
@@ -24570,7 +24574,7 @@ class Component extends DCLogic {
         if (wi === 0 && canSquad) {
           const ck = league + '|' + l.name;
           const eligible = cup ? p => this.cupAllows(cup, p) : null;
-          if (eligible) eligible.memoTag = JSON.stringify(cup);
+          if (eligible) { eligible.memoTag = JSON.stringify(cup); eligible.cup = cup; }
           if (!(ck in squads)) squads[ck] = this.pvpTeamFor(league, eligible, tableKey);
           squad = squads[ck];
         }
@@ -24747,7 +24751,7 @@ class Component extends DCLogic {
         .sort((x, y) => ((x.a ? x.a.tierRank : 99) - (y.a ? y.a.tierRank : 99)) || ((y.a ? y.a.rank : 0) - (x.a ? x.a.rank : 0)))
         .slice(0, 20).map(({ p, a }) => ({
           label: label(p),
-          line: (a ? (a.tier ? a.tier + ' tier \u00b7 ' : '') + a.rank.toFixed(0) + '% rank' : 'no rank') + (this.needsAppraisal(p) ? ' \u00b7 IVs unconfirmed' : ''),
+          line: (a ? (a.tier ? a.tier + ' tier \u00b7 ' : '') + a.rank.toFixed(0) + '% rank' : 'no rank') + (this.needsAppraisal(p) ? ' \u00b7 IVs unconfirmed' : '') + (globalThis.ScoutSquad?.note(this, p, leagueKey) || ''),
           moves: [p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).join(', '),
           onClick: () => set({ picks: refs.concat(this.monRef(p)) })
         }));
@@ -24867,7 +24871,7 @@ class Component extends DCLogic {
       mons: (t.members || []).map((x, i) => {
         const p = found[i], a = p && this.pvpAssess(p, t.league);
         return {
-          label: x.name + (p ? (p.cp != null ? ' \u00b7 ' + p.cp + ' CP' : ' (CP unknown)') : has ? ' (not in your roster)' : ''),
+          label: x.name + (p ? (p.cp != null ? ' \u00b7 ' + p.cp + ' CP' : ' (CP unknown)') : has ? ' (not in your roster)' : '') + (p && globalThis.ScoutSquad?.note(this, p, t.league) || ''),
           moveLine: !a ? '' : a.movesOk === true ? '\u2713 recommended moves' : a.movesOk === false ? 'needs ' + a.missing.map(n => n.replace(/\b\w/g, c => c.toUpperCase())).join(', ') : '',
           onClick: p ? () => this.openDetail(p) : () => {}
         };
@@ -25990,6 +25994,8 @@ class Component extends DCLogic {
   // hisuian, paldean) finds the form.
   rosterSearchPredicate(search, roster) {
     roster = roster || [];
+    const both = search && globalThis.ScoutSquad?.search(this, search, roster);
+    if (both) return both;
     if (search) search = String(search).replace(/(nidoran)[\s.\-]*(male|female|m|f)(?![a-z])/gi, (x, n, g) => n + g[0]);   // "nidoran female" is Nidoran♀
     const sTokens = search && String(search).trim() ? String(search).trim().split(/\s+/).map(w => this.searchKey(w)).filter(Boolean) : [];
     const nWord = sTokens.join('');
@@ -26274,7 +26280,7 @@ class Component extends DCLogic {
     const eligibleFn = league === 'season' && !seasonDef ? () => false : cupRule ? p => this.cupAllows(cupRule, p) : null;   // no live cup: no team (it would be saved as a Great team)
     const megaInfo = {};
     if (megaOn) { try { this.megaSwapRoster(roster, leagueKey, tableKey, undefined, megaInfo); } catch (e) { megaInfo.marked = []; } }
-    if (eligibleFn) eligibleFn.memoTag = cupRule ? JSON.stringify(cupRule) : 'none';
+    if (eligibleFn) { eligibleFn.memoTag = cupRule ? JSON.stringify(cupRule) : 'none'; eligibleFn.cup = cupRule; }
     const lockedTeam = locked => this.pvpTeamFor(leagueKey, eligibleFn, tableKey, { ...(megaEdition ? { mega: megaOn } : {}), locked });
     const canBuild = !!roster.length && !(league === 'season' && !seasonDef) && typeof this.pvpBuildView === 'function';
     const build = canBuild && this.state.pvpBuild && this.state.pvpBuild.league === league ? this.pvpBuildView(leagueKey, cupRule, roster, lockedTeam) : null;
@@ -26288,23 +26294,17 @@ class Component extends DCLogic {
     const unbuilt = leagueKey === 'master' && !!squadRaw && typeof this.pvpBuilt === 'function' && !squadRaw.members.every(built);
     const readyRaw = unbuilt && !build ? this.pvpTeamFor(leagueKey, eligibleFn, tableKey, { ...(megaEdition ? { mega: megaOn } : {}), ready: true }) : null;
     const fieldToday = t => (t.members.length === 3 && t.members.every(c => c.a.movesOk === true && (leagueKey === 'master' ? built(c) : !c.evolves)) ? 'Field today: ready moves and a good spread.' : '');
-    const toL40 = c => {
-      const lv = this.evalLevelOf(c.p).level, mm = this.mechanics;
-      if (lv == null || lv >= 38 || !mm.powerUpCostBetween) return '';
-      const cost = mm.powerUpCostBetween(lv, 40, { lucky: !!c.p.lucky, shadow: this.isShadow(c.p), purified: this.isPurified(c.p) });
-      return 'To L40: ' + cost.dust.toLocaleString('en-US') + ' dust \u00b7 ' + cost.candy + ' candy' + (cost.xlCandy ? ' \u00b7 ' + cost.xlCandy + ' XL' : '');
-    };
     const prettyId = id => this.pvpIdName(id);
     const squadMember = c => { const real = c.p.megaOf || c.p; return {
         displayName: c.p.megaOf ? c.p.megaLabel : c.p.name + (c.p.form ? ' (' + c.p.form + ')' : ''),
         spriteRef: this.makeSpriteRefByDex(real.dex, real.form),
         badgeColor: this.dsTypeColor(real),
         initial: (c.p.name || '?').charAt(0),
-        line: (c.a.tier ? c.a.tier + ' tier \u00b7 ' : '') + c.a.rank.toFixed(0) + '% rank' + (leagueKey === 'master' ? (lv => c.evolves ? ' \u00b7 evolve and power up first' : lv != null && lv < 38 ? ' \u00b7 power up first (L' + lv + ')' : '')(this.evalLevelOf(real).level) : '') + (megaEdition && Number.isFinite(c.p.cp) ? ' \u00b7 ' + c.p.cp + ' CP' + (c.p.megaOf ? ' as Mega' : '') : ''),
+        line: (c.a.tier ? c.a.tier + ' tier \u00b7 ' : '') + c.a.rank.toFixed(0) + '% rank' + (globalThis.ScoutSquad?.status(this, c, leagueKey) || ''),
         spreadLine: typeof this.copyGradeText === 'function' ? this.copyGradeText(c.grade) : '',
         moveLine: c.a.movesOk === true ? '\u2713 recommended moves' : (c.a.movesOk === false ? 'needs ' + c.a.missing.map(n => n.replace(/\b\w/g, ch => ch.toUpperCase())).join(', ') + this.tmNeedNote(c.a) : ''),
         needsTm: c.a.movesOk === false,
-        costLine: unbuilt ? toL40(c) : '',
+        costLine: unbuilt && globalThis.ScoutSquad?.cost(this, c, leagueKey) || '',
         markLine: this.megaMarkTag(real),
         onClick: () => this.openDetail(real)
       }; };
@@ -26322,7 +26322,7 @@ class Component extends DCLogic {
       grid = this.pvpGridView(slots.map(i => memberName(squadRaw.members[i])), slots.map(i => shieldRows[i]), leagueKey, shields);
     }
     const readyTeam = readyRaw ? {
-      title: 'PLAY TODAY',
+      title: globalThis.ScoutSquad?.readyTitle(readyRaw) || 'PLAY TODAY',
       sub: fieldToday(readyRaw),
       short: readyRaw.short ? 'You have ' + readyRaw.members.length + ' of 3 built (level 38 or more).' : '',
       members: readyRaw.members.map(squadMember)

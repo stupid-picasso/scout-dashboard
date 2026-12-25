@@ -500,3 +500,7 @@ jobs:
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
         run: node scripts/qa/qa_run.js f g
+
+      # Audit r13: legal cup opponents, unbuilt copies flagged, Mega Meta, PLAY TODAY, combined search.
+      - name: Squad honesty and combined search
+        run: node scripts/test_r13_squad.js
