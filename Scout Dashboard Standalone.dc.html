@@ -1341,8 +1341,8 @@
   html,body{background:var(--bg)}
   .app-root{background:var(--bg) !important}
   .app-header>div{border-bottom:0 !important;box-shadow:0 1px 0 var(--line)}
-  .app-header .app-title{font:600 17px/1.2 var(--font-display) !important;letter-spacing:0 !important;color:var(--text)}.app-header>div{align-items:center !important;padding-top:4px !important;padding-bottom:4px !important}.app-header .app-actions{gap:0 !important;padding-bottom:0 !important}
-  .app-header>div{flex-wrap:wrap}.app-header>div>div:first-child{flex:1 1 auto}
+  .app-header .app-title{font:600 17px/1.2 var(--font-display) !important;letter-spacing:0 !important;color:var(--text)}.app-header>div{align-items:center !important;padding-top:0 !important;padding-bottom:12px !important}.app-header .app-actions{margin-left:auto;gap:0 !important;padding-bottom:0 !important}
+  .app-header>div{flex-wrap:wrap}.app-header>div>div:first-child{flex:1 1 88px}
   .ios-nav{border-top:0 !important;border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:0 -4px 22px rgba(20,60,50,.12)}
   .ios-nav button[aria-current=page]>span:last-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
   [style*="background: var(--accent-fill)"]{background-color:var(--accent-fill) !important;background-image:var(--fill-grad) !important}
@@ -1572,6 +1572,7 @@
         <button type="button" onClick="{{ startListening }}" class="ios-icon-btn om-press" aria-label="{{ micLabel }}" title="{{ micLabel }}" data-ambient="1" style="background:{{ micBg }};animation:{{ micAnim }}">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
         </button>
+        <sc-if value="{{ chatBubbleShow }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ chatBubbleToggle }}" class="ios-icon-btn om-press" aria-label="Ask the Professor" title="Ask the Professor"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button></sc-if>
       </div>
     </div>
 
@@ -1659,11 +1660,6 @@
   </sc-if>
 
 
-  <sc-if value="{{ chatBubbleShow }}" hint-placeholder-val="{{ false }}">
-    <button type="button" ref="{{ chatBubbleRef }}" onClick="{{ chatBubbleToggle }}" aria-label="Ask the Professor" class="om-press" style="position:fixed;right:-20px;{{ chatBubbleStyle }};z-index:52;width:44px;height:44px;border-radius:50%;background:var(--brand-primary-strong);color:white;display:flex;align-items:center;justify-content:flex-start;padding:0 0 0 3px;box-shadow:0 4px 14px rgba(0,0,0,.35)">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
-    </button>
-  </sc-if>
   <sc-if value="{{ chatPanelOpen }}" hint-placeholder-val="{{ false }}">
     <div onClick="{{ closeChatPanel }}" style="position:fixed;inset:0;z-index:53;background:rgba(10,12,18,.55);display:flex;align-items:flex-end;justify-content:center">
       <div onClick="{{ stopProp }}" role="dialog" aria-modal="true" aria-label="Ask the Professor" style="width:100%;max-width:560px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:var(--r-xl) var(--r-xl) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-height:78vh;box-sizing:border-box"><div aria-hidden="true" data-grabber="1" style="width:36px;height:5px;border-radius:6px;background:var(--line-strong);margin:0 auto 8px;flex-shrink:0"></div>
@@ -3534,7 +3530,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.626 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.627 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -3650,10 +3646,10 @@
           <sc-if value="{{ p.selectMode }}" hint-placeholder-val="{{ false }}">
             <span role="checkbox" aria-checked="{{ p.isSelected }}" aria-label="Select {{ p.displayName }}" style="position:absolute;top:46px;left:6px;z-index:2;flex-shrink:0;width:24px;height:24px;border-radius:50%;border:2px solid {{ p.selectBorder }};background:{{ p.selectBg }};color:#fff;font:600 15px/20px var(--font-body);text-align:center">{{ p.selectGlyph }}</span>
           </sc-if>
-          <div data-sprite="1" style="order:2;flex-shrink:0;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 50% 38%, color-mix(in oklab, {{ p.typeAccent }} 34%, transparent), color-mix(in oklab, {{ p.typeAccent }} 5%, transparent) 72%)">
+          <div data-sprite="1" style="order:2;flex-shrink:0;width:72px;height:72px;margin-bottom:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 50% 38%, color-mix(in oklab, {{ p.typeAccent }} 34%, transparent), color-mix(in oklab, {{ p.typeAccent }} 5%, transparent) 72%)">
             <span aria-hidden="true" style="position:absolute;font:600 17px var(--font-display);color:rgba(255,255,255,.14)">{{ p.initial }}</span>
             <img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))" />
-            <sc-if value="{{ p.vw }}" hint-placeholder-val="{{ true }}"><span data-verdict="1" style="position:absolute;bottom:-4px;padding:0 8px;border-radius:10px;background:var(--surface-card);font:600 13px/1.4 var(--font-body);color:{{ p.vc }}">{{ p.vw }}</span></sc-if>
+            <sc-if value="{{ p.vw }}" hint-placeholder-val="{{ true }}"><span data-verdict="1" style="position:absolute;bottom:-18px;padding:0 8px;border-radius:10px;background:var(--surface-card);font:600 13px/1.4 var(--font-body);color:{{ p.vc }}">{{ p.vw }}</span></sc-if>
           </div>
           <div style="order:3;flex:0 1 auto;width:100%;min-width:0">
             <div class="su73">
@@ -3836,8 +3832,8 @@
         <div style="background:var(--surface-card);border-radius:14px;padding:16px;margin-bottom:16px">
           <div style="display:flex;justify-content:space-around;text-align:center">
             <sc-if value="{{ detail.hasStardust }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.stardust }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">STARDUST</div></div></sc-if>
-            <div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.xl }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">XL CANDY</div></div>
-            <div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.candy }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">CANDY</div></div>
+            <sc-if value="{{ detail.resources.hasXl }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.xl }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">XL CANDY</div></div></sc-if>
+            <sc-if value="{{ detail.resources.hasCandy }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.candy }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">CANDY</div></div></sc-if>
           </div>
           <sc-if value="{{ detail.levelBar }}" hint-placeholder-val="{{ false }}">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 4px">
@@ -3878,9 +3874,9 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-200)">
           <span style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;flex-shrink:0">CANDY</span>
-          <input type="text" inputmode="numeric" placeholder="0" value="{{ detail.candyDraft }}" onChange="{{ detail.onCandyChange }}" style="width:92px;flex-shrink:0;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:600 13px var(--font-display);text-align:center;padding:4px 2px" />
+          <input type="text" inputmode="numeric" placeholder="—" value="{{ detail.candyDraft }}" onChange="{{ detail.onCandyChange }}" style="width:92px;flex-shrink:0;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:600 13px var(--font-display);text-align:center;padding:4px 2px" />
           <span style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;flex-shrink:0">XL</span>
-          <input type="text" inputmode="numeric" placeholder="0" value="{{ detail.xlDraft }}" onChange="{{ detail.onXlChange }}" style="width:78px;flex-shrink:0;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:600 13px var(--font-display);text-align:center;padding:4px 2px" />
+          <input type="text" inputmode="numeric" placeholder="—" value="{{ detail.xlDraft }}" onChange="{{ detail.onXlChange }}" style="width:78px;flex-shrink:0;background:var(--surface-sunken);border:1px solid var(--line-200);border-radius:6px;color:var(--ink-900);font:600 13px var(--font-display);text-align:center;padding:4px 2px" />
           <div onClick="{{ detail.saveCandy }}" class="om-tap ui-btn-tint" role="button" style="cursor:pointer;flex-shrink:0">SET</div>
           <span style="flex:1 1 90px;min-width:90px;text-align:right;font:600 13px var(--font-display);color:{{ detail.bestLeagueColor }};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ detail.bestLeagueLabel }}</span>
         </div>
@@ -4005,6 +4001,7 @@
             <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">MOVES</div>
             <div class="su9">Update after using a TM in-game</div>
           </div>
+<details class="ui-more" style="margin-bottom:8px"><summary style="min-height:44px">Recommended moves</summary>
           <sc-if value="{{ detail.bestMoves }}" hint-placeholder-val="{{ false }}">
             <div style="background:var(--surface-card);border-radius:10px;padding:8px 12px;margin-bottom:8px">
               <div style="font:600 13px var(--font-display);color:var(--grass-700);letter-spacing:.05em;margin-bottom:3px">BEST FOR RAIDS &amp; GYMS</div>
@@ -4033,6 +4030,7 @@
               <div class="su9">Recommended sets from PvPoke's simulated rankings.</div>
             </div>
           </sc-if>
+</details>
           <div class="su3">
             <div style="display:flex;flex-direction:column;gap:4px;background:var(--surface-card);border-radius:10px;padding:8px 12px">
               <div class="su20">
@@ -4913,7 +4911,7 @@
   <div role="main" class="su57">
     <sc-if value="{{ bestIvNoSel }}" hint-placeholder-val="{{ false }}">
       <div style="font:600 17px var(--font-display);letter-spacing:-.012em">Best IV</div>
-      <div class="su22">Pick a species to see the ideal IV spread for each league.</div><details class="ui-more"><summary>More</summary><div>The spreads that still rank 99% and 98% (league ranks are squeezed, so nearly every spread is 90% or better and only the top few are worth chasing), and how your own copies compare. G, U and L show the species tier in Great, Ultra and Little.</div></details>
+      <div class="su22">Pick a species. G, U, L: tier in Great, Ultra, Little (– none).</div><details class="ui-more"><summary>More</summary><div>The spreads that still rank 99% and 98% (league ranks are squeezed, so nearly every spread is 90% or better and only the top few are worth chasing), and how your own copies compare.</div></details>
       <input value="{{ bestIvQuery }}" onInput="{{ onBestIvQuery }}" placeholder="Search by name or number" aria-label="Search species" autocapitalize="off" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:10px;border:1px solid var(--line-300);background:var(--surface-card);color:var(--ink-900);font:400 17px var(--font-body)" />
       <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">{{ bestIvCount }}</div>
       <div class="su3">
@@ -6164,7 +6162,6 @@ class Component extends DCLogic {
     maxStar: 3,
     chatOpen: false,
     chatBubbleOff: false,
-    bubbleY: 86,
     cutTargetDraft: '300',
     cutListRevealed: false,
     githubToken: '',
@@ -6266,7 +6263,6 @@ class Component extends DCLogic {
     this.loadFeed();
     this.watchViewport();
     try { if (localStorage.getItem('scout.bubble') === 'off') this.setState({ chatBubbleOff: true }); } catch (e) {}
-    try { const y = Number(localStorage.getItem('scout.bubbleY')); if (Number.isFinite(y) && y >= 76 && y <= 2000) this.setState({ bubbleY: y }); } catch (e) {}
     try { this.enhanceAccessibility(); } catch (e) { console.error(e); }
     try { this.bindCsvDrop(); } catch (e) { console.error(e); }
     setTimeout(() => this.dailyLogSnapshot(), 6000);
@@ -13271,34 +13267,11 @@ class Component extends DCLogic {
     } catch (e) { /* older browser */ }
   }
 
-  // ---- Floating chat bubble ----------------------------------------------------------------------------------------------------
-  // The same conversation as the one on Home (chatMessages), reachable from every other tab. The bubble sits above the tab bar, can be
-  // dragged up and down (remembered), and fades to the edge while a page scrolls so it never covers what is being read.
+  // ---- Chat button (header) --------------------------------------------------------------------------------------------------
+  // The same conversation as the one on Home (chatMessages), opened from the header on every other tab.
   openChatBubble() { this.setState({ chatOpen: true }); }
   closeChatBubble() { this.setState({ chatOpen: false }); }
-  toggleChatBubble() { if (Date.now() - (this._bubbleDragAt || 0) < 400) return; this.setState({ chatOpen: !this.state.chatOpen }); }
-
-  bindChatBubble(el) {
-    if (!el || el._bubbleBound) return;
-    el._bubbleBound = true;
-    let startY = 0, startBottom = 86, moved = false, fade = null;
-    const maxBottom = () => Math.max(120, (window.innerHeight || 700) - 150);
-    let press = null;
-    el.addEventListener('touchstart', e => { const t = e.touches[0]; startY = t.clientY; startBottom = this.state.bubbleY || 86; moved = false; clearTimeout(press); press = setTimeout(() => { if (!moved) { this._bubbleDragAt = Date.now(); this.showLayoutInfo(); } }, 900); }, { passive: true });
-    el.addEventListener('touchcancel', () => clearTimeout(press), { passive: true });
-    el.addEventListener('touchmove', e => {
-      const t = e.touches[0], dy = startY - t.clientY;
-      if (Math.abs(dy) > 6) moved = true;
-      if (moved) { e.preventDefault(); this.setState({ bubbleY: Math.max(76, Math.min(maxBottom(), Math.round(startBottom + dy))) }); }
-    }, { passive: false });
-    el.addEventListener('touchend', () => {
-      clearTimeout(press);
-      if (!moved) return;
-      this._bubbleDragAt = Date.now();
-      try { localStorage.setItem('scout.bubbleY', String(this.state.bubbleY)); } catch (e) {}
-    });
-
-  }
+  toggleChatBubble() { this.setState({ chatOpen: !this.state.chatOpen }); }
 
   // Where the person is, so "should I keep this one?" needs no name: the tab, the Pokemon whose sheet is open, the raid boss picked.
   chatScreenLine() {
@@ -14089,7 +14062,7 @@ class Component extends DCLogic {
   // Roster row tags are written in sentence case for people ("Mega ✓", "Mega max XS"); QA sessions that read the source wording (window.__keepCaps) get the logic spelling.
   rowTag(t) {
     if (!t || (typeof window !== 'undefined' && window.__keepCaps)) return t;
-    return t === 'G-MAX' ? 'G-max' : t === 'MAX' ? 'max' : t === 'MAX?' ? 'max?' : t.replace(/^MEGA/, 'Mega').replace(/^CHECK CP$/, 'Check CP');
+    return t === 'G-MAX' ? 'G-max' : t === 'MAX' ? 'Dynamax' : t === 'MAX?' ? 'Dynamax?' : t.replace(/^MEGA/, 'Mega').replace(/^CHECK CP$/, 'Check CP');
   }
 
   megaTagFor(p) {
@@ -26120,7 +26093,7 @@ class Component extends DCLogic {
       const vw = verdictCtx ? this.boxVerdict(p, verdictCtx) : '';
       const best = this.bestLeagueInfo(p);
       const rs = this.rowSpread(p), tl = this.typeLook(p), tcol = this.dsTypeColor(p);
-      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p), p.forTrade ? 'TRADE' : ''].filter(Boolean).join(' ');
+      const flags = [p.lucky ? 'Lucky' : '', p.shadowPurified === '1' || p.shadowPurified === 1 ? 'Shadow' : '', p.shiny ? (p.shinyState === 'suspected' ? 'Shiny?' : 'Shiny') : '', this.rowTag(this.megaTagFor(p)), this.megaMarkTag(p), this.rowTag(this.maxTagFor(p)), this.rowTag(this.cpTagFor(p)), this.sizeTagOf(p), p.forTrade ? 'TRADE' : ''].filter(Boolean).join(window.__keepCaps ? ' ' : ' \u00b7 ');
       const ring = this.ringGeom(p.ivAvg, 26);
       return {
         raw: p,
@@ -27092,7 +27065,7 @@ class Component extends DCLogic {
         resources: (() => {
           const inv = this.familyCandyFor(p);
           const f = n => Number.isFinite(n) ? Number(n).toLocaleString('en-US') : '\u2014';
-          return { stardust: f(this.state.stardustBalance), candy: f(inv.candy), xl: f(inv.xlCandy) };
+          return { stardust: f(this.state.stardustBalance), candy: f(inv.candy), xl: f(inv.xlCandy), hasCandy: Number.isFinite(inv.candy), hasXl: Number.isFinite(inv.xlCandy) };
         })(),
         levelBar: (() => {
           const lv = this.evalLevelOf(p);
@@ -27286,7 +27259,7 @@ class Component extends DCLogic {
             const cur = mv === 'attack' ? info.level : mv === 'guard' ? info.guard : info.spirit;
             return {
               title: names[mv] + (mv === 'attack' ? ': ' + (info.moveName || 'needs a fast move on file') : ''),
-              sub: mv === 'attack' ? 'Power ' + info.power + (info.levelsKnown ? '' : ' (level not recorded yet)') : mv === 'guard' ? (info.guardHp ? info.guardHp + ' HP per shield' : 'Locked') : (info.spiritPct ? 'Heals ' + info.spiritPct + '% of max HP' : 'Locked'),
+              sub: mv === 'attack' ? 'Power ' + info.power + (info.levelsKnown ? '' : ' (level not recorded yet)') : mv === 'guard' ? (info.guardHp ? info.guardHp + ' HP per shield' : '') : (info.spiritPct ? 'Heals ' + info.spiritPct + '% of max HP' : ''),
               chips: (mv === 'attack' ? [1, 2, 3] : [0, 1, 2, 3]).map(n => chip(lvName(n), cur === n && (mv !== 'attack' || info.levelsKnown), () => this.setMaxLevel(p, mv, n), names[mv] + ': ' + lvName(n))),
               canUp: cur < 3, upLabel: cur === 0 ? 'UNLOCK' : 'LEVEL UP', upAria: (cur === 0 ? 'Unlock ' : 'Level up ') + names[mv], onUp: () => this.openMaxUp(p, mv)
             };
@@ -27599,7 +27572,7 @@ class Component extends DCLogic {
       hasImportHold: (this.state.importHold || []).length > 0, importHoldCount: (this.state.importHold || []).length, importHoldRows: tab === 'bulk' ? this.importHoldRows() : [],
       tabList,
       segs, hasSegs: segs.length > 0,
-      isMore: tab === 'more', moreRows, sub: moreRows.map(m => m.key === tab && { label: m.label, back: () => this.goToTab('more') }).find(Boolean),
+      isMore: tab === 'more', moreRows, sub: moreRows.map(m => m.key === screen && { label: m.label, back: () => this.goToTab('more') }).find(Boolean),
       setTab: (t) => this.goToTab(t),
       search,
       searchRef: el => el && (window.ScoutSearch ? ScoutSearch.sync(this, el) : el.value = this.state.search),
@@ -28902,8 +28875,6 @@ class Component extends DCLogic {
       clearChat: () => this.clearChat(),
       showLayoutInfo: () => this.showLayoutInfo(),
       chatBubbleShow: (tab !== 'home' && !this.state.chatBubbleOff && !this.state.selectMode && !this.state.chatOpen && !detail && !this.state.pendingConfirm && !this.state.importSheetOpen && !this.state.fileFallback && !this.state.ocrBusy && !this.state.ocrParsed && !(this.state.ocrQueue || []).length) ? true : null,
-      chatBubbleStyle: 'bottom:calc(' + (this.state.bubbleY || 86) + 'px + env(safe-area-inset-bottom))',
-      chatBubbleRef: el => this.bindChatBubble(el),
       chatBubbleToggle: () => this.toggleChatBubble(),
       chatBubbleOn: !this.state.chatBubbleOff,
       toggleChatBubbleSetting: () => { const off = !this.state.chatBubbleOff; try { localStorage.setItem('scout.bubble', off ? 'off' : 'on'); } catch (e) {} this.setState({ chatBubbleOff: off, chatOpen: false }); },
