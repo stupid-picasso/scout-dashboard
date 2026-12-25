@@ -408,6 +408,74 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 };
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (squad honesty: legal cup opponents, unbuilt copies say so, combined search. c = the page's logic.)
+if (typeof window !== 'undefined') window.ScoutSquad = (function () {
+  const WORD = /^!?(shiny|lucky|favou?rite|shadow|purified|xxl|xxs|xl|xs|legendary|mythical|#?\d+|[0-4]\*|cp\d*-\d*|normal|fire|water|grass|electric|ice|fighting|poison|ground|flying|psychic|bug|rock|ghost|dragon|dark|steel|fairy)$/i;
+  // A PvPoke opponent id ("ninetales_alolan_shadow") against the cup's rules; the species and form are whichever split the game data knows.
+  const legalId = (c, cup, id) => {
+    const parts = String(id).replace(/_shadow$/, '').split('_');
+    for (let k = parts.length; k > 0; k--) {
+      const sp = parts.slice(0, k).join(''), fm = parts.slice(k).join('');
+      const info = c.mechanics.speciesInfo(parts.slice(0, k).join('_'), fm) || c.mechanics.speciesInfo(sp, fm);
+      if (info && info.types && info.types.length) return c.cupAllowsSpecies(cup, sp, fm, info.types);
+    }
+    return false;
+  };
+  const evolved = (c, p, league) => String(c.pvpFormName(p, league) || p.name).toLowerCase() !== String(p.name).toLowerCase();
+  // What still has to happen before this copy can be played as it is rated; '' when nothing.
+  const need = (c, p, league) => {
+    if (league === 'master') {
+      if (!p.master && c.withMasterRank) p = c.withMasterRank([p])[0];
+      const lv = c.evalLevelOf(p).level;
+      return evolved(c, p, league) ? 'evolve and power up first' : lv != null && lv < 38 ? 'power up first (L' + lv + ')' : '';
+    }
+    if (!evolved(c, p, league)) return c.inBand(p, league) ? '' : 'power up first';
+    const plan = c.powerUpPlanFor(p, league, c.leagueBand(league));
+    return plan && plan.lv < plan.target ? 'evolve and power up first' : 'evolve first';
+  };
+  const note = (c, p, league) => { const n = need(c, p, league); return n ? ' \u00b7 ' + n : ''; };
+  return {
+    note,
+    // Cups ranked from the open-league lists name only opponents the cup lets in. rows carry .mu; a cup with its own table is left alone.
+    legal(c, cup, tableKey, league, rows) {
+      if (!cup || (tableKey && tableKey !== league)) return;
+      const seen = new Map(), ok = t => { if (!seen.has(t.id)) seen.set(t.id, legalId(c, cup, t.id)); return seen.get(t.id); };
+      rows.forEach(r => { r.mu = { ...r.mu, counters: r.mu.counters.filter(ok), matchups: r.mu.matchups.filter(ok) }; });
+    },
+    status(c, m, league) {
+      const p = m.p;
+      return note(c, p.megaOf || p, league) + (Number.isFinite(p.cp) ? ' \u00b7 ' + p.cp + ' CP' + (p.megaOf ? ' as Mega' : '') : '');
+    },
+    cost(c, m, league) {
+      const p = m.p, lv = c.evalLevelOf(p).level, mm = c.mechanics;
+      if (lv == null || !mm.powerUpCostBetween) return '';
+      const cost = lv < 38 ? mm.powerUpCostBetween(lv, 40, { lucky: !!p.lucky, shadow: c.isShadow(p), purified: c.isPurified(p) }) : null;
+      const evo = evolved(c, p, league) ? c.evolveNeedFor(p, c.pvpFormName(p, league)) : null;
+      const candy = evo && evo.candy;
+      const unknown = evo && candy == null ? ' \u00b7 evolve candy unknown' : '';
+      if (!cost) return candy ? 'To evolve: ' + candy + ' candy' : '';
+      return 'To L40: ' + cost.dust.toLocaleString('en-US') + ' dust \u00b7 ' + (cost.candy + (candy || 0)) + ' candy' + (candy ? ' (' + candy + ' to evolve)' : '') + (cost.xlCandy ? ' \u00b7 ' + cost.xlCandy + ' XL' : '') + unknown;
+    },
+    readyTitle(t) {
+      return t.short ? 'PLAY TODAY: NOT YET' : t.members.every(m => m.a.movesOk === true) ? 'PLAY TODAY' : 'PLAY TODAY: MOVES MISSING';
+    },
+    // "&" is AND, "," or ";" is OR (OR binds tighter, as in the game). Spaces mean AND only when every word is a filter word or a type,
+    // so names and moves with spaces ("mr mime", "shadow claw") stay plain text. Null = not a combined search.
+    search(c, text, roster) {
+      let groups;
+      if (/[&,;]/.test(text)) groups = text.split('&').map(g => g.split(/[,;]/));
+      else {
+        const words = text.trim().split(/\s+/);
+        if (words.length < 2 || !words.every(w => WORD.test(w))) return null;
+        groups = words.map(w => [w]);
+      }
+      const all = groups.map(g => g.map(t => c.rosterSearchPredicate(t.trim(), roster)).filter(Boolean)).filter(g => g.length);
+      return all.length ? p => all.every(g => g.some(f => f(p))) : null;
+    }
+  };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (search typing and near-view sprites)
 if (typeof window !== 'undefined') {
   // The search box is not bound to the state while a key press is waiting: the typed text shows at once, the list filters 160 ms after the last key.
