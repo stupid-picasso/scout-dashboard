@@ -101,7 +101,7 @@ v = feed(r, candyLines);
 t.ok('no second ding for the same Pokemon', v.done && !v.ding, v);
 const again = reader(); again.load(r.save()); feed(again, detail(), 3);
 t.ok('nor after a restart', again.view().done && !feed(again, detail()).ding, again.view());
-t.eq('the record', noId(v.reads[0]), { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025', candyName: 'CRAMORANT', candy: '12', powerUp: true });
+t.eq('the record', noId(v.reads[0]), { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025', candyName: 'CRAMORANT', powerUp: true, candy: '12' });
 t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,12,,,none,,,,,,,,,,,,,,,,,,,,');
 
 r = reader(); feed(r, detail(), 3);
