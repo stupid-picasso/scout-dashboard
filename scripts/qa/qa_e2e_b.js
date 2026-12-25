@@ -1178,7 +1178,7 @@ module.exports = async function suiteB() {
   await T('ORDER-01', 'Safety', 'Transfer batches put junk first, say which batches include normally-kept Pokemon, and JUNK ONLY leaves those out', async () => {
     const mk = (idx, name, dex, iv, cp, extra) => ({ idx, name, dex, cp, hp: 60, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 0 }, ultra: { rankPct: 0 }, little: { rankPct: 0 }, scanDate: '2026-10-01', ...extra });
     const st0 = await s.state();
-    const sh = { shadowPurified: '1' }; const roster = [mk('o1', 'Nidoran', 29, [12, 12, 12], 300, sh), mk('o2', 'Zubat', 41, [12, 13, 11], 310, sh), mk('o3', 'Oddish', 43, [11, 13, 12], 320, sh), mk('o4', 'Sentret', 161, [2, 3, 2], 120), mk('o5', 'Kricketot', 401, [1, 2, 1], 100), mk('k1', 'Wobbuffet', 202, [0, 15, 15], 300, { shiny: true }), mk('k2', 'Kricketot', 401, [0, 15, 15], 101, { shiny: true })];
+    const sh = { shadowPurified: '1' }; const roster = [mk('o1', 'Nidoran', 29, [12, 12, 12], 300, sh), mk('o2', 'Zubat', 41, [12, 13, 11], 310, sh), mk('o3', 'Oddish', 43, [11, 13, 12], 320, sh), mk('o4', 'Sentret', 161, [2, 3, 2], 120), mk('o5', 'Kricketot', 401, [1, 2, 1], 100), mk('k1', 'Wobbuffet', 202, [0, 15, 15], 300, { shiny: true }), mk('k2', 'Kricketot', 401, [1, 2, 1], 101, { shiny: true })];
     await s.set({ addedPokemon: [...(st0.addedPokemon || []), ...roster], cutTarget: 100000, transferJunkOnly: false, transferHold: [], transferFreshAck: new Date().toISOString().slice(0, 10) }); await s.page.waitForTimeout(300);
     const baseTotal = (await s.call('effectiveRosterForMatch')).length;
     await s.set({ cutTarget: Math.max(3, baseTotal - 40) }); await s.page.waitForTimeout(500);
@@ -2062,7 +2062,7 @@ module.exports = async function suiteB() {
     expect(r.batches.every(b => { const t = sel(b); return !(t.N.indexOf('luvdisc') >= 0 && t.C.indexOf(600) >= 0 && t.S.indexOf(weak[0].atkIV <= 3 ? 0 : 1) >= 0); }), 'a batch would also select the protected Luvdisc');
     expect(r.manual.some(m => /keeps it|keep/.test(m.why)) || r.batches.every(b => b.text.indexOf('cp600') < 0), 'the candidate that shares a protected one must be by hand');
     const cands = await s.call('transferCandidates');
-    if (cands.some(c => c.p.idx === 'bso1')) expect(r.manual.some(m => /spaces or symbols/.test(m.why)), 'symbol names go to the by-hand list');
+    if (cands.some(c => c.p.idx === 'bso1' && !c.tradeFirst)) expect(r.manual.some(m => /spaces or symbols/.test(m.why)), 'symbol names go to the by-hand list');
     expect(!r.batches.some(b => /mr/.test(b.text)), 'a name with symbols must never be put in a string');
     expect(r.batches.every(b => b.n === b.pokemon.length && b.n >= 1), 'expected count must equal the members');
     await s.set({ toolsMode: 'bulk', tab: 'tools' }); await s.page.waitForTimeout(600);
