@@ -3,6 +3,7 @@
  * test_ios_reader.js - reader.js of the iOS app: what Apple Vision reads on the game's screen becomes a list of reads.
  * The strings are real ones from the owner's phone; the boxes are fractions of a 1206x2622 frame.
  */
+const noId = ({ id, rank, ...x }) => x;
 const path = require('path');
 const { checker, REPO } = require('./lib/testkit');
 const createReader = require(path.join(REPO, 'native/screen-capture/ios/Sources/ScreenCapturePlugin/reader.js'));
@@ -24,7 +25,7 @@ t.eq('status bar and Dynamic Island text is ignored', r.parse(status, W, H), {})
 t.ok('two agreeing reads are not enough', !feed(r, detail(), 2).done && r.view().count === 0);
 let v = feed(r, detail());
 t.ok('the third read is counted; not done before moves and caught', !v.done && v.count === 1, v);
-t.eq('the read', v.reads, [full]);
+t.eq('the read', v.reads.map(noId), [full]);
 t.eq('the same Pokemon again adds nothing', feed(r, detail(), 10).count, 1);
 t.eq('a transition frame keeps what is shown', feed(r, [line('POWER UP', 0.3, 0.7)]).name, 'Cramorant');
 
@@ -48,21 +49,18 @@ t.eq('a twin with another weight is a second Pokemon', feed(r, detail('Cramorant
 
 // Weight that shows up only after the read was done is filled in.
 r = createReader(); feed(r, detail().filter(l => !/kg/.test(l.t)), 3);
-t.eq('a late field fills the entry', feed(r, detail()).reads, [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', height: '0.87m', weight: '20.69kg' }]);
+t.eq('a late field fills the entry', feed(r, detail()).reads.map(noId), [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', height: '0.87m', weight: '20.69kg' }]);
 
 // The floating window is in the captured frames: showing another read.
-const pip = (x, y, w) => {
-  const h = w * 0.8 * W / H, at = (text, fx, fy, fw) => line(text, x + w * fx, y + h * fy, w * fw, h * 0.09);
-  return [at('PROFESSOR READER', 0.5, 0.08, 0.9), at('Name ✓ Zubat', 0.3, 0.25, 0.5), at('CP 4000', 0.3, 0.35, 0.3), at('999 / 999 HP', 0.3, 0.45, 0.4),
-    at('1.11kg', 0.3, 0.55, 0.2), at('PROFESSOR FOOTER', 0.5, 0.92, 0.9)];
-};
+// Its place in the frame comes from the border colour (TextReader.swift); these lines are what a different window might show.
+const win = (x, y, w) => ({ panel: [x, y, x + w, y + w * 0.8 * W / H] });
+const inside = (x, y, w) => [['Name Zubat', 0.25], ['CP 4000', 0.35], ['999 / 999 HP', 0.45], ['1.11kg', 0.55]]
+  .map(([text, fy]) => line(text, x + w * 0.4, y + w * 0.8 * W / H * fy, w * 0.5, w * 0.8 * W / H * 0.09));
 r = createReader();
-const covered = [...detail(), ...pip(0.05, 0.16, 0.42)];
-t.eq('text inside the floating window is ignored', r.parse(covered, W, H), r.parse(detail(), W, H));
-const footerOnly = [...status, ...pip(0.05, 0.1, 0.42).slice(1)];
-t.eq('the footer alone masks the window', r.parse(footerOnly, W, H), {});
-const headerSplit = [...status, ...pip(0.5, 0.12, 0.42).slice(1, -1), line('PROFESSOR', 0.6, 0.12 + 0.42 * 0.8 * W / H * 0.08, 0.17), line('READER', 0.81, 0.12 + 0.42 * 0.8 * W / H * 0.08, 0.13)];
-t.eq('a header read in two pieces masks the window', r.parse(headerSplit, W, H), {});
+t.eq('text inside the floating window is ignored', r.parse([...detail(), ...inside(0.05, 0.16, 0.42)], W, H, win(0.05, 0.16, 0.42)), r.parse(detail(), W, H));
+t.eq('a line that runs into the window is cut off: dropped', r.parse([line('West Haven, States', 0.5, 0.7, 0.6)], W, H, win(0.4, 0.68, 0.3)), {});
+t.eq('our own wording is dropped even when the window is not found', r.parse([...status, line('☐ Caught  RAID', 0.5, 0.5), line('✔ Magikarp  CP 66 · HP 39', 0.5, 0.6),
+  line('Candy 265 · XL 36', 0.5, 0.65), line('DONE - swipe to next · read 4', 0.5, 0.7), line('Shiny: check later', 0.5, 0.75), line('Tags: shadow', 0.5, 0.8)], W, H), {});
 
 // Data as the web app sends it.
 const m = require('./lib/testkit').loadMechanics();
@@ -96,8 +94,8 @@ v = feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]);
 t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtDone && !v.done, v);
 v = feed(r, caughtBox);
 t.ok('the caught box completes it', v.done && v.count === 1, v);
-t.eq('the record', v.reads[0], { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
-t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,,,,,,');
+t.eq('the record', noId(v.reads[0]), { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,,,,,,,');
 
 r = reader(); feed(r, detail(), 3);
 v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
@@ -124,16 +122,15 @@ t.eq('Swablu CP 448 in two boxes', reader().parse(splitCp('Swablu', '84 / 84 HP'
 const kd = reader(); kd.setData({ ...data, species: { Karrablast: stats('Karrablast') } });
 t.eq('Karrablast CP 563 in two boxes', kd.parse(splitCp('Karrablast', '81 / 81 HP', 'CP56', '3'), W, H).cp, 563);
 // The window over the last digit: what is left is not taken, also for a nickname (no species to check it against).
-const overCp = [...detail('My Bird', 'CP44'), line('PROFESSOR READER', 0.79, 0.085, 0.36), line('PROFESSOR FOOTER', 0.79, 0.085 + 0.4 * 0.8 * W / H * 0.84, 0.36)];
-t.eq('a CP that ends at the floating window is not read', reader().parse(overCp, W, H).cp, undefined);
+t.eq('a CP that ends at the floating window is not read', reader().parse(detail('My Bird', 'CP44'), W, H, { panel: [0.57, 0.06, 0.97, 0.25] }).cp, undefined);
 
 // Candy, candy XL and mega energy: the number above its label.
 r = reader(); feed(r, detail('Swablu', 'CP448').map(l => l.t === '109 / 109 HP' ? { ...l, t: '84 / 84 HP' } : l), 3);
 const counts = [line('12,500', 0.18, 0.6, 0.1), line('STARDUST', 0.18, 0.63, 0.2), line('1,234', 0.5, 0.6, 0.1), line('Swablu Candy', 0.5, 0.63, 0.22),
   line('17', 0.82, 0.6, 0.06), line('SWABLU CANDY', 0.82, 0.63, 0.22), line('XL', 0.82, 0.65, 0.04), line('320', 0.3, 0.68, 0.08), line('ALTARIA MEGA ENERGY', 0.3, 0.71, 0.4)];
 v = feed(r, counts);
-t.eq('candy counts', [v.reads[0].candy, v.reads[0].candyXL, v.reads[0].megaEnergy], ['1234', '17', '320']);
-t.ok('counts are in the CSV', r.text().includes(',1234,17,320,none,'), r.text());
+t.eq('candy counts', [v.reads[0].candy, v.reads[0].candyXL, v.reads[0].megaEnergy], ['1234', '17', 'ALTARIA 320']);
+t.ok('counts are in the CSV', r.text().includes(',1234,17,ALTARIA 320,none,'), r.text());
 t.eq('candy is not a required tick', r.panel('details').length, 7);
 
 // Dynamax and Gigantamax, with the strings of the owner's two screenshots. Floating buttons sit over the right edge.
@@ -154,8 +151,8 @@ v = feed(r, rookMoves);
 t.ok('the tiles', v.moves === 'Air Slash / Payback' && v.movesDone && v.maxDone && !v.done, v);
 v = feed(r, rookCaught);
 t.ok('caught at a Max Battle', v.done, v);
-t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,,,,,,');
-t.eq('the window shows the Max row', r.panel('details')[5], '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
+t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,,,,,,,');
+t.eq('the window shows the Max row', r.panel('details').find(l => /Dynamax/.test(l)), '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
 
 r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
 const intel = [line('SOBBLE CANDY', 0.5, 0.05, 0.3), line('Water Gun', 0.3, 0.1), line('Water Pulse', 0.3, 0.17), line('NEW ATTACK', 0.3, 0.23),
@@ -202,34 +199,98 @@ let p = sx().parse(wooper, W, H);
 t.eq('Paldean Wooper by its types, size and records', [p.types, p.form, p.size, p.record, p.weight, p.height], ['POISON / GROUND', 'paldea', 'XL', 'heaviest shortest', '9.1kg', '0.45m']);
 t.eq('the XL of a wrapped candy label is no size', sx().parse([...detail(), ...counts], W, H).size, undefined);
 p = sx().parse([...top2('Squirtle', 323, 64, '7.2kg', '0.49m', 'WATER', 'SQUIRTLE', '265', '36'), line('490', 0.55, 0.65, 0.08), line('BLASTOISE MEGA ENERGY', 0.55, 0.68, 0.34), line('PURIFY', 0.25, 0.75)], W, H);
-t.eq('2x2 candy block and PURIFY', [p.cp, p.candy, p.candyXL, p.megaEnergy, p.shadow, p.types, p.form], [323, '265', '36', '490', 'yes', 'WATER', undefined]);
+t.eq('2x2 candy block and PURIFY', [p.cp, p.candy, p.candyXL, p.mega[0].name + ' ' + p.mega[0].n, p.shadow, p.types, p.form], [323, '265', '36', 'BLASTOISE 490', 'yes', 'WATER', undefined]);
 const starry = (star, lines = detail()) => sx().parse(lines, W, H, star).favorite;
 t.eq('a gold star', starry({ gold: 0.2, around: 0 }), 'yes');
 t.eq('no gold, a gold background, or gold all around: blank', [starry({ gold: 0, around: 0 }), starry({ gold: 0.9, around: 0 }), starry({ gold: 0.2, around: 0.3 })], [undefined, undefined, undefined]);
-t.eq('the window over the star: blank', starry({ gold: 0.2, around: 0 }, [...detail(), line('PROFESSOR READER', 0.76, 0.075, 0.42)]), undefined);
+t.eq('the window over the star: blank', starry({ gold: 0.2, around: 0, ...win(0.55, 0.05, 0.42) }), undefined);
 
 // The owner confirms what cannot be read; a location card is only a guess.
 r = sx();
 const swab = top2('Squirtle', 323, 64, '7.2kg', '0.49m', 'WATER', 'SQUIRTLE', '265', '36');
 let out = [r.feed(swab, W, H), r.feed(swab, W, H), r.feed(swab, W, H), r.feed(swab, W, H)];
-t.eq('one picture of the model is asked for, at the commit', out.map(x => x.cropFor), [undefined, undefined, 0, undefined]);
+const id = out[2].cropFor;
+t.ok('one picture of the model is asked for, at the commit', !!id && id === out[3].reads[0].id && out.map(x => x.cropFor).filter(Boolean).length === 1, out.map(x => x.cropFor));
 let c0 = r.feed([line('LOCATION', 0.3, 0.6), line('West Haven, CT, United States', 0.5, 0.63, 0.6)], W, H).reads[0];
 t.eq('a location card is a guess, the background stays unknown', [c0.locationCard, c0.background], ['yes', undefined]);
+t.ok('and a maybe in the copied list', r.text().split('\n')[1].includes(',maybe,'), r.text());
 const cell = (name) => { const [head, row] = r.text().split('\n'); return row.split(',')[head.split(',').indexOf(name)]; };
-t.eq('unconfirmed is blank in the CSV', ['shiny', 'purified', 'background', 'costume', 'lucky'].map(cell), ['', '', '', '', '']);
-r.setFlag(0, 'shiny', 'yes'); r.setFlag(0, 'background', 'no'); r.setFlag(0, 'lucky', 'yes'); r.setFlag(0, 'costume', 'yes'); r.setFlag(0, 'costume', '');
+t.eq('unconfirmed is blank in the CSV, a guess says maybe', ['shiny', 'purified', 'background', 'costume', 'lucky'].map(cell), ['', '', 'maybe', '', '']);
+r.setFlag(id, 'shiny', 'yes'); r.setFlag(id, 'background', 'no'); r.setFlag(id, 'lucky', 'yes'); r.setFlag(id, 'costume', 'yes'); r.setFlag(id, 'costume', '');
 r.feed(swab, W, H);
 t.eq('the answers are in the CSV and survive more reading', ['shiny', 'background', 'lucky', 'costume'].map(cell), ['yes', 'no', 'yes', '']);
-t.eq('only the owner flags of an existing read can be set', [r.setFlag(0, 'cp', '1'), r.setFlag(5, 'shiny', 'yes'), r.view().reads[0].cp], [false, false, 323]);
+t.eq('only the owner flags of an existing read can be set', [r.setFlag(id, 'cp', '1'), r.setFlag('x', 'shiny', 'yes'), r.view().reads[0].cp], [false, false, 323]);
 r = sx();
-const hidden = [...swab, line('PROFESSOR READER', 0.5, 0.15, 0.42)];
-out = [r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(swab, W, H), r.feed(swab, W, H)];
-t.eq('a picture under our window is taken again when clear', out.map(x => x.cropFor), [undefined, undefined, 0, undefined, 0, undefined]);
+const under = win(0.05, 0.14, 0.3);
+out = [r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H), r.feed(swab, W, H)];
+t.eq('a picture under our window is taken again when clear', out.map(x => !!x.cropFor), [false, false, true, false, true, false]);
+
+// Reads outlive the app: saved, loaded into a new reader, and read again without a double.
+const later = sx();
+later.load(r.save());
+t.eq('saved reads come back', later.text(), r.text());
+later.feed(swab, W, H); later.feed(swab, W, H); later.feed(swab, W, H);
+t.eq('reading the same Pokemon after a restart adds nothing', later.view().reads.length, 1);
+t.eq('a damaged file is ignored', [later.load('{'), later.view().reads.length], [false, 1]);
+
+// A tag pass needs name, CP and HP only.
+r = sx(); r.setMode('tag:shiny');
+out = [r.feed(swab, W, H), r.feed(swab, W, H), r.feed(swab, W, H)];
+t.ok('tag pass: done at name, CP and HP, no picture', out[2].done && !out[1].done && !out[2].cropFor, out[2]);
+t.eq('tag pass: the window', r.panel('tag:shiny'), ['✔ Squirtle  CP 323 · HP 64', 'DONE - swipe to next · read 1']);
+
+// The owner's phone run.
+const phone = { species: {}, cpm: data.cpm,
+  fast: ['astonish', 'zen headbutt', 'splash', 'tackle'], charged: ['hurricane', 'weather ball ice', 'struggle'] };
+const px = () => { const x = createReader(); x.setData(phone); return x; };
+const top3 = (name, cp, hp) => [...(cp ? [line(cp, 0.5, 0.1)] : []), line(name, 0.5, 0.44, 0.4, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.495, 0.3), line('6.0kg', 0.18, 0.54), line('0.9m', 0.82, 0.54)];
+r = px(); v = feed(r, top3('Magikarp', 'CР66', 39), 3);   // the Р is Cyrillic
+t.eq('Cyrillic look-alikes: CР66', v.reads.map(x => x.name + ' ' + x.cp), ['Magikarp 66']);
+t.eq('Cyrillic ХL and єP', [r.parse([...top3('Magikarp', 'єP443', 39), line('ХL', 0.18, 0.52, 0.06)], W, H).cp, r.parse([line('6.0kg', 0.18, 0.54), line('ХL', 0.18, 0.52, 0.06)], W, H).size], [443, 'XL']);
+
+r = px(); r.feed(top3('Tornadus', 'CP180', 119), W, H); r.feed(top3('Tornadus', 'CP1802', 119), W, H); v = r.feed(top3('Tornadus', 'CP180', 119), W, H);
+t.eq('a lost digit does not restart the count: the longer CP is kept', v.reads.map(x => x.cp), [1802]);
+r = px(); r.feed(top3('Tornadus', 'CP1802', 119), W, H); r.feed([line('Astonish', 0.3, 0.6), line('Hurricane', 0.3, 0.67)], W, H);
+t.eq('not read often enough yet', r.view().reads.length, 0);
+v = r.flush();
+t.eq('a stopped stream keeps the Pokemon on screen', v.reads.map(x => [x.name, x.cp, x.fast, x.charged]), [['Tornadus', 1802, 'Astonish', ['Hurricane']]]);
+t.eq('flushing twice adds nothing', r.flush().reads.length, 1);
+r = px(); r.feed(top3('Tornadus', 'CP1802', 119), W, H); r.feed(top3('Tornadus', 'CP1802', 119), W, H); v = r.feed(top3('Magikarp', 'CP66', 39), W, H);
+t.eq('a Pokemon swiped away after two reads is kept', v.reads.map(x => x.name), ['Tornadus']);
+r = px(); r.feed(top3('Tornadus', 'CP1802', 119), W, H); v = r.feed(top3('Magikarp', 'CP66', 39), W, H);
+t.ok('one read and nothing else is not kept, and the log says so', !v.reads.length && /not kept: Tornadus 1802/.test(v.debug.join()), v);
+
+r = px();
+t.eq('Weather Ball beside WEATHER BONUS', r.parse([line('Zen Headbutt', 0.3, 0.6), line('WEATHER BONUS', 0.55, 0.6), line('Weather Ball', 0.3, 0.67), line('WEATHER BONUS', 0.55, 0.67)], W, H).charged, ['Weather Ball']);
+t.eq('a height without a decimal', r.parse([line('2m', 0.82, 0.54)], W, H).height, '2m');
+
+const received = [line('RECEIVED', 0.5, 0.3, 0.3), line('West Haven, CT, United States', 0.5, 0.34, 0.6), line('12/13/2026', 0.5, 0.37)];
+const hatched = [line('HATCHED', 0.5, 0.42, 0.3), line('Naugatuck, CT, United States', 0.5, 0.46, 0.6), line('12/23/2026', 0.5, 0.49)];
+let p2 = r.parse([...received, ...hatched], W, H);
+t.eq('two boxes: label, place and date from the same one, RECEIVED is traded', [p2.caught, p2.place, p2.date, p2.traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
+r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3); r.feed(received, W, H); v = r.feed(hatched, W, H);
+t.eq('the boxes scrolled into view one after the other', [v.caught, v.place, v.date, v.reads[0].traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
+r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3);
+r.feed([line('CAUGHT DURIN', 0.5, 0.4), line('West Haven, States', 0.5, 0.44), line('12/24/20', 0.5, 0.47)], W, H);
+v = r.feed([line('CAUGHT DURING TIMED RESEARCH', 0.5, 0.4, 0.7), line('West Haven, CT, United States', 0.5, 0.44, 0.6), line('12/24/2026', 0.5, 0.47)], W, H);
+t.eq('the most complete value wins, a two digit year is no date', [v.caught, v.place, v.date], ['CAUGHT DURING TIMED RESEARCH', 'West Haven, CT, United States', '12/24/2026']);
+t.eq('the tab text is no caught box', r.parse([line('GYMS & RAID', 0.5, 0.9, 0.3)], W, H).caught, undefined);
+
+p2 = r.parse([line('50', 0.25, 0.6, 0.06), line('FROSLASS MEGA ENERGY', 0.25, 0.63, 0.4), line('30', 0.75, 0.6, 0.06), line('GLALIE MEGA ENERGY', 0.75, 0.63, 0.38)], W, H);
+t.eq('two mega energies, each with its name', p2.mega, [{ name: 'FROSLASS', n: '50' }, { name: 'GLALIE', n: '30' }]);
+p2 = r.parse([line('50', 0.75, 0.6, 0.06), line('FROSLASS MEGA ENERGY', 0.25, 0.63, 0.4), line('GLALIE MEGA ENERGY', 0.75, 0.63, 0.38)], W, H);
+t.eq('a number is not guessed for the other one', p2.mega, [{ name: 'FROSLASS', n: '' }, { name: 'GLALIE', n: '50' }]);
+r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3); v = r.feed([line('CHANDELURE MEGA ENERGY', 0.5, 0.63, 0.4)], W, H);
+t.eq('no number is unknown, not 0', [v.mega, v.reads[0].megaEnergy], ['CHANDELURE ?', 'CHANDELURE ?']);
+r = px(); feed(r, [...top3('Magikarp', 'CP66', 39), line('LUCKY POKÉMON', 0.5, 0.3, 0.4)], 3);
+v = r.feed([line('Splash', 0.3, 0.6), line('Struggle', 0.3, 0.67), line('265', 0.3, 0.75, 0.06), line('MAGIKARP CANDY', 0.3, 0.78, 0.3), line('36', 0.75, 0.75, 0.06), line('MAGIKARP CANDY XL', 0.75, 0.78, 0.36)], W, H);
+t.eq('the window shows what was read', r.panel('details'), ['✔ Magikarp  CP 66 · HP 39', '☐ Moves  Splash / Struggle', '☐ Caught', 'Candy 265 · XL 36', 'Tags: lucky', 'Shiny: check later', 'Reading... · read 1']);
+t.eq('and none of it is read back', r.parse(r.panel('details').map((l, i) => line(l, 0.5, 0.2 + i * 0.05, 0.5)), W, H), {});
 
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
-t.eq('the window is a checklist', r.panel('details'), ['✔ Name  Cramorant', '✔ Combat power  1191', '✔ Health  109 of 109', '✔ Moves  Peck / Hydro Pump', '✔ Caught  12/21/2025', 'DONE - swipe to next', 'Pokemon read: 1']);
-t.eq('empty boxes', createReader().panel('details').filter(x => x.startsWith('☐')).length, 5);
+t.eq('the window is a checklist', r.panel('details'), ['✔ Cramorant  CP 1191 · HP 109', '✔ Moves  Peck / Hydro Pump', '✔ Caught  12/21/2025', 'Shiny: check later', 'DONE - swipe to next · read 1']);
+t.eq('empty boxes', createReader().panel('details').filter(x => x.startsWith('☐')).length, 3);
 const dynamaxPanel = ['✔ Dynamax  Airstream 1 · guard 0 · spirit 0', '☐ Gigantamax  Hydrosnipe ? · guard ? · spirit ?'];
 r = reader(); feed(r, detail(), 3);
 const own = [...r.panel('details'), ...r.panel('ivs'), ...dynamaxPanel].map((text, i) => line(text, 0.4, 0.2 + i * 0.03, 0.4));

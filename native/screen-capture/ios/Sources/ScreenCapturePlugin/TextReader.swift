@@ -13,14 +13,26 @@ final class TextReader {
     private let log = CaptureLog.shared
     private var runs = 0
     private var lastError = ""
+    private let store: String
+    private var saved = ""
 
-    /// `data`: species, CP multipliers and move names from the web app (JSON), for reader.js.
-    init(data: String = "") {
+    /// The file the reads of a list are kept in: "reads" (details) or "tag" (tag pass).
+    static func file(_ store: String) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("\(store).json")
+    }
+
+    /// `data`: species, CP multipliers and move names from the web app (JSON), for reader.js. The reads kept in `store` come back.
+    init(data: String = "", store: String = "reads") {
+        self.store = store
         context?.exceptionHandler = { _, value in CaptureLog.shared.add("reader.js error: \(value?.toString() ?? "?")") }
         if let url = Bundle.module.url(forResource: "reader", withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) {
             context?.evaluateScript(source)
             reader = context?.evaluateScript("createReader()")
             if !data.isEmpty { reader?.invokeMethod("setData", withArguments: [data]) }
+            if let kept = try? String(contentsOf: Self.file(store), encoding: .utf8) {
+                saved = kept
+                reader?.invokeMethod("load", withArguments: [kept])
+            }
         } else {
             log.add("reader.js is missing from the app")
         }
@@ -60,9 +72,35 @@ final class TextReader {
             log.add("text read #\(runs): \(lines.count) lines in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
         }
         let size = [CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels)]
-        let star = Self.star(pixels)
-        if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(star["gold"] ?? 0) around=\(star["around"] ?? 0)") }
-        return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], star])?.toDictionary() as? [String: Any]
+        var screen: [String: Any] = Self.star(pixels)
+        screen["panel"] = Self.panelRect(pixels)
+        if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
+        return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
+    }
+
+    /// Where our floating window is in the frame: the box around the pixels of its magenta border, as fractions. Empty when
+    /// there is none. A box counts only when most of its four sides have the colour, so a magenta picture in the game does not.
+    private static func panelRect(_ pixels: CVPixelBuffer) -> [Double] {
+        guard let sampler = PixelSampler(pixels) else { return [] }
+        let (columns, rows) = (200, 430)
+        var hit = [Bool](repeating: false, count: columns * rows)
+        var (left, right, top, bottom) = (columns, -1, rows, -1)
+        for y in 0..<rows {
+            for x in 0..<columns {
+                let c = sampler.rgb(x: x * sampler.width / columns, y: y * sampler.height / rows)
+                guard c.r > 200, c.b > 200, c.g < 70 else { continue }
+                hit[y * columns + x] = true
+                (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
+            }
+        }
+        guard right - left > columns / 8, bottom - top > rows / 20 else { return [] }
+        let side = { (count: Int, at: (Int) -> Bool) in Double((0..<count).filter(at).count) / Double(count) }
+        let across = right - left + 1
+        let down = bottom - top + 1
+        let sides = [side(across) { hit[top * columns + left + $0] }, side(across) { hit[bottom * columns + left + $0] },
+                     side(down) { hit[(top + $0) * columns + left] }, side(down) { hit[(top + $0) * columns + right] }]
+        guard sides.filter({ $0 > 0.5 }).count >= 3 else { return [] }
+        return [Double(left) / Double(columns), Double(top) / Double(rows), Double(right + 1) / Double(columns), Double(bottom + 1) / Double(rows)]
     }
 
     /// The share of gold pixels where the favourite star sits (reader.js STAR) and in the band around it.
@@ -86,8 +124,26 @@ final class TextReader {
         return ["gold": Double(inside.gold) / Double(max(inside.all, 1)), "around": Double(around.gold) / Double(max(around.all, 1))]
     }
 
-    func setFlag(index: Int, flag: String, value: String) {
-        reader?.invokeMethod("setFlag", withArguments: [index, flag, value])
+    func setFlag(id: String, flag: String, value: String) {
+        reader?.invokeMethod("setFlag", withArguments: [id, flag, value])
+    }
+
+    /// The Pokemon on screen is kept even if it was not read often enough yet (a stopped stream).
+    func flush() -> [String: Any] {
+        reader?.invokeMethod("flush", withArguments: [])?.toDictionary() as? [String: Any] ?? [:]
+    }
+
+    func setMode(_ mode: String) {
+        reader?.invokeMethod("setMode", withArguments: [mode])
+    }
+
+    /// Writes the reads to their file when they changed.
+    func persist() {
+        guard let now = reader?.invokeMethod("save", withArguments: [])?.toString(), now != saved else { return }
+        saved = now
+        let url = Self.file(store)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(now.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func view() -> [String: Any] {

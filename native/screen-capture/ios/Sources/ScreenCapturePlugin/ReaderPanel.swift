@@ -6,7 +6,7 @@ import UIKit
 
 /// The floating window over the game: a Picture in Picture window fed with pictures we draw ourselves
 /// (AVSampleBufferDisplayLayer content source). Needs the `audio` background mode, no entitlement. Main thread only.
-/// The first and last line must stay "PROFESSOR READER" / "PROFESSOR FOOTER" at 90% width: reader.js masks the window with them.
+/// The magenta border must stay: TextReader.swift finds the window in the captured frames by it, so that our own text is not read.
 @available(iOS 27.0, *)
 final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
     private let log = CaptureLog.shared
@@ -103,28 +103,21 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             context.setFillColor(UIColor.black.cgColor)
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             UIGraphicsPushContext(context)
-            drawSpanning("PROFESSOR READER", centerY: CGFloat(height) * 0.08, width: CGFloat(width))
-            for (index, line) in lines.prefix(8).enumerated() {
+            // The border: TextReader.swift finds the window in the captured frame by this colour, so that it is not read.
+            context.setStrokeColor(UIColor(red: 1, green: 0, blue: 1, alpha: 1).cgColor)
+            context.stroke(CGRect(x: 0, y: 0, width: width, height: height), width: 32)
+            for (index, line) in lines.prefix(9).enumerated() {
                 let color: UIColor = line.hasPrefix("✔") || line.hasPrefix("DONE") ? .systemGreen : .white
                 // A long value (three moves) is written smaller, so it stays on one line.
-                let natural = (line as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 34, weight: .semibold)]).width
-                let font = UIFont.systemFont(ofSize: max(18, min(34, 34 * 560 / max(natural, 1))), weight: .semibold)
-                (line as NSString).draw(in: CGRect(x: 24, y: 74 + CGFloat(index) * 43, width: 560, height: 43),
+                let natural = (line as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 36, weight: .semibold)]).width
+                let font = UIFont.systemFont(ofSize: max(18, min(36, 36 * 548 / max(natural, 1))), weight: .semibold)
+                (line as NSString).draw(in: CGRect(x: 26, y: 24 + CGFloat(index) * 48, width: 548, height: 48),
                                         withAttributes: [.font: font, .foregroundColor: color])
             }
-            drawSpanning("PROFESSOR FOOTER", centerY: CGFloat(height) * 0.92, width: CGFloat(width))
             UIGraphicsPopContext()
         }
         CVPixelBufferUnlockBaseAddress(pixels, [])
         enqueue(pixels)
-    }
-
-    private func drawSpanning(_ text: String, centerY: CGFloat, width: CGFloat) {
-        let base = (text as NSString).size(withAttributes: [.font: UIFont.boldSystemFont(ofSize: 40)])
-        let font = UIFont.boldSystemFont(ofSize: 40 * width * 0.9 / max(base.width, 1))
-        let size = (text as NSString).size(withAttributes: [.font: font])
-        (text as NSString).draw(at: CGPoint(x: (width - size.width) / 2, y: centerY - size.height / 2),
-                                withAttributes: [.font: font, .foregroundColor: UIColor.systemYellow])
     }
 
     private func enqueue(_ pixels: CVPixelBuffer) {

@@ -64,7 +64,10 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
             var result: [String: Any] = ["available": false, "state": "unavailable"]
             #if canImport(ScreenCaptureKit)
             if #available(iOS 27.0, *) {
-                result = (self.engine as? CaptureEngine)?.snapshot() ?? ["state": "idle"]
+                // Made here too, so that the reads of an earlier run are listed before any new capture.
+                let engine = (self.engine as? CaptureEngine) ?? CaptureEngine()
+                self.engine = engine
+                result = engine.snapshot()
                 result["available"] = true
             }
             #endif
@@ -87,12 +90,12 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func setFlag(_ call: CAPPluginCall) {
-        let index = call.getInt("index") ?? -1
+        let id = call.getString("id") ?? ""
         let flag = call.getString("flag") ?? ""
         let value = call.getString("value") ?? ""
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *), let engine = engine as? CaptureEngine {
-            engine.setFlag(index: index, flag: flag, value: value) { call.resolve() }
+            engine.setFlag(id: id, flag: flag, value: value) { call.resolve() }
             return
         }
         #endif
@@ -103,20 +106,21 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         var data = ""
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) {
-            data = CropStore.base64(call.getInt("index") ?? -1)
+            data = CropStore.base64(call.getString("id") ?? "")
         }
         #endif
         call.resolve(["data": data])
     }
 
     @objc func clearReads(_ call: CAPPluginCall) {
+        let keep = (call.getArray("keep") ?? []).compactMap { $0 as? String }
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) {
             if let engine = engine as? CaptureEngine {
-                engine.clearReads { call.resolve() }
+                engine.clearReads(keep: keep) { call.resolve() }
                 return
             }
-            CropStore.clear()
+            CropStore.clear(keep: keep)
         }
         #endif
         call.resolve()

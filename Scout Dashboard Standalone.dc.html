@@ -6234,6 +6234,7 @@ class Component extends DCLogic {
   }
 
   async componentDidMount() {
+    window.ScoutApp = this;
     // Bound before anything else: a throw in a later mount step used to skip
     // this entirely, leaving swipe/long-press with no listeners at all.
     try { this.bindRosterSwipe(); } catch (e) { console.error(e); }
@@ -11133,6 +11134,7 @@ class Component extends DCLogic {
     // "skip favourites" option on, or for any favourite the trainer made, it is a hard lock.
     if (p.favorite) out.push(!this.state.selfProtect && (typeof this.appFavouriteOf === 'function' ? this.appFavouriteOf(p, c) : (this.state.appFavourited || []).indexOf(String(p.idx)) >= 0) ? 'Favourited from the keeper list' : 'Favourite');
     if (p.shiny) out.push('Shiny');
+    if ((p.maybe || 0).length) out.push('Unconfirmed read');
     // A copy in one of your saved teams is a hard lock (found by identity: see teamMemberRows).
     const locks = typeof this.savedTeamLocks === 'function' ? this.savedTeamLocks(c) : null;
     if (locks && locks.get) (locks.get(p.idx) || []).forEach(n => out.push('In your saved team ' + n));
@@ -18073,6 +18075,7 @@ class Component extends DCLogic {
   // itemForm is the item's form BEFORE the solve (the solve can change item.matchedForm; the update keeps using this one).
   // -> the candidates, best first: [0] is the match (undefined when there is none), more than one means look-alikes
   matchRecord(item, itemForm, roster, added, removedSet) {
+    if (item.liveRow != null) return [...roster, ...added].filter(p => p.idx === item.liveRow);
     const nameLower = item.name.toLowerCase();
     const formOk = p => !item.type || !item.matchedForm || String(p.form || '').toLowerCase() === itemForm;
     // HP is part of the identity too: two Pokemon of one species at the same CP but different HP are
@@ -18253,7 +18256,7 @@ class Component extends DCLogic {
       ...(item.height ? { height: item.height } : {}),
       ...this.maxPatch(item, before),
       scanDate: today,
-      ...ivPatch
+      ...ivPatch, ...item.live
     };
   }
 
@@ -18282,7 +18285,7 @@ class Component extends DCLogic {
       // Never null — the render path reads p.great.rankPct directly.
       great: ivPatch.great || this.emptyLeague(),
       ultra: ivPatch.ultra || this.emptyLeague(),
-      little: ivPatch.little || this.emptyLeague()
+      little: ivPatch.little || this.emptyLeague(), ...item.live
     };
   }
 

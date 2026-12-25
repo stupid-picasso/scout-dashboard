@@ -26,6 +26,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     // ocrQueue only.
     private var textReader = TextReader()
     private var readerData = ""
+    private var store = "reads"
 
     // Guarded by lock.
     private var latest: CVPixelBuffer?
@@ -50,6 +51,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(enteringForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        // The reads of earlier runs of the app.
+        ocrQueue.async { self.publish(self.textReader.view()) }
     }
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -100,12 +103,13 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             picker.add(self)
             picker.isActive = true
         }
-        if stream == nil {
-            // A new session: an empty list of reads.
-            ocrQueue.async {
-                self.readerData = data
-                self.resetReads()
-            }
+        // Reads are kept until the owner clears them. A tag pass has its own list, empty at each new start.
+        let fresh = stream == nil
+        ocrQueue.async {
+            self.readerData = data
+            self.store = newMode.hasPrefix("tag") ? "tag" : "reads"
+            if fresh && self.store == "tag" { try? FileManager.default.removeItem(at: TextReader.file("tag")) }
+            self.open(mode: newMode)
         }
         panel.start(in: hostView)
         log.add("picker presented, mode=\(newMode) available=\(picker.isAvailable)")
@@ -125,35 +129,44 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     }
 
     /// The owner's answer for one read ('yes', 'no' or '').
-    func setFlag(index: Int, flag: String, value: String, done: @escaping () -> Void) {
+    func setFlag(id: String, flag: String, value: String, done: @escaping () -> Void) {
         ocrQueue.async {
-            self.textReader.setFlag(index: index, flag: flag, value: value)
+            self.textReader.setFlag(id: id, flag: flag, value: value)
             self.publish(self.textReader.view())
-            self.log.add("flag set by the owner: read \(index) \(flag)=\(value)")
+            self.log.add("flag set by the owner: read \(id) \(flag)=\(value)")
             done()
         }
     }
 
-    /// Forgets the reads and their pictures.
-    func clearReads(done: @escaping () -> Void) {
+    /// Forgets the reads, and their pictures except those of `keep`.
+    func clearReads(keep: [String], done: @escaping () -> Void) {
         ocrQueue.async {
-            self.resetReads()
+            for name in ["reads", "tag"] { try? FileManager.default.removeItem(at: TextReader.file(name)) }
+            CropStore.clear(keep: keep)
+            self.textReader = TextReader()
+            self.open(mode: self.locked { self.mode })
             done()
         }
     }
 
     // On ocrQueue.
-    private func resetReads() {
-        textReader = TextReader(data: readerData)
-        CropStore.clear()
-        locked {
-            view = [:]
-            readsText = ""
-        }
+    private func flush() {
+        let result = textReader.flush()
+        publish(result)
+        for line in result["debug"] as? [String] ?? [] { log.add(line) }
+    }
+
+    // On ocrQueue.
+    private func open(mode: String) {
+        flush()
+        textReader = TextReader(data: readerData, store: store)
+        textReader.setMode(mode)
+        publish(textReader.view())
     }
 
     // On ocrQueue.
     private func publish(_ result: [String: Any]) {
+        textReader.persist()
         let text = textReader.text()
         locked {
             view = result
@@ -264,21 +277,21 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     /// same one is read again until name, CP and HP have agreed often enough.
     private func startReading() {
         readTimer?.cancel()
-        let mode = locked { self.mode }
         let timer = DispatchSource.makeTimerSource(queue: ocrQueue)
         timer.schedule(deadline: .now() + 0.5, repeating: 0.4)
         timer.setEventHandler { [weak self] in
-            autoreleasepool { self?.readLatest(mode: mode) }
+            autoreleasepool { self?.readLatest() }
         }
         timer.resume()
         readTimer = timer
-        ocrQueue.async { self.show(self.textReader.panel(mode: mode)) }
+        ocrQueue.async { self.show(self.textReader.panel(mode: self.locked { self.mode })) }
     }
 
     private func stopReading() {
         readTimer?.cancel()
         readTimer = nil
         locked { latest = nil }
+        ocrQueue.async { self.flush() }
         panel.stop()
     }
 
@@ -289,9 +302,10 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     }
 
     // On ocrQueue.
-    private func readLatest(mode: String) {
-        if mode == "details", let pixels = locked({ latest }), let result = textReader.read(pixels) {
-            if let index = (result["cropFor"] as? NSNumber)?.intValue { CropStore.save(pixels, index: index) }
+    private func readLatest() {
+        let mode = locked { self.mode }
+        if mode != "ivs", let pixels = locked({ latest }), let result = textReader.read(pixels) {
+            if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
         }

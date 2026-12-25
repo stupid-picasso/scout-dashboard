@@ -6806,6 +6806,7 @@ if (typeof window !== 'undefined') window.ScoutRescan = (function () {
   // item number -> the row it updates. A row read at its own CP in this import, or claimed by two different reads, is never taken.
   const plan = (c, items, roster, added, removedSet, overrides) => {
     const out = new Map();
+    if (items.some(it => it.liveRow != null)) return out;
     try {
       const claimed = new Set(), open = [];
       items.forEach((it, i) => {
@@ -6993,6 +6994,192 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 };
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (live reads to the roster: save, tag pass, and the "maybe" flags waiting in Bulk update. c = the page's logic.)
+// A "maybe" is kept in p.maybe and never sets the flag itself; keepFull holds such a Pokemon back from transfer strings and cut lists.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutLive = (function () {
+  const FLAGS = { shiny: 'shiny', purified: 'purified', background: 'special background', costume: 'costume', lucky: 'lucky', shadow: 'shadow', read: 'doubtful read' };
+  const KEYS = ['roster', 'addedPokemon', 'ivOverrides', 'removedIds', 'candyInventory', 'typeTable', 'lastImport', 'recentChanged'];
+  const low = v => String(v || '').trim().toLowerCase(), form = p => low(p.matchedForm || p.form) || 'normal';
+  const size = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
+  const num = v => (v == null || v === '' ? null : Number(v));
+  const title = v => v.charAt(0) + v.slice(1).toLowerCase();
+  const day = v => { const t = v ? new Date(v) : null; return t && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : null; };
+
+  // What the flag says once it is true.
+  const patch = flag => ({
+    shiny: { shiny: true, shinyState: null }, purified: { shadowPurified: '2', shadowPurifiedOwner: true }, shadow: { shadowPurified: '1', shadowPurifiedOwner: true },
+    lucky: { lucky: true }, costume: { costume: true, costumeSuspected: false }, background: { background: true, backgroundSuspected: false }
+  }[flag] || {});
+
+  // The screen writes "Weather Ball" and "Techno Blast" without the type: the species' own variant.
+  const move = (c, r, name) => {
+    if (!name || !/^(weather ball|techno blast)$/i.test(name) || !c.mechanics.movepoolFor) return name || null;
+    const pool = c.mechanics.movepoolFor(r.name, r.form || '') || {};
+    const own = [...(pool.charge || []), ...(pool.chargeLegacy || [])].find(m => m.startsWith(name.toLowerCase() + ' '));
+    return own ? own.replace(/\b\w/g, x => x.toUpperCase()) : name;
+  };
+  // Mega energy read with one label only; with two (two Mega forms) no single number is the Pokemon's.
+  const mega = r => ((r.mega || []).length === 1 ? num(r.mega[0].n || null) : null);
+
+  // One read of the screen as an item of the app's import.
+  const item = (c, r) => {
+    const charged = r.charged || [], yn = v => (v === 'yes' ? true : v === 'no' ? false : undefined);
+    return {
+      name: r.name, dex: c.mechanics.resolveDexByName(r.name), cp: r.cp, hp: Number(String(r.hp).split('/').pop()) || null,
+      weight: r.weight || null, height: r.height || null, sizeClass: r.size || null, matchedForm: r.form || null,
+      type: r.types ? r.types.split('/').map(x => title(x.trim())).join(' / ') : null,
+      fastMove: r.fast || null, chargeMove1: move(c, r, charged[0]), chargeMove2: move(c, r, charged[1]),
+      candy: num(r.candy), xlCandy: num(r.candyXL), megaEnergy: mega(r),
+      lucky: r.lucky === 'yes', shadow: r.shadow === 'yes', favorite: r.favorite === 'yes', shiny: yn(r.shiny), shinyIcon: true,
+      evolveButton: yn(r.canEvolve), dynamax: !!r.dmax, gigantamax: r.dmax === 'gigantamax',
+      maxMoveName: r.maxAttack || null, maxAttackLevel: num(r.maxAttackLevel), maxGuardLevel: num(r.guardLevel), maxSpiritLevel: num(r.spiritLevel)
+    };
+  };
+
+  // The roster rows one read can be: same name, CP, HP, size and form. None: a row with the same weight and height at a lower CP (powered up).
+  const rowsFor = (it, rows) => {
+    const sizes = (p, strict) => ['weight', 'height'].every(k => { const a = size(p[k]), b = size(it[k]); return a && b ? a === b : !strict; });
+    const same = p => low(p.name) === low(it.name) && (!it.type || form(p) === form(it));
+    const at = rows.filter(p => same(p) && p.cp === it.cp && (it.hp == null || p.hp == null || +p.hp === it.hp) && sizes(p));
+    return at.length ? at : rows.filter(p => same(p) && p.cp < it.cp && sizes(p, true));
+  };
+
+  // What saving would do, nothing written yet: [{ read, item, status: 'new' | 'update' | 'ask' | 'skip', row, rows, maybe, why }]
+  const plan = (c, reads) => {
+    const rows = c.effectiveRosterForMatch(), removed = new Set(c.state.removedIds || []), claimed = new Set();
+    const dead = [...(c.state.roster || []), ...(c.state.addedPokemon || [])].filter(p => removed.has(p.idx)).map(p => ({ ...p, ...(c.state.ivOverrides || {})[p.idx] }));
+    return reads.map(r => {
+      if (!r.name || !r.cp || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
+      const it = item(c, r), found = rowsFor(it, rows).filter(p => !claimed.has(p.idx)), e = { read: r, item: it, rows: found, maybe: [] };
+      if (!found.length && dead.some(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp))) return { ...e, status: 'skip', why: 'you deleted or transferred it' };
+      if (c.importCheck(it).length) e.maybe.push('read');
+      if (r.locationCard === 'yes' && !r.background) e.maybe.push('background');
+      e.status = found.length > 1 ? 'ask' : found.length ? 'update' : 'new';
+      if (found.length === 1) { e.row = found[0]; claimed.add(found[0].idx); }
+      return e;
+    });
+  };
+  const counts = p => ({ new: p.filter(e => e.status === 'new').length, updated: p.filter(e => e.status === 'update').length,
+    unsure: p.filter(e => e.status === 'ask' || (e.status !== 'skip' && e.maybe.length)).length, skipped: p.filter(e => e.status === 'skip').length });
+
+  const snapshot = (c, keys) => { const s = {}; keys.forEach(k => { s[k] = c.state[k]; }); return s; };
+  const restore = (c, snap) => c.setState({ ...snap }, () => { c.clearDerivedCaches && c.clearDerivedCaches(1); c.pushNow(); });
+
+  // Writes the plan through the app's own import. choices[i] for an 'ask' entry: a row's idx, 'new', or nothing (left out). -> { saved, maybe, undo }
+  const save = (c, entries, choices) => {
+    const before = snapshot(c, KEYS), items = [];
+    let waiting = 0;
+    entries.forEach((e, i) => {
+      if (e.status === 'skip') return;
+      let row = e.row;
+      if (e.status === 'ask') { const pick = (choices || {})[i]; if (pick == null || pick === '') return; row = e.rows.find(p => String(p.idx) === String(pick)); }
+      const r = e.read, live = {};
+      ['purified', 'costume', 'background'].forEach(f => { if (r[f] === 'yes') Object.assign(live, patch(f)); });
+      if (day(r.date)) live.catchDate = day(r.date);
+      if (r.place) live.catchPlace = r.place;
+      if (r.traded) live.traded = true;
+      if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
+      const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
+      if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
+      if (maybe.length) waiting++;
+      items.push({ ...e.item, liveRow: row ? row.idx : '', live });
+    });
+    // A doubtful read is saved as a "maybe" instead of waiting in Import check.
+    c._gateBypass = true;
+    try { if (items.length) c.mergeVideoImport(items); } finally { c._gateBypass = false; }
+    c.setState({}, () => c.pushNow());
+    return { saved: items.length, maybe: waiting, undo: () => restore(c, before) };
+  };
+
+  // A tag pass: the game's search showed only Pokemon with this flag, so each read is one of them. Matched on name, CP and HP.
+  const tagPlan = (c, reads, flag) => {
+    const rows = c.effectiveRosterForMatch(), claimed = new Set();
+    return reads.map(r => {
+      const it = item(c, r), found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp));
+      const sized = found.filter(p => ['weight', 'height'].every(k => !size(p[k]) || !size(it[k]) || size(p[k]) === size(it[k])));
+      const left = sized.length ? sized : found, e = { read: r, rows: left, flag, status: left.length > 1 ? 'ask' : left.length ? 'match' : 'none' };
+      if (left.length === 1) { e.row = left[0]; claimed.add(left[0].idx); }
+      return e;
+    });
+  };
+  const tag = (c, entries, choices) => {
+    const before = snapshot(c, ['ivOverrides']), patches = {};
+    entries.forEach((e, i) => {
+      const row = e.row || (e.status === 'ask' && e.rows.find(p => String(p.idx) === String((choices || {})[i])));
+      if (row) patches[row.idx] = { ...patch(e.flag), ...(row.maybe ? { maybe: row.maybe.filter(f => f !== e.flag) } : {}) };
+    });
+    c.patchMons(patches, { push: 'now' });
+    return { tagged: Object.keys(patches).length, undo: () => restore(c, before) };
+  };
+
+  // The owner's yes or no in Bulk update. No to a doubtful read removes that Pokemon.
+  const waiting = c => c.effectiveRosterForMatch().filter(p => (p.maybe || []).length);
+  const answer = (c, rows, flag, yes) => {
+    const before = snapshot(c, ['ivOverrides', 'removedIds']), patches = {};
+    rows.forEach(p => { patches[p.idx] = { ...(yes ? patch(flag) : flag === 'background' || flag === 'costume' ? { [flag + 'Suspected']: false } : {}), maybe: (p.maybe || []).filter(f => f !== flag) }; });
+    const gone = flag === 'read' && !yes ? rows.map(p => p.idx) : [];
+    c.patchMons(patches, { push: 'now', state: gone.length ? { removedIds: [...(c.state.removedIds || []), ...gone] } : {} });
+    return { undo: () => restore(c, before) };
+  };
+
+  // The list in the Bulk update tab. It is only there while something waits (or can be undone).
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const button = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const box = el('section', 'margin-bottom:24px;color:var(--ink-900);font:15px var(--font-body)');
+  box.setAttribute('data-live-maybe', '');
+  const picked = new Set(), pictures = new Map();
+  let shown = '', undo = null;
+  const picture = id => {
+    const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenCapture;
+    const img = el('img', 'display:none;width:96px;border-radius:6px');
+    img.alt = 'The Pokemon as captured';
+    const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
+    if (pictures.has(id)) show(pictures.get(id));
+    else if (plugin && id) plugin.crop({ id }).then(r => { if (r && r.data) { pictures.set(id, r.data); show(r.data); } }, () => {});
+    return img;
+  };
+  const draw = (c, rows) => {
+    const key = JSON.stringify([rows.map(p => [p.idx, p.maybe]), [...picked], !!undo]);
+    if (key === shown) return;
+    shown = key;
+    box.replaceChildren(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Confirm from the screen reads'),
+      el('div', 'margin-bottom:8px', 'Saved as "maybe": they do not count, and these Pokemon are never put in a transfer string or cut list until you answer.'));
+    Object.keys(FLAGS).forEach(flag => {
+      const list = rows.filter(p => p.maybe.includes(flag));
+      if (!list.length) return;
+      const id = p => flag + '|' + p.idx, chosen = () => list.filter(p => picked.has(id(p)));
+      const act = yes => () => { const some = chosen(); if (!some.length) return; some.forEach(p => picked.delete(id(p))); undo = answer(c, some, flag, yes).undo; };
+      const group = el('div', 'margin-bottom:12px');
+      group.appendChild(el('div', 'font-weight:600;margin-bottom:4px', 'Maybe ' + FLAGS[flag] + ' (' + list.length + ')'));
+      list.slice(0, 40).forEach(p => {
+        const line = el('label', 'display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0');
+        const tick = el('input', 'width:24px;height:24px');
+        tick.type = 'checkbox'; tick.checked = picked.has(id(p));
+        tick.onchange = () => { if (tick.checked) picked.add(id(p)); else picked.delete(id(p)); };
+        line.append(tick, picture(p.liveRead), el('span', '', p.name + ' · CP ' + p.cp + ' · HP ' + p.hp));
+        group.appendChild(line);
+      });
+      group.append(button('Select all', () => { list.slice(0, 40).forEach(p => picked.add(id(p))); draw(c, rows); }),
+        button(flag === 'read' ? 'Read is right' : 'Yes, ' + FLAGS[flag], act(true)), button(flag === 'read' ? 'Remove' : 'No', act(false)));
+      box.appendChild(group);
+    });
+    if (undo) box.appendChild(button('Undo last answer', () => { const u = undo; undo = null; u(); }));
+  };
+  const place = () => {
+    const c = window.ScoutApp, head = c && [...document.querySelectorAll('[role=main].flatpage > div:first-child')].find(d => d.textContent.trim().toUpperCase().startsWith('BULK UPDATE'));
+    if (!head) { undo = null; return; }
+    const rows = waiting(c);
+    if (!rows.length && !undo) { box.remove(); shown = ''; return; }
+    if (head.nextSibling !== box) head.parentNode.insertBefore(box, head.nextSibling);
+    draw(c, rows);
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  return { item, plan, counts, save, tagPlan, tag, answer, waiting, place, FLAGS };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
 // Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
@@ -7035,51 +7222,105 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     });
     return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms });
   };
-  const start = mode => plugin.start({ mode, data: readerData() }).then(refresh, fail);
+  const start = mode => { result = null; said = ''; asked = null; return plugin.start({ mode, data: readerData() }).then(refresh, fail); };
   button('Read details', () => start('details'));
   button('Read IVs', () => start('ivs'));
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
+  // A tag pass: search the word in the game first, then swipe through what it finds.
+  const tagPick = el('select', 'min-height:44px');
+  tagPick.setAttribute('aria-label', 'Tag pass');
+  ['shiny', 'purified', 'lucky', 'costume', 'background', 'shadow'].forEach(f => { const o = el('option', '', 'Tag pass: ' + f); o.value = f; tagPick.appendChild(o); });
+  row.appendChild(tagPick);
+  button('Start tag pass', () => start('tag:' + tagPick.value));
+  // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
+  const saving = el('div', 'margin:8px 0');
+  let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '' };
+  const act = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const who = r => r.name + ' CP ' + r.cp;
+  const drawSave = () => {
+    const c = window.ScoutApp, live = window.ScoutLive, flag = /^tag:/.test(last.mode) ? last.mode.slice(4) : '';
+    const key = JSON.stringify([last, said, !!asked, !!result]);
+    if (key === drawn) return;
+    drawn = key;
+    saving.replaceChildren();
+    if (said) saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', said));
+    if (result) saving.appendChild(act('Undo', () => { result.undo(); result = null; said = 'Undone.'; drawSave(); }));
+    if (!c || !live || !last.reads.length) return;
+    if (!asked) {
+      saving.appendChild(act(flag ? 'Check the tag pass' : 'Save to roster', () => {
+        asked = { entries: flag ? live.tagPlan(c, last.reads, flag) : live.plan(c, last.reads), choices: {}, flag }; said = ''; drawSave();
+      }));
+      return;
+    }
+    const { entries, choices } = asked, n = flag ? null : live.counts(entries);
+    saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', flag
+      ? entries.filter(e => e.status === 'match').length + ' matched · ' + entries.filter(e => e.status === 'ask').length + ' to choose · ' + entries.filter(e => e.status === 'none').length + ' not found'
+      : n.new + ' new · ' + n.updated + ' updated · ' + n.unsure + ' unsure · ' + n.skipped + ' skipped'));
+    entries.forEach((e, i) => {
+      if (e.status === 'none' || e.status === 'skip') saving.appendChild(el('div', 'margin-bottom:4px', who(e.read) + ': ' + (e.why || 'not in your roster')));
+      if (e.status !== 'ask') return;
+      const line = el('label', 'display:block;margin-bottom:8px', 'Which one is ' + who(e.read) + '? ');
+      const pick = el('select', 'min-height:44px;max-width:100%');
+      const opt = (v, text) => { const o = el('option', '', text); o.value = v; pick.appendChild(o); };
+      opt('', 'Leave it out');
+      e.rows.forEach(p => opt(String(p.idx), [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.quickMove, p.chargeMove].filter(Boolean).join(' · ')));
+      if (!flag) opt('new', 'Add as a new one');
+      pick.value = choices[i] || '';
+      pick.onchange = () => { choices[i] = pick.value; };
+      line.appendChild(pick); saving.appendChild(line);
+    });
+    saving.append(act(flag ? 'Tag as ' + flag : 'Save', () => {
+      result = flag ? live.tag(c, entries, choices) : live.save(c, entries, choices);
+      said = flag ? result.tagged + ' tagged ' + flag + '.' : result.saved + ' saved' + (result.maybe ? ', ' + result.maybe + ' to confirm in Bulk update' : '') + '.';
+      asked = null; drawSave();
+    }), act('Cancel', () => { asked = null; drawSave(); }));
+  };
   const now = el('div', 'white-space:pre-line;margin-bottom:8px');
   const list = el('ol', 'max-height:420px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
   const tools = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px');
   const copy = button('Copy log', () => plugin.copyLog().then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy log'; }, 1500); }, fail));
   const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
   const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
-  const clearReads = button('Clear reads', () => plugin.clearReads().then(() => { pictures.clear(); open.clear(); return refresh(); }, fail));
+  // Pictures of saved Pokemon that still wait for a yes or no are kept.
+  const clearReads = button('Clear reads', () => {
+    const c = window.ScoutApp, keep = c && window.ScoutLive ? window.ScoutLive.waiting(c).map(p => p.liveRead).filter(Boolean) : [];
+    return plugin.clearReads({ keep }).then(() => { pictures.clear(); open.clear(); result = null; asked = null; said = ''; return refresh(); }, fail);
+  });
   tools.append(copyReads, clearReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
-    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Nothing is added to your Pokemon yet. IV reading is not built yet.'),
-    row, note, now, thumb, list, tools, log);
+    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. The reads are kept until you clear them, and nothing is added to your Pokemon until you tap Save. IV reading is not built yet.'),
+    row, note, now, thumb, saving, list, tools, log);
   let listed = '';
   // After Stop each read can be checked against the picture of the model: a guess is asked about, any flag can be set by hand.
   // Unanswered stays blank in the copied list.
   const FLAGS = [['shiny', 'shiny'], ['purified', 'purified'], ['background', 'special background'], ['costume', 'costume'], ['lucky', 'lucky']];
   const pictures = new Map(), open = new Set();
-  const flagRow = (x, i, flag, label, guessed) => {
+  const flagRow = (x, id, flag, label, guessed) => {
     const line = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0');
-    line.appendChild(el('span', guessed ? 'font-weight:700' : '', x[flag] ? label + ': ' + x[flag] : guessed ? 'confirm ' + label + '?' : label));
+    line.appendChild(el('span', guessed ? 'font-weight:700' : '', x[flag] ? label + ': ' + x[flag] : guessed ? 'maybe ' + label : label));
     for (const [text, value] of [['Yes', 'yes'], ['No', 'no']]) {
       const b = el('button', 'min-height:44px;min-width:56px' + (x[flag] === value ? ';outline:2px solid currentColor' : ''), text);
       b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.setAttribute('aria-label', label + ' ' + text + ' for ' + x.name + ' CP ' + x.cp);
       b.setAttribute('aria-pressed', String(x[flag] === value));
       // A second tap on the chosen answer takes it back.
-      b.onclick = () => plugin.setFlag({ index: i, flag, value: x[flag] === value ? '' : value }).then(refresh, fail);
+      b.onclick = () => plugin.setFlag({ id, flag, value: x[flag] === value ? '' : value }).then(refresh, fail);
       line.appendChild(b);
     }
     return line;
   };
-  const picture = i => {
+  const picture = id => {
     const img = el('img', 'display:none;width:160px;border-radius:6px;margin:4px 0');
     img.alt = 'The Pokemon as captured';
     const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
-    if (pictures.has(i)) show(pictures.get(i));
-    else plugin.crop({ index: i }).then(r => { if (r && r.data) { pictures.set(i, r.data); show(r.data); } }, () => {});
+    if (pictures.has(id)) show(pictures.get(id));
+    else plugin.crop({ id }).then(r => { if (r && r.data) { pictures.set(id, r.data); show(r.data); } }, () => {});
     return img;
   };
-  const readItem = (x, i) => {
+  const readItem = x => {
+    const i = x.id;
     const item = el('li', 'margin-bottom:12px');
-    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy,
+    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.traded && 'traded',
       x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
     item.appendChild(picture(i));
     const guess = { background: x.locationCard === 'yes' };
@@ -7102,6 +7343,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
     list.style.display = reads.length ? 'block' : 'none';
     if (s.state === 'capturing') pictures.clear();
+    last = { reads, mode: s.mode || '' };
+    drawSave();
     if (key !== listed) { listed = key; list.replaceChildren(...reads.map(readItem)); }
   };
   let busy = false;
@@ -7110,7 +7353,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     busy = true;
     return plugin.status().then(s => {
       busy = false;
-      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : 'details') + ')' : '') +
+      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
         ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
       showRead(s);
