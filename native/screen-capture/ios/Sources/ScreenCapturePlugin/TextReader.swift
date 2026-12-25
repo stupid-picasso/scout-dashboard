@@ -60,7 +60,30 @@ final class TextReader {
             log.add("text read #\(runs): \(lines.count) lines in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
         }
         let size = [CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels)]
-        return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1]])?.toDictionary() as? [String: Any]
+        let star = Self.star(pixels)
+        if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(star["gold"] ?? 0) around=\(star["around"] ?? 0)") }
+        return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], star])?.toDictionary() as? [String: Any]
+    }
+
+    /// The share of gold pixels where the favourite star sits (reader.js STAR) and in the band around it.
+    private static func star(_ pixels: CVPixelBuffer) -> [String: Double] {
+        guard let sampler = PixelSampler(pixels) else { return ["gold": 0, "around": 1] }
+        var inside = (gold: 0, all: 0)
+        var around = (gold: 0, all: 0)
+        for yi in 0..<110 {
+            for xi in 0..<180 {
+                let x = 0.81 + 0.18 * Double(xi) / 180
+                let y = 0.045 + 0.11 * Double(yi) / 110
+                let c = sampler.rgb(x: Int(x * Double(sampler.width)), y: Int(y * Double(sampler.height)))
+                let gold = c.r > 200 && c.g > 140 && c.b < 90 && Int(c.r) - Int(c.b) > 130
+                if x >= 0.84 && x < 0.96 && y >= 0.065 && y < 0.135 {
+                    inside = (inside.gold + (gold ? 1 : 0), inside.all + 1)
+                } else {
+                    around = (around.gold + (gold ? 1 : 0), around.all + 1)
+                }
+            }
+        }
+        return ["gold": Double(inside.gold) / Double(max(inside.all, 1)), "around": Double(around.gold) / Double(max(around.all, 1))]
     }
 
     func panel(mode: String) -> [String] {

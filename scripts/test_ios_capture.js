@@ -67,6 +67,7 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   reader.setData(data);
   t.ok('app: species, multipliers and moves are sent', data.cpm.length > 90 && data.fast.includes('astonish') && data.charged.includes('disarming voice') && !data.charged.includes('weather bonus'), data.cpm.length);
   t.eq('app: the CPs the phone cut off are impossible, hundreds are not', [reader.possibleCp('Swablu', 84, 44), reader.possibleCp('Karrablast', 81, 56), reader.possibleCp('Swablu', 84, 440), reader.possibleCp('My 98er', 84, 44)], [false, false, true, null]);
+  t.eq('app: the types line tells the Paldean Wooper', (data.forms.Wooper || {})['ground/poison'], 'paldea');
   const text = await card.innerText();
   t.ok('app: counters and log are shown', /frames 7 · while in background 3 · size 1206x2622 · 5 fps/.test(text) && text.includes('first frame'), text);
   await app.page.evaluate(() => { window.__status.mode = 'details'; window.ScoutCapture.refresh(); });

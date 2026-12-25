@@ -6,15 +6,20 @@ function createReader() {
   var STABLE = 3;          // full reads (name, CP, HP) that must agree
   var PIP_ASPECT = 0.8;    // height / width of our floating window (600 x 480, see ReaderPanel.swift)
   var shown = {}, key = '', hits = 0, visit = null, reads = [];
-  var data = { species: {}, cpm: [], fast: {}, charged: {} };
+  var data = { species: {}, cpm: [], fast: {}, charged: {}, forms: {} };
+  // Where the favourite star is looked for (top right). TextReader.swift samples the same rectangle. Position not yet checked on a phone.
+  var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
   var debug = [], seenDebug = {};
 
-  // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names]}, sent by the web app.
+  // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names],
+  //  forms: {name: {"ground/poison": "paldea", ...}}}, sent by the web app.
   function setData(json) {
     var d = typeof json === 'string' ? JSON.parse(json) : json;
     var species = {}, set = function (list) { var o = {}; (list || []).forEach(function (m) { o[String(m).toLowerCase()] = true; }); return o; };
     Object.keys(d.species || {}).forEach(function (n) { species[speciesKey(n)] = d.species[n]; });
-    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: set(d.charged) };
+    var forms = {};
+    Object.keys(d.forms || {}).forEach(function (n) { forms[speciesKey(n)] = d.forms[n]; });
+    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: set(d.charged), forms: forms };
   }
 
   function speciesKey(n) { return String(n).toLowerCase().replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, ''); }
@@ -165,6 +170,23 @@ function createReader() {
     return out;
   }
 
+  // The types line ("POISON / GROUND"), and the size badge and record labels around weight and height.
+  var TYPE = '(?:NORMAL|FIRE|WATER|GRASS|ELECTRIC|ICE|FIGHTING|POISON|GROUND|FLYING|PSYCHIC|BUG|ROCK|GHOST|DRAGON|DARK|STEEL|FAIRY)';
+  var TYPES = new RegExp('^' + TYPE + '(?:\\s*/\\s*' + TYPE + ')?$');
+  function readBody(seen, out, hpLine) {
+    var measures = seen.filter(function (l) { return /\d\s*(kg|m)\b/i.test(l.t); }), records = [];
+    seen.forEach(function (l) {
+      var t = l.t.trim();
+      if (hpLine && !out.types && mid(l) > mid(hpLine) && mid(l) - mid(hpLine) < 0.15 && TYPES.test(t)) out.types = t.replace(/\s*\/\s*/, ' / ');
+      var rec = t.match(/\b(HEAVIEST|LIGHTEST|TALLEST|SHORTEST)\b/);
+      if (rec && records.indexOf(rec[1]) < 0) records.push(rec[1]);
+      // "XL" also ends a wrapped "... CANDY XL" label: a size badge sits beside the weight or height.
+      if (/^(XXL|XL|XS|XXS)$/.test(t) && measures.some(function (o) { return Math.abs(mid(o) - mid(l)) < 0.045; }) &&
+          !seen.some(function (o) { var gap = mid(l) - mid(o); return /candy/i.test(o.t) && gap > 0 && gap < 0.035; })) out.size = t;
+    });
+    if (records.length) out.record = records.sort().join(' ').toLowerCase();
+  }
+
   // Only what the text says for certain; blank means not known. canEvolve is "no" only when the whole button area was in view
   // (POWER UP above it, a move row below it). Shiny, special background and costume cannot be read from text yet.
   function readFlags(seen, out) {
@@ -199,7 +221,7 @@ function createReader() {
 
   // One frame -> the fields that are visible: name, cp, hp, weight, height, candyName, candy, candyXL, megaEnergy, fast, charged,
   // attackEnd, caught, place, date.
-  function parse(lines, width, height) {
+  function parse(lines, width, height, star) {
     var out = {}, hpLine = null, m, rects = [];
     var seen = mask(lines, width || 1206, height || 2622, rects).filter(function (l) { return mid(l) >= TOP; });
     seen.forEach(function (l) {
@@ -230,6 +252,14 @@ function createReader() {
     var max = readMax(seen);
     Object.keys(max).forEach(function (f) { out[f] = max[f]; });
     readFlags(seen, out);
+    readBody(seen, out, hpLine);
+    var forms = out.name && out.types && data.forms[speciesKey(out.name)];
+    var form = forms && forms[out.types.toLowerCase().split(' / ').sort().join('/')];
+    if (form && form !== 'normal') out.form = form;
+    // A filled (gold) favourite star, measured by TextReader.swift: only on the top of the page, not under our window, and
+    // only when the gold is a shape inside the rectangle, not a gold background. No gold says nothing.
+    var starHidden = rects.some(function (r) { return r.x0 < STAR.x1 && r.x1 > STAR.x0 && r.y0 < STAR.y1 && r.y1 > STAR.y0; });
+    if (star && out.name && out.hp && !starHidden && star.gold > 0.06 && star.gold < 0.5 && star.around < 0.03) out.favorite = 'yes';
     var badge = seen.filter(function (l) { return /^\W*(dynamax|gigantamax)\W*$/i.test(l.t); })[0];
     if (badge) out.dmax = badge.t.replace(/[^A-Za-z]/g, '').toLowerCase();
     else if (max.maxAttack) out.dmax = /^G-/i.test(max.maxAttack) ? 'gigantamax' : 'dynamax';
@@ -257,7 +287,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (from.canEvolve && to.canEvolve !== 'yes') to.canEvolve = from.canEvolve;
     (from.charged || []).forEach(function (m) {
       to.charged = to.charged || [];
@@ -269,7 +299,8 @@ function createReader() {
     var c = x.charged || [];
     return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
       x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText,
-      x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny, x.background, x.costume].map(function (v) {
+      x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny, x.background, x.costume,
+      x.types, x.form, x.size, x.record, x.favorite].map(function (v) {
       v = String(v || '');
       return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     }).join(',');
@@ -301,8 +332,8 @@ function createReader() {
       .map(function (l) { return '"' + l.t + '"@' + [l.x, l.y, l.w].map(function (n) { return n.toFixed(2); }).join(','); }).join(' | '));
   }
 
-  function feed(lines, width, height) {
-    var r = parse(lines, width, height);
+  function feed(lines, width, height, star) {
+    var r = parse(lines, width, height, star);
     debug = [];
     if (r.name && r.hp && !r.cp) note('no CP for ' + r.name + ' ' + r.hp + (r.badCp ? ' (read ' + r.badCp + ', impossible)' : ''), lines, 0, 0.22);
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
@@ -355,7 +386,7 @@ function createReader() {
   }
 
   function text() {
-    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume'].concat(reads.map(csvRow)).join('\n');
+    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite'].concat(reads.map(csvRow)).join('\n');
   }
 
   return { setData: setData, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };

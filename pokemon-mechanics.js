@@ -7023,7 +7023,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       [...(p.fast || []), ...(p.fastLegacy || [])].forEach(x => fast.add(String(x).toLowerCase()));
       [...(p.charge || []), ...(p.chargeLegacy || []), ...(p.charged || [])].forEach(x => charged.add(String(x).toLowerCase()));
     });
-    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged] });
+    // Which regional form a types line means ("POISON / GROUND" is the Paldean Wooper).
+    const forms = {};
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => {
+      const dex = parseInt(k, 10), n = (m.DEX_NAMES || {})[dex], f = k.slice(k.indexOf('_') + 1);
+      if (!n || !/^(alola|galarian|hisuian|paldea)$/.test(f) || !m.formForTypes) return;
+      ['', f].forEach(form => {
+        const info = m.speciesInfo(n, form), types = info && info.types.map(t => t.toLowerCase()).sort().join('/');
+        if (types && m.formForTypes(n, types, dex) === (form || 'normal')) (forms[n] = forms[n] || {})[types] = form || 'normal';
+      });
+    });
+    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms });
   };
   const start = mode => plugin.start({ mode, data: readerData() }).then(refresh, fail);
   button('Read details', () => start('details'));

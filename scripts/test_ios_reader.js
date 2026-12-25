@@ -97,7 +97,7 @@ t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtD
 v = feed(r, caughtBox);
 t.ok('the caught box completes it', v.done && v.count === 1, v);
 t.eq('the record', v.reads[0], { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
-t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,');
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,,,,,,');
 
 r = reader(); feed(r, detail(), 3);
 v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
@@ -154,7 +154,7 @@ v = feed(r, rookMoves);
 t.ok('the tiles', v.moves === 'Air Slash / Payback' && v.movesDone && v.maxDone && !v.done, v);
 v = feed(r, rookCaught);
 t.ok('caught at a Max Battle', v.done, v);
-t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,');
+t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,,,,,,');
 t.eq('the window shows the Max row', r.panel('details')[5], '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
 
 r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
@@ -193,6 +193,20 @@ t.eq('MEGA EVOLVE is not EVOLVE', flags([line('MEGA EVOLVE', 0.25, 0.4)])[0], un
 t.eq('lucky, shadow by button', flags([line('LUCKY POKÉMON', 0.5, 0.3, 0.4), line('PURIFY', 0.25, 0.4)]), [undefined, 'yes', 'yes', undefined]);
 t.eq('a lucky egg is not lucky', flags([line('LUCKY EGG', 0.5, 0.3)])[1], undefined);
 t.eq('shadow and purified by their moves', [flags([bullet, line('Frustration', 0.3, 0.67)])[2], flags([bullet, line('Return', 0.3, 0.67)])[3]], ['yes', 'yes']);
+
+// Types and form, size badge and record labels, the 2x2 candy block, PURIFY, the favourite star.
+const sq = { species: { Squirtle: stats('Squirtle'), Wooper: stats('Wooper') }, cpm: data.cpm, fast: [], charged: [], forms: { Wooper: { 'ground/poison': 'paldea', 'ground/water': 'normal' } } };
+const sx = () => { const x = createReader(); x.setData(sq); return x; };
+const wooper = [...top2('Wooper', 200, 80, '9.1kg', '0.45m', 'POISON / GROUND', 'WOOPER', '12', '1'), line('XL', 0.18, 0.435, 0.06), line('HEAVIEST', 0.18, 0.485), line('SHORTEST', 0.82, 0.485)];
+let p = sx().parse(wooper, W, H);
+t.eq('Paldean Wooper by its types, size and records', [p.types, p.form, p.size, p.record, p.weight, p.height], ['POISON / GROUND', 'paldea', 'XL', 'heaviest shortest', '9.1kg', '0.45m']);
+t.eq('the XL of a wrapped candy label is no size', sx().parse([...detail(), ...counts], W, H).size, undefined);
+p = sx().parse([...top2('Squirtle', 323, 64, '7.2kg', '0.49m', 'WATER', 'SQUIRTLE', '265', '36'), line('490', 0.55, 0.65, 0.08), line('BLASTOISE MEGA ENERGY', 0.55, 0.68, 0.34), line('PURIFY', 0.25, 0.75)], W, H);
+t.eq('2x2 candy block and PURIFY', [p.cp, p.candy, p.candyXL, p.megaEnergy, p.shadow, p.types, p.form], [323, '265', '36', '490', 'yes', 'WATER', undefined]);
+const starry = (star, lines = detail()) => sx().parse(lines, W, H, star).favorite;
+t.eq('a gold star', starry({ gold: 0.2, around: 0 }), 'yes');
+t.eq('no gold, a gold background, or gold all around: blank', [starry({ gold: 0, around: 0 }), starry({ gold: 0.9, around: 0 }), starry({ gold: 0.2, around: 0.3 })], [undefined, undefined, undefined]);
+t.eq('the window over the star: blank', starry({ gold: 0.2, around: 0 }, [...detail(), line('PROFESSOR READER', 0.76, 0.075, 0.42)]), undefined);
 
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
