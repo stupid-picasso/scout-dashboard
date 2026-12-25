@@ -1654,7 +1654,7 @@ module.exports = async function suiteB() {
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, chatMessages: st0.chatMessages || [], chatOpen: false, detailPoke: null, tab: 'home', geminiKey: st0.geminiKey || '', geminiKeys: st0.geminiKeys || [] });
     // the Home checkbox brings a hidden bubble back
     await s.set({ tab: 'home', chatBubbleOff: true }); await s.page.waitForTimeout(400);
-    const homeBox = s.page.locator('label', { hasText: 'Show the floating chat button' }).locator('input');
+    const homeBox = s.page.locator('label', { hasText: 'Show the chat button' }).locator('input');
     const boxCount = await homeBox.count(); if (boxCount) await homeBox.first().click(); await s.page.waitForTimeout(300);
     await s.set({ tab: 'roster' }); await s.page.waitForTimeout(400);
     const backOn = await s.page.locator('button[aria-label="Ask the Professor"]').count();
