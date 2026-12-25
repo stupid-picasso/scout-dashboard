@@ -3534,7 +3534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.616 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.618 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -12856,7 +12856,7 @@ class Component extends DCLogic {
         .sort((a, b) => (b.rank - a.rank) || (b.iv - a.iv));
       ranked.forEach(loser => {
         if (noTrade(loser.p)) return;   // a Shadow or a Mythical cannot be traded
-        if (battle.has(String(loser.p.idx))) return;
+        if (battle.has(String(loser.p.idx)) || this.keeperOverrideOf?.(loser.p) === 'release') return;   // your release choice wins
         if (this.keepReasons(loser.p, ctx).length) return; // never advise trading these away
         const winner = ranked.find(w => w !== loser && measured(w.p) && kindOf(w.p) === kindOf(loser.p));
         if (!winner || loser.rank >= winner.rank) return;
@@ -12864,7 +12864,7 @@ class Component extends DCLogic {
       });
     });
     dupes.sort((a, b) => (b.winnerRank - b.loserRank) - (a.winnerRank - a.loserRank));
-    return { lucky, dupes: dupes.slice(0, 10) };
+    return { lucky, dupes: dupes.slice(0, 10).filter(d => !this.tradeKeepReasons?.(d.loser, ctx).length) };   // nor one the target alone releases
   }
 
   // A lucky trade forces 12+ Attack: it only helps a species used in raids or Master League, and it destroys a high league spread.
