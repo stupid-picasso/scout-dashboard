@@ -3534,7 +3534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.619 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.626 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -13347,6 +13347,7 @@ class Component extends DCLogic {
 
   clearDerivedCaches(edit) {
     if (edit) return;   // an edit replaces state, and every cache is keyed on it: dropping them redid the whole analysis
+    this._per = this._rmKept = null;
     this._memoStore = {}; this._keepCtx = null; this._cutSum = null; this._raidCache = null; this._effRoster = null;
   }
 
@@ -13733,7 +13734,7 @@ class Component extends DCLogic {
         updated++;
       });
       const summary = updated + ' recalculated' + (skipped ? ' \u00b7 ' + skipped + ' skipped (no IVs on file)' : '');
-      this.setState({ ivOverrides: overrides, recalcBusy: false, recalcSummary: summary }, () => { this.queueCloudPush(); if (typeof done === 'function') done(summary); });
+      this.setState({ ivOverrides: globalThis.ScoutSame?.(this.state.ivOverrides, overrides) || overrides, recalcBusy: false, recalcSummary: summary }, () => { this.queueCloudPush(); if (typeof done === 'function') done(summary); });
       clearTimeout(this._recalcSummaryTimer);
       this._recalcSummaryTimer = setTimeout(() => this.setState({ recalcSummary: '' }), 9000);
     }, 30); // let the busy label paint before the roster walk blocks the thread
@@ -18589,7 +18590,8 @@ class Component extends DCLogic {
     const mech = this.mechanics;
     const withDex = p => (p.dex == null && p.name && mech && mech.resolveDexByName)
       ? { ...p, dex: mech.resolveDexByName(p.name) } : p;
-    const withOverrides = p => this.withEvoRanks(withDex(overrides[p.idx] ? { ...p, ...overrides[p.idx] } : p));
+    let withOverrides = p => this.withEvoRanks(withDex(overrides[p.idx] ? { ...p, ...overrides[p.idx] } : p));
+    withOverrides = globalThis.ScoutEff?.(this, overrides, withOverrides) || withOverrides;
     const baseRoster = (this.state.roster || []).map(withOverrides);
     return [...baseRoster, ...(this.state.addedPokemon || []).map(withOverrides)].filter(p => !this.isRemoved(p, removedSet));
   }
@@ -20641,7 +20643,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['recalcBusy', 'recalcSummary', 'serverImportBusy', 'serverImportError', 'serverImportSummary', 'ivServerBusy', 'ivServerError', 'ivServerSummary', 'copiedKey', 'candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -20650,7 +20652,7 @@ class Component extends DCLogic {
     const ui = this._memoUi || (this._memoUi = this.MEMO_UI_KEYS());
     const deps = [];
     for (const k in st) if (!ui.has(k)) deps.push(st[k]);
-    deps.push(!!this.mechanics, Math.floor(Date.now() / 60000));
+    deps.push(!!this.mechanics, globalThis.ScoutClock?.(this) ?? Math.floor(Date.now() / 6e4));
     this._memoDepsFor = st; this._memoDeps = deps;
     return deps;
   }
@@ -23142,7 +23144,7 @@ class Component extends DCLogic {
   eventEvolveOpps(rosterIn) {
     const st = this.state;
     const roster = rosterIn || this.effectiveRosterForMatch();
-    const memoKey = [st.eventMoves, st.feed, roster, st.candyInventory, st.completedIds, st.evolutionItems, Math.floor(Date.now() / 60000)];
+    const memoKey = [st.eventMoves, st.feed, roster, st.candyInventory, st.completedIds, st.evolutionItems, this.memoDeps?.().at(-1)];
     const memo = this._evtMemo;
     if (memo && memo.key.length === memoKey.length && memo.key.every((v, i) => v === memoKey[i])) return memo.val;
     const val = this.eventEvolveOppsCompute(roster);
@@ -24283,7 +24285,7 @@ class Component extends DCLogic {
       const idOf = (name, form) => { const f = String(form || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return this.squashPvpId(name) + (f && f !== 'normal' ? this.squashPvpId(alias[f] || f) : ''); };
       const tierNow = (name, form) => m.pvpTierFor ? m.pvpTierFor(name, wantShadow, tableKey || league, form) : null;
       // A copy is this row when its species + form is the id, or (form not stored, e.g. Thundurus) when PvPoke resolves it to this very row.
-      const isRow = (name, form) => {
+      let isRow = (name, form) => {
         if (idOf(name, form) === rid) return true;
         // A cosmetic / costume form (Florges red, Mimikyu busted, Snorlax wildarea_2024) has no row of its own: it is this row when PvPoke resolves it to this very one.
         if (typeof m.pvpRowKeyFor === 'function') { const rk = m.pvpRowKeyFor(name, tableKey || league, form); if (rk && this.squashPvpId(rk) === rid) return true; }
@@ -24292,6 +24294,7 @@ class Component extends DCLogic {
         const x = tierNow(name, form);
         return !!x && x.tier === t.tier && x.score === t.score;
       };
+      isRow = globalThis.ScoutOnce?.(isRow) || isRow;
       // Master: a copy is judged as the best form in its evolution chain (a Beldum is a Metagross) with the Master spread gate, the way the ML tags do.
       const mfOf = p => {
         if (league !== 'master' || typeof this.masterFormFor !== 'function') return null;
@@ -25915,7 +25918,7 @@ class Component extends DCLogic {
   renderVals() {
     const t0 = performance.now();
     const d = typeof this.memoDeps === 'function' ? this.memoDeps() : null;
-    if (!d || !this._rmKept || !this.sameDeps(d, this._rmDeps)) { this._rmKept = new Map(); this._rmDeps = d; }
+    if (!d || !this._rmKept || !this.sameDeps(d, this._rmDeps)) { this._rmKept = globalThis.ScoutKept?.(this).rm || new Map(); this._rmDeps = d; }
     this._rm = this._rmKept;
     if (typeof window !== 'undefined' && window.ScoutCupBan) window.ScoutCupBan(this);
     this._squadMemoOn = true;
