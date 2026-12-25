@@ -123,8 +123,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             configuration.width = Int(size.width)
             configuration.height = Int(size.height)
         }
-        configuration.pixelFormat = kCVPixelFormatType_32BGRA
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 10)
+        // pixelFormat and minimumFrameInterval are unavailable on iOS (the compiler says so), so the system picks both.
         log.add("filter chosen, rect=\(filter.contentRect) scale=\(filter.pointPixelScale)")
 
         locked {
@@ -233,30 +232,54 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         }
         if first { log.add("first frame \(w)x\(h) pixelFormat=\(CVPixelBufferGetPixelFormatType(pixels))") }
         if firstInBackground { log.add("first background frame") }
-        if wantsThumbnail, let jpeg = Self.jpegThumbnail(pixels) {
-            locked { thumbnail = jpeg }
+        if wantsThumbnail {
+            if let jpeg = Self.jpegThumbnail(pixels) {
+                locked { thumbnail = jpeg }
+            } else if first {
+                log.add("no thumbnail for pixelFormat=\(CVPixelBufferGetPixelFormatType(pixels))")
+            }
         }
     }
 
-    /// CoreGraphics on the CPU only: GPU rendering is not allowed while the app is in the background.
+    /// A small grey picture from the CPU only: GPU rendering is not allowed while the app is in the background.
+    /// The pixel format is the system's choice; the first brightness plane (YUV) or the green byte (BGRA) is sampled.
     private static func jpegThumbnail(_ pixels: CVPixelBuffer) -> String? {
-        guard CVPixelBufferGetPixelFormatType(pixels) == kCVPixelFormatType_32BGRA else { return nil }
+        let format = CVPixelBufferGetPixelFormatType(pixels)
+        let step: Int      // bytes from one pixel to the next
+        let offset: Int    // the byte of a pixel that is sampled
+        switch format {
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+            (step, offset) = (1, 0)
+        case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
+            (step, offset) = (2, 1)   // little-endian 16-bit: the high byte
+        case kCVPixelFormatType_32BGRA:
+            (step, offset) = (4, 1)
+        default:
+            return nil
+        }
         CVPixelBufferLockBaseAddress(pixels, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        let planar = CVPixelBufferIsPlanar(pixels)
+        guard let base = planar ? CVPixelBufferGetBaseAddressOfPlane(pixels, 0) : CVPixelBufferGetBaseAddress(pixels) else { return nil }
+        let stride = planar ? CVPixelBufferGetBytesPerRowOfPlane(pixels, 0) : CVPixelBufferGetBytesPerRow(pixels)
         let w = CVPixelBufferGetWidth(pixels)
         let h = CVPixelBufferGetHeight(pixels)
-        let space = CGColorSpaceCreateDeviceRGB()
-        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        let outWidth = 180
-        guard w > 0, h > 0,
-              let source = CGContext(data: CVPixelBufferGetBaseAddress(pixels), width: w, height: h, bitsPerComponent: 8,
-                                     bytesPerRow: CVPixelBufferGetBytesPerRow(pixels), space: space, bitmapInfo: info),
-              let full = source.makeImage(),
-              let small = CGContext(data: nil, width: outWidth, height: max(1, h * outWidth / w), bitsPerComponent: 8,
-                                    bytesPerRow: 0, space: space, bitmapInfo: info)
+        guard w > 0, h > 0 else { return nil }
+        let outWidth = min(180, w)
+        let outHeight = max(1, h * outWidth / w)
+        let bytes = base.assumingMemoryBound(to: UInt8.self)
+        var grey = [UInt8](repeating: 0, count: outWidth * outHeight)
+        for y in 0..<outHeight {
+            let row = (y * h / outHeight) * stride
+            for x in 0..<outWidth {
+                grey[y * outWidth + x] = bytes[row + (x * w / outWidth) * step + offset]
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(grey) as CFData),
+              let image = CGImage(width: outWidth, height: outHeight, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: outWidth,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
         else { return nil }
-        small.draw(full, in: CGRect(x: 0, y: 0, width: small.width, height: small.height))
-        guard let image = small.makeImage() else { return nil }
         return UIImage(cgImage: image).jpegData(compressionQuality: 0.6)?.base64EncodedString()
     }
 }
