@@ -181,6 +181,9 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
   list.forEach(x => { if (!x.tradeFirst && picks.has(String(x.p.idx))) { x.tradeFirst = true; x.why = 'Lucky trade pick \u00b7 ' + x.why; } });
   return list;
 };
+
+// Formes whose height is not the base forme's and that have no SIZE_DATA row of their own: the base cut-offs cannot judge them.
+if (typeof window !== 'undefined') window.ScoutOtherHeight = /^(483_origin|484_origin|487_origin|492_sky|555_galar|64[125]_therian|646_(black|white)|718_(10|ten|complete)|720_unbound|745_midnight|746_school|800_(dusk|dawn|ultra)|898_(ice|shadow)|964_hero|982_three)/;
 // LAZY-CODE-END
 
 // LAZY-CODE-BEGIN (power-up advice)
