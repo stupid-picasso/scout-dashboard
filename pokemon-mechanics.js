@@ -6719,7 +6719,138 @@ if (typeof window !== 'undefined') window.ScoutImport = (function () {
     if (sec && ex.length > 1) { sec.batch = () => batch(c, r, 0); sec.batchLabel = 'Remove several (game shows 0)'; }   // one row has its own Remove
     return s;
   };
-  return { offer, skipped, sheet, newer };
+  // A CSV from another app leaves the rows a video scan added in place, so a Pokemon that file also lists shows twice. Those scan rows (one per
+  // file row) are listed and removed only on a tap; the file row stays and takes the owner's marks. A scan row not in the file is left alone.
+  const form = (c, p) => { const f = low(p.form) || 'normal'; return (c.mechanics.formBaseKey && c.mechanics.formBaseKey(f)) || f; };
+  const ivs = p => (['atkIV', 'defIV', 'staIV'].every(k => Number.isFinite(p[k])) ? [p.atkIV, p.defIV, p.staIV].join() : '');
+  const twins = (c, rows) => {
+    const rm = new Set(c.state.removedIds || []), ov = c.state.ivOverrides || {}, eff = p => ({ ...p, ...ov[p.idx] });
+    const file = rows.filter(p => !rm.has(p.idx)).map(eff), added = (c.state.addedPokemon || []).map(eff).filter(p => !rm.has(p.idx));
+    const fits = (a, f) => a.cp != null && same(f, a) && form(c, a) === form(c, f) && (!ivs(a) || !ivs(f) || ivs(a) === ivs(f))
+      && (c._csvMode === 'columns matched by name' || !!c.isShadow(a) === !!c.isShadow(f));   // that layout does not say which are Shadow
+    const pairs = [], used = new Set(), by = new Map();
+    file.forEach(f => { const k = low(f.name) + '|' + f.cp; if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
+    [true, false].forEach(exact => added.forEach(a => {
+      if (pairs.some(x => x[0] === a)) return;
+      const f = (by.get(low(a.name) + '|' + a.cp) || []).find(x => !used.has(x) && fits(a, x) && (!exact || (ivs(a) && ivs(a) === ivs(x))));
+      if (f) { used.add(f); pairs.push([a, f]); }
+    }));
+    return { pairs, other: added.length - pairs.length };
+  };
+  const marks = (a, f) => {
+    const m = {};
+    ['ivMeasured', 'ivManual', 'favorite', 'lucky', 'bestBuddy', 'costume', 'background', 'backgroundKind', 'forTrade', 'noEvolve', 'evoPick', 'typeReviewed', 'formReviewed', 'nameReviewed', 'caughtHow', 'quickMove', 'chargeMove', 'chargeMove2', 'sizeClass'].forEach(k => { if (a[k] && !f[k]) m[k] = a[k]; });
+    if (a.shiny && !a.shinyState && !f.shiny) { m.shiny = true; m.shinyState = null; }
+    if (a.shadowPurified && a.shadowPurified !== '0' && (!f.shadowPurified || f.shadowPurified === '0')) m.shadowPurified = a.shadowPurified;
+    if (a.shadowPurifiedOwner) { m.shadowPurified = a.shadowPurified; m.shadowPurifiedOwner = true; }
+    ['maxAttackLevel', 'maxGuardLevel', 'maxSpiritLevel'].forEach(k => { if (Number.isFinite(a[k]) && !(f[k] >= a[k])) m[k] = a[k]; });
+    if (ivs(a) && !ivs(f)) ['atkIV', 'defIV', 'staIV', 'ivAvg', 'lvlMin', 'lvlMax', 'great', 'ultra', 'little'].forEach(k => { if (a[k] != null) m[k] = a[k]; });
+    return m;
+  };
+  const removeTwins = (c, pairs, gone) => {
+    c.closeConfirm();
+    const rm = new Set(c.state.removedIds || []), ov = { ...c.state.ivOverrides }, here = new Set((c.state.roster || []).map(p => p.idx));
+    const hit = pairs.filter(x => here.has(x[1].idx) && !rm.has(x[1].idx) && !rm.has(x[0].idx));
+    if (hit.length) {
+      c.offerUndo('Removed ' + hit.length + ' Pokemon', ['removedIds', 'ivOverrides']);
+      hit.forEach(([a, f]) => { const m = marks(a, f); if (Object.keys(m).length) ov[f.idx] = { ...ov[f.idx], ...m }; rm.add(a.idx); });
+      c.setState({ removedIds: [...rm], ivOverrides: ov }, () => c.pushNow());
+    }
+    skipped(c, gone);
+  };
+  const csv = (c, gone, own, rows) => {
+    const t = own ? { pairs: [] } : twins(c, rows.filter(p => !gone.some(g => g.idx === p.idx)));
+    const n = t.pairs.length;
+    if (!n) return skipped(c, gone);
+    c.askConfirm({ title: n + ' scanned Pokemon are also in this file',
+      message: 'A video scan added these and the file lists them too, so each shows twice. Removing takes away the scanned copy only; the file row stays and takes your marks. You can undo. '
+        + t.pairs.map(x => x[0].name + ' CP ' + x[0].cp).join(', ') + '.' + (t.other ? ' Not in the file, kept: ' + t.other + '.' : ''),
+      actions: [{ label: 'REMOVE ' + n + ' SCANNED COPIES', style: 'danger', run: () => removeTwins(c, t.pairs, gone) }]
+        .concat(gone.length ? [{ label: 'SHOW ' + gone.length + ' DELETED, SKIPPED', run: () => { c.closeConfirm(); skipped(c, gone); } }] : []) });
+  };
+  return { offer, skipped, sheet, newer, csv };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (powered up or evolved: a re-scan finds the row it already has, or asks)
+// A read with no ordinary match may be a Pokemon the Box already has, with a higher CP. It updates that row by itself only when one row fits and
+// its weight and height are the same as the read's (same species and form). Anything weaker is listed in the receipt as a question.
+if (typeof window !== 'undefined') window.ScoutRescan = (function () {
+  const low = v => String(v || '').trim().toLowerCase(), form = p => low(p.matchedForm || p.form) || 'normal';
+  const ivs = p => (['atkIV', 'defIV', 'staIV'].every(k => Number.isFinite(p[k])) ? [p.atkIV, p.defIV, p.staIV] : null);
+  const size = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
+  const bases = (c, p) => c.baseStatCandidates({ name: p.name, dex: p.dex != null ? p.dex : c.mechanics.resolveDexByName(p.name), form: p.matchedForm || p.form || '' });
+  const spreads = (c, p, iv) => (p.cp && p.hp ? [].concat(...bases(c, p).map(b => c.mechanics.solveIVs(b.base, p.cp, p.hp) || []))
+    .filter(s => s.atkIV === iv[0] && s.defIV === iv[1] && s.staIV === iv[2]) : []);
+  // 0: not it. 1: could be. 2: same species, form, weight and height. o: the Box row, n: the read.
+  const fits = (c, o, n) => {
+    const same = low(o.name) === low(n.name);
+    if (!(n.cp > o.cp) || o.cp == null || form(o) !== form(n)) return 0;
+    if (same && o.hp != null && n.hp != null && +n.hp < +o.hp) return 0;
+    if (o.gender && n.gender && low(o.gender) !== low(n.gender)) return 0;
+    if (!!c.isShadow(o) !== !!(n.shadow || c.isShadow(n))) return 0;
+    const sizes = ['weight', 'height'].map(k => [size(o[k]), size(n[k])]);
+    if (same && sizes.some(([a, b]) => a && b && a !== b)) return 0;
+    const sure = same && sizes.every(([a, b]) => a && a === b), a = ivs(o), b = ivs(n);
+    if (a && b) { if (a.join() !== b.join()) return 0; }
+    else if (a) { if (!spreads(c, n, a).length) return 0; }
+    else if (!sure) return 0;
+    return sure ? 2 : 1;
+  };
+  // Species name -> the rows that are it or can evolve into it.
+  const index = (c, rows) => {
+    const by = new Map();
+    rows.forEach(r => [...new Set((r.cp == null ? [] : c.evoChainNames(r)).map(low))].forEach(k => { if (!by.has(k)) by.set(k, []); by.get(k).push(r); }));
+    return n => (by.get(low(n.name)) || []).map(o => [o, fits(c, o, n)]).filter(x => x[1]);
+  };
+  // item number -> the row it updates. A row read at its own CP in this import, or claimed by two different reads, is never taken.
+  const plan = (c, items, roster, added, removedSet, overrides) => {
+    const out = new Map();
+    try {
+      const claimed = new Set(), open = [];
+      items.forEach((it, i) => {
+        const hit = c.matchRecord(it, it.matchedForm && it.matchedForm !== 'normal' ? low(it.matchedForm) : '', roster, added, removedSet);
+        hit.forEach(p => claimed.add(p.idx));
+        if (!hit.length && it.cp != null) open.push(i);
+      });
+      if (!open.length) return out;
+      const base = new Map();
+      const find = index(c, [...roster, ...added].filter(p => !removedSet.has(p.idx) && !claimed.has(p.idx)).map(p => { const e = { ...p, ...overrides[p.idx] }; base.set(e, p); return e; }));
+      const cands = open.map(i => [i, find(items[i])]).filter(x => x[1].length === 1 && x[1][0][1] === 2);
+      cands.forEach(([i, [[o]]]) => {
+        const it = items[i];
+        if (cands.some(x => x[1][0][0] === o && items[x[0]].cp !== it.cp)) return;
+        out.set(i, base.get(o));
+        const a = ivs(o), s = a && !ivs(it) ? spreads(c, it, a) : [];
+        if (s.length) Object.assign(it, { atkIV: a[0], defIV: a[1], staIV: a[2], ...(s.length === 1 ? { level: s[0].level } : {}) });
+      });
+    } catch (e) { /* matching is best effort: fall back to adding */ }
+    return out;
+  };
+  // The receipt's questions: every row a new record could be, on top of the pairs already found. Opens the receipt when there is one to answer.
+  const ask = (c, patch, pairs) => {
+    try {
+      const li = patch.lastImport, hit = new Set(patch.recentChanged.ids), rm = new Set(patch.removedIds), eff = p => ({ ...p, ...patch.ivOverrides[p.idx] });
+      const news = patch.addedPokemon.filter(p => li.revert[p.idx] && li.revert[p.idx].kind === 'insert').map(eff);
+      if (!news.length) return pairs;
+      const find = index(c, [...c.state.roster, ...patch.addedPokemon].filter(p => !hit.has(p.idx) && !rm.has(p.idx)).map(eff));
+      const more = [];
+      news.forEach(n => find(n).slice(0, 6).forEach(([o]) => {
+        if (pairs.some(p => p.n === n.idx && p.o === o.idx)) return;
+        more.push({ n: n.idx, o: o.idx, name: (low(o.name) === low(n.name) ? '' : o.name + ' \u2192 ') + n.name + (n.form ? ' (' + n.form + ')' : ''), ocp: o.cp, ncp: n.cp });
+      }));
+      if (more.length) patch.importSheetOpen = true;
+      return pairs.concat(more);
+    } catch (e) { return pairs; }
+  };
+  // What a merge must also carry when the new read has no IVs of its own: the old row's, ranked for the new species and level.
+  const carry = (c, o, n) => {
+    const a = ivs(o);
+    if (!a || !n || ivs(n)) return {};
+    const b = bases(c, n)[0], s = spreads(c, n, a);
+    return b ? { ...c.mechanics.spreadFields(n, b.base, a, { level: s.length === 1 ? s[0].level : null, shadow: c.isShadow(n), littleEligible: c.littleCupEligible(n) }), ivSolved: true, ivRange: null } : {};
+  };
+  return { plan, ask, carry };
 })();
 // LAZY-CODE-END
 
