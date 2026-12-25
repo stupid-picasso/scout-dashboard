@@ -2508,7 +2508,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.615 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.616 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -26859,7 +26859,7 @@ class Component extends DCLogic {
           ivDisplay: Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(1) + '%' : '\u2014',
           cp: p.cp,
           movesetNote: this.movesetDataNote(p),
-          reason: battle.lucky?.has(String(p.idx)) ? 'Lucky trade pick \u00b7 ' + reason : typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) ? 'Trade first, spare Legendary \u00b7 ' + reason : reason,
+          reason: (battle.lucky?.get?.(String(p.idx)) || (typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) ? 'Trade first, spare Legendary' : '')).replace(/.+/, '$& \u00b7 ') + reason,
           markTransferred: () => this.confirmRemove(p)
         }));
       })(),

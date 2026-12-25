@@ -6756,14 +6756,16 @@ if (typeof window !== 'undefined') window.ScoutCupBan = (function () {
   };
 })();
 
-// A lucky-trade pick is listed "trade first", like a spare Legendary: no transfer string selects it. list = the queue; its .battle set also carries
-// the picks (.lucky), so the Box word and the other release lists agree.
+// A lucky-trade or "trade instead" pick is listed "trade first", like a spare Legendary: no transfer string selects it. list = the queue; its .battle
+// set also carries the picks (.lucky: idx -> why), so the Box word and the other release lists agree.
 if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
   if (typeof c.tradeAdvice !== 'function') return list;
   const battle = list.battle || (list.battle = new Set());
-  const picks = new Set(c.tradeAdvice(battle).lucky.map(r => String(r.p.idx)));
+  const adv = c.tradeAdvice(battle);
+  const picks = new Map((adv.dupes || []).map(r => [String(r.loser.idx), 'Trade instead of transferring']));
+  adv.lucky.forEach(r => picks.set(String(r.p.idx), 'Lucky trade pick'));
   battle.lucky = picks;
-  list.forEach(x => { if (!x.tradeFirst && picks.has(String(x.p.idx))) { x.tradeFirst = true; x.why = 'Lucky trade pick \u00b7 ' + x.why; } });
+  list.forEach(x => { const why = picks.get(String(x.p.idx)); if (why && !x.tradeFirst) { x.tradeFirst = true; x.why = why + ' \u00b7 ' + x.why; } });
   return list;
 };
 
