@@ -98,6 +98,17 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await tap('Clear reads');
   t.eq('clear keeps the pictures still waiting for an answer', await run(() => window.__kept), ['a']);
 
+  // A read never completed (swiped early) is new as a "maybe"; the POWER UP cost is kept with the item.
+  await run(() => { window.ScoutApp.setState({ addedPokemon: [], removedIds: [] }); });
+  await wait();
+  const early = [R('g', 'Zubat', 55, 30, { dust: '2500', partial: undefined })];
+  await run(a => { window.__status.read = { reads: a, partial: ['g'] }; window.__status.mode = 'details'; window.ScoutCapture.refresh(); }, early);
+  await wait();
+  t.eq('the POWER UP cost goes to the import', await run(r => window.ScoutLive.plan(window.ScoutApp, [r])[0].item.powerUpDust, early[0]), 2500);
+  await tap('Save to roster'); await tap('Save');
+  t.eq('a partly read Pokemon is saved as maybe', (await rows()).map(p => [p.name, p.maybe]), [['Zubat', ['read']]]);
+  t.ok('and listed as partly read', (await card.innerText()).includes('partly read'), await card.innerText());
+
   // A "maybe" and a Pokemon without IVs are never offered for transfer or cut, however bad they look.
   const offered = () => run(() => {
     const c = window.ScoutApp, r = c.effectiveRosterForMatch(), keep = c.keepContext(r), low = r.filter(p => p.name === 'Pidgey');

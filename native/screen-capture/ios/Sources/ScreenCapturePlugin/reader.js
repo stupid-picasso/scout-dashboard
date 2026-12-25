@@ -49,15 +49,25 @@ function createReader() {
   // Vision returns Cyrillic and Greek look-alikes ("CР66", "ХL", "єP443"): they are written back as Latin.
   var LOOKALIKE = { 'А': 'A', 'В': 'B', 'С': 'C', 'Є': 'C', 'Е': 'E', 'Н': 'H', 'І': 'I', 'К': 'K', 'М': 'M', 'О': 'O', 'Р': 'P', 'Т': 'T', 'Х': 'X', 'У': 'Y',
     'а': 'a', 'в': 'b', 'с': 'c', 'є': 'c', 'е': 'e', 'і': 'i', 'к': 'k', 'м': 'm', 'о': 'o', 'р': 'p', 'т': 't', 'х': 'x', 'у': 'y', 'ϲ': 'c', 'Ρ': 'P', 'Χ': 'X' };
-  function latin(t) { return String(t).replace(/[\u0370-\u04FF]/g, function (c) { return LOOKALIKE[c] || c; }); }
+  LOOKALIKE['З'] = '3'; LOOKALIKE['ı'] = 'i';   // "МЗ" for M3, "vulpıx"
+  function latin(t) { return String(t).replace(/[\u0131\u0370-\u04FF]/g, function (c) { return LOOKALIKE[c] || c; }); }
 
   // What our window writes. Dropped even when the window itself was not found.
-  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
+  var LABEL = /^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$/i;
+  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
 
   // Our own floating window is in the captured frames: TextReader.swift finds its coloured border (screen.panel = [x0, y0, x1, y1]).
   // A line inside it is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
   function mask(lines, panel, rects) {
     if (panel && panel.length === 4) rects.push({ x0: panel[0] - 0.012, x1: panel[2] + 0.012, y0: panel[1] - 0.004, y1: panel[3] + 0.004 });
+    // The border may be missed (a small window). Two or more of the strip's labels close together show where it is, so that
+    // what is written under them (the name) is not read either.
+    var labels = lines.filter(function (l) { return LABEL.test(l.t); });
+    if (labels.length > 1) {
+      var edge = function (f, pick) { return pick.apply(null, labels.map(f)); };
+      var y0 = edge(function (l) { return l.y; }, Math.min), y1 = edge(function (l) { return l.y + l.h; }, Math.max);
+      if (y1 - y0 < 0.1) rects.push({ x0: edge(function (l) { return l.x; }, Math.min) - 0.03, x1: edge(function (l) { return l.x + l.w; }, Math.max) + 0.03, y0: y0 - 0.003, y1: y1 + 0.012 });
+    }
     return lines.filter(function (l) {
       return !OWN.test(l.t) && !rects.some(function (r) { return l.x < r.x1 && l.x + l.w > r.x0 && l.y < r.y1 && l.y + l.h > r.y0; });
     });
@@ -113,8 +123,8 @@ function createReader() {
         if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; return; }
         if ((m = t.match(DATE))) { if (!out.date) out.date = m[1]; t = t.replace(m[1], '').trim(); }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
-        else if (/[A-Za-z]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
-        else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z][A-Za-z .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
+        else if (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
+        else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
       if (!out.date && heads.length === 1) out.date = above;
       return out;
@@ -122,21 +132,27 @@ function createReader() {
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
     var box = boxes.filter(function (b) { return !traded(b); })[0] || boxes[0];
     box.rank = traded(box) ? 1 : 2;
-    if (boxes.some(traded)) box.traded = 'yes';
+    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); })) box.traded = 'yes';
     return box;
   }
 
-  // One box replaces another as a whole: an origin box beats a RECEIVED box, then the longer (less cut off) one.
-  function weight(x) { return (x.rank || 0) * 1000 + String(x.caught || '').length + String(x.place || '').length + (x.date ? 40 : 0); }
+  // An origin box beats a RECEIVED box as a whole. The same box seen again only improves it, field by field: a heading or a
+  // place cut off in one frame never replaces a longer one, and a date once read stays.
+  function fuller(a, b) {
+    a = String(a || ''); b = String(b || '');
+    var cut = function (s) { return /,\s*$/.test(s); };
+    if (a && b && cut(a) !== cut(b) && Math.abs(a.length - b.length) < 12) return cut(a) ? b : a;
+    return b.length > a.length ? b : a;
+  }
   function sameBox(a, b) { var x = String(a.caught || ''), y = String(b.caught || ''); return x.indexOf(y.slice(-12)) >= 0 || y.indexOf(x.slice(-12)) >= 0; }
   function fillBox(to, from) {
     if (from.traded) to.traded = from.traded;
     if (!from.caught) return;
-    var take = !to.caught || (from.rank || 0) > (to.rank || 0) || ((from.rank || 0) === (to.rank || 0) && sameBox(to, from) && weight(from) > weight(to));
-    if (take) { to.caught = from.caught; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
-    if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {   // the same box again: keep the fuller place, fill a missing date
-      if (String(from.place || '').length > String(to.place || '').length) to.place = from.place;
-      if (!to.date && from.date) to.date = from.date;
+    if (!to.caught || (from.rank || 0) > (to.rank || 0)) { to.caught = from.caught; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
+    if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {
+      to.caught = fuller(to.caught, from.caught);
+      to.place = fuller(to.place, from.place);
+      to.date = to.date || from.date || '';
     }
   }
 
@@ -250,13 +266,14 @@ function createReader() {
   function megaCircles(px, region) {
     var cols = 200, rows = 24, runs = [], run = null;
     for (var x = 0; x <= cols; x++) {
-      var grey = 0, red = 0;
+      var ink = 0, tint = 0, pink = 0;   // ink: anything darker than the pale page and the white sign
       for (var y = 0; x < cols && y < rows; y++) {
         var i = (y * cols + x) * 3, hi = Math.max(px[i], px[i + 1], px[i + 2]), lo = Math.min(px[i], px[i + 1], px[i + 2]);
-        if (hi - lo > 70) red++;
-        else if (hi - lo <= 12 && lo >= 190 && hi <= 228) grey++;
+        if (lo >= 232 || px[i + 2] - px[i] > 30) continue;   // blue or teal is a floating button, not a circle
+        ink++; tint += hi - lo;
+        if (px[i] >= px[i + 2]) pink += px[i] - px[i + 1];
       }
-      if (grey + red >= rows * 0.2) { run = run || { from: x, to: x, grey: 0, red: 0 }; run.to = x; run.grey += grey; run.red += red; }
+      if (ink >= rows * 0.2) { run = run || { from: x, to: x, ink: 0, tint: 0, pink: 0 }; run.to = x; run.ink += ink; run.tint += tint; run.pink += pink; }
       else if (run && (x - run.to > 3 || x === cols)) { runs.push(run); run = null; }   // the white sign may thin a column or two
     }
     if (run) runs.push(run);
@@ -265,7 +282,10 @@ function createReader() {
     if (circles.length < 2 || circles.length !== runs.filter(function (r) { return r.to - r.from > 3; }).length) return null;
     var steps = circles.slice(1).map(function (c, i) { return (c.from + c.to - circles[i].from - circles[i].to) / 2; });
     if (Math.max.apply(null, steps) - Math.min.apply(null, steps) > 4) return null;
-    return { level: circles.filter(function (c) { return c.red > c.grey; }).length, total: circles.length };
+    // Each circle is clearly red or clearly grey (also when drawn faded); anything in between and the level is not known.
+    var level = 0;
+    if (circles.some(function (c) { var pink = c.pink / c.ink; if (pink > 25) { level++; return false; } return c.tint / c.ink > 14; })) return null;
+    return { level: level, total: circles.length };
   }
 
   // Candy, candy XL and mega energy: the number written just above its label ("SWABLU CANDY", "... CANDY XL", "... MEGA ENERGY").
@@ -292,10 +312,26 @@ function createReader() {
       var n = number(l);
       if (field === 'mega') {
         var name = t.replace(/\s*(mega\s*)?energy.*$/i, '').replace(/\s*mega$/i, '').trim().toUpperCase();
-        mega.push({ name: name, n: n });
+        if (!name) {   // a wrapped label: "GLALIE MEGA" above "ENERGY"
+          var up = seen.filter(function (o) { var gap = mid(l) - mid(o); return gap > 0 && gap < 0.03 && Math.abs(o.x + o.w / 2 - l.x - l.w / 2) < 0.12 && upper(o.t.trim()) && !/\d/.test(o.t); })[0];
+          if (up) { name = up.t.replace(/\s*mega\s*$/i, '').trim().toUpperCase(); n = number(up) || n; }
+        }
+        // Every mega label names its species: without the name the number cannot be told apart, so it is left unknown.
+        if (name && name !== 'MEGA') mega.push({ name: name, n: n });
       } else if (n && out[field] === undefined) out[field] = n;
     });
     if (mega.length) out.mega = mega.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+  }
+
+  // The stardust cost on the POWER UP button (it bounds the level): the first number on the button's row, right of its words.
+  function readDust(seen) {
+    var b = seen.filter(function (l) { return /^\W*power\s*up\b/i.test(l.t.trim()); })[0];
+    if (!b) return '';
+    var num = /(?:^|\s)(\d{1,2}[,.]\d{3}|\d{3,5})(?!\S)/;
+    var row = seen.filter(function (l) { return l !== b && Math.abs(mid(l) - mid(b)) < 0.015 && l.x >= b.x + b.w - 0.03; }).sort(function (x, y) { return x.x - y.x; });
+    var m = [{ t: b.t.replace(/^\W*power\s*up/i, '') }].concat(row).map(function (l) { return l.t.match(num); }).filter(Boolean)[0];
+    var n = m ? Number(m[1].replace(/[,.]/, '')) : 0;
+    return n >= 100 && n <= 20000 ? String(n) : '';
   }
 
   // "FROSLASS 30; GLALIE 50"; a label without a number is left with "?", one label without a name is its number alone.
@@ -337,6 +373,8 @@ function createReader() {
       if (best) out.name = best.name;
     }
     readCounts(seen, out);
+    var dust = readDust(seen);
+    if (dust) out.dust = dust;
     var cp = readCp(seen, rects);
     // An impossible CP (cut off by a window, misread) is not a CP.
     if (cp && out.name && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === false) out.badCp = cp;
@@ -393,20 +431,43 @@ function createReader() {
     return i === a.length;
   }
 
-  // Is this frame another Pokemon than the one shown?
+  // Is this frame another Pokemon than the one shown? A scrolled view is told by HP, weight and height, not by the name:
+  // the name slides under the clock and is read as anything ("naaus"). Only a name read together with the CP counts.
+  // 'cp': the same body with another CP, seen a second time. 'wait': the first time, which may be a misread.
   function differs(r) {
-    if (['name', 'hp', 'weight', 'height', 'candyName', 'fast', 'dmax'].some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; })) return true;
-    if (r.cp && shown.cp && r.cp !== shown.cp && !cutOff(r.cp, shown.cp)) return true;
+    if (['hp', 'weight', 'height', 'candyName', 'fast', 'dmax'].some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; })) return true;
+    var atTop = r.cp || r.badCp;
+    if (atTop && r.name && shown.topName && r.name !== shown.name) return true;
+    var other = false;
+    if (r.cp && shown.cp && r.cp !== shown.cp && !cutOff(r.cp, shown.cp)) {
+      var body = ['hp', 'weight', 'height'].every(function (f) { return r[f] && r[f] === shown[f]; });
+      if (!body) return true;
+      if (confirmed()) { if (shown.pending === r.cp) return 'cp'; shown.pending = r.cp; other = 'wait'; }
+    }
     if (r.date && shown.date && r.date !== shown.date && r.rank === shown.rank && sameBox(shown, r)) return true;
     var all = (shown.charged || []).slice();
     (r.charged || []).forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); });
-    return all.length > 2;
+    return all.length > 2 ? true : other;
   }
+
+  // The CP of the Pokemon shown, from all the frames that had one: a longer reading beats one that lost digits, then the
+  // most often seen. Wings and animations cover digits, so it counts as read once the same value was seen twice.
+  function bestCp(seenCps) {
+    var all = Object.keys(seenCps);
+    var whole = all.filter(function (a) { return !all.some(function (b) { return b.length > a.length && cutOff(a, b); }); });
+    return Number(whole.sort(function (a, b) { return seenCps[b] - seenCps[a] || b.length - a.length; })[0] || 0);
+  }
+  function confirmed() { return !!shown.cp && (shown.cps || {})[shown.cp] > 1; }
+  function known(name) { return !!data.species[speciesKey(name || '')]; }
+
+  // "1/4" -> 1; a circle seen red is never taken back by a frame that missed it.
+  function levelOf(v) { return v ? Number(String(v).split('/')[0]) : -1; }
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
     ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
-    ['candy', 'candyXL'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
+    if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
+    ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
     fillMega(to, from);
     if (from.canEvolve && to.canEvolve !== 'yes') to.canEvolve = from.canEvolve;
@@ -449,7 +510,9 @@ function createReader() {
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
       candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
-      done: complete(), count: reads.length, reads: reads
+      done: complete(), count: reads.length, reads: reads,
+      // Listed but never complete (swiped or stopped early): the app saves these as "maybe".
+      partial: reads.filter(function (o) { return !dinged[o.id]; }).map(function (o) { return o.id; })
     };
   }
 
@@ -465,25 +528,42 @@ function createReader() {
   function commit() {
     var x = shown;
     visit = reads.filter(function (o) {
-      return o.name === x.name && o.hp === x.hp && compatible(o.weight, x.weight) && compatible(o.height, x.height) &&
-        (o.cp === x.cp || (o.weight && o.weight === x.weight && o.height && o.height === x.height && cutOff(o.cp, x.cp)));
+      if (o.hp !== x.hp || !compatible(o.weight, x.weight) || !compatible(o.height, x.height)) return false;
+      var body = !!(o.weight && o.weight === x.weight && o.height && o.height === x.height);
+      if (!o.cp || !x.cp) return body;   // one of them never showed its top: HP, weight and height say which it is
+      return o.name === x.name && (o.cp === x.cp || (body && cutOff(o.cp, x.cp)));
     })[0];
     var before = visit && csvRow(visit);
-    if (visit) { if (String(x.cp).length < String(visit.cp).length) x.cp = visit.cp; fill(x, visit); }
-    else { visit = { id: Date.now().toString(36) + '-' + reads.length, name: x.name, cp: x.cp, hp: x.hp }; reads.push(visit); note('top of ' + x.name + ' ' + x.cp, lastLines, 0, 0.22); }
+    if (visit) {
+      if (visit.cp && String(x.cp || '').length < String(visit.cp).length) x.cp = visit.cp;
+      if (visit.cp && !x.topName) { x.name = visit.name; x.topName = true; }
+      fill(x, visit);
+    } else {
+      visit = { id: Date.now().toString(36) + '-' + reads.length, name: x.name, cp: x.cp || 0, hp: x.hp };
+      if (x.cp && !confirmed()) visit.cpDoubt = true;
+      reads.push(visit);
+      note('top of ' + x.name + ' ' + x.cp, lastLines, 0, 0.22);
+    }
     keep(before);
   }
 
   function keep(before) {
-    visit.cp = shown.cp;
+    if (shown.cp) visit.cp = shown.cp;
+    if (shown.topName) visit.name = shown.name;
+    if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
+    // The mega level belongs to the species: what one of them showed holds for all of them.
+    var same = reads.filter(function (o) { return o.name === visit.name; });
+    same.forEach(function (o) { same.forEach(function (p) { if (levelOf(p.megaLevel) > levelOf(o.megaLevel)) o.megaLevel = p.megaLevel; }); });
     if (csvRow(visit) !== before) debug.push('read: ' + csvRow(visit));
   }
 
-  // A Pokemon left before STABLE full reads agreed (or a stopped stream) is still kept: `min` full reads, or its moves or caught box.
+  // A Pokemon left before STABLE full reads agreed (or a stopped stream) is still kept when it holds anything real. One whose
+  // top was never seen is kept without a CP.
   function leave(min) {
     if (visit || !shown.name || !shown.hp) return;
-    if (shown.cp && (hits >= min || shown.fast || shown.caught)) commit();
+    var body = shown.fast || shown.caught || shown.candy;
+    if (shown.cp ? hits >= min || body : body || shown.badCp) commit();
     else debug.push('not kept: ' + shown.name + ' ' + (shown.cp || 'no CP') + ' ' + shown.hp + ' (' + hits + ' full reads)');
   }
 
@@ -503,22 +583,38 @@ function createReader() {
     if (r.name && r.hp && !r.cp) note('no CP for ' + r.name + ' ' + r.hp + (r.badCp ? ' (read ' + r.badCp + ', impossible)' : ''), lines, 0, 0.22);
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
     if (!Object.keys(r).length) return result();   // a transition or another screen: keep what is shown
-    if (differs(r)) {   // never carry anything over to another Pokemon
+    var other = differs(r);
+    if (other === 'wait') delete r.cp;
+    else if (other) {   // never carry anything over to another Pokemon
       leave(2);
       shown = {}; key = ''; hits = 0; visit = null;
+      if (other === 'cp' && r.name) { shown.cps = {}; shown.cps[r.cp] = 1; key = r.name + '|' + r.hp; hits = 1; }
     }
-    // Moves and the caught box are only kept once the top of this Pokemon (name, HP) has been seen.
-    if (!shown.name && !(r.name && r.hp)) return result();
+    // Moves and the caught box belong to the Pokemon whose HP (with its name, from whatever view) has been seen.
+    if (!shown.hp && !(r.hp && (r.name || r.candyName))) return result();
     var before = visit && csvRow(visit);
-    ['name', 'hp'].forEach(function (f) { if (r[f]) shown[f] = r[f]; });
-    if (r.cp && String(r.cp).length >= String(shown.cp || '').length) shown.cp = r.cp;
+    if (r.hp) shown.hp = r.hp;
+    if (r.name && (r.cp || r.badCp)) { shown.name = r.name; shown.topName = true; }
+    else if (!shown.topName && r.name && (!shown.name || (known(r.name) && !known(shown.name)))) shown.name = r.name;
+    if (r.badCp) shown.badCp = r.badCp;
+    if (r.cp) {
+      shown.cps = shown.cps || {};
+      shown.cps[r.cp] = (shown.cps[r.cp] || 0) + 1;
+      shown.cp = bestCp(shown.cps);
+    }
+    // "No level yet" must be seen twice: a circle still filling in looks grey.
+    if (r.megaLevel && levelOf(r.megaLevel) === 0 && shown.zero !== r.megaLevel) { shown.zero = r.megaLevel; delete r.megaLevel; }
     fill(shown, r);
+    // A topless view under a name that is no species: the candy label says which it is.
+    if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
     if (r.name && r.cp && r.hp) {
       var k = r.name + '|' + r.hp;
       if (k !== key) { key = k; hits = 0; }
       hits++;
       if (hits >= STABLE && !visit) { commit(); before = csvRow(visit); }
     }
+    // Nothing missing already: it goes into the list without waiting for more reads.
+    if (!visit && !tagPass && shown.name && confirmed() && whole(shown)) { commit(); before = csvRow(visit); }
     if (visit) {
       keep(before);
       // A picture of the model, from a top view; taken again while our window covers it.
@@ -568,7 +664,9 @@ function createReader() {
   // are in the app and in the copied list. No line matches what parse() looks for, in case the mask misses.
   function cells(x) {
     var mark = function (ok) { return ok === null ? '– ' : ok ? '✔ ' : '☐ '; };
-    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), mark(!!x.cp) + 'CP', mark(!!x.hp) + 'HP'];
+    var doubt = x === shown ? !confirmed() : x.cpDoubt;
+    // No CP and no top view yet: only scrolling up can give it.
+    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), mark(!!x.cp && !doubt) + 'CP' + (!x.cp && x.hp && !x.topName ? '|scroll to top' : ''), mark(!!x.hp) + 'HP'];
     if (tagPass) return [top];
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
     var shadow = x.shadow ? 'YES' : x.powerUp && x.fast ? 'NO' : '';
@@ -579,9 +677,8 @@ function createReader() {
     if (x.dmax) low.push(mark(maxDone(x)) + 'MAX');
     return [top, low];
   }
-  function complete() {
-    return !!visit && cells(visit).every(function (row) { return row.every(function (c) { return c.charAt(0) !== '☐'; }); });
-  }
+  function whole(x) { return cells(x).every(function (row) { return row.every(function (c) { return c.charAt(0) !== '☐'; }); }); }
+  function complete() { return !!visit && whole(visit); }
 
   function panel(mode) {
     if (mode === 'ivs') return ['IV reading is not built yet'];

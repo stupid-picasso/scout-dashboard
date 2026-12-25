@@ -342,6 +342,66 @@ t.ok('shiny unknown does not hold back NEXT or the ding', v.done && v.ding && r.
 r = reader(); feed(r, [...detail(), line('PURIFY', 0.3, 0.8, 0.2)], 3);
 t.eq('PURIFY: a Shadow', shadowCell(), ['? SHINY', '✔ SHADOW|YES']);
 
+// The owner's run of cached Pokemon: scrolled, the name slides under the clock and is read as "naaus", "sableye", "Satar at ag".
+const sdata = { cpm: data.cpm, species: { Sableye: stats('Sableye'), Vulpix: stats('Vulpix') }, fast: ['shadow claw'], charged: ['power gem', 'foul play'] };
+const sr = () => { const x = createReader(); x.setData(sdata); return x; };
+const sTop = (name, cp, hp, kg = '8.64kg', m = '0.39m') => [...(cp ? [line('CP' + cp, 0.5, 0.075)] : []), line(name, 0.5, 0.44, 0.4, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.495, 0.3), line(kg, 0.18, 0.56), line(m, 0.82, 0.56)];
+const sLow = name => [line(name, 0.5, 0.07, 0.3, 0.03), line('89 / 89 HP', 0.5, 0.125, 0.3), line('8.64kg', 0.18, 0.19), line('0.39m', 0.82, 0.19),
+  line('Power Gem', 0.3, 0.4), line('CAUGHT AT A MAX BATTLE', 0.5, 0.7, 0.6), line('West Hartford, CT, United States', 0.5, 0.73, 0.7), line('12/20/2026', 0.5, 0.76)];
+r = sr(); feed(r, sTop('Sableye', 818, 89), 3);
+for (const name of ['naaus', 'sableye', 'Satar at ag']) feed(r, sLow(name), 2);
+r.flush();
+t.eq('scrolled frames attach by HP, weight and height, not by name', r.view().reads.map(x => [x.name, x.cp, x.charged, x.caught]), [['Sableye', 818, ['Power Gem'], 'CAUGHT AT A MAX BATTLE']]);
+t.eq('a partly read one is listed as partial', (r.view().partial || []).length, 1);
+r = sr(); v = feed(r, sLow('naaus'), 3);
+t.eq('top never seen: CP red, scroll to top', r.panel('details')[0].split('\t')[1], '☐ CP|scroll to top');
+r.flush();
+t.eq('it is kept without a CP, not thrown away', r.view().reads.map(x => [x.cp, x.hp, x.caught]), [[0, '89 / 89', 'CAUGHT AT A MAX BATTLE']]);
+feed(r, sTop('Sableye', 818, 89), 3);
+t.eq('its top seen later: the same one, not a second', r.view().reads.map(x => [x.name, x.cp]), [['Sableye', 818]]);
+
+// CP under Ho-Oh's wings: longer beats a cut-off prefix, and a value counts once seen twice.
+r = sr(); const ho = cp => sTop('Ho-Oh', cp, 150, '199kg', '3.8m');
+feed(r, ho(184), 2); v = feed(r, ho(1845));
+t.ok('1845 beats 184, not yet confirmed', v.cp === 1845 && r.panel('details')[0].includes('☐ CP'), v);
+v = feed(r, ho(1845));
+t.ok('the second time confirms it', v.cp === 1845 && r.panel('details')[0].includes('✔ CP'), v);
+feed(r, ho(1345)); feed(r, ho(1845));
+t.eq('one other value is a misread, not another Pokemon', r.view().reads.map(x => x.cp), [1845]);
+r = sr(); feed(r, sTop('Sableye', 9999, 89)); feed(r, [line('Power Gem', 0.3, 0.6)]); r.flush();
+t.eq('only an impossible CP: kept without it, as partial', [r.view().reads.map(x => x.cp), (r.view().partial || []).length], [[0], 1]);
+
+// Better values are never overwritten by worse ones.
+r = sr(); feed(r, sTop('Sableye', 818, 89), 3);
+const box = (...l) => l.map((s, i) => line(s, 0.5, 0.65 + i * 0.03, 0.7));
+feed(r, box('REMOTELY CAUGHT AT A RAID', 'Eksjö, Jönköping County,', 'Sweden'));
+v = feed(r, box('A RAID', 'Eksjö, Jönköping County,', '12/20/2026'));
+t.eq('a cut-off heading or place never replaces a fuller one; the date is added', [v.caught, v.place, v.date], ['REMOTELY CAUGHT AT A RAID', 'Eksjö, Jönköping County, Sweden', '12/20/2026']);
+t.ok('HATCHED alone, or a TRADED line, is not traded', !sr().parse(box('TRADED AFTER HATCHED', 'Naugatuck, CT, United States'), W, H).traded);
+v = sr().parse([line('GLALIE MEGA', 0.7, 0.7, 0.25), line('ENERGY', 0.7, 0.716, 0.14), line('50', 0.7, 0.67, 0.06), line('FROSLASS MEGA ENERGY', 0.25, 0.7, 0.4)], W, H);
+t.eq('mega energy is named by species; no number is unknown', v.mega, [{ name: 'FROSLASS', n: '' }, { name: 'GLALIE', n: '50' }]);
+t.eq('an unlabelled number is not kept as mega energy', sr().parse([line('ENERGY', 0.7, 0.716, 0.14), line('50', 0.7, 0.69, 0.06)], W, H).mega, undefined);
+
+// The POWER UP cost, not the NEW ATTACK one.
+v = sr().parse([line('POWER UP', 0.27, 0.72, 0.22), line('2,500', 0.6, 0.72, 0.1), line('2', 0.8, 0.72, 0.03), line('NEW ATTACK', 0.27, 0.86, 0.24), line('75,000', 0.6, 0.86, 0.12)], W, H);
+t.eq('the POWER UP cost', v.dust, '2500');
+
+// Mega level: a circle still grey on one frame, or drawn faded, is not "level 0"; the level is the species'.
+const xs = [0.131, 0.2, 0.27, 0.34];
+r = sr(); feed(r, sTop('Sableye', 818, 89), 3); r.feed(megaText, W, H, { circles: circles(xs, 0) });
+t.eq('grey once: not yet a level', r.view().megaLevel, '');
+r.feed(megaText, W, H, { circles: circles(xs, 1) });
+t.eq('the red circle is then taken', r.view().megaLevel, '1/4');
+feed(r, sTop('Sableye', 829, 90, '11kg', '0.5m'), 3); r.feed(megaText, W, H, { circles: circles(xs, 0) }); r.feed(megaText, W, H, { circles: circles(xs, 0) });
+t.eq('the level is the species level for both', r.view().reads.map(x => x.megaLevel), ['1/4', '1/4']);
+const faded = circles(xs, 1).map((c, i, a) => c);
+for (let i = 0; i < faded.length; i += 3) if (faded[i] === 200 && faded[i + 1] === 100) faded.splice(i, 3, 228, 186, 196);
+t.eq('a pale red circle is still red', r.parse(megaText, W, H, { circles: faded }).megaLevel, '1/4');
+
+// The strip's own words, read back with the window border not found.
+const strip = [line('NAME', 0.3, 0.466, 0.08, 0.008), line('SHINY', 0.62, 0.466, 0.08, 0.008), line('vuipıx', 0.5, 0.475, 0.14, 0.008), line('МЗ', 0.4, 0.466, 0.05, 0.008)];
+t.eq('a garbled name echoed in our strip is not read', sr().parse([...sTop('Sableye', 818, 89), ...strip], W, H).name, 'Sableye');
+
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
 t.eq('the window is a checklist', r.panel('details'), ['✔ NAME|Cramorant\t✔ CP\t✔ HP\t? SHINY\t☐ SHADOW', '✔ M1\t✔ M2\t– M3\t✔ CATCH\t☐ CANDY']);

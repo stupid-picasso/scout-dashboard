@@ -444,7 +444,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       weight: r.weight || null, height: r.height || null, sizeClass: r.size || null, matchedForm: r.form || null,
       type: r.types ? r.types.split('/').map(x => title(x.trim())).join(' / ') : null,
       fastMove: r.fast || null, chargeMove1: move(c, r, charged[0]), chargeMove2: move(c, r, charged[1]),
-      candy: num(r.candy), xlCandy: num(r.candyXL), megaEnergy: mega(r),
+      candy: num(r.candy), xlCandy: num(r.candyXL), megaEnergy: mega(r), powerUpDust: num(r.dust),
       lucky: r.lucky === 'yes', shadow: r.shadow === 'yes', favorite: r.favorite === 'yes', shiny: yn(r.shiny), shinyIcon: true,
       evolveButton: yn(r.canEvolve), dynamax: !!r.dmax, gigantamax: r.dmax === 'gigantamax',
       maxMoveName: r.maxAttack || null, maxAttackLevel: num(r.maxAttackLevel), maxGuardLevel: num(r.guardLevel), maxSpiritLevel: num(r.spiritLevel)
@@ -467,7 +467,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if (!r.name || !r.cp || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
       const it = item(c, r), found = rowsFor(it, rows).filter(p => !claimed.has(p.idx)), e = { read: r, item: it, rows: found, maybe: [] };
       if (!found.length && dead.some(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp))) return { ...e, status: 'skip', why: 'you deleted or transferred it' };
-      if (c.importCheck(it).length) e.maybe.push('read');
+      // A Pokemon new to the roster that was never read completely is a "maybe" too.
+      if (c.importCheck(it).length || (r.partial && !found.length)) e.maybe.push('read');
       if (r.locationCard === 'yes' && !r.background) e.maybe.push('background');
       e.status = found.length > 1 ? 'ask' : found.length ? 'update' : 'new';
       if (found.length === 1) { e.row = found[0]; claimed.add(found[0].idx); }
@@ -742,7 +743,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const readItem = x => {
     const i = x.id;
     const item = el('li', 'margin-bottom:12px');
-    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.traded && 'traded',
+    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.dust && 'power up ' + x.dust, x.partial && 'partly read', x.traded && 'traded',
       x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
     item.appendChild(picture(i));
     const guess = { background: x.locationCard === 'yes' };
@@ -762,7 +763,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
-    const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
+    const partial = new Set(r.partial || []);
+    const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x)), key = JSON.stringify(reads);
     list.style.display = reads.length ? 'block' : 'none';
     if (s.state === 'capturing') pictures.clear();
     last = { reads, mode: s.mode || '' };
