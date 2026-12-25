@@ -2508,7 +2508,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.612 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.618 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -10179,7 +10179,7 @@ class Component extends DCLogic {
     const sz = this.sizeOf(p);
     const sizeBad = !!(p.height && sz && sz.valid === false);
     const look = this.lookalikeOf(p);
-    const formBad = this.formMismatchOf(p);
+    const formBad = this.formMismatchOf(p) || this.formLabelOf?.(p)?.fits[0];
     const underFloor = sum.every(Number.isFinite) && typeof this.floorNote === 'function' && !!this.floorNote(p, sum);   // a spread below the floor for how it was caught is a misread or a wrong flag
     if (!ivsOk || !avgOk || sizeBad || look || formBad || underFloor || (c.dupIdx && c.dupIdx.has(String(p.idx)))) out.push(look ? 'Data inconsistent: the name ' + p.name + ' may really be ' + look.real : formBad ? 'Data inconsistent: the form may really be ' + formBad.label + ' (its CP, HP and IVs fit only that form)' : 'Data inconsistent: check ' + (!ivsOk ? 'the IVs' : !avgOk ? 'the IV average' : sizeBad ? 'the height (impossible for ' + p.name + ')' : underFloor ? 'the IVs or how it was caught' : 'this duplicate row'));
     if (sum.every(Number.isFinite) && !Number.isFinite(p.great && p.great.rankPct)) out.push('League rank not computed yet');
@@ -11830,7 +11830,7 @@ class Component extends DCLogic {
         .sort((a, b) => (b.rank - a.rank) || (b.iv - a.iv));
       ranked.forEach(loser => {
         if (noTrade(loser.p)) return;   // a Shadow or a Mythical cannot be traded
-        if (battle.has(String(loser.p.idx))) return;
+        if (battle.has(String(loser.p.idx)) || this.keeperOverrideOf?.(loser.p) === 'release') return;   // your release choice wins
         if (this.keepReasons(loser.p, ctx).length) return; // never advise trading these away
         const winner = ranked.find(w => w !== loser && measured(w.p) && kindOf(w.p) === kindOf(loser.p));
         if (!winner || loser.rank >= winner.rank) return;
@@ -11838,7 +11838,7 @@ class Component extends DCLogic {
       });
     });
     dupes.sort((a, b) => (b.winnerRank - b.loserRank) - (a.winnerRank - a.loserRank));
-    return { lucky, dupes: dupes.slice(0, 10) };
+    return { lucky, dupes: dupes.slice(0, 10).filter(d => !this.tradeKeepReasons?.(d.loser, ctx).length) };   // nor one the target alone releases
   }
 
   // A lucky trade forces 12+ Attack: it only helps a species used in raids or Master League, and it destroys a high league spread.
@@ -26859,7 +26859,7 @@ class Component extends DCLogic {
           ivDisplay: Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(1) + '%' : '\u2014',
           cp: p.cp,
           movesetNote: this.movesetDataNote(p),
-          reason: typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) ? 'Trade first, spare Legendary \u00b7 ' + reason : reason,
+          reason: (battle.lucky?.get?.(String(p.idx)) || (typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p) ? 'Trade first, spare Legendary' : '')).replace(/.+/, '$& \u00b7 ') + reason,
           markTransferred: () => this.confirmRemove(p)
         }));
       })(),

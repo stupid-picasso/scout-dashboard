@@ -27,9 +27,10 @@ const t = checker();
   // 1. Lucky-trade picks. The advice is stubbed to name one queued copy, so the check does not depend on the fixture's spreads.
   await s.set({ cutTarget: 1 }); await wait();
   await s.logic(l => {
+    const real = l.tradeAdvice; l.tradeAdvice = () => ({ lucky: [], dupes: [] }); l._sqc = null; l._memoStore = {};
     const pick = l.transferCandidates().find(c => !c.tradeFirst && !c.chosen);
     window.__pick = pick.p;
-    l.__advice = l.tradeAdvice;
+    l.__advice = real;
     l.tradeAdvice = () => ({ lucky: [{ p: window.__pick, floor: 0, gain: 9 }], dupes: [] });
   });
   await s.set({ cutTarget: 2 }); await wait();   // a new list, so nothing worked out before the stub is reused

@@ -320,6 +320,9 @@ jobs:
       - name: Advice defects (audit r12)
         run: node scripts/test_r12_advice.js
 
+      - name: Lucky picks marked on the cut list, forme heights, wrong size labels (audit r13)
+        run: node scripts/test_r13_safety.js
+
       # An edit redoes the analysis once, not twice; the quicker rank maths matches the plain way.
       - name: Speed (audit r12)
         run: node scripts/test_r12_speed.js
