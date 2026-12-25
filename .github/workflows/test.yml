@@ -324,6 +324,10 @@ jobs:
       - name: Speed (audit r12)
         run: node scripts/test_r12_speed.js
 
+      # Search filters after a pause, sprites load near the screen only, empty searches say so.
+      - name: Search, lazy sprites, no-match text (audit r12)
+        run: node scripts/test_r12_ux.js
+
       # Best Buddy toggle, raid boss names, Max attacker confirm buttons and Max Attack levels.
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js

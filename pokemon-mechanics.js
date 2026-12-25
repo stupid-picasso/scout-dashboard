@@ -6788,6 +6788,33 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 };
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (search typing and near-view sprites)
+if (typeof window !== 'undefined') {
+  // The search box is not bound to the state while a key press is waiting: the typed text shows at once, the list filters 160 ms after the last key.
+  // A search set from elsewhere (a saved view, "open in roster") drops the waiting one.
+  window.ScoutSearch = {
+    type(c, v) {
+      clearTimeout(c._qt); c._qOn = true; c._qWas = c.state.search;
+      c._qt = setTimeout(() => { c._qOn = false; c.setState({ search: v, visibleCount: 30 }); }, 160);
+    },
+    sync(c, el) {
+      if (c._qOn && c.state.search !== c._qWas) { clearTimeout(c._qt); c._qOn = false; }
+      if (!c._qOn && el.value !== c.state.search) el.value = c.state.search || '';
+    }
+  };
+  // go() runs when the sprite's box comes near the screen. The box is watched, not the image: an image hidden after a failed load never intersects.
+  window.ScoutNear = (function () {
+    const due = new WeakMap(); let io;
+    return function (el, go) {
+      const box = el.parentElement;
+      if (!box || !window.IntersectionObserver) return go();
+      io = io || new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); due.get(e.target)(); } }), { rootMargin: '240px' });
+      due.set(box, go); io.unobserve(box); io.observe(box);
+    };
+  })();
+}
+// LAZY-CODE-END
+
 if (typeof window !== 'undefined') {
   window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, ivFloorForOrigin, pruneByIvFloor, CAUGHT_HOW_FLOORS, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,
