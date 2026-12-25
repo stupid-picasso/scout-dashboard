@@ -335,6 +335,10 @@ jobs:
       - name: Meta cleanup (audit r11)
         run: node scripts/test_r11_meta.js
 
+      # A CSV from another app: scanned doubles are offered for removal, never removed by itself. A powered-up re-scan updates its row or asks.
+      - name: Import doubles and re-scans (audit r13)
+        run: node scripts/test_r13_import.js
+
       # Two online devices saving moments apart keep both edits (transaction write; fake Firestore only).
       - name: Sync write race
         run: node scripts/test_sync_write_race.js

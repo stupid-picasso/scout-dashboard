@@ -1849,10 +1849,10 @@
   <div style="position:fixed;inset:0;z-index:75;background:oklch(12% 0.01 50 / .82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px, env(safe-area-inset-bottom));animation:scrimIn 0.24s ease">
     <div role="alertdialog" aria-modal="true" aria-label="Confirm" tabindex="-1" style="width:100%;max-width:560px;background:var(--surface-card);border:0;border-radius:var(--r-xl);box-shadow:var(--e2);padding:20px;display:flex;flex-direction:column;gap:12px;animation:sheetUp 0.24s cubic-bezier(.22,1,.36,1)"><div aria-hidden="true" data-grabber="1" style="width:36px;height:5px;border-radius:6px;background:var(--line-strong);margin:0 auto 8px;flex-shrink:0"></div>
       <div style="font:600 17px var(--font-display);color:var(--ink-900);text-align:center">{{ pendingConfirm.title }}</div>
-      <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty;text-align:center">{{ pendingConfirm.message }}</div>
+      <div style="font:13px/1.5 var(--font-body);color:var(--ink-500);text-wrap:pretty;text-align:center;max-height:40vh;overflow:auto">{{ pendingConfirm.message }}</div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
         <sc-for list="{{ pendingConfirm.actions }}" as="a" hint-placeholder-count="2">
-          <div onClick="{{ a.run }}" class="om-press go-pill" style="cursor:pointer;text-align:center;padding:12px;border-radius:var(--r-pill);font:600 13px var(--font-display);background:{{ a.bg }};color:{{ a.fg }}">{{ a.label }}</div>
+          <div onClick="{{ a.run }}" aria-label="{{ a.label }}" class="om-press go-pill" style="cursor:pointer;text-align:center;padding:12px;border-radius:var(--r-pill);font:600 13px var(--font-display);background:{{ a.bg }};color:{{ a.fg }}">{{ a.label }}</div>
         </sc-for>
         <div onClick="{{ closeConfirm }}" class="om-press" style="cursor:pointer;text-align:center;padding:12px;border-radius:var(--r-pill);background:transparent;color:var(--ink-500);font:600 13px var(--font-display);letter-spacing:.06em">CANCEL</div>
       </div>
@@ -3534,7 +3534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.618 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.619 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
   </div>
   </sc-if>
 
@@ -8313,15 +8313,15 @@ class Component extends DCLogic {
     if (r.kind === 'insert') { added = added.filter(p => p.idx !== idx); delete overrides[idx]; }
     else if (r.prev) overrides[idx] = r.prev; else delete overrides[idx];
     const rows = li.rows.filter(x => x.idx !== idx), revert = { ...li.revert }; delete revert[idx];
-    const pr = (li.pairs || []).find(x => x.n === idx);   // a merged new record that is undone brings its old record back
-    this.setState({ ivOverrides: overrides, addedPokemon: added, lastImport: rows.length ? { ...li, rows, revert, pairs: (li.pairs || []).filter(x => x !== pr) } : null, importSheetOpen: rows.length > 0 && this.state.importSheetOpen, ...(pr && pr.done ? { removedIds: (this.state.removedIds || []).filter(i => i !== pr.o) } : {}) },
+    const pr = (li.pairs || []).find(x => x.n === idx && x.done);   // a merged new record that is undone brings its old record back
+    this.setState({ ivOverrides: overrides, addedPokemon: added, lastImport: rows.length ? { ...li, rows, revert, pairs: (li.pairs || []).filter(x => x.n !== idx) } : null, importSheetOpen: rows.length > 0 && this.state.importSheetOpen, ...(pr && pr.done ? { removedIds: (this.state.removedIds || []).filter(i => i !== pr.o) } : {}) },
       () => { try { this.queueCloudPush(); } catch (e) {} });
   }
 
   // Merge (or, on a merged row, undo) one powered-up pair of the receipt: the old record is retired like a transferred one and the new record
   // takes over what the owner set on it (their own judgements only; the new scan keeps its CP, HP, level and moves). Undo puts both back.
-  mergePowerUp(n) {
-    const li = this.state.lastImport, pr = li && (li.pairs || []).find(x => x.n === n);
+  mergePowerUp(n, old) {
+    const li = this.state.lastImport, pr = li && (li.pairs || []).find(x => x.n === n && (old == null || x.o === old));
     if (!pr) return;
     const ov = { ...(this.state.ivOverrides || {}) }, rm = this.state.removedIds || [], prev = ov[n] || null;
     let removedIds, next;
@@ -8333,6 +8333,7 @@ class Component extends DCLogic {
       if (o.shadowPurifiedOwner) { c.shadowPurified = o.shadowPurified; c.shadowPurifiedOwner = true; }
       if (o.catchDate) c.catchDate = o.catchDate;   // the old record's date is the original one
       ['maxAttackLevel', 'maxGuardLevel', 'maxSpiritLevel'].forEach(k => { const v = o[k], w = (ov[n] || {})[k]; if (Number.isFinite(v) && !(Number.isFinite(w) && w >= v)) c[k] = v; });   // Max levels carry over, never lowering one the new record already has
+      if (typeof window !== 'undefined' && window.ScoutRescan) Object.assign(c, window.ScoutRescan.carry(this, o, this.monWithOverrides(n)));
       ov[n] = { ...ov[n], ...c };
       removedIds = [...rm, pr.o]; next = { ...pr, done: true, prev };
     }
@@ -9981,7 +9982,7 @@ class Component extends DCLogic {
     });
     clearTimeout(this._csvNoticeTimer);
     this._csvNoticeTimer = setTimeout(() => this.setState({ csvNotice: '', importUndoable: false }), 6000);
-    if (typeof window !== 'undefined' && window.ScoutImport) window.ScoutImport.skipped(this, gone);
+    if (typeof window !== 'undefined' && window.ScoutImport) window.ScoutImport.csv(this, gone, own, next);
   }
 
   undoImport() {
@@ -17960,6 +17961,7 @@ class Component extends DCLogic {
     const cpFillMap = typeof this.cpLessFillPlan === 'function' ? this.cpLessFillPlan(items, roster, added, removedSet) : new Map();
     const cpFilled = [], gone = [];
     const dead = [...roster, ...added].filter(p => removedSet.has(p.idx)).map(p => ({ ...p, ...overrides[p.idx] }));
+    const again = typeof window !== 'undefined' && window.ScoutRescan ? window.ScoutRescan.plan(this, items, roster, added, removedSet, overrides) : new Map();
     items.forEach((item, i) => {
       if (item.stardust != null && Number.isFinite(item.stardust)) {
         if (seenStardust == null || item.stardust > seenStardust) seenStardust = item.stardust;
@@ -17972,7 +17974,7 @@ class Component extends DCLogic {
       seenThisImport.set(dupeKey, true);
       const itemForm = item.matchedForm && item.matchedForm !== 'normal' ? String(item.matchedForm).toLowerCase() : '';
       const fillRow = cpFillMap.get(i);
-      const pool = fillRow ? [fillRow] : this.matchRecord(item, itemForm, roster, added, removedSet), match = pool[0];
+      const old = fillRow || again.get(i), pool = old ? [old] : this.matchRecord(item, itemForm, roster, added, removedSet), match = pool[0];
       const solvedFrom = this.solveIvs(item);
       if (solvedFrom != null) solved++;
       const { ivPatch, ivNote } = this.ivPatchFor(item, solvedFrom, match, pool.length > 1, overrides);
@@ -18348,7 +18350,8 @@ class Component extends DCLogic {
       const li = patch.lastImport, hit = new Set(patch.recentChanged.ids), eff = p => ({ ...p, ...(patch.ivOverrides[p.idx] || {}) });
       const pairs = this.findPoweredUpPairs(patch.addedPokemon.filter(p => li.revert[p.idx] && li.revert[p.idx].kind === 'insert').map(eff),
         [...this.state.roster, ...patch.addedPokemon].filter(p => !hit.has(p.idx)).map(eff), new Set(patch.removedIds));
-      if (pairs.length) patch = { ...patch, lastImport: { ...li, pairs } };
+      const all = typeof window !== 'undefined' && window.ScoutRescan ? window.ScoutRescan.ask(this, patch, pairs) : pairs;
+      if (all.length) patch = { ...patch, lastImport: { ...li, pairs: all } };
     } catch (e) {}
     this.setState(patch);
     if (seenStardust != null) this.setStardust(seenStardust);
@@ -28531,7 +28534,7 @@ class Component extends DCLogic {
       lastImportTitle: (() => { const r = (this.state.lastImport && this.state.lastImport.rows) || []; const n = r.filter(x => x.kind === 'new').length; return 'Last import: ' + r.length + ' changed' + (n ? ', ' + n + ' new' : ''); })(),
       lastImportSub: 'See what changed for each Pokemon and undo any of it',
       importSheetOpen: !!this.state.importSheetOpen, openImportSheet: () => this.openImportSheet(), closeImportSheet: () => this.closeImportSheet(),
-      importPairs: (() => { const q = (this.state.lastImport && this.state.lastImport.pairs) || []; return q.length ? q.map(r => ({ name: r.name, text: (r.done ? 'Merged \u00b7 ' : '') + 'CP ' + r.ocp + ' \u2192 ' + r.ncp, label: r.done ? 'Undo' : 'Merge', aria: (r.done ? 'Undo the merge of ' : 'Merge ') + r.name, onGo: () => this.mergePowerUp(r.n) })) : null; })(),
+      importPairs: (() => { const q = (this.state.lastImport && this.state.lastImport.pairs) || []; return q.length ? q.filter(r => r.done || !q.some(x => x.done && (x.n === r.n || x.o === r.o))).map(r => ({ name: r.name, text: (r.done ? 'Merged \u00b7 ' : '') + 'CP ' + r.ocp + ' \u2192 ' + r.ncp, label: r.done ? 'Undo' : 'Merge', aria: (r.done ? 'Undo the merge of ' : 'Merge ') + r.name, onGo: () => this.mergePowerUp(r.n, r.o) })) : null; })(),
       importSheetRows: ((this.state.lastImport && this.state.lastImport.rows) || []).map(r => ({ name: r.name, cpLabel: r.cp != null ? 'CP ' + r.cp : '', text: r.text, color: r.kind === 'new' ? 'var(--ios-green)' : 'var(--ink-500)', onRevert: () => this.revertImportRow(r.idx) })),
       candyLockChoices: [[false, 'Newest wins'], [true, 'Keep mine']].map(([k, l]) => ({ label: l, pressed: String(!!this.state.candyLock === k), bg: !!this.state.candyLock === k ? 'var(--ink-900)' : 'var(--ios-fill)', fg: !!this.state.candyLock === k ? 'var(--surface-page)' : 'var(--ink-600)', onClick: () => this.setCandyLock(k) })),
       protectChoices: [['extreme', 'XXL and XXS'], ['all', 'Also XL and XS'], ['off', 'Off']].map(([k, l]) => ({ label: l, pressed: String(this.state.protectSizes === k), bg: this.state.protectSizes === k ? 'var(--ink-900)' : 'var(--ios-fill)', fg: this.state.protectSizes === k ? 'var(--surface-page)' : 'var(--ink-600)', onClick: () => this.setProtectSizes(k) })),
