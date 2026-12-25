@@ -87,14 +87,19 @@ final class PixelSampler {
         return (byte(r), byte(g), byte(b))
     }
 
-    /// A small colour picture of the frame.
-    func thumbnail(width outWidth: Int) -> CGImage? {
-        let w = min(outWidth, width)
-        let h = max(1, height * w / width)
+    /// A small colour picture of the frame, or of the part given as fractions of it.
+    func thumbnail(width outWidth: Int, part: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> CGImage? {
+        let left = max(0, Int(part.minX * CGFloat(width)))
+        let top = max(0, Int(part.minY * CGFloat(height)))
+        let partWidth = min(width - left, Int(part.width * CGFloat(width)))
+        let partHeight = min(height - top, Int(part.height * CGFloat(height)))
+        guard partWidth > 0, partHeight > 0 else { return nil }
+        let w = min(outWidth, partWidth)
+        let h = max(1, partHeight * w / partWidth)
         var out = [UInt8](repeating: 255, count: w * h * 4)
         for y in 0..<h {
             for x in 0..<w {
-                let c = rgb(x: x * width / w, y: y * height / h)
+                let c = rgb(x: left + x * partWidth / w, y: top + y * partHeight / h)
                 let p = (y * w + x) * 4
                 out[p] = c.r
                 out[p + 1] = c.g

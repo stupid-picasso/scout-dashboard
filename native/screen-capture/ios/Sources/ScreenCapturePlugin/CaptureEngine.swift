@@ -25,6 +25,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
 
     // ocrQueue only.
     private var textReader = TextReader()
+    private var readerData = ""
 
     // Guarded by lock.
     private var latest: CVPixelBuffer?
@@ -102,11 +103,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         if stream == nil {
             // A new session: an empty list of reads.
             ocrQueue.async {
-                self.textReader = TextReader(data: data)
-                self.locked {
-                    self.view = [:]
-                    self.readsText = ""
-                }
+                self.readerData = data
+                self.resetReads()
             }
         }
         panel.start(in: hostView)
@@ -124,6 +122,43 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
 
     func reads() -> String {
         locked { readsText }
+    }
+
+    /// The owner's answer for one read ('yes', 'no' or '').
+    func setFlag(index: Int, flag: String, value: String, done: @escaping () -> Void) {
+        ocrQueue.async {
+            self.textReader.setFlag(index: index, flag: flag, value: value)
+            self.publish(self.textReader.view())
+            self.log.add("flag set by the owner: read \(index) \(flag)=\(value)")
+            done()
+        }
+    }
+
+    /// Forgets the reads and their pictures.
+    func clearReads(done: @escaping () -> Void) {
+        ocrQueue.async {
+            self.resetReads()
+            done()
+        }
+    }
+
+    // On ocrQueue.
+    private func resetReads() {
+        textReader = TextReader(data: readerData)
+        CropStore.clear()
+        locked {
+            view = [:]
+            readsText = ""
+        }
+    }
+
+    // On ocrQueue.
+    private func publish(_ result: [String: Any]) {
+        let text = textReader.text()
+        locked {
+            view = result
+            readsText = text
+        }
     }
 
     func stop() {
@@ -256,11 +291,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     // On ocrQueue.
     private func readLatest(mode: String) {
         if mode == "details", let pixels = locked({ latest }), let result = textReader.read(pixels) {
-            let text = textReader.text()
-            locked {
-                view = result
-                readsText = text
-            }
+            if let index = (result["cropFor"] as? NSNumber)?.intValue { CropStore.save(pixels, index: index) }
+            publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
         }
         // Also without a new read: the window must keep getting pictures.

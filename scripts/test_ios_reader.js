@@ -208,6 +208,24 @@ t.eq('a gold star', starry({ gold: 0.2, around: 0 }), 'yes');
 t.eq('no gold, a gold background, or gold all around: blank', [starry({ gold: 0, around: 0 }), starry({ gold: 0.9, around: 0 }), starry({ gold: 0.2, around: 0.3 })], [undefined, undefined, undefined]);
 t.eq('the window over the star: blank', starry({ gold: 0.2, around: 0 }, [...detail(), line('PROFESSOR READER', 0.76, 0.075, 0.42)]), undefined);
 
+// The owner confirms what cannot be read; a location card is only a guess.
+r = sx();
+const swab = top2('Squirtle', 323, 64, '7.2kg', '0.49m', 'WATER', 'SQUIRTLE', '265', '36');
+let out = [r.feed(swab, W, H), r.feed(swab, W, H), r.feed(swab, W, H), r.feed(swab, W, H)];
+t.eq('one picture of the model is asked for, at the commit', out.map(x => x.cropFor), [undefined, undefined, 0, undefined]);
+let c0 = r.feed([line('LOCATION', 0.3, 0.6), line('West Haven, CT, United States', 0.5, 0.63, 0.6)], W, H).reads[0];
+t.eq('a location card is a guess, the background stays unknown', [c0.locationCard, c0.background], ['yes', undefined]);
+const cell = (name) => { const [head, row] = r.text().split('\n'); return row.split(',')[head.split(',').indexOf(name)]; };
+t.eq('unconfirmed is blank in the CSV', ['shiny', 'purified', 'background', 'costume', 'lucky'].map(cell), ['', '', '', '', '']);
+r.setFlag(0, 'shiny', 'yes'); r.setFlag(0, 'background', 'no'); r.setFlag(0, 'lucky', 'yes'); r.setFlag(0, 'costume', 'yes'); r.setFlag(0, 'costume', '');
+r.feed(swab, W, H);
+t.eq('the answers are in the CSV and survive more reading', ['shiny', 'background', 'lucky', 'costume'].map(cell), ['yes', 'no', 'yes', '']);
+t.eq('only the owner flags of an existing read can be set', [r.setFlag(0, 'cp', '1'), r.setFlag(5, 'shiny', 'yes'), r.view().reads[0].cp], [false, false, 323]);
+r = sx();
+const hidden = [...swab, line('PROFESSOR READER', 0.5, 0.15, 0.42)];
+out = [r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(hidden, W, H), r.feed(swab, W, H), r.feed(swab, W, H)];
+t.eq('a picture under our window is taken again when clear', out.map(x => x.cropFor), [undefined, undefined, 0, undefined, 0, undefined]);
+
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
 t.eq('the window is a checklist', r.panel('details'), ['✔ Name  Cramorant', '✔ Combat power  1191', '✔ Health  109 of 109', '✔ Moves  Peck / Hydro Pump', '✔ Caught  12/21/2025', 'DONE - swipe to next', 'Pokemon read: 1']);

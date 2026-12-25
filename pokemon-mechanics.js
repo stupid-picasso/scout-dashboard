@@ -7041,16 +7041,59 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
   const now = el('div', 'white-space:pre-line;margin-bottom:8px');
-  const list = el('ol', 'max-height:220px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
+  const list = el('ol', 'max-height:420px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
   const tools = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px');
   const copy = button('Copy log', () => plugin.copyLog().then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy log'; }, 1500); }, fail));
   const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
   const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
-  tools.append(copyReads, copy, clear);
+  const clearReads = button('Clear reads', () => plugin.clearReads().then(() => { pictures.clear(); open.clear(); return refresh(); }, fail));
+  tools.append(copyReads, clearReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
     el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Nothing is added to your Pokemon yet. IV reading is not built yet.'),
     row, note, now, thumb, list, tools, log);
   let listed = '';
+  // After Stop each read can be checked against the picture of the model: a guess is asked about, any flag can be set by hand.
+  // Unanswered stays blank in the copied list.
+  const FLAGS = [['shiny', 'shiny'], ['purified', 'purified'], ['background', 'special background'], ['costume', 'costume'], ['lucky', 'lucky']];
+  const pictures = new Map(), open = new Set();
+  const flagRow = (x, i, flag, label, guessed) => {
+    const line = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0');
+    line.appendChild(el('span', guessed ? 'font-weight:700' : '', x[flag] ? label + ': ' + x[flag] : guessed ? 'confirm ' + label + '?' : label));
+    for (const [text, value] of [['Yes', 'yes'], ['No', 'no']]) {
+      const b = el('button', 'min-height:44px;min-width:56px' + (x[flag] === value ? ';outline:2px solid currentColor' : ''), text);
+      b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.setAttribute('aria-label', label + ' ' + text + ' for ' + x.name + ' CP ' + x.cp);
+      b.setAttribute('aria-pressed', String(x[flag] === value));
+      // A second tap on the chosen answer takes it back.
+      b.onclick = () => plugin.setFlag({ index: i, flag, value: x[flag] === value ? '' : value }).then(refresh, fail);
+      line.appendChild(b);
+    }
+    return line;
+  };
+  const picture = i => {
+    const img = el('img', 'display:none;width:160px;border-radius:6px;margin:4px 0');
+    img.alt = 'The Pokemon as captured';
+    const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
+    if (pictures.has(i)) show(pictures.get(i));
+    else plugin.crop({ index: i }).then(r => { if (r && r.data) { pictures.set(i, r.data); show(r.data); } }, () => {});
+    return img;
+  };
+  const readItem = (x, i) => {
+    const item = el('li', 'margin-bottom:12px');
+    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy,
+      x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
+    item.appendChild(picture(i));
+    const guess = { background: x.locationCard === 'yes' };
+    const more = el('details');
+    more.open = open.has(i);
+    more.ontoggle = () => { if (more.open) open.add(i); else open.delete(i); };
+    more.appendChild(el('summary', 'min-height:44px;cursor:pointer', 'Set flags'));
+    for (const [flag, label] of FLAGS) {
+      const asked = guess[flag] && !x[flag];
+      (asked ? item : more).appendChild(flagRow(x, i, flag, label, asked));
+    }
+    item.appendChild(more);
+    return item;
+  };
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
     now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
@@ -7058,8 +7101,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     // The list is shown once reading has stopped.
     const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
     list.style.display = reads.length ? 'block' : 'none';
-    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy,
-      x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' ')].filter(Boolean).join(' · ')))); }
+    if (s.state === 'capturing') pictures.clear();
+    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(readItem)); }
   };
   let busy = false;
   function refresh() {

@@ -9,7 +9,11 @@ function createReader() {
   var data = { species: {}, cpm: [], fast: {}, charged: {}, forms: {} };
   // Where the favourite star is looked for (top right). TextReader.swift samples the same rectangle. Position not yet checked on a phone.
   var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
-  var debug = [], seenDebug = {};
+  var debug = [], seenDebug = {}, cropped = [], cropFor = null, masked = [];
+  // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
+  var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
+  // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
+  var MODEL = { x0: 0.12, x1: 0.88, y0: 0.12, y1: 0.36 };
 
   // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names],
   //  forms: {name: {"ground/poison": "paldea", ...}}}, sent by the web app.
@@ -189,13 +193,13 @@ function createReader() {
 
   // Only what the text says for certain; blank means not known. canEvolve is "no" only when the whole button area was in view
   // (POWER UP above it, a move row below it). Shiny, special background and costume cannot be read from text yet.
+  function has(seen, re) { return seen.some(function (l) { return re.test(l.t.trim()); }); }
   function readFlags(seen, out) {
-    var has = function (re) { return seen.some(function (l) { return re.test(l.t.trim()); }); };
     var moves = [out.fast].concat(out.charged || []);
-    if (has(/^\W*evolve\b/i)) out.canEvolve = 'yes';
-    else if (has(/^\W*power\s*up\b/i) && out.fast) out.canEvolve = 'no';
-    if (has(/^\W*lucky(\s+pok[eé]mon)?\W*$/i)) out.lucky = 'yes';
-    if (has(/^\W*purify\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
+    if (has(seen, /^\W*evolve\b/i)) out.canEvolve = 'yes';
+    else if (has(seen, /^\W*power\s*up\b/i) && out.fast) out.canEvolve = 'no';
+    if (has(seen, /^\W*lucky(\s+pok[eé]mon)?\W*$/i)) out.lucky = 'yes';
+    if (has(seen, /^\W*purify\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
     if (moves.indexOf('Return') >= 0) out.purified = 'yes';
   }
 
@@ -223,6 +227,7 @@ function createReader() {
   // attackEnd, caught, place, date.
   function parse(lines, width, height, star) {
     var out = {}, hpLine = null, m, rects = [];
+    masked = rects;
     var seen = mask(lines, width || 1206, height || 2622, rects).filter(function (l) { return mid(l) >= TOP; });
     seen.forEach(function (l) {
       var t = String(l.t).trim();
@@ -253,6 +258,8 @@ function createReader() {
     Object.keys(max).forEach(function (f) { out[f] = max[f]; });
     readFlags(seen, out);
     readBody(seen, out, hpLine);
+    // A location card is the only sign of a special background that is text: a guess for the owner to confirm, never a fact.
+    if (has(seen, /^LOCATION$/)) out.locationCard = 'yes';
     var forms = out.name && out.types && data.forms[speciesKey(out.name)];
     var form = forms && forms[out.types.toLowerCase().split(' / ').sort().join('/')];
     if (form && form !== 'normal') out.form = form;
@@ -287,7 +294,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (from.canEvolve && to.canEvolve !== 'yes') to.canEvolve = from.canEvolve;
     (from.charged || []).forEach(function (m) {
       to.charged = to.charged || [];
@@ -335,6 +342,7 @@ function createReader() {
   function feed(lines, width, height, star) {
     var r = parse(lines, width, height, star);
     debug = [];
+    cropFor = null;
     if (r.name && r.hp && !r.cp) note('no CP for ' + r.name + ' ' + r.hp + (r.badCp ? ' (read ' + r.badCp + ', impossible)' : ''), lines, 0, 0.22);
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
     if (!Object.keys(r).length) return result();   // a transition or another screen: keep what is shown
@@ -361,6 +369,12 @@ function createReader() {
     if (visit) {
       fill(visit, shown);
       if (csvRow(visit) !== before) debug.push('read: ' + csvRow(visit));
+      // A picture of the model, from a top view; taken again while our window covers it.
+      var index = reads.indexOf(visit);
+      if (r.name && r.hp && r.cp && cropped[index] !== 'clean') {
+        var covered = masked.some(function (m) { return m.x0 < MODEL.x1 && m.x1 > MODEL.x0 && m.y0 < MODEL.y1 && m.y1 > MODEL.y0; });
+        if (!covered || !cropped[index]) { cropped[index] = covered ? 'covered' : 'clean'; cropFor = index; }
+      }
     }
     return result();
   }
@@ -368,7 +382,18 @@ function createReader() {
   function result() {
     var v = view();
     v.debug = debug;
+    if (cropFor !== null) v.cropFor = cropFor;
     return v;
+  }
+
+  // The owner's answer for one read of the list: value 'yes', 'no' or '' (unknown again).
+  function setFlag(index, flag, value) {
+    var x = reads[index];
+    if (!x || OWNER_FLAGS.indexOf(flag) < 0) return false;
+    if (value === 'yes' || value === 'no') x[flag] = value;
+    else delete x[flag];
+    if (flag === 'lucky' || flag === 'purified') { if (x === visit) { if (x[flag]) shown[flag] = x[flag]; else delete shown[flag]; } }
+    return true;
   }
 
   // The floating window between its header and footer: a checklist. No line matches what parse() looks for, in case the mask misses.
@@ -389,6 +414,6 @@ function createReader() {
     return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite'].concat(reads.map(csvRow)).join('\n');
   }
 
-  return { setData: setData, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { setData: setData, setFlag: setFlag, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

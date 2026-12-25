@@ -12,6 +12,9 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showWindow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setFlag", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "crop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyLog", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise)
@@ -78,6 +81,42 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve()
             }
             return
+        }
+        #endif
+        call.resolve()
+    }
+
+    @objc func setFlag(_ call: CAPPluginCall) {
+        let index = call.getInt("index") ?? -1
+        let flag = call.getString("flag") ?? ""
+        let value = call.getString("value") ?? ""
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *), let engine = engine as? CaptureEngine {
+            engine.setFlag(index: index, flag: flag, value: value) { call.resolve() }
+            return
+        }
+        #endif
+        call.resolve()
+    }
+
+    @objc func crop(_ call: CAPPluginCall) {
+        var data = ""
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *) {
+            data = CropStore.base64(call.getInt("index") ?? -1)
+        }
+        #endif
+        call.resolve(["data": data])
+    }
+
+    @objc func clearReads(_ call: CAPPluginCall) {
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *) {
+            if let engine = engine as? CaptureEngine {
+                engine.clearReads { call.resolve() }
+                return
+            }
+            CropStore.clear()
         }
         #endif
         call.resolve()

@@ -32,11 +32,13 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
       const say = (name, a) => { window.__calls.push(a ? name + ':' + a.mode : name); if (a) window.__data = a.data; };
       const status = { available: true, state: 'capturing', mode: 'ivs', frames: 7, backgroundFrames: 3, width: 1206, height: 2622, fps: 5, thumbnail: '', log: 'first frame', pip: 'on',
         read: { name: 'Cramorant', cp: 1191, hp: '109 / 109', moves: 'Peck / Hydro Pump', movesDone: true, caught: '', caughtDone: false, done: false, count: 1,
-          reads: [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m', fast: 'Peck', charged: ['Hydro Pump'] }] } };
+          reads: [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m', fast: 'Peck', charged: ['Hydro Pump'], locationCard: 'yes' }] } };
       window.__status = status;
       window.Capacitor = { isNativePlatform: () => true, Plugins: { ScreenCapture: {
         start: a => { say('start', a); return Promise.resolve(); }, stop: () => { say('stop'); return Promise.resolve(); },
-        status: () => Promise.resolve(status), copyLog: () => { say('copyLog'); return Promise.resolve(); },
+        status: () => Promise.resolve(status), clearReads: () => { say('clearReads'); return Promise.resolve(); },
+        crop: () => Promise.resolve({ data: '/9j/2wBDAAEBAQE=' }),
+        setFlag: a => { window.__calls.push('flag:' + a.index + ':' + a.flag + ':' + a.value); const x = status.read.reads[a.index]; if (a.value) x[a.flag] = a.value; else delete x[a.flag]; return Promise.resolve(); }, copyLog: () => { say('copyLog'); return Promise.resolve(); },
         showWindow: () => { say('showWindow'); return Promise.resolve(); }, copyReads: () => { say('copyReads'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
     }, native);
     await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
@@ -77,7 +79,20 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   t.eq('app: no list while capturing', await card.locator('li').count(), 0);
   await app.page.evaluate(() => { window.__status.state = 'idle'; window.ScoutCapture.refresh(); });
   await app.page.waitForTimeout(300);
-  t.eq('app: the reads are listed after Stop', await card.locator('li').allInnerTexts(), ['Cramorant · CP 1191 · HP 109 / 109 · 20.69kg · 0.87m · Peck · Hydro Pump']);
+  const item = card.locator('li');
+  t.eq('app: the reads are listed after Stop', await item.locator('div').first().innerText(), 'Cramorant · CP 1191 · HP 109 / 109 · 20.69kg · 0.87m · Peck · Hydro Pump');
+  t.eq('app: each read has its picture', await item.locator('img').count(), 1);
+  t.ok('app: the guess is asked about, the others wait under Set flags', (await item.innerText()).includes('confirm special background?') && !(await item.getByText('shiny', { exact: true }).isVisible()), await item.innerText());
+  await item.getByRole('button', { name: 'special background No for Cramorant CP 1191' }).click();
+  await app.page.waitForTimeout(400);
+  await item.locator('summary').click();
+  await item.getByRole('button', { name: 'shiny Yes for Cramorant CP 1191' }).click();
+  await app.page.waitForTimeout(400);
+  const answered = await item.innerText();
+  t.ok('app: the answers are shown and Set flags stays open', answered.includes('special background: no') && answered.includes('shiny: yes') && !answered.includes('confirm'), answered);
+  t.eq('app: the answers go to the reader', await app.page.evaluate(() => window.__calls.filter(c => c.startsWith('flag'))), ['flag:0:background:no', 'flag:0:shiny:yes']);
+  await card.getByRole('button', { name: 'Clear reads', exact: true }).click();
+  t.ok('app: Clear reads calls the plugin', await app.page.evaluate(() => window.__calls.includes('clearReads')));
   await app.page.locator('nav[aria-label=Main] button').filter({ hasText: 'Today' }).first().click();
   await app.page.waitForTimeout(500);
   t.eq('app: the card is not on other screens', await card.evaluateAll(a => a.filter(e => e.offsetParent).length), 0);

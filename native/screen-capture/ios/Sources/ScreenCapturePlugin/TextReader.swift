@@ -86,6 +86,14 @@ final class TextReader {
         return ["gold": Double(inside.gold) / Double(max(inside.all, 1)), "around": Double(around.gold) / Double(max(around.all, 1))]
     }
 
+    func setFlag(index: Int, flag: String, value: String) {
+        reader?.invokeMethod("setFlag", withArguments: [index, flag, value])
+    }
+
+    func view() -> [String: Any] {
+        reader?.invokeMethod("view", withArguments: [])?.toDictionary() as? [String: Any] ?? [:]
+    }
+
     func panel(mode: String) -> [String] {
         reader?.invokeMethod("panel", withArguments: [mode])?.toArray() as? [String] ?? []
     }
