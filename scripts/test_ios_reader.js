@@ -97,7 +97,7 @@ t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtD
 v = feed(r, caughtBox);
 t.ok('the caught box completes it', v.done && v.count === 1, v);
 t.eq('the record', v.reads[0], { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
-t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,');
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,');
 
 r = reader(); feed(r, detail(), 3);
 v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
@@ -133,13 +133,48 @@ const counts = [line('12,500', 0.18, 0.6, 0.1), line('STARDUST', 0.18, 0.63, 0.2
   line('17', 0.82, 0.6, 0.06), line('SWABLU CANDY', 0.82, 0.63, 0.22), line('XL', 0.82, 0.65, 0.04), line('320', 0.3, 0.68, 0.08), line('ALTARIA MEGA ENERGY', 0.3, 0.71, 0.4)];
 v = feed(r, counts);
 t.eq('candy counts', [v.reads[0].candy, v.reads[0].candyXL, v.reads[0].megaEnergy], ['1234', '17', '320']);
-t.ok('counts are in the CSV', r.text().endsWith(',1234,17,320'), r.text());
+t.ok('counts are in the CSV', r.text().includes(',1234,17,320,none,'), r.text());
 t.eq('candy is not a required tick', r.panel('details').length, 7);
+
+// Dynamax and Gigantamax, with the strings of the owner's two screenshots. Floating buttons sit over the right edge.
+const maxData = { species: { Rookidee: stats('Rookidee'), Inteleon: stats('Inteleon') }, cpm: data.cpm, fast: ['air slash', 'water gun'], charged: ['payback', 'water pulse'] };
+const top2 = (name, cp, hp, kg, m, badge, candyN, candy, xl) => [line('CP' + cp, 0.5, 0.1), line(name, 0.5, 0.36, 0.4, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.415, 0.3),
+  line(kg, 0.18, 0.46), line(m, 0.82, 0.46), line(badge, 0.5, 0.52, 0.2), line(candy, 0.55, 0.58, 0.08), line(candyN + ' CANDY', 0.55, 0.61, 0.26), line(xl, 0.82, 0.58, 0.06), line(candyN + ' CANDY XL', 0.82, 0.61, 0.3)];
+const tiles = [line('Max Moves', 0.3, 0.3), line('LEVEL 1', 0.2, 0.36, 0.14), line('LOCKED', 0.5, 0.36, 0.13), line('LOCKED', 0.8, 0.36, 0.13)];
+const rookMoves = [line('EVOLVE', 0.25, 0.05), line('Air Slash', 0.3, 0.1), line('WEATHER BONUS', 0.55, 0.1), line('Payback', 0.3, 0.17), line('NEW ATTACK', 0.3, 0.23),
+  ...tiles, line('Max', 0.2, 0.41, 0.08), line('Airstream', 0.2, 0.432, 0.18), line('Max', 0.5, 0.41, 0.08), line('Guard', 0.5, 0.432, 0.11), line('Max', 0.8, 0.41, 0.08), line('Spirit', 0.8, 0.432, 0.11)];
+const rookCaught = [line('CAUGHT AT A MAX BATTLE', 0.5, 0.6, 0.6), line('Naugatuck, CT, United States', 0.5, 0.64, 0.6), line('12/22/2026', 0.5, 0.67)];
+const gx = () => { const x = createReader(); x.setData(maxData); return x; };
+r = gx();
+const rook = top2('Rookidee', 370, 76, '1.21kg', '0.19m', 'Dynamax', 'ROOKIDEE', '66', '10');
+v = feed(r, rook, 3);
+t.ok('Dynamax badge and candy', v.name === 'Rookidee' && v.cp === 370 && v.dmax === 'dynamax' && v.reads[0].candy === '66' && v.reads[0].candyXL === '10', v);
+t.eq('Max names are not ordinary moves', r.parse(rookMoves, W, H).charged, ['Payback']);
+v = feed(r, rookMoves);
+t.ok('the tiles', v.moves === 'Air Slash / Payback' && v.movesDone && v.maxDone && !v.done, v);
+v = feed(r, rookCaught);
+t.ok('caught at a Max Battle', v.done, v);
+t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED');
+t.eq('the window shows the Max row', r.panel('details')[5], '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
+
+r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
+const intel = [line('SOBBLE CANDY', 0.5, 0.05, 0.3), line('Water Gun', 0.3, 0.1), line('Water Pulse', 0.3, 0.17), line('NEW ATTACK', 0.3, 0.23),
+  line('Max Moves', 0.3, 0.3), line('LEVEL 1', 0.2, 0.36, 0.14), line('LOCKED LOCKED', 0.65, 0.36, 0.43), line('G-Max', 0.2, 0.41, 0.12), line('Hydrosnipe', 0.2, 0.432, 0.2),
+  line('Max Guard', 0.5, 0.41, 0.2), line('Max Spirit', 0.8, 0.41, 0.2)];
+v = feed(r, intel);
+t.ok('scrolled, candy named after the first stage: attached; merged lines split', v.name === 'Inteleon' && v.moves === 'Water Gun / Water Pulse' && v.maxMoves === 'Hydrosnipe 1 · guard 0 · spirit 0' && v.dmax === 'gigantamax', v);
+feed(r, [line('REMOTELY CAUGHT AT A MAX BATTLE', 0.5, 0.55, 0.8), line('Rivara, Piedmont, Italy', 0.5, 0.59, 0.5), line('12/5/2026', 0.5, 0.62), line('LOCATION', 0.3, 0.68), line('West Haven, CT, United States', 0.5, 0.71, 0.6)]);
+t.eq('the LOCATION line is not the caught place', [r.view().caught, r.view().place, r.view().date], ['REMOTELY CAUGHT AT A MAX BATTLE', 'Rivara, Piedmont, Italy', '12/5/2026']);
+r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
+const higher = feed(r, intel.map(l => l.t === 'LEVEL 1' ? { ...l, t: 'MAX' } : l.t === 'LOCKED LOCKED' ? { ...l, t: 'LEVEL 2 LEVEL 3' } : l));
+t.eq('higher levels', [higher.reads[0].maxAttackLevel, higher.reads[0].guardLevel, higher.reads[0].spiritLevel], ['3', '2', '3']);
 
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
 t.eq('the window is a checklist', r.panel('details'), ['✔ Name  Cramorant', '✔ Combat power  1191', '✔ Health  109 of 109', '✔ Moves  Peck / Hydro Pump', '✔ Caught  12/21/2025', 'DONE - swipe to next', 'Pokemon read: 1']);
 t.eq('empty boxes', createReader().panel('details').filter(x => x.startsWith('☐')).length, 5);
-const own = [...r.panel('details'), ...r.panel('ivs')].map((text, i) => line(text, 0.4, 0.2 + i * 0.03, 0.4));
+const dynamaxPanel = ['✔ Dynamax  Airstream 1 · guard 0 · spirit 0', '☐ Gigantamax  Hydrosnipe ? · guard ? · spirit ?'];
+r = reader(); feed(r, detail(), 3);
+const own = [...r.panel('details'), ...r.panel('ivs'), ...dynamaxPanel].map((text, i) => line(text, 0.4, 0.2 + i * 0.03, 0.4));
 t.eq('the window wording parses to nothing', reader().parse(own, W, H), {});
 t.exit();

@@ -458,12 +458,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   let listed = '';
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
-    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone),
+    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
     const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
     list.style.display = reads.length ? 'block' : 'none';
-    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy].filter(Boolean).join(' · ')))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy,
+      x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' ')].filter(Boolean).join(' · ')))); }
   };
   let busy = false;
   function refresh() {

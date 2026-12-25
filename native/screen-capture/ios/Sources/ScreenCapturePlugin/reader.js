@@ -91,9 +91,10 @@ function createReader() {
     var head = sorted.filter(function (l) { return upper(l.t) && /\b(CAUGHT|HATCHED|TRADED|RAID|RESEARCH|EGG)\b/.test(l.t); })[0];
     if (!head) return null;
     var out = { caught: head.t.trim(), place: '', date: '' }, last = head;
+    var location = sorted.filter(function (l) { return /^LOCATION\b/.test(l.t.trim()) && mid(l) > mid(head); })[0];
     sorted.forEach(function (l) {
       var gap = mid(l) - mid(head), t = l.t.trim(), m;
-      if (l === head || gap < -0.1 || gap > 0.2) return;
+      if (l === head || gap < -0.1 || gap > 0.2 || (location && mid(l) >= mid(location))) return;
       if ((m = t.match(DATE))) { if (!out.date) out.date = m[1]; t = t.replace(m[1], '').trim(); }
       if (gap <= 0) return;
       if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
@@ -106,8 +107,8 @@ function createReader() {
   function readMoves(seen) {
     var out = { fast: '', charged: [] };
     seen.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (l) {
-      if (l.x > 0.6 || !/[a-z]/.test(l.t)) return;
-      var words = l.t.replace(/[\s\d+.]+$/, '').replace(/^[^A-Za-z]+/, '').split(/\s+/);
+      if (l.x > 0.6 || !/[a-z]/.test(l.t) || /\b(G-)?Max\b/i.test(l.t)) return;   // "Max ..." names are Max Moves
+      var words = l.t.replace(/weather\s*bonus/i, '').replace(/[\s\d+.]+$/, '').replace(/^[^A-Za-z]+/, '').split(/\s+/);
       for (var i = 0; i < Math.min(2, words.length); i++) {   // the type icon may be read as a short first "word"
         if (i && words[0].length > 2) break;
         var name = words.slice(i).join(' '), k = name.toLowerCase();
@@ -115,6 +116,46 @@ function createReader() {
         if (data.charged[k]) { if (out.charged.indexOf(name) < 0 && out.charged.length < 2) out.charged.push(name); break; }
       }
     });
+    return out;
+  }
+
+  // The words or phrases of a line with their own centre: Vision may return neighbouring tiles as one line.
+  function pieces(l, re) {
+    var out = [], m;
+    while ((m = re.exec(l.t))) out.push({ t: m[0].trim(), cx: l.x + l.w * (m.index + m[0].trim().length / 2) / l.t.length, y: mid(l) });
+    return out;
+  }
+
+  // The Max Moves tiles: attack, guard and spirit side by side, each with its name (often on two lines) and "LEVEL n", "MAX" or "LOCKED".
+  function readMax(seen) {
+    var words = [], levels = [];
+    seen.forEach(function (l) {
+      words = words.concat(pieces(l, /(?:G-)?Max\b|[A-Za-z][A-Za-z']+/g));
+      levels = levels.concat(pieces(l, /LEVEL\s*\d|LOCKED|\bMAX\b(?![ -]*[A-Za-z])/g));
+    });
+    var out = {}, raw = [];
+    words.forEach(function (w) {
+      if (!/^(G-)?Max$/i.test(w.t) || w.t === 'MAX') return;
+      var next = null;   // the rest of the name: the word to the right on the same line, or the one below
+      words.forEach(function (o) {
+        var dx = o.cx - w.cx, dy = o.y - w.y;
+        var near = (Math.abs(dy) < 0.008 && dx > 0 && dx < 0.14) || (dy > 0.008 && dy < 0.035 && Math.abs(dx) < 0.1);
+        if (near && !/^(G-)?Max$/i.test(o.t) && /^[A-Z]/.test(o.t) && (!next || Math.abs(dy) + Math.abs(dx) / 4 < next.d)) next = { o: o, d: Math.abs(dy) + Math.abs(dx) / 4 };
+      });
+      if (!next || /^(Moves?|BATTLE|Battle)$/.test(next.o.t)) return;
+      var cx = next.o.y - w.y > 0.008 ? w.cx : (w.cx + next.o.cx) / 2, best = null;
+      levels.forEach(function (v) {
+        var dx = Math.abs(v.cx - cx), dy = Math.abs(v.y - w.y);
+        if (dx < 0.14 && dy < 0.13 && (!best || dx + dy < best.d)) best = { v: v.t, d: dx + dy };
+      });
+      var field = next.o.t === 'Guard' ? 'guardLevel' : next.o.t === 'Spirit' ? 'spiritLevel' : 'maxAttackLevel';
+      if (field === 'maxAttackLevel') out.maxAttack = w.t + ' ' + next.o.t;
+      if (best) {
+        out[field] = best.v === 'LOCKED' ? '0' : best.v === 'MAX' ? '3' : best.v.replace(/\D/g, '');
+        raw.push((field === 'maxAttackLevel' ? 'attack ' : field.replace('Level', ' ')) + best.v);
+      }
+    });
+    if (raw.length) out.maxLevelText = raw.join('; ');
     return out;
   }
 
@@ -168,6 +209,12 @@ function createReader() {
     var moves = readMoves(seen.filter(function (l) { return !hpLine || mid(l) > mid(hpLine); }));
     if (moves.fast) out.fast = moves.fast;
     if (moves.charged.length) out.charged = moves.charged;
+    var max = readMax(seen);
+    Object.keys(max).forEach(function (f) { out[f] = max[f]; });
+    var badge = seen.filter(function (l) { return /^\W*(dynamax|gigantamax)\W*$/i.test(l.t); })[0];
+    if (badge) out.dmax = badge.t.replace(/[^A-Za-z]/g, '').toLowerCase();
+    else if (max.maxAttack) out.dmax = /^G-/i.test(max.maxAttack) ? 'gigantamax' : 'dynamax';
+    if (max.maxAttack || max.guardLevel || max.spiritLevel) out.attackEnd = true;   // the tiles are below the moves
     var caught = readCaught(seen);
     if (caught) {
       out.attackEnd = true;   // the box is below the moves
@@ -179,10 +226,11 @@ function createReader() {
   function compatible(a, b) { return !a || !b || a === b; }
   function movesDone(x) { return !!x.fast && !!x.charged && (x.charged.length === 2 || !!x.attackEnd); }
   function caughtDone(x) { return !!x.caught && !!(x.date || x.place); }
+  function maxDone(x) { return !x.dmax || (!!x.maxAttackLevel && !!x.guardLevel && !!x.spiritLevel); }
 
   // Is this frame another Pokemon than the one shown?
   function differs(r) {
-    if (['name', 'cp', 'hp', 'weight', 'height', 'candyName', 'date', 'fast'].some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; })) return true;
+    if (['name', 'cp', 'hp', 'weight', 'height', 'candyName', 'date', 'fast', 'dmax'].some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; })) return true;
     var all = (shown.charged || []).slice();
     (r.charged || []).forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); });
     return all.length > 2;
@@ -190,7 +238,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'candy', 'candyXL', 'megaEnergy', 'fast', 'caught', 'place', 'date', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     (from.charged || []).forEach(function (m) {
       to.charged = to.charged || [];
       if (to.charged.indexOf(m) < 0 && to.charged.length < 2) to.charged.push(m);
@@ -199,10 +247,18 @@ function createReader() {
 
   function csvRow(x) {
     var c = x.charged || [];
-    return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy].map(function (v) {
+    return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
+      x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText].map(function (v) {
       v = String(v || '');
       return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     }).join(',');
+  }
+
+  // "Airstream 1 · guard 0 · spirit 0" (without the word Max, so the window's own text is never read as a tile).
+  function maxText(x) {
+    var level = function (v) { return v === undefined ? '?' : v; };
+    if (!x.dmax) return '';
+    return String(x.maxAttack || '').replace(/^(G-)?Max\s+/i, '') + ' ' + level(x.maxAttackLevel) + ' · guard ' + level(x.guardLevel) + ' · spirit ' + level(x.spiritLevel);
   }
 
   function view() {
@@ -211,7 +267,8 @@ function createReader() {
       name: shown.name || '', cp: shown.cp || 0, hp: shown.hp || '', weight: shown.weight || '', height: shown.height || '',
       moves: [shown.fast].concat(c).filter(Boolean).join(' / '), movesDone: movesDone(shown),
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
-      done: !!visit && movesDone(x) && caughtDone(x), count: reads.length, reads: reads
+      dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
+      done: !!visit && movesDone(x) && caughtDone(x) && maxDone(x), count: reads.length, reads: reads
     };
   }
 
@@ -267,15 +324,17 @@ function createReader() {
     if (mode === 'ivs') return ['IV reading is not built yet'];
     var v = view();
     var row = function (label, value, done) { return (done ? '✔ ' : '☐ ') + label + (value ? '  ' + value : ''); };
+    var max = v.dmax ? [row(v.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', v.maxMoves, v.maxDone)] : [];
     return [
       row('Name', v.name, v.name), row('Combat power', v.cp || '', v.cp), row('Health', v.hp.replace(' / ', ' of '), v.hp),
-      row('Moves', v.moves, v.movesDone), row('Caught', v.date || v.place || v.caught.toLowerCase(), v.caughtDone),
+      row('Moves', v.moves, v.movesDone), row('Caught', v.date || v.place || v.caught.toLowerCase(), v.caughtDone)
+    ].concat(max, [
       v.done ? 'DONE - swipe to next' : 'Reading...', 'Pokemon read: ' + v.count
-    ];
+    ]);
   }
 
   function text() {
-    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy'].concat(reads.map(csvRow)).join('\n');
+    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText'].concat(reads.map(csvRow)).join('\n');
   }
 
   return { setData: setData, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };

@@ -104,12 +104,12 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             UIGraphicsPushContext(context)
             drawSpanning("PROFESSOR READER", centerY: CGFloat(height) * 0.08, width: CGFloat(width))
-            for (index, line) in lines.prefix(7).enumerated() {
+            for (index, line) in lines.prefix(8).enumerated() {
                 let color: UIColor = line.hasPrefix("✔") || line.hasPrefix("DONE") ? .systemGreen : .white
                 // A long value (three moves) is written smaller, so it stays on one line.
-                let natural = (line as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 36, weight: .semibold)]).width
-                let font = UIFont.systemFont(ofSize: max(18, min(36, 36 * 560 / max(natural, 1))), weight: .semibold)
-                (line as NSString).draw(in: CGRect(x: 24, y: 78 + CGFloat(index) * 50, width: 560, height: 48),
+                let natural = (line as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 34, weight: .semibold)]).width
+                let font = UIFont.systemFont(ofSize: max(18, min(34, 34 * 560 / max(natural, 1))), weight: .semibold)
+                (line as NSString).draw(in: CGRect(x: 24, y: 74 + CGFloat(index) * 43, width: 560, height: 43),
                                         withAttributes: [.font: font, .foregroundColor: color])
             }
             drawSpanning("PROFESSOR FOOTER", centerY: CGFloat(height) * 0.92, width: CGFloat(width))
