@@ -486,6 +486,10 @@ jobs:
       - name: iOS capture card
         run: node scripts/test_ios_capture.js
 
+      # The iOS app's text parser (reader.js, run natively on the phone): the real strings, the floating window mask, no junk reads.
+      - name: iOS screen reader parsing
+        run: node scripts/test_ios_reader.js
+
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
         run: node scripts/qa/qa_run.js f g

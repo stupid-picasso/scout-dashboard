@@ -11,6 +11,8 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showWindow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyLog", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise)
     ]
@@ -29,6 +31,7 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
             DispatchQueue.main.async {
                 let engine = (self.engine as? CaptureEngine) ?? CaptureEngine()
                 self.engine = engine
+                engine.hostView = self.bridge?.viewController?.view
                 engine.present(mode: mode)
                 call.resolve()
             }
@@ -53,15 +56,43 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func status(_ call: CAPPluginCall) {
-        var result: [String: Any] = ["available": false, "state": "unavailable"]
+        DispatchQueue.main.async {
+            var result: [String: Any] = ["available": false, "state": "unavailable"]
+            #if canImport(ScreenCaptureKit)
+            if #available(iOS 27.0, *) {
+                result = (self.engine as? CaptureEngine)?.snapshot() ?? ["state": "idle"]
+                result["available"] = true
+            }
+            #endif
+            result["log"] = String(CaptureLog.shared.read().suffix(6000))
+            call.resolve(result)
+        }
+    }
+
+    @objc func showWindow(_ call: CAPPluginCall) {
         #if canImport(ScreenCaptureKit)
-        if #available(iOS 27.0, *) {
-            result = (engine as? CaptureEngine)?.snapshot() ?? ["state": "idle"]
-            result["available"] = true
+        if #available(iOS 27.0, *), let engine = engine as? CaptureEngine {
+            DispatchQueue.main.async {
+                engine.showWindow()
+                call.resolve()
+            }
+            return
         }
         #endif
-        result["log"] = String(CaptureLog.shared.read().suffix(6000))
-        call.resolve(result)
+        call.resolve()
+    }
+
+    @objc func copyReads(_ call: CAPPluginCall) {
+        var text = ""
+        #if canImport(ScreenCaptureKit)
+        if #available(iOS 27.0, *) {
+            text = (engine as? CaptureEngine)?.reads() ?? ""
+        }
+        #endif
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = text
+            call.resolve(["length": text.count])
+        }
     }
 
     @objc func copyLog(_ call: CAPPluginCall) {

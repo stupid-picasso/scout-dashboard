@@ -5,18 +5,32 @@ import CoreMedia
 import CoreVideo
 import ScreenCaptureKit
 
-/// Step 1 of live reading: present the system picker for the whole display, run a stream and count what arrives.
-/// No OCR yet. Frames arrive on `queue`; all mutable counters are guarded by `lock`.
+/// Live reading: present the system picker for the whole display, run a stream, read the text of the latest frame
+/// (details mode) and show the result in the floating window. Frames arrive on `queue`, text is read on `ocrQueue`;
+/// everything they share is guarded by `lock`.
 /// Follows Apple's "Capturing screen content on iOS" sample, without microphone, camera or recording.
 @available(iOS 27.0, *)
 final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContentSharingPickerObserver {
     private let queue = DispatchQueue(label: "professor.capture.frames")
+    private let ocrQueue = DispatchQueue(label: "professor.capture.text")
     private let lock = NSLock()
     private let log = CaptureLog.shared
 
     // Main thread only.
     private var stream: SCStream?
     private var heartbeat: DispatchSourceTimer?
+    private var readTimer: DispatchSourceTimer?
+    private let panel = ReaderPanel()
+    var hostView: UIView?
+
+    // ocrQueue only.
+    private var textReader = TextReader()
+    private var lastLoggedCount = 0
+
+    // Guarded by lock.
+    private var latest: CVPixelBuffer?
+    private var view: [String: Any] = [:]
+    private var readsText = ""
 
     // Guarded by lock.
     private var state = "idle"
@@ -58,13 +72,17 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         locked { "state=\(state) frames=\(frames) background=\(backgroundFrames) empty=\(emptySamples) size=\(width)x\(height)" }
     }
 
+    /// Main thread.
     func snapshot() -> [String: Any] {
         let now = ProcessInfo.processInfo.systemUptime
-        return locked {
+        let pip = panel.status
+        var result: [String: Any] = locked {
             recent.removeAll { now - $0 > 2 }
             return ["state": state, "mode": mode, "frames": frames, "backgroundFrames": backgroundFrames,
-                    "width": width, "height": height, "fps": Double(recent.count) / 2, "thumbnail": thumbnail]
+                    "width": width, "height": height, "fps": Double(recent.count) / 2, "thumbnail": thumbnail, "read": view]
         }
+        result["pip"] = pip
+        return result
     }
 
     // MARK: - Picker (main thread)
@@ -82,8 +100,32 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             picker.add(self)
             picker.isActive = true
         }
+        if stream == nil {
+            // A new session: an empty list of reads.
+            ocrQueue.async {
+                self.textReader = TextReader()
+                self.lastLoggedCount = 0
+                self.locked {
+                    self.view = [:]
+                    self.readsText = ""
+                }
+            }
+        }
+        panel.start(in: hostView)
         log.add("picker presented, mode=\(newMode) available=\(picker.isAvailable)")
         picker.present()
+    }
+
+    /// Main thread. The floating window, for when it did not open by itself or was closed.
+    func showWindow() {
+        if stream != nil {
+            panel.start(in: hostView)
+            panel.open()
+        }
+    }
+
+    func reads() -> String {
+        locked { readsText }
     }
 
     func stop() {
@@ -92,6 +134,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     }
 
     private func tearDown() {
+        stopReading()
         heartbeat?.cancel()
         heartbeat = nil
         let old = stream
@@ -134,12 +177,14 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             recent = []
             thumbnail = ""
             lastThumbnail = 0
+            latest = nil
         }
         let newStream = SCStream(filter: filter, configuration: configuration, delegate: self)
         do {
             try newStream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         } catch {
             locked { state = "error" }
+            panel.stop()
             log.add("addStreamOutput failed: \(Self.describe(error))")
             return
         }
@@ -154,10 +199,13 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
                 self.locked { self.state = "capturing" }
                 self.log.add("capture started")
                 self.startHeartbeat()
+                self.startReading()
+                self.panel.open()
             } catch {
                 guard self.stream === newStream else { return }
                 self.stream = nil
                 self.locked { self.state = "error" }
+                self.panel.stop()
                 self.log.add("startCapture failed: \(Self.describe(error))")
             }
         }
@@ -177,6 +225,54 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         heartbeat = timer
     }
 
+    // MARK: - Reading (main thread unless said otherwise)
+
+    /// Reads the latest frame again and again, a short pause after each read. A still screen sends no new frames, so the
+    /// same one is read again until name, CP and HP have agreed often enough.
+    private func startReading() {
+        readTimer?.cancel()
+        let mode = locked { self.mode }
+        let timer = DispatchSource.makeTimerSource(queue: ocrQueue)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.4)
+        timer.setEventHandler { [weak self] in
+            autoreleasepool { self?.readLatest(mode: mode) }
+        }
+        timer.resume()
+        readTimer = timer
+        ocrQueue.async { self.show(self.textReader.panel(mode: mode)) }
+    }
+
+    private func stopReading() {
+        readTimer?.cancel()
+        readTimer = nil
+        locked { latest = nil }
+        panel.stop()
+    }
+
+    private func show(_ lines: [String]) {
+        DispatchQueue.main.async {
+            if self.stream != nil { self.panel.update(lines) }
+        }
+    }
+
+    // On ocrQueue.
+    private func readLatest(mode: String) {
+        if mode == "details", let pixels = locked({ latest }), let result = textReader.read(pixels) {
+            let text = textReader.text()
+            locked {
+                view = result
+                readsText = text
+            }
+            let count = (result["count"] as? NSNumber)?.intValue ?? 0
+            if count > lastLoggedCount {
+                lastLoggedCount = count
+                log.add("read: \(text.split(separator: "\n").last ?? "")")
+            }
+        }
+        // Also without a new read: the window must keep getting pictures.
+        show(textReader.panel(mode: mode))
+    }
+
     // MARK: - SCContentSharingPickerObserver
 
     func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
@@ -186,13 +282,19 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
         log.add("picker cancelled")
         DispatchQueue.main.async {
-            if self.stream == nil { self.locked { self.state = "idle" } }
+            if self.stream == nil {
+                self.locked { self.state = "idle" }
+                self.panel.stop()
+            }
         }
     }
 
     func contentSharingPickerStartDidFailWithError(_ error: any Error) {
         log.add("picker failed to start: \(Self.describe(error))")
-        DispatchQueue.main.async { self.locked { self.state = "error" } }
+        DispatchQueue.main.async {
+            self.locked { self.state = "error" }
+            if self.stream == nil { self.panel.stop() }
+        }
     }
 
     // MARK: - SCStreamDelegate
@@ -202,6 +304,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         DispatchQueue.main.async {
             guard self.stream === stream else { return }
             self.stream = nil
+            self.stopReading()
             self.heartbeat?.cancel()
             self.heartbeat = nil
             self.locked { self.state = "stopped" }
@@ -224,6 +327,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             if inBackground { backgroundFrames += 1 }
             width = w
             height = h
+            latest = pixels
             recent.removeAll { now - $0 > 2 }
             recent.append(now)
             let due = now - lastThumbnail >= 1
@@ -241,45 +345,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         }
     }
 
-    /// A small grey picture from the CPU only: GPU rendering is not allowed while the app is in the background.
-    /// The pixel format is the system's choice; the first brightness plane (YUV) or the green byte (BGRA) is sampled.
     private static func jpegThumbnail(_ pixels: CVPixelBuffer) -> String? {
-        let format = CVPixelBufferGetPixelFormatType(pixels)
-        let step: Int      // bytes from one pixel to the next
-        let offset: Int    // the byte of a pixel that is sampled
-        switch format {
-        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
-            (step, offset) = (1, 0)
-        case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
-            (step, offset) = (2, 1)   // little-endian 16-bit: the high byte
-        case kCVPixelFormatType_32BGRA:
-            (step, offset) = (4, 1)
-        default:
-            return nil
-        }
-        CVPixelBufferLockBaseAddress(pixels, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
-        let planar = CVPixelBufferIsPlanar(pixels)
-        guard let base = planar ? CVPixelBufferGetBaseAddressOfPlane(pixels, 0) : CVPixelBufferGetBaseAddress(pixels) else { return nil }
-        let stride = planar ? CVPixelBufferGetBytesPerRowOfPlane(pixels, 0) : CVPixelBufferGetBytesPerRow(pixels)
-        let w = CVPixelBufferGetWidth(pixels)
-        let h = CVPixelBufferGetHeight(pixels)
-        guard w > 0, h > 0 else { return nil }
-        let outWidth = min(180, w)
-        let outHeight = max(1, h * outWidth / w)
-        let bytes = base.assumingMemoryBound(to: UInt8.self)
-        var grey = [UInt8](repeating: 0, count: outWidth * outHeight)
-        for y in 0..<outHeight {
-            let row = (y * h / outHeight) * stride
-            for x in 0..<outWidth {
-                grey[y * outWidth + x] = bytes[row + (x * w / outWidth) * step + offset]
-            }
-        }
-        guard let provider = CGDataProvider(data: Data(grey) as CFData),
-              let image = CGImage(width: outWidth, height: outHeight, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: outWidth,
-                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
-                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-        else { return nil }
+        guard let image = PixelSampler(pixels)?.thumbnail(width: 180) else { return nil }
         return UIImage(cgImage: image).jpegData(compressionQuality: 0.6)?.base64EncodedString()
     }
 }

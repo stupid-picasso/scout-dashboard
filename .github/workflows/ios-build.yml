@@ -23,6 +23,11 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos --show-sdk-version | grep -q '^27\.'
 
+      - name: Check the colour conversion
+        run: |
+          xcrun swiftc native/screen-capture/ios/Sources/ScreenCapturePlugin/PixelSampler.swift native/screen-capture/ios/check/main.swift -o "$RUNNER_TEMP/colours"
+          "$RUNNER_TEMP/colours"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -59,7 +64,7 @@ jobs:
         run: |
           plist=App/Info.plist
           plutil -replace NSScreenCaptureUsageDescription -string "Professor reads your Pokemon GO screen to fill in your Pokemon." "$plist"
-          plutil -replace UIBackgroundModes -json '["screen-capture"]' "$plist"
+          plutil -replace UIBackgroundModes -json '["screen-capture","audio"]' "$plist"
           plutil -extract UIApplicationSceneManifest xml1 -o - "$plist" >/dev/null
           plutil -p "$plist"
           grep -q ProfessorScreenCapture CapApp-SPM/Package.swift
@@ -79,6 +84,7 @@ jobs:
           plutil -extract UIBackgroundModes json -o - Info.plist | grep -q screen-capture
           plutil -extract DTSDKName raw Info.plist
           grep -aq ScreenCapturePlugin App
+          find . -name reader.js -path '*ProfessorScreenCapture*' | grep -q reader.js
           # ScreenCaptureKit must be weak-linked, so the app still opens where it does not exist.
           otool -l App | grep -B2 -A3 ScreenCaptureKit
           otool -l App | grep -B2 ScreenCaptureKit | grep -q LC_LOAD_WEAK_DYLIB

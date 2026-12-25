@@ -408,7 +408,7 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 };
 // LAZY-CODE-END
 
-// LAZY-CODE-BEGIN (iOS app only: live screen capture card on the Import screen, step 1 of screen reading)
+// LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
 // Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
   const cap = window.Capacitor;
@@ -432,13 +432,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Read details', () => start('details'));
   button('Read IVs', () => start('ivs'));
   button('Stop', () => plugin.stop().then(refresh, fail));
-  const tools = el('div', 'display:flex;gap:8px;margin-top:8px');
+  button('Show window', () => plugin.showWindow().then(refresh, fail));
+  const now = el('div', 'white-space:pre-line;margin-bottom:8px');
+  const list = el('ol', 'max-height:220px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
+  const tools = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px');
   const copy = button('Copy log', () => plugin.copyLog().then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy log'; }, 1500); }, fail));
   const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
-  tools.append(copy, clear);
+  const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
+  tools.append(copyReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
-    el('div', 'margin-bottom:8px', 'Test version: it captures the screen and counts frames. It does not read Pokemon yet; use a screen recording for that.'),
-    row, note, thumb, tools, log);
+    el('div', 'margin-bottom:8px', 'Read details reads name, CP, HP, weight and height while you swipe in the game. Nothing is added to your Pokemon yet. IV reading is not built yet.'),
+    row, note, now, thumb, list, tools, log);
+  let listed = '';
+  const showRead = s => {
+    const r = s.read || {}, mark = (label, v) => label + (v ? ' ✓ ' + v : ' ✗ missing');
+    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Weight', r.weight), mark('Height', r.height),
+      r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
+    // The list is shown once reading has stopped.
+    const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
+    list.style.display = reads.length ? 'block' : 'none';
+    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height].filter(Boolean).join(' · ')))); }
+  };
   let busy = false;
   function refresh() {
     if (busy) return;
@@ -447,7 +461,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       busy = false;
       note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
-        ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' : 'Screen capture is not available on this device (needs iOS 27).';
+        ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
+      showRead(s);
       thumb.style.display = s.thumbnail ? 'block' : 'none';
       if (s.thumbnail) thumb.src = 'data:image/jpeg;base64,' + s.thumbnail;
       const text = s.log || '';

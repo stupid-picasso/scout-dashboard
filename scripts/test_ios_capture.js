@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test_ios_capture.js - the live screen capture card of the iOS app (step 1: counts frames, reads nothing yet).
+ * test_ios_capture.js - the live screen reading card of the iOS app (the text parser itself: test_ios_reader.js).
  * The card exists only inside the Capacitor shell with the ScreenCapture plugin; the browser app is unchanged. Video import stays.
  * Also pins what the cloud iOS build needs. Needs playwright for the page part (PW_CHROMIUM to point at a browser).
  */
@@ -12,7 +12,7 @@ const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
 const wf = read('.github/workflows/ios-build.yml');
 t.ok('built on the Xcode 27 runner', /runs-on: xcode-27\b/.test(wf));
 t.ok('installs the plugin from the repo', wf.includes('npm i ../native/screen-capture'));
-t.ok('sets the screen capture usage text and background mode', wf.includes('NSScreenCaptureUsageDescription') && wf.includes('["screen-capture"]'));
+t.ok('sets the screen capture usage text and background mode', wf.includes('NSScreenCaptureUsageDescription') && wf.includes('["screen-capture","audio"]'));
 t.ok('keeps the bundle id and name', wf.includes('"appId": "com.stupidpicasso.professor"') && wf.includes('"appName": "Professor"'));
 t.ok('no entitlements file, no microphone', !/entitlements|NSMicrophoneUsageDescription/i.test(wf));
 t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data-screen-capture'));
@@ -30,10 +30,13 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
       if (!n) return;
       window.__calls = [];
       const say = (name, a) => { window.__calls.push(a ? name + ':' + a.mode : name); };
-      const status = { available: true, state: 'capturing', mode: 'ivs', frames: 7, backgroundFrames: 3, width: 1206, height: 2622, fps: 5, thumbnail: '', log: 'first frame' };
+      const status = { available: true, state: 'capturing', mode: 'ivs', frames: 7, backgroundFrames: 3, width: 1206, height: 2622, fps: 5, thumbnail: '', log: 'first frame', pip: 'on',
+        read: { name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '', height: '0.87m', done: true, count: 1, reads: [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m' }] } };
+      window.__status = status;
       window.Capacitor = { isNativePlatform: () => true, Plugins: { ScreenCapture: {
         start: a => { say('start', a); return Promise.resolve(); }, stop: () => { say('stop'); return Promise.resolve(); },
-        status: () => Promise.resolve(status), copyLog: () => { say('copyLog'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
+        status: () => Promise.resolve(status), copyLog: () => { say('copyLog'); return Promise.resolve(); },
+        showWindow: () => { say('showWindow'); return Promise.resolve(); }, copyReads: () => { say('copyReads'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
     }, native);
     await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
     await page.waitForSelector('nav[aria-label=Main] button', { timeout: 30000 });
@@ -55,10 +58,18 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   t.eq('app: one capture card', await card.count(), 1);
   t.ok('app: the card is visible', await card.isVisible());
   t.ok('app: screen recording import stays', await app.page.getByText('Import screen recording', { exact: false }).isVisible());
-  for (const name of ['Read details', 'Read IVs', 'Stop', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
-  t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'copyLog']);
+  for (const name of ['Read details', 'Read IVs', 'Stop', 'Show window', 'Copy reads', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
+  t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'showWindow', 'copyReads', 'copyLog']);
   const text = await card.innerText();
   t.ok('app: counters and log are shown', /frames 7 · while in background 3 · size 1206x2622 · 5 fps/.test(text) && text.includes('first frame'), text);
+  await app.page.evaluate(() => { window.__status.mode = 'details'; window.ScoutCapture.refresh(); });
+  await app.page.waitForTimeout(300);
+  const reading = await card.innerText();
+  t.ok('app: the current read with ticks and missing marks', reading.includes('Name ✓ Cramorant') && reading.includes('Weight ✗ missing') && reading.includes('Done - swipe to next'), reading);
+  t.eq('app: no list while capturing', await card.locator('li').count(), 0);
+  await app.page.evaluate(() => { window.__status.state = 'idle'; window.ScoutCapture.refresh(); });
+  await app.page.waitForTimeout(300);
+  t.eq('app: the reads are listed after Stop', await card.locator('li').allInnerTexts(), ['Cramorant · CP 1191 · HP 109 / 109 · 20.69kg · 0.87m']);
   await app.page.locator('nav[aria-label=Main] button').filter({ hasText: 'Today' }).first().click();
   await app.page.waitForTimeout(500);
   t.eq('app: the card is not on other screens', await card.evaluateAll(a => a.filter(e => e.offsetParent).length), 0);
