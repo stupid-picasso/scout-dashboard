@@ -1,0 +1,63 @@
+name: iOS build (unsigned IPA for AltStore / Sideloadly)
+
+# Wraps the static PWA in a Capacitor shell on a cloud Mac and publishes an
+# UNSIGNED .ipa. AltStore / Sideloadly re-sign it with your free Apple ID
+# on your Windows PC (certificate lasts 7 days; AltServer auto-refreshes).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stage web assets into www/
+        run: |
+          mkdir www
+          cp index.html manifest.json sw.js app-fonts.js support.js pokemon-*.js www/ 2>/dev/null || true
+          cp -R data icons sprites www/
+          [ -d src ] && cp -R src www/ || true
+          [ -d ds ] && cp -R ds www/ || true
+
+      - name: Create Capacitor iOS project
+        run: |
+          mkdir ios-shell && cd ios-shell
+          npm init -y >/dev/null
+          npm i @capacitor/core@^8 @capacitor/cli@^8 @capacitor/ios@^8
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.stupidpicasso.professor",
+            "appName": "Professor",
+            "webDir": "../www",
+            "ios": { "contentInset": "never" }
+          }
+          EOF
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned app
+        working-directory: ios-shell/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R ios-shell/ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr Professor.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Professor-ipa
+          path: Professor.ipa
