@@ -74,6 +74,10 @@ final class TextReader {
         let size = [CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels)]
         var screen: [String: Any] = Self.star(pixels)
         screen["panel"] = Self.panelRect(pixels)
+        // The mega level circles: reader.js says where to look (from the text beside them) and counts them.
+        if let region = reader?.invokeMethod("megaRegion", withArguments: [lines])?.toArray() as? [Double], region.count == 4 {
+            screen["circles"] = Self.grid(pixels, region)
+        }
         if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
         return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
     }
@@ -103,6 +107,22 @@ final class TextReader {
         return [Double(left) / Double(columns), Double(top) / Double(rows), Double(right + 1) / Double(columns), Double(bottom + 1) / Double(rows)]
     }
 
+    /// RGB of a 200 x 24 grid over a part of the frame, row by row.
+    private static func grid(_ pixels: CVPixelBuffer, _ region: [Double]) -> [Int] {
+        guard let sampler = PixelSampler(pixels) else { return [] }
+        var out: [Int] = []
+        out.reserveCapacity(200 * 24 * 3)
+        for yi in 0..<24 {
+            for xi in 0..<200 {
+                let x = region[0] + (region[2] - region[0]) * (Double(xi) + 0.5) / 200
+                let y = region[1] + (region[3] - region[1]) * (Double(yi) + 0.5) / 24
+                let c = sampler.rgb(x: Int(x * Double(sampler.width)), y: Int(y * Double(sampler.height)))
+                out += [Int(c.r), Int(c.g), Int(c.b)]
+            }
+        }
+        return out
+    }
+
     /// The share of gold pixels where the favourite star sits (reader.js STAR) and in the band around it.
     private static func star(_ pixels: CVPixelBuffer) -> [String: Double] {
         guard let sampler = PixelSampler(pixels) else { return ["gold": 0, "around": 1] }
@@ -113,7 +133,7 @@ final class TextReader {
                 let x = 0.81 + 0.18 * Double(xi) / 180
                 let y = 0.045 + 0.11 * Double(yi) / 110
                 let c = sampler.rgb(x: Int(x * Double(sampler.width)), y: Int(y * Double(sampler.height)))
-                let gold = c.r > 200 && c.g > 140 && c.b < 90 && Int(c.r) - Int(c.b) > 130
+                let gold = c.r > 200 && c.g > 140 && c.b < 130 && Int(c.r) - Int(c.b) > 80
                 if x >= 0.84 && x < 0.96 && y >= 0.065 && y < 0.135 {
                     inside = (inside.gold + (gold ? 1 : 0), inside.all + 1)
                 } else {

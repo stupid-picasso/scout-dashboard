@@ -105,14 +105,15 @@ function createReader() {
     });
     if (!heads.length) return null;
     var boxes = heads.map(function (head, i) {
-      var next = heads[i + 1], out = { caught: head.t.trim(), place: '', date: '' }, last = head, above = '';
+      var next = heads[i + 1], out = { caught: head.t.trim(), place: '', date: '' }, last = head, above = '', above2 = null;
       sorted.forEach(function (l) {
         var gap = mid(l) - mid(head), t = l.t.trim(), m;
         if (l === head || gap < -0.1 || gap > 0.2 || (location && mid(l) >= mid(location)) || (next && mid(l) >= mid(next))) return;
         if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; return; }
         if ((m = t.match(DATE))) { if (!out.date) out.date = m[1]; t = t.replace(m[1], '').trim(); }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
-        else if (/[A-Za-z]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) out.place = (out.place + ' ' + t).trim();
+        else if (/[A-Za-z]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
+        else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z][A-Za-z .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
       if (!out.date && heads.length === 1) out.date = above;
       return out;
@@ -229,6 +230,42 @@ function createReader() {
     if (moves.indexOf('Return') >= 0) out.purified = 'yes';
   }
 
+  // The mega level is not text: a row of circles (red = reached) left of "Mega Evolve your Pokémon for bonus Candy ...".
+  // Where to look, found from that text; TextReader.swift sends those pixels back as screen.circles. null when not on screen.
+  function megaRegion(lines) {
+    var found = lines.map(function (l) { return { t: latin(l.t), x: l.x, y: l.y, w: l.w, h: l.h }; }).filter(function (l) {
+      return /evolve your|your\s*pok|bonus\s*candy|and boosted/i.test(l.t);
+    });
+    if (!found.length) return null;
+    var first = found.filter(function (l) { return /evolve|your/i.test(l.t); })[0];
+    var y = first ? mid(first) + 0.009 : mid(found[0]) - 0.0095;
+    var x1 = Math.min(0.42, Math.min.apply(null, found.map(function (l) { return l.x; })) - 0.012);
+    return x1 < 0.25 ? null : [0.075, y - 0.016, x1, y + 0.016];
+  }
+
+  // px: RGB of a 200 x 24 grid over the region, row by row. Columns of one circle's colour make a run as wide as a circle.
+  // -> {level, total} as seen, or null when it is not a row of at least two evenly spaced circles.
+  function megaCircles(px, region) {
+    var cols = 200, rows = 24, runs = [], run = null;
+    for (var x = 0; x <= cols; x++) {
+      var grey = 0, red = 0;
+      for (var y = 0; x < cols && y < rows; y++) {
+        var i = (y * cols + x) * 3, hi = Math.max(px[i], px[i + 1], px[i + 2]), lo = Math.min(px[i], px[i + 1], px[i + 2]);
+        if (hi - lo > 70) red++;
+        else if (hi - lo <= 12 && lo >= 190 && hi <= 228) grey++;
+      }
+      if (grey + red >= rows * 0.2) { run = run || { from: x, to: x, grey: 0, red: 0 }; run.to = x; run.grey += grey; run.red += red; }
+      else if (run && (x - run.to > 3 || x === cols)) { runs.push(run); run = null; }   // the white sign may thin a column or two
+    }
+    if (run) runs.push(run);
+    var width = (region[2] - region[0]) / cols;
+    var circles = runs.filter(function (r) { var w = (r.to - r.from + 1) * width; return w >= 0.035 && w <= 0.07; });
+    if (circles.length < 2 || circles.length !== runs.filter(function (r) { return r.to - r.from > 3; }).length) return null;
+    var steps = circles.slice(1).map(function (c, i) { return (c.from + c.to - circles[i].from - circles[i].to) / 2; });
+    if (Math.max.apply(null, steps) - Math.min.apply(null, steps) > 4) return null;
+    return { level: circles.filter(function (c) { return c.red > c.grey; }).length, total: circles.length };
+  }
+
   // Candy, candy XL and mega energy: the number written just above its label ("SWABLU CANDY", "... CANDY XL", "... MEGA ENERGY").
   // A species with two Mega forms has two mega labels side by side, each with its own name and number.
   function readCounts(seen, out) {
@@ -309,6 +346,17 @@ function createReader() {
     Object.keys(max).forEach(function (f) { out[f] = max[f]; });
     readFlags(seen, out);
     readBody(seen, out, hpLine);
+    // "EVENT" on its own line, the event's name below it (in the caught box).
+    var label = seen.filter(function (l) { return /^\W*EVENT\W*$/.test(l.t.trim()); })[0];
+    if (label) {
+      var name = seen.filter(function (l) { var gap = mid(l) - mid(label); return gap > 0.008 && gap < 0.045 && /[A-Za-z]{3}/.test(l.t); }).sort(function (a, b) { return a.y - b.y; })[0];
+      if (name) out.event = name.t.trim();
+    }
+    var region = screen && screen.circles && megaRegion(lines);
+    if (region && !rects.some(function (r) { return r.x0 < region[2] && r.x1 > region[0] && r.y0 < region[3] && r.y1 > region[1]; })) {
+      var circles = megaCircles(screen.circles, region);
+      if (circles) out.megaLevel = circles.level + '/' + circles.total;
+    }
     // A location card is the only sign of a special background that is text: a guess for the owner to confirm, never a fact.
     if (has(seen, /^\W*LOCATION\W*$/)) out.locationCard = 'yes';
     var forms = out.name && out.types && data.forms[speciesKey(out.name)];
@@ -355,7 +403,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     ['candy', 'candyXL'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
     fillMega(to, from);
@@ -371,7 +419,7 @@ function createReader() {
     return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
       x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText,
       x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny, x.background || (x.locationCard ? 'maybe' : ''), x.costume,
-      x.types, x.form, x.size, x.record, x.favorite, x.traded].map(function (v) {
+      x.types, x.form, x.size, x.record, x.favorite, x.traded, x.megaLevel, x.event].map(function (v) {
       v = String(v || '');
       return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     }).join(',');
@@ -388,7 +436,7 @@ function createReader() {
   function tags(x) {
     return [x.shadow && 'shadow', x.purified === 'yes' && 'purified', x.lucky === 'yes' && 'lucky', x.traded && 'traded',
       x.background === 'yes' ? 'background' : x.locationCard && x.background !== 'no' ? 'background maybe' : '',
-      x.costume === 'yes' && 'costume', x.favorite && 'favorite'].filter(Boolean).join(', ');
+      x.costume === 'yes' && 'costume', x.favorite && 'favorite', x.event && 'event'].filter(Boolean).join(', ');
   }
 
   function view() {
@@ -398,7 +446,7 @@ function createReader() {
       moves: [shown.fast].concat(c).filter(Boolean).join(' / '), movesDone: movesDone(shown),
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
-      candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), tags: tags(shown),
+      candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
       done: !!visit && (tagPass || (movesDone(x) && caughtDone(x) && maxDone(x))), count: reads.length, reads: reads
     };
   }
@@ -521,16 +569,16 @@ function createReader() {
     if (tagPass) return [top, end];
     var out = [top, row('Moves', v.moves, v.movesDone), row('Caught', v.date || v.place || v.caught.toLowerCase(), v.caughtDone)];
     if (v.candy || v.candyXL) out.push('Candy ' + (v.candy || '?') + (v.candyXL ? ' · XL ' + v.candyXL : ''));
-    if (v.mega) out.push('Mega: ' + v.mega.toLowerCase());
+    if (v.mega || v.megaLevel) out.push('Mega: ' + [v.megaLevel && 'level ' + v.megaLevel.replace('/', ' of '), v.mega.toLowerCase()].filter(Boolean).join(' · '));
     if (v.dmax) out.push(row(v.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', v.maxMoves, v.maxDone));
     if (v.tags) out.push('Tags: ' + v.tags);
     return out.concat(['Shiny: check later', end]);
   }
 
   function text() {
-    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded'].concat(reads.map(csvRow)).join('\n');
+    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).join('\n');
   }
 
-  return { flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

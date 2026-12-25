@@ -7079,6 +7079,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if (r.place) live.catchPlace = r.place;
       if (r.traded) live.traded = true;
       if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
+      if (r.megaLevel) live.megaCircles = r.megaLevel;
+      if (r.event) live.event = r.event;
       const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
       if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
       if (maybe.length) waiting++;
@@ -7320,7 +7322,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const readItem = x => {
     const i = x.id;
     const item = el('li', 'margin-bottom:12px');
-    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.traded && 'traded',
+    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.traded && 'traded',
       x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
     item.appendChild(picture(i));
     const guess = { background: x.locationCard === 'yes' };

@@ -95,7 +95,7 @@ t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtD
 v = feed(r, caughtBox);
 t.ok('the caught box completes it', v.done && v.count === 1, v);
 t.eq('the record', noId(v.reads[0]), { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
-t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,,,,,,,');
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,,,,,,,,,');
 
 r = reader(); feed(r, detail(), 3);
 v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
@@ -151,7 +151,7 @@ v = feed(r, rookMoves);
 t.ok('the tiles', v.moves === 'Air Slash / Payback' && v.movesDone && v.maxDone && !v.done, v);
 v = feed(r, rookCaught);
 t.ok('caught at a Max Battle', v.done, v);
-t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,,,,,,,');
+t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,,,,,,,,,');
 t.eq('the window shows the Max row', r.panel('details').find(l => /Dynamax/.test(l)), '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
 
 r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
@@ -286,6 +286,42 @@ r = px(); feed(r, [...top3('Magikarp', 'CP66', 39), line('LUCKY POKÉMON', 0.5, 
 v = r.feed([line('Splash', 0.3, 0.6), line('Struggle', 0.3, 0.67), line('265', 0.3, 0.75, 0.06), line('MAGIKARP CANDY', 0.3, 0.78, 0.3), line('36', 0.75, 0.75, 0.06), line('MAGIKARP CANDY XL', 0.75, 0.78, 0.36)], W, H);
 t.eq('the window shows what was read', r.panel('details'), ['✔ Magikarp  CP 66 · HP 39', '☐ Moves  Splash / Struggle', '☐ Caught', 'Candy 265 · XL 36', 'Tags: lucky', 'Shiny: check later', 'Reading... · read 1']);
 t.eq('and none of it is read back', r.parse(r.panel('details').map((l, i) => line(l, 0.5, 0.2 + i * 0.05, 0.5)), W, H), {});
+
+// Mega screens (Garchomp, Sableye): 2x2 candy block, moves, event, LOCATION apart from the caught place, level circles.
+const block = (name, candy, xl, energy) => [line('1,709,683', 0.29, 0.63, 0.19), line('STARDUST', 0.29, 0.66, 0.15), line(candy, 0.7, 0.63, 0.07), line(name[0] + ' CANDY', 0.7, 0.66, 0.2),
+  line(xl, 0.29, 0.7, 0.05), line(name[0] + ' CANDY XL', 0.29, 0.73, 0.23), line(energy, 0.7, 0.7, 0.07), line(name[1] + ' MEGA ENERGY', 0.7, 0.73, 0.37)];
+r = createReader(); r.setData({ cpm: data.cpm, fast: ['dragon tail', 'shadow claw'], charged: ['earth power', 'fire blast', 'foul play'] });
+let g = r.parse(block(['GIBLE', 'GARCHOMP'], '139', '53', '841'), W, H);
+t.eq('2x2 block with mega energy', [g.candy, g.candyXL, g.mega], ['139', '53', [{ name: 'GARCHOMP', n: '841' }]]);
+g = r.parse([line('MEGA', 0.33, 0.33, 0.12), line('EVOLVE', 0.33, 0.35, 0.16), line('300', 0.6, 0.34, 0.07), line('GYMS & RAIDS', 0.33, 0.47, 0.19),
+  line('Dragon Tail 14+3', 0.5, 0.52, 0.85), line('WEATHER BONUS', 0.33, 0.555, 0.24), line('Earth Power', 0.26, 0.594, 0.24), line('Fire Blast', 0.23, 0.634, 0.18),
+  line('CAUGHT IN THE WILD', 0.36, 0.74, 0.33), line('West Haven, CT, United', 0.42, 0.765, 0.46), line('States', 0.25, 0.79, 0.12), line('12/13/2026', 0.28, 0.813, 0.18),
+  line('EVENT', 0.24, 0.85, 0.1), line('December Community Day 2026', 0.46, 0.87, 0.53)], W, H);
+t.eq('Garchomp: moves, caught, event; 300 is a cost', [g.fast, g.charged, g.caught, g.place, g.date, g.event, g.mega], ['Dragon Tail', ['Earth Power', 'Fire Blast'], 'CAUGHT IN THE WILD', 'West Haven, CT, United States', '12/13/2026', 'December Community Day 2026', undefined]);
+g = r.parse([line('REMOTELY CAUGHT AT A MEGA RAID', 0.48, 0.795, 0.57), line('Daejeon, South Chungcheong,', 0.48, 0.82, 0.58), line('South Korea', 0.31, 0.844, 0.24), line('11/6/2026', 0.27, 0.87, 0.16),
+  line('LOCATION', 0.27, 0.907, 0.17), line('West Haven, CT', 0.3, 0.926, 0.22), line('ed States', 0.6, 0.926, 0.14)], W, H);
+t.eq('Sableye: LOCATION stays apart', [g.caught, g.place, g.date, g.locationCard], ['REMOTELY CAUGHT AT A MEGA RAID', 'Daejeon, South Chungcheong, South Korea', '11/6/2026', 'yes']);
+const megaText = [line('Mega Evolve your Pokémon for', 0.63, 0.456, 0.46), line('bonus Candy and boosted CP', 0.61, 0.474, 0.42)];
+// The circles as the phone draws them: 0.052 of the width, grey (214) or red, a white sign in the middle, on the pale card.
+const circles = (xs, red) => {
+  const reg = r.megaRegion(megaText), out = [];
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 200; x++) {
+    const px = (reg[0] + (reg[2] - reg[0]) * (x + 0.5) / 200) * W, py = (reg[1] + (reg[3] - reg[1]) * (y + 0.5) / 24) * H;
+    const i = xs.findIndex(c => (px - c * W) ** 2 + (py - (reg[1] + reg[3]) / 2 * H) ** 2 < (0.026 * W) ** 2);
+    const glyph = i >= 0 && Math.abs(px - xs[i] * W) < 0.011 * W && Math.abs(py - (reg[1] + reg[3]) / 2 * H) < 0.016 * W;
+    out.push(...(i < 0 || glyph ? [242, 251, 248] : i < red ? [200, 100, 129] : [214, 214, 214]));
+  }
+  return out;
+};
+const level = (xs, red, extra) => r.parse(megaText, W, H, { circles: circles(xs, red), ...extra }).megaLevel;
+t.eq('Garchomp 0 of 3, Sableye 1 of 4', [level([0.166, 0.236, 0.305], 0), level([0.131, 0.2, 0.27, 0.34], 1)], ['0/3', '1/4']);
+t.eq('no circles, or the window over them: unknown', [level([], 0), level([0.166, 0.236, 0.305], 1, { panel: [0.05, 0.42, 0.45, 0.6] })], [undefined, undefined]);
+t.eq('not on screen: nothing to look at', r.megaRegion(detail()), null);
+r = createReader(); r.setData({ cpm: data.cpm });
+const sab = [line('CP818', 0.47, 0.072), line('Sableye', 0.5, 0.424, 0.23), line('87 / 87 HP', 0.5, 0.47, 0.14)];
+feed(r, sab, 3);
+r.feed(megaText, W, H, { circles: circles([0.131, 0.2, 0.27, 0.34], 1) });
+t.eq('mega level in the window and the copied list', [r.panel('details').find(l => /Mega/.test(l)), r.text().split('\n')[1].split(',').slice(-2)], ['Mega: level 1 of 4', ['1/4', '']]);
 
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
