@@ -308,7 +308,7 @@
   .rg-cell [data-swipe-row] [data-row-name]{overflow-wrap:anywhere !important;word-break:normal !important}
   .rg-acts{flex-direction:column !important}
   .rg-acts>div{width:auto !important;flex:1 !important;gap:2px !important}
-  @media (max-width:360px){.rg-grid{gap:8px !important}[data-swipe-row] [data-sprite]{width:60px !important;height:60px !important}[data-swipe-row] [data-sprite] img{width:54px !important;height:54px !important}[data-swipe-row] [data-cp]{font-size:17px !important}[data-swipe-row] [data-row-name]{font-size:13px !important}[data-swipe-row] [data-sep-pair]{gap:2px !important;letter-spacing:-.04em}[data-swipe-row]{padding-left:6px !important}}
+  @media (max-width:360px){.rg-grid{gap:8px !important}[data-swipe-row] [data-sprite]{width:60px !important;height:60px !important}[data-swipe-row] [data-sprite] img{width:44px !important;height:44px !important}[data-swipe-row] [data-cp]{font-size:17px !important}[data-swipe-row] [data-row-name]{font-size:13px !important}[data-swipe-row] [data-sep-pair]{gap:2px !important;letter-spacing:-.04em}[data-swipe-row]{padding-left:6px !important}}
   details.ui-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:28px;margin-top:4px;font:600 13px var(--font-body);color:var(--accent-text)}
   details.ui-more>summary::-webkit-details-marker{display:none}
   details.ui-more>div{margin-top:4px;font:13px/1.4 var(--font-body);color:var(--ink-500)}
@@ -2620,10 +2620,10 @@
           <sc-if value="{{ p.selectMode }}" hint-placeholder-val="{{ false }}">
             <span role="checkbox" aria-checked="{{ p.isSelected }}" aria-label="Select {{ p.displayName }}" style="position:absolute;top:46px;left:6px;z-index:2;flex-shrink:0;width:24px;height:24px;border-radius:50%;border:2px solid {{ p.selectBorder }};background:{{ p.selectBg }};color:#fff;font:600 15px/20px var(--font-body);text-align:center">{{ p.selectGlyph }}</span>
           </sc-if>
-          <div data-sprite="1" style="order:2;flex-shrink:0;width:72px;height:72px;margin-bottom:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 50% 38%, color-mix(in oklab, {{ p.typeAccent }} 34%, transparent), color-mix(in oklab, {{ p.typeAccent }} 5%, transparent) 72%)">
+          <div data-sprite="1" style="order:2;flex-shrink:0;width:72px;height:72px;border-radius:50%;display:flex;align-items:flex-start;justify-content:center;position:relative;background:radial-gradient(circle at 50% 38%, color-mix(in oklab, {{ p.typeAccent }} 34%, transparent), color-mix(in oklab, {{ p.typeAccent }} 5%, transparent) 72%)">
             <span aria-hidden="true" style="position:absolute;font:600 17px var(--font-display);color:rgba(255,255,255,.14)">{{ p.initial }}</span>
-            <img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))" />
-            <sc-if value="{{ p.vw }}" hint-placeholder-val="{{ true }}"><span data-verdict="1" style="position:absolute;bottom:-18px;padding:0 8px;border-radius:10px;background:var(--surface-card);font:600 13px/1.4 var(--font-body);color:{{ p.vc }}">{{ p.vw }}</span></sc-if>
+            <img ref="{{ p.spriteRef }}" alt="" loading="lazy" decoding="async" style="position:relative;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))" />
+            <sc-if value="{{ p.vw }}" hint-placeholder-val="{{ true }}"><span data-verdict="1" style="position:absolute;bottom:-4px;padding:0 8px;border-radius:10px;background:var(--surface-card);font:600 13px/1.4 var(--font-body);color:{{ p.vc }}">{{ p.vw }}</span></sc-if>
           </div>
           <div style="order:3;flex:0 1 auto;width:100%;min-width:0">
             <div class="su73">
@@ -2975,7 +2975,7 @@
             <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">MOVES</div>
             <div class="su9">Update after using a TM in-game</div>
           </div>
-<details class="ui-more" style="margin-bottom:8px"><summary style="min-height:44px">Recommended moves</summary>
+<details class="ui-more" style="margin-bottom:8px"><summary style="min-height:44px"><span>Recommended moves<sc-for list="{{ detail.pvpMoves }}" as="pv" hint-placeholder-count="0"> · {{ pv.label }} {{ pv.tier }}</sc-for></span></summary>
           <sc-if value="{{ detail.bestMoves }}" hint-placeholder-val="{{ false }}">
             <div style="background:var(--surface-card);border-radius:10px;padding:8px 12px;margin-bottom:8px">
               <div style="font:600 13px var(--font-display);color:var(--grass-700);letter-spacing:.05em;margin-bottom:3px">BEST FOR RAIDS &amp; GYMS</div>
