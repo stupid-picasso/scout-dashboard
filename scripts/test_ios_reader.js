@@ -97,7 +97,7 @@ t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtD
 v = feed(r, caughtBox);
 t.ok('the caught box completes it', v.done && v.count === 1, v);
 t.eq('the record', v.reads[0], { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
-t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,');
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,,none,,,,,,,,,,,,');
 
 r = reader(); feed(r, detail(), 3);
 v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
@@ -154,7 +154,7 @@ v = feed(r, rookMoves);
 t.ok('the tiles', v.moves === 'Air Slash / Payback' && v.movesDone && v.maxDone && !v.done, v);
 v = feed(r, rookCaught);
 t.ok('caught at a Max Battle', v.done, v);
-t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED');
+t.eq('the Max columns', r.text().split('\n')[1], 'Rookidee,370,76 / 76,1.21kg,0.19m,Air Slash,Payback,,CAUGHT AT A MAX BATTLE,"Naugatuck, CT, United States",12/22/2026,66,10,,dynamax,Max Airstream,1,0,0,attack LEVEL 1; guard LOCKED; spirit LOCKED,,,,,,,');
 t.eq('the window shows the Max row', r.panel('details')[5], '✔ Dynamax  Airstream 1 · guard 0 · spirit 0');
 
 r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
@@ -168,6 +168,31 @@ t.eq('the LOCATION line is not the caught place', [r.view().caught, r.view().pla
 r = gx(); feed(r, top2('Inteleon', 1649, 110, '38.81kg', '1.83m', 'Gigantamax', 'SOBBLE', '252', '39'), 3);
 const higher = feed(r, intel.map(l => l.t === 'LEVEL 1' ? { ...l, t: 'MAX' } : l.t === 'LOCKED LOCKED' ? { ...l, t: 'LEVEL 2 LEVEL 3' } : l));
 t.eq('higher levels', [higher.reads[0].maxAttackLevel, higher.reads[0].guardLevel, higher.reads[0].spiritLevel], ['3', '2', '3']);
+
+// "MAX!" tiles, a three-word G-Max name on two lines, and a research catch.
+const more = { species: { Machamp: stats('Machamp'), Rhyperior: stats('Rhyperior') }, cpm: data.cpm, fast: ['bullet punch', 'smack down'], charged: ['dynamic punch', 'superpower', 'frustration', 'return'] };
+const mx = () => { const x = createReader(); x.setData(more); return x; };
+r = mx(); feed(r, top2('Machamp', 2490, 158, '130.0kg', '1.60m', 'Gigantamax', 'MACHOP', '177', '5'), 3);
+v = feed(r, [line('Bullet Punch', 0.3, 0.1), line('Dynamic Punch', 0.3, 0.17), line('Max Moves', 0.3, 0.3), line('MAX!', 0.2, 0.36, 0.1), line('LOCKED', 0.5, 0.36, 0.13), line('MAX!', 0.8, 0.36, 0.1),
+  line('G-Max Chi', 0.2, 0.41, 0.2), line('Strike', 0.2, 0.432, 0.1), line('Max Guard', 0.5, 0.41, 0.2), line('Max Spirit', 0.8, 0.41, 0.2), line('CAUGHT DURING TIMED RESEARCH', 0.5, 0.6, 0.7), line('6/1/2026', 0.5, 0.64)]);
+let c = v.reads[0];
+t.eq('Machamp', [c.cp, c.candy, c.maxAttack, c.maxAttackLevel, c.guardLevel, c.spiritLevel, c.maxLevelText, c.caught],
+  [2490, '177', 'G-Max Chi Strike', '3', '0', '3', 'attack MAX!; guard LOCKED; spirit MAX!', 'CAUGHT DURING TIMED RESEARCH']);
+r = mx(); feed(r, top2('Rhyperior', 3184, 194, '282.8kg', '2.40m', 'Dynamax', 'RHYHORN', '151', '34'), 3);
+c = feed(r, [line('Smack Down', 0.3, 0.1), line('Superpower', 0.3, 0.17), line('LEVEL 1', 0.2, 0.36, 0.14), line('Max Rockfall', 0.2, 0.41, 0.24)]).reads[0];
+t.eq('Rhyperior', [c.cp, c.candy, c.candyXL, c.fast, c.charged, c.maxAttack, c.maxAttackLevel], [3184, '151', '34', 'Smack Down', ['Superpower'], 'Max Rockfall', '1']);
+
+// Flags: only what the text says; blank when the area was not read.
+const flags = lines => { const p = mx().parse(lines, W, H); return [p.canEvolve, p.lucky, p.shadow, p.purified]; };
+const bullet = line('Bullet Punch', 0.3, 0.6);
+t.eq('nothing seen, nothing known', flags(detail()), [undefined, undefined, undefined, undefined]);
+t.eq('EVOLVE button', flags([line('EVOLVE', 0.25, 0.4)]), ['yes', undefined, undefined, undefined]);
+t.eq('POWER UP down to the moves without EVOLVE', flags([line('POWER UP', 0.25, 0.4), bullet])[0], 'no');
+t.eq('POWER UP alone says nothing', flags([line('POWER UP', 0.25, 0.4)])[0], undefined);
+t.eq('MEGA EVOLVE is not EVOLVE', flags([line('MEGA EVOLVE', 0.25, 0.4)])[0], undefined);
+t.eq('lucky, shadow by button', flags([line('LUCKY POKÉMON', 0.5, 0.3, 0.4), line('PURIFY', 0.25, 0.4)]), [undefined, 'yes', 'yes', undefined]);
+t.eq('a lucky egg is not lucky', flags([line('LUCKY EGG', 0.5, 0.3)])[1], undefined);
+t.eq('shadow and purified by their moves', [flags([bullet, line('Frustration', 0.3, 0.67)])[2], flags([bullet, line('Return', 0.3, 0.67)])[3]], ['yes', 'yes']);
 
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
