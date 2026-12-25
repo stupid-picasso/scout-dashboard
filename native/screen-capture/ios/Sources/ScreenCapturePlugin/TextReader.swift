@@ -97,13 +97,14 @@ final class TextReader {
                 (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
             }
         }
-        guard right - left > columns / 8, bottom - top > rows / 20 else { return [] }
+        guard right - left > columns / 8, bottom - top > rows / 50 else { return [] }
         let side = { (count: Int, at: (Int) -> Bool) in Double((0..<count).filter(at).count) / Double(count) }
         let across = right - left + 1
         let down = bottom - top + 1
         let sides = [side(across) { hit[top * columns + left + $0] }, side(across) { hit[bottom * columns + left + $0] },
                      side(down) { hit[(top + $0) * columns + left] }, side(down) { hit[(top + $0) * columns + right] }]
-        guard sides.filter({ $0 > 0.5 }).count >= 3 else { return [] }
+        // The thin strip's short sides are mostly rounded corners, so its two long sides are enough.
+        guard sides.filter({ $0 > 0.5 }).count >= 3 || (sides[0] > 0.6 && sides[1] > 0.6) else { return [] }
         return [Double(left) / Double(columns), Double(top) / Double(rows), Double(right + 1) / Double(columns), Double(bottom + 1) / Double(rows)]
     }
 

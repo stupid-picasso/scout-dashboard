@@ -39,7 +39,7 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
         status: () => Promise.resolve(status), clearReads: () => { say('clearReads'); return Promise.resolve(); },
         crop: () => Promise.resolve({ data: '/9j/2wBDAAEBAQE=' }),
         setFlag: a => { window.__calls.push('flag:' + a.id + ':' + a.flag + ':' + a.value); const x = status.read.reads.find(r => r.id === a.id); if (a.value) x[a.flag] = a.value; else delete x[a.flag]; return Promise.resolve(); }, copyLog: () => { say('copyLog'); return Promise.resolve(); },
-        showWindow: () => { say('showWindow'); return Promise.resolve(); }, copyReads: () => { say('copyReads'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
+        showWindow: () => { say('showWindow'); return Promise.resolve(); }, setDing: a => { window.__calls.push('ding:' + a.on); status.ding = a.on; return Promise.resolve(); }, copyReads: () => { say('copyReads'); return Promise.resolve(); }, clearLog: () => Promise.resolve() } } };
     }, native);
     await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
     await page.waitForSelector('nav[aria-label=Main] button', { timeout: 30000 });
@@ -63,6 +63,10 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   t.ok('app: screen recording import stays', await app.page.getByText('Import screen recording', { exact: false }).isVisible());
   for (const name of ['Read details', 'Read IVs', 'Stop', 'Show window', 'Copy reads', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
   t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'showWindow', 'copyReads', 'copyLog']);
+  const dingBox = card.getByRole('checkbox', { name: 'Ding when a Pokemon is fully read' });
+  const wasOn = await dingBox.isChecked();
+  await dingBox.click();
+  t.eq('app: the ding switch starts on and can be turned off', [wasOn, await dingBox.isChecked(), await app.page.evaluate(() => window.__calls.at(-1))], [true, false, 'ding:false']);
   // The data the card hands to the native reader works in the reader.
   const reader = require(path.join(REPO, 'native/screen-capture/ios/Sources/ScreenCapturePlugin/reader.js'))();
   const data = JSON.parse(await app.page.evaluate(() => window.__data));

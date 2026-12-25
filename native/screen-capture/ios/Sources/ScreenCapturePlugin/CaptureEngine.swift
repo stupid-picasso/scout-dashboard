@@ -308,6 +308,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
+            if result["ding"] as? Bool == true { DispatchQueue.main.async { Ding.play() } }
         }
         // Also without a new read: the window must keep getting pictures.
         show(textReader.panel(mode: mode))

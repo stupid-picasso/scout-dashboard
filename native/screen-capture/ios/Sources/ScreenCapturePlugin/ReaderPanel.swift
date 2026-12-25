@@ -29,7 +29,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             return fail("audio session: \(error.localizedDescription)")
         }
         // The layer has to be on screen for Picture in Picture to be possible.
-        let view = UIView(frame: CGRect(x: host.bounds.width - 136, y: host.bounds.height - 200, width: 120, height: 96))
+        let view = UIView(frame: CGRect(x: host.bounds.width - 136, y: host.bounds.height - 128, width: 120, height: 30))
         view.autoresizingMask = [.flexibleLeftMargin, .flexibleTopMargin]
         view.isUserInteractionEnabled = false
         layer.frame = view.bounds
@@ -89,8 +89,9 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
 
     private func draw() {
         guard holder != nil else { return }
-        let width = 600
-        let height = 480
+        // As flat as two lines of marks; how flat iOS really lets the window be is not yet checked on a phone.
+        let width = 900
+        let height = 220
         var pixels: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
         guard CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes, &pixels) == kCVReturnSuccess, let pixels else { return }
@@ -105,19 +106,60 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             UIGraphicsPushContext(context)
             // The border: TextReader.swift finds the window in the captured frame by this colour, so that it is not read.
             context.setStrokeColor(UIColor(red: 1, green: 0, blue: 1, alpha: 1).cgColor)
-            context.stroke(CGRect(x: 0, y: 0, width: width, height: height), width: 32)
-            for (index, line) in lines.prefix(9).enumerated() {
-                let color: UIColor = line.hasPrefix("✔") || line.hasPrefix("DONE") ? .systemGreen : .white
-                // A long value (three moves) is written smaller, so it stays on one line.
-                let natural = (line as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 36, weight: .semibold)]).width
-                let font = UIFont.systemFont(ofSize: max(18, min(36, 36 * 548 / max(natural, 1))), weight: .semibold)
-                (line as NSString).draw(in: CGRect(x: 26, y: 24 + CGFloat(index) * 48, width: 548, height: 48),
-                                        withAttributes: [.font: font, .foregroundColor: color])
-            }
+            context.stroke(CGRect(x: 0, y: 0, width: width, height: height), width: 40)
+            strip(context, width: width, height: height)
             UIGraphicsPopContext()
         }
         CVPixelBufferUnlockBaseAddress(pixels, [])
         enqueue(pixels)
+    }
+
+    /// The marks of reader.js panel(): one line of the strip each, cells apart by tabs, "mark label|value"; or the
+    /// whole strip green when nothing is missing.
+    private func strip(_ context: CGContext, width: Int, height: Int) {
+        let inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
+        let centred = NSMutableParagraphStyle()
+        centred.alignment = .center
+        centred.lineBreakMode = .byTruncatingTail
+        func write(_ text: String, _ box: CGRect, _ size: CGFloat, _ color: UIColor) {
+            // A long value (a name) is written smaller, so that it fits its cell.
+            let natural = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .bold)]).width
+            let fitted = max(20, min(size, size * (box.width - 6) / max(natural, 1)))
+            (text as NSString).draw(in: box, withAttributes: [.font: UIFont.systemFont(ofSize: fitted, weight: .bold),
+                                                              .foregroundColor: color, .paragraphStyle: centred])
+        }
+        if lines == ["✓ NEXT"] {
+            context.setFillColor(UIColor.systemGreen.cgColor)
+            context.fill(inner)
+            return write("✓ NEXT", inner.insetBy(dx: 0, dy: 30), 100, .black)
+        }
+        let marks: [Character] = ["✔", "☐", "–", "?"]
+        guard let first = lines.first?.first, marks.contains(first) else {
+            return write(lines.first ?? "", inner.insetBy(dx: 0, dy: 65), 40, .white)
+        }
+        let rowHeight = inner.height / CGFloat(max(lines.count, 1))
+        for (row, line) in lines.enumerated() {
+            let cells = line.components(separatedBy: "\t")
+            // The name gets the room of two cells.
+            let units = cells.reduce(0) { $0 + ($1.dropFirst(2).hasPrefix("NAME") ? 2 : 1) }
+            var x = inner.minX
+            for cell in cells {
+                let mark = cell.first ?? "☐"
+                let parts = cell.dropFirst(2).components(separatedBy: "|")
+                let label = parts[0]
+                let cellWidth = inner.width * CGFloat(label == "NAME" ? 2 : 1) / CGFloat(max(units, 1))
+                let box = CGRect(x: x, y: inner.minY + CGFloat(row) * rowHeight, width: cellWidth, height: rowHeight)
+                x += cellWidth
+                if mark == "☐" {   // red block, so that it is seen at a glance: scroll to it
+                    context.setFillColor(UIColor.systemRed.cgColor)
+                    context.fill(box.insetBy(dx: 3, dy: 2))
+                }
+                let value = parts.count > 1 ? parts[1] : mark == "✔" ? "✓" : mark == "☐" ? "✗" : String(mark)
+                let color: UIColor = mark == "☐" ? .white : mark == "✔" ? .systemGreen : .gray
+                write(label, CGRect(x: box.minX, y: box.minY + 4, width: box.width, height: 30), 24, mark == "☐" ? .white : .lightGray)
+                write(value, CGRect(x: box.minX, y: box.minY + 32, width: box.width, height: rowHeight - 34), 44, color)
+            }
+        }
     }
 
     private func enqueue(_ pixels: CVPixelBuffer) {

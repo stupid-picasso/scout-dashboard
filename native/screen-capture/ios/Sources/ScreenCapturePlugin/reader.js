@@ -9,6 +9,7 @@ function createReader() {
   // Where the favourite star is looked for (top right). TextReader.swift samples the same rectangle. Position not yet checked on a phone.
   var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
   var debug = [], seenDebug = {}, cropped = {}, cropFor = null, masked = [], tagPass = false;
+  var dinged = {};   // reads already announced as complete
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
   // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
@@ -51,7 +52,7 @@ function createReader() {
   function latin(t) { return String(t).replace(/[\u0370-\u04FF]/g, function (c) { return LOOKALIKE[c] || c; }); }
 
   // What our window writes. Dropped even when the window itself was not found.
-  var OWN = /^\s*[✔☐]|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
+  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
 
   // Our own floating window is in the captured frames: TextReader.swift finds its coloured border (screen.panel = [x0, y0, x1, y1]).
   // A line inside it is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
@@ -226,7 +227,8 @@ function createReader() {
     if (has(seen, /^\W*evolve\b/i)) out.canEvolve = 'yes';
     else if (has(seen, /^\W*power\s*up\b/i) && out.fast) out.canEvolve = 'no';
     if (has(seen, /^\W*lucky(\s+pok[eé]mon)?\W*$/i)) out.lucky = 'yes';
-    if (has(seen, /^\W*purify\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
+    if (has(seen, /^\W*purify\b|\bshadow\s*bonus\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
+    if (has(seen, /^\W*power\s*up\b/i)) out.powerUp = true;
     if (moves.indexOf('Return') >= 0) out.purified = 'yes';
   }
 
@@ -403,7 +405,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     ['candy', 'candyXL'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
     fillMega(to, from);
@@ -447,7 +449,7 @@ function createReader() {
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
       candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
-      done: !!visit && (tagPass || (movesDone(x) && caughtDone(x) && maxDone(x))), count: reads.length, reads: reads
+      done: complete(), count: reads.length, reads: reads
     };
   }
 
@@ -533,6 +535,8 @@ function createReader() {
     var v = view();
     v.debug = debug;
     if (cropFor !== null) v.cropFor = cropFor;
+    // True once per Pokemon, when its strip first shows nothing missing: the app plays a sound then.
+    if (v.done && !dinged[visit.id]) v.ding = dinged[visit.id] = true;
     return v;
   }
 
@@ -550,29 +554,38 @@ function createReader() {
   function setMode(mode) { tagPass = /^tag/.test(String(mode)); }
 
   // The reads as text, to keep them over an app restart.
-  function save() { return JSON.stringify({ reads: reads, cropped: cropped }); }
+  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged }); }
   function load(json) {
     var d;
     try { d = JSON.parse(json); } catch (e) { return false; }
     if (!d || !Array.isArray(d.reads)) return false;
-    reads = d.reads; cropped = d.cropped || {}; shown = {}; key = ''; hits = 0; visit = null;
+    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; shown = {}; key = ''; hits = 0; visit = null;
     return true;
   }
 
-  // The floating window between its header and footer: a checklist. No line matches what parse() looks for, in case the mask misses.
+  // The floating window: two thin lines of marks ('✔' read, '☐' still missing, '–' the Pokemon has none, '?' cannot be
+  // read), cells apart by a tab, "|value" where the value is shown; one big "NEXT" when nothing is missing. Full details
+  // are in the app and in the copied list. No line matches what parse() looks for, in case the mask misses.
+  function cells(x) {
+    var mark = function (ok) { return ok === null ? '– ' : ok ? '✔ ' : '☐ '; };
+    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), mark(!!x.cp) + 'CP', mark(!!x.hp) + 'HP'];
+    if (tagPass) return [top];
+    // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
+    var shadow = x.shadow ? 'YES' : x.powerUp && x.fast ? 'NO' : '';
+    var n = (x.charged || []).length;
+    top.push('? SHINY', mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
+    var low = [mark(!!x.fast) + 'M1', mark(n > 0) + 'M2', mark(n > 1 ? true : movesDone(x) ? null : false) + 'M3',
+      mark(caughtDone(x)) + 'CATCH', mark(!!x.candy) + 'CANDY'];
+    if (x.dmax) low.push(mark(maxDone(x)) + 'MAX');
+    return [top, low];
+  }
+  function complete() {
+    return !!visit && cells(visit).every(function (row) { return row.every(function (c) { return c.charAt(0) !== '☐'; }); });
+  }
+
   function panel(mode) {
     if (mode === 'ivs') return ['IV reading is not built yet'];
-    var v = view();
-    var row = function (label, value, done) { return (done ? '✔ ' : '☐ ') + label + (value ? '  ' + value : ''); };
-    var top = row(v.name || 'Name ?', 'CP ' + (v.cp || '?') + ' · HP ' + (v.hp ? v.hp.split(' / ')[1] : '?'), v.name && v.cp && v.hp);
-    var end = (v.done ? 'DONE - swipe to next' : 'Reading...') + ' · read ' + v.count;
-    if (tagPass) return [top, end];
-    var out = [top, row('Moves', v.moves, v.movesDone), row('Caught', v.date || v.place || v.caught.toLowerCase(), v.caughtDone)];
-    if (v.candy || v.candyXL) out.push('Candy ' + (v.candy || '?') + (v.candyXL ? ' · XL ' + v.candyXL : ''));
-    if (v.mega || v.megaLevel) out.push('Mega: ' + [v.megaLevel && 'level ' + v.megaLevel.replace('/', ' of '), v.mega.toLowerCase()].filter(Boolean).join(' · '));
-    if (v.dmax) out.push(row(v.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', v.maxMoves, v.maxDone));
-    if (v.tags) out.push('Tags: ' + v.tags);
-    return out.concat(['Shiny: check later', end]);
+    return complete() ? ['✓ NEXT'] : cells(visit || shown).map(function (row) { return row.join('\t'); });
   }
 
   function text() {

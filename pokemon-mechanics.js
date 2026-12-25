@@ -7235,6 +7235,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ['shiny', 'purified', 'lucky', 'costume', 'background', 'shadow'].forEach(f => { const o = el('option', '', 'Tag pass: ' + f); o.value = f; tagPick.appendChild(o); });
   row.appendChild(tagPick);
   button('Start tag pass', () => start('tag:' + tagPick.value));
+  const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
+  ding.type = 'checkbox'; ding.checked = true;
+  ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
+  dingLabel.append(ding, 'Ding when a Pokemon is fully read');
+  row.appendChild(dingLabel);
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
   let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '' };
@@ -7355,6 +7360,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     busy = true;
     return plugin.status().then(s => {
       busy = false;
+      ding.checked = s.ding !== false;
       note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
         ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
