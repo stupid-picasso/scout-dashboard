@@ -319,6 +319,74 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
 if (typeof window !== 'undefined') window.ScoutOtherHeight = /^(483_origin|484_origin|487_origin|492_sky|555_galar|64[125]_therian|646_(black|white)|718_(10|ten|complete)|720_unbound|745_midnight|746_school|800_(dusk|dawn|ultra)|898_(ice|shadow)|964_hero|982_three)/;
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (speed: a new minute or an edit redoes only what changed. c = the page's logic.)
+if (typeof window !== 'undefined') (function () {
+  // The time part of memoDeps: the local hour, the UTC day, and how many of the feed's, event moves' and Mega times have passed.
+  window.ScoutClock = function (c) {
+    const st = c.state || {}, src = [st.feed, st.eventMoves, st.megaMarks, st.megaEnergyInventory];
+    let k = c._clock;
+    if (!k || src.some((v, i) => v !== k.src[i])) {
+      const at = [], add = v => { const t = typeof v === 'string' ? Date.parse(v) : v; if (Number.isFinite(t)) at.push(t); return t; };
+      const walk = o => {
+        if (!o || typeof o !== 'object') return;
+        add(o.start); add(o.restEndsAt);
+        const end = add(o.end);
+        if (o.graceHours) add(end + o.graceHours * 36e5);
+        if (Number.isFinite(o.at) && c.megaMarkMs) add(o.at + c.megaMarkMs());
+        Object.values(o).forEach(walk);
+      };
+      src.forEach(walk);
+      k = c._clock = { src, at };
+    }
+    const now = Date.now();
+    return Math.floor((now - new Date(now).getTimezoneOffset() * 6e4) / 36e5) + '/' + Math.floor(now / 864e5) + '/' + k.at.filter(t => t <= now).length;
+  };
+  // Per-Pokemon results outlive an edit: they depend on the record and on other state, so only the edited record is new. A new `roster` (an
+  // import, a cloud copy) still redoes them all.
+  const ROSTER = ['ivOverrides', 'addedPokemon', 'removedIds'];
+  window.ScoutKept = function (c) {
+    const ui = c._memoUi || new Set(), d = [!!c.mechanics];
+    for (const k in c.state) if (!ui.has(k) && ROSTER.indexOf(k) < 0) d.push(c.state[k]);
+    let x = c._per;
+    if (!x || !c.sameDeps(d, x.d)) {
+      // floatCut's copy of a record with the favourite ignored ({ ...p, favorite: 0, o: p }) shares its record's results: none of them reads `favorite`.
+      const byRecord = new WeakMap(), byName = new Map(), of = o => (o && typeof o === 'object' ? byRecord : byName), id = o => (o && o.o && o.favorite === 0 ? o.o : o);
+      x = c._per = { d, rm: { get: o => of(o).get(id(o)), set: (o, v) => of(o).set(id(o), v) }, eff: new WeakMap(), lists: new WeakMap(), master: new WeakMap() };
+    }
+    const master = !c._perMaster && c.masterFormFor;
+    if (master && c._rmemo) { c._perMaster = true; c.masterFormFor = p => c._rmemo('mf', p, '', () => master.call(c, p)); }
+    // The Master-ranked copy of an unchanged record is the same object too.
+    if (!c._perRank && c.withMasterRank) {
+      c._perRank = true;
+      c.withMasterRank = list => {
+        const y = window.ScoutKept(c);
+        let v = y.lists.get(list);
+        if (!v) y.lists.set(list, v = list.map(p => { if (p.megaOf) return p; let q = y.master.get(p); if (!q) y.master.set(p, q = { ...p, master: c.masterRankFor(p) }); return q; }));
+        return v;
+      };
+    }
+    return x;
+  };
+  // The merged record of an unchanged row (same stored record, same override) is the same object as before.
+  window.ScoutEff = function (c, overrides, make) {
+    if (!c.sameDeps) return make;
+    const eff = window.ScoutKept(c).eff;
+    return p => { const o = overrides[p.idx]; let h = eff.get(p); if (!h || h.o !== o) eff.set(p, h = { o, v: make(p) }); return h.v; };
+  };
+  // A recalculation that changes nothing keeps the stored overrides (and each unchanged entry), so nothing is rebuilt for it.
+  window.ScoutSame = function (old, next) {
+    if (!old) return next;
+    let same = Object.keys(old).length === Object.keys(next).length;
+    Object.keys(next).forEach(k => { if (old[k] && JSON.stringify(old[k]) === JSON.stringify(next[k])) next[k] = old[k]; else same = false; });
+    return same ? old : next;
+  };
+  window.ScoutOnce = function (fn) {
+    const seen = new Map();
+    return (a, b) => { const k = a + '\u0000' + b; let v = seen.get(k); if (v === undefined) seen.set(k, v = fn(a, b)); return v; };
+  };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (power-up advice)
 // The power-up cards: one per species and form (the best copy), only while it still has levels to gain under its league's cap. A copy that is
 // ready for Great or Ultra is not sent out of that league, and plans that need XL candy come after those that do not. pool = best first.

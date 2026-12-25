@@ -395,6 +395,10 @@ jobs:
       - name: Render speed guard
         run: node scripts/test_render_speed.js
 
+      # Only what changed is rebuilt: status messages, a new minute and a no-op recalculation redo no roster analysis; an edit reassesses one Pokemon; nothing stale.
+      - name: Speed, rebuild only what changed
+        run: node scripts/test_speed_rebuild.js
+
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard
         run: node scripts/test_polish_motion.js
