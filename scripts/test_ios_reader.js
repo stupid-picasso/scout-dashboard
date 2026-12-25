@@ -14,14 +14,16 @@ const status = [line('9:41', 0.14, 0.03, 0.1), line('100 m', 0.85, 0.03, 0.1), l
 const detail = (name = 'Cramorant', cp = 'CP1191') => [...status, line(cp, 0.5, 0.1), line(name, 0.5, 0.44, 0.4, 0.035), line('109 / 109 HP', 0.5, 0.495, 0.3),
   line('20.69kg', 0.18, 0.56), line('0.87m', 0.82, 0.56), line('WEIGHT', 0.18, 0.585), line('HEIGHT', 0.82, 0.585), line('2.5 km', 0.5, 0.8)];
 const full = { name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m' };
+const top = { hp: '109 / 109', weight: '20.69kg', height: '0.87m', name: 'Cramorant', cp: 1191 };
 const feed = (r, lines, n = 1) => { let v; for (let i = 0; i < n; i++) v = r.feed(lines, W, H); return v; };
 
 let r = createReader();
-t.eq('the real strings parse', r.parse(detail(), W, H), { cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m', name: 'Cramorant' });
+t.eq('the real strings parse', r.parse(detail(), W, H), top);
+t.eq('CP and its digits in two boxes are one CP', r.parse([...detail().filter(l => l.t !== 'CP1191'), line('CP', 0.42, 0.102, 0.05, 0.015), line('1191', 0.52, 0.1, 0.14)], W, H).cp, 1191);
 t.eq('status bar and Dynamic Island text is ignored', r.parse(status, W, H), {});
 t.ok('two agreeing reads are not enough', !feed(r, detail(), 2).done && r.view().count === 0);
 let v = feed(r, detail());
-t.ok('the third read is done and counted', v.done && v.count === 1, v);
+t.ok('the third read is counted; not done before moves and caught', !v.done && v.count === 1, v);
 t.eq('the read', v.reads, [full]);
 t.eq('the same Pokemon again adds nothing', feed(r, detail(), 10).count, 1);
 t.eq('a transition frame keeps what is shown', feed(r, [line('POWER UP', 0.3, 0.7)]).name, 'Cramorant');
@@ -46,27 +48,98 @@ t.eq('a twin with another weight is a second Pokemon', feed(r, detail('Cramorant
 
 // Weight that shows up only after the read was done is filled in.
 r = createReader(); feed(r, detail().filter(l => !/kg/.test(l.t)), 3);
-t.eq('a late field fills the entry', feed(r, detail()).reads, [full]);
+t.eq('a late field fills the entry', feed(r, detail()).reads, [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', height: '0.87m', weight: '20.69kg' }]);
 
-// The floating window is in the captured frames: drawn here over the lower part, showing another read.
+// The floating window is in the captured frames: showing another read.
 const pip = (x, y, w) => {
   const h = w * 0.8 * W / H, at = (text, fx, fy, fw) => line(text, x + w * fx, y + h * fy, w * fw, h * 0.09);
   return [at('PROFESSOR READER', 0.5, 0.08, 0.9), at('Name ✓ Zubat', 0.3, 0.25, 0.5), at('CP 4000', 0.3, 0.35, 0.3), at('999 / 999 HP', 0.3, 0.45, 0.4),
     at('1.11kg', 0.3, 0.55, 0.2), at('PROFESSOR FOOTER', 0.5, 0.92, 0.9)];
 };
 r = createReader();
-const covered = [...detail(), ...pip(0.05, 0.08, 0.42)];
+const covered = [...detail(), ...pip(0.05, 0.16, 0.42)];
 t.eq('text inside the floating window is ignored', r.parse(covered, W, H), r.parse(detail(), W, H));
 const footerOnly = [...status, ...pip(0.05, 0.1, 0.42).slice(1)];
 t.eq('the footer alone masks the window', r.parse(footerOnly, W, H), {});
 const headerSplit = [...status, ...pip(0.5, 0.12, 0.42).slice(1, -1), line('PROFESSOR', 0.6, 0.12 + 0.42 * 0.8 * W / H * 0.08, 0.17), line('READER', 0.81, 0.12 + 0.42 * 0.8 * W / H * 0.08, 0.13)];
 t.eq('a header read in two pieces masks the window', r.parse(headerSplit, W, H), {});
 
+// Data as the web app sends it.
+const m = require('./lib/testkit').loadMechanics();
+const stats = n => [m.BASE_STATS[Object.keys(m.DEX_NAMES).find(d => m.DEX_NAMES[d] === n)]];
+const data = { species: { Swablu: stats('Swablu'), Cramorant: stats('Cramorant') }, cpm: Object.values(m.CPM),
+  fast: ['peck', 'astonish'], charged: ['hydro pump', 'disarming voice', 'aerial ace', 'psychic', 'fly'] };
+const reader = () => { const x = createReader(); x.setData(data); return x; };
+
+// A CP that cannot be: cut off by the window.
+r = reader();
+const cut = feed(r, detail('Swablu', 'CP44').map(l => l.t === '109 / 109 HP' ? { ...l, t: '84 / 84 HP' } : l), 6);
+t.ok('an impossible CP is not read and nothing is stored', cut.count === 0 && !cut.cp && cut.name === 'Swablu', cut);
+r = reader();
+v = feed(r, detail('Swablu', 'CP44').map(l => l.t === '109 / 109 HP' ? { ...l, t: '84 / 84 HP' } : l));
+t.ok('the log gets the raw text of the top', /no CP for Swablu 84 \/ 84 \(read 44, impossible\): .*"CP44"/.test(v.debug.join()), v.debug);
+
+// Moves and the caught box, after scrolling down (no name, no CP).
+const row = (name, y, power) => [line(name, 0.3, y, 0.25), line(power, 0.86, y, 0.08)];
+const moves = (...list) => [line('GYMS & RAIDS', 0.3, 0.2), line('WEATHER BONUS', 0.55, 0.25), ...list.flatMap((n, i) => row(n, 0.3 + i * 0.07, '90'))];
+const newAttack = line('NEW ATTACK', 0.3, 0.55);
+const caughtBox = [line('CAUGHT IN THE GBL HOLIDAY CUP:', 0.5, 0.7, 0.8), line('GREAT LEAGUE EDITION', 0.5, 0.728, 0.6), line('Seattle, Washington, United States', 0.5, 0.77, 0.7), line('12/21/2025', 0.5, 0.8)];
+r = reader();
+t.eq('WEATHER BONUS and type labels are not moves', r.parse([...moves('Peck', 'Hydro Pump'), line('PSYCHIC', 0.3, 0.45)], W, H), { fast: 'Peck', charged: ['Hydro Pump'] });
+t.eq('the other real move names', r.parse(moves('Astonish', 'Disarming Voice'), W, H), { fast: 'Astonish', charged: ['Disarming Voice'] });
+t.eq('scrolled before any top was seen: nothing is kept', feed(r, [...moves('Peck', 'Hydro Pump'), newAttack], 3).moves, '');
+
+r = reader(); feed(r, detail(), 3);
+v = feed(r, moves('Peck', 'Hydro Pump'));
+t.ok('two moves seen, block not yet complete', v.moves === 'Peck / Hydro Pump' && !v.movesDone && !v.done, v);
+v = feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]);
+t.ok('NEW ATTACK completes the moves without a third', v.movesDone && !v.caughtDone && !v.done, v);
+v = feed(r, caughtBox);
+t.ok('the caught box completes it', v.done && v.count === 1, v);
+t.eq('the record', v.reads[0], { ...full, fast: 'Peck', charged: ['Hydro Pump'], attackEnd: true, caught: 'CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', place: 'Seattle, Washington, United States', date: '12/21/2025' });
+t.eq('the CSV', r.text(), 'name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy\nCramorant,1191,109 / 109,20.69kg,0.87m,Peck,Hydro Pump,,CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION,"Seattle, Washington, United States",12/21/2025,,,');
+
+r = reader(); feed(r, detail(), 3);
+v = feed(r, moves('Peck', 'Hydro Pump', 'Aerial Ace'));
+t.ok('three moves are complete by themselves', v.movesDone && v.moves === 'Peck / Hydro Pump / Aerial Ace', v);
+
+// Another Pokemon never gets the previous one's moves, and the other way round.
+r = reader(); feed(r, detail(), 3); feed(r, moves('Peck'));
+v = feed(r, detail('Swablu', 'CP440').map(l => l.t === '109 / 109 HP' ? { ...l, t: '84 / 84 HP' } : l), 3);
+t.ok('a swipe starts a new record', v.name === 'Swablu' && v.moves === '' && v.count === 2 && v.reads[0].fast === 'Peck' && !v.reads[1].fast, v);
+r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]);
+v = feed(r, [...moves('Astonish', 'Disarming Voice'), newAttack], 3);
+t.ok('other moves while scrolled are another Pokemon: not attached', v.name === '' && v.reads[0].fast === 'Peck' && v.reads[0].charged.length === 1, v);
+r = reader(); feed(r, detail(), 3); feed(r, [line('CRAMORANT CANDY', 0.5, 0.4)]);
+feed(r, [line('SWABLU CANDY', 0.5, 0.4), ...moves('Peck')]);
+t.ok('another candy name detaches', !r.view().reads[0].fast, r.view().reads[0]);
+r = reader(); feed(r, detail(), 3); feed(r, moves('Peck', 'Hydro Pump'));
+v = feed(r, detail(), 4);
+t.ok('back on top: same record, moves kept', v.count === 1 && v.moves === 'Peck / Hydro Pump', v);
+
+// The owner's two real CPs lost their last digit (448 read as 44, 563 as 56): a digit in its own box is joined.
+const hpAs = (lines, hp) => lines.map(l => l.t === '109 / 109 HP' ? { ...l, t: hp } : l);
+const splitCp = (name, hp, first, last) => [...hpAs(detail(name), hp).filter(l => l.t !== 'CP1191'), line(first, 0.48, 0.1, 0.16), line(last, 0.59, 0.098, 0.04)];
+t.eq('Swablu CP 448 in two boxes', reader().parse(splitCp('Swablu', '84 / 84 HP', 'CP44', '8'), W, H).cp, 448);
+const kd = reader(); kd.setData({ ...data, species: { Karrablast: stats('Karrablast') } });
+t.eq('Karrablast CP 563 in two boxes', kd.parse(splitCp('Karrablast', '81 / 81 HP', 'CP56', '3'), W, H).cp, 563);
+// The window over the last digit: what is left is not taken, also for a nickname (no species to check it against).
+const overCp = [...detail('My Bird', 'CP44'), line('PROFESSOR READER', 0.79, 0.085, 0.36), line('PROFESSOR FOOTER', 0.79, 0.085 + 0.4 * 0.8 * W / H * 0.84, 0.36)];
+t.eq('a CP that ends at the floating window is not read', reader().parse(overCp, W, H).cp, undefined);
+
+// Candy, candy XL and mega energy: the number above its label.
+r = reader(); feed(r, detail('Swablu', 'CP448').map(l => l.t === '109 / 109 HP' ? { ...l, t: '84 / 84 HP' } : l), 3);
+const counts = [line('12,500', 0.18, 0.6, 0.1), line('STARDUST', 0.18, 0.63, 0.2), line('1,234', 0.5, 0.6, 0.1), line('Swablu Candy', 0.5, 0.63, 0.22),
+  line('17', 0.82, 0.6, 0.06), line('SWABLU CANDY', 0.82, 0.63, 0.22), line('XL', 0.82, 0.65, 0.04), line('320', 0.3, 0.68, 0.08), line('ALTARIA MEGA ENERGY', 0.3, 0.71, 0.4)];
+v = feed(r, counts);
+t.eq('candy counts', [v.reads[0].candy, v.reads[0].candyXL, v.reads[0].megaEnergy], ['1234', '17', '320']);
+t.ok('counts are in the CSV', r.text().endsWith(',1234,17,320'), r.text());
+t.eq('candy is not a required tick', r.panel('details').length, 7);
+
 // Even unmasked, the window's own wording is not read as a Pokemon.
-r = createReader(); feed(r, detail(), 3);
-const own = ['details', 'ivs'].flatMap(m => r.panel(m)).map((text, i) => line(text, 0.5, 0.2 + i * 0.03, 0.4));
-t.eq('the window wording parses to nothing', r.parse(own, W, H), {});
-t.eq('the window shows ticks, done and the count', r.panel('details'), ['Name ✓ Cramorant', 'Combat power ✓ 1191', 'Health ✓ 109 of 109', 'Weight ✓ 20.69', 'Height ✓ 0.87', 'DONE - swipe to next', 'Pokemon read: 1']);
-t.ok('missing fields are marked', createReader().panel('details').filter(s => s.endsWith('✗ missing')).length === 5);
-t.eq('the copied text', r.text(), 'Name,CP,HP,Weight,Height\nCramorant,1191,109 / 109,20.69kg,0.87m');
+r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
+t.eq('the window is a checklist', r.panel('details'), ['✔ Name  Cramorant', '✔ Combat power  1191', '✔ Health  109 of 109', '✔ Moves  Peck / Hydro Pump', '✔ Caught  12/21/2025', 'DONE - swipe to next', 'Pokemon read: 1']);
+t.eq('empty boxes', createReader().panel('details').filter(x => x.startsWith('☐')).length, 5);
+const own = [...r.panel('details'), ...r.panel('ivs')].map((text, i) => line(text, 0.4, 0.2 + i * 0.03, 0.4));
+t.eq('the window wording parses to nothing', reader().parse(own, W, H), {});
 t.exit();

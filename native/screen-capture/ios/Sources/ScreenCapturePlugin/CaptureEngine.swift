@@ -25,7 +25,6 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
 
     // ocrQueue only.
     private var textReader = TextReader()
-    private var lastLoggedCount = 0
 
     // Guarded by lock.
     private var latest: CVPixelBuffer?
@@ -87,7 +86,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
 
     // MARK: - Picker (main thread)
 
-    func present(mode newMode: String) {
+    func present(mode newMode: String, data: String) {
         locked {
             mode = newMode
             if stream == nil { state = "choosing" }
@@ -103,8 +102,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         if stream == nil {
             // A new session: an empty list of reads.
             ocrQueue.async {
-                self.textReader = TextReader()
-                self.lastLoggedCount = 0
+                self.textReader = TextReader(data: data)
                 self.locked {
                     self.view = [:]
                     self.readsText = ""
@@ -263,11 +261,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
                 view = result
                 readsText = text
             }
-            let count = (result["count"] as? NSNumber)?.intValue ?? 0
-            if count > lastLoggedCount {
-                lastLoggedCount = count
-                log.add("read: \(text.split(separator: "\n").last ?? "")")
-            }
+            for line in result["debug"] as? [String] ?? [] { log.add(line) }
         }
         // Also without a new read: the window must keep getting pictures.
         show(textReader.panel(mode: mode))

@@ -29,9 +29,10 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
       window.__noFirstRun = true;   // as the QA harness does
       if (!n) return;
       window.__calls = [];
-      const say = (name, a) => { window.__calls.push(a ? name + ':' + a.mode : name); };
+      const say = (name, a) => { window.__calls.push(a ? name + ':' + a.mode : name); if (a) window.__data = a.data; };
       const status = { available: true, state: 'capturing', mode: 'ivs', frames: 7, backgroundFrames: 3, width: 1206, height: 2622, fps: 5, thumbnail: '', log: 'first frame', pip: 'on',
-        read: { name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '', height: '0.87m', done: true, count: 1, reads: [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m' }] } };
+        read: { name: 'Cramorant', cp: 1191, hp: '109 / 109', moves: 'Peck / Hydro Pump', movesDone: true, caught: '', caughtDone: false, done: false, count: 1,
+          reads: [{ name: 'Cramorant', cp: 1191, hp: '109 / 109', weight: '20.69kg', height: '0.87m', fast: 'Peck', charged: ['Hydro Pump'] }] } };
       window.__status = status;
       window.Capacitor = { isNativePlatform: () => true, Plugins: { ScreenCapture: {
         start: a => { say('start', a); return Promise.resolve(); }, stop: () => { say('stop'); return Promise.resolve(); },
@@ -60,16 +61,22 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   t.ok('app: screen recording import stays', await app.page.getByText('Import screen recording', { exact: false }).isVisible());
   for (const name of ['Read details', 'Read IVs', 'Stop', 'Show window', 'Copy reads', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
   t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'showWindow', 'copyReads', 'copyLog']);
+  // The data the card hands to the native reader works in the reader.
+  const reader = require(path.join(REPO, 'native/screen-capture/ios/Sources/ScreenCapturePlugin/reader.js'))();
+  const data = JSON.parse(await app.page.evaluate(() => window.__data));
+  reader.setData(data);
+  t.ok('app: species, multipliers and moves are sent', data.cpm.length > 90 && data.fast.includes('astonish') && data.charged.includes('disarming voice') && !data.charged.includes('weather bonus'), data.cpm.length);
+  t.eq('app: the CPs the phone cut off are impossible, hundreds are not', [reader.possibleCp('Swablu', 84, 44), reader.possibleCp('Karrablast', 81, 56), reader.possibleCp('Swablu', 84, 440), reader.possibleCp('My 98er', 84, 44)], [false, false, true, null]);
   const text = await card.innerText();
   t.ok('app: counters and log are shown', /frames 7 · while in background 3 · size 1206x2622 · 5 fps/.test(text) && text.includes('first frame'), text);
   await app.page.evaluate(() => { window.__status.mode = 'details'; window.ScoutCapture.refresh(); });
   await app.page.waitForTimeout(300);
   const reading = await card.innerText();
-  t.ok('app: the current read with ticks and missing marks', reading.includes('Name ✓ Cramorant') && reading.includes('Weight ✗ missing') && reading.includes('Done - swipe to next'), reading);
+  t.ok('app: the current read with ticks and missing marks', reading.includes('✔ Name Cramorant') && reading.includes('✔ Moves Peck / Hydro Pump') && reading.includes('☐ Caught'), reading);
   t.eq('app: no list while capturing', await card.locator('li').count(), 0);
   await app.page.evaluate(() => { window.__status.state = 'idle'; window.ScoutCapture.refresh(); });
   await app.page.waitForTimeout(300);
-  t.eq('app: the reads are listed after Stop', await card.locator('li').allInnerTexts(), ['Cramorant · CP 1191 · HP 109 / 109 · 20.69kg · 0.87m']);
+  t.eq('app: the reads are listed after Stop', await card.locator('li').allInnerTexts(), ['Cramorant · CP 1191 · HP 109 / 109 · 20.69kg · 0.87m · Peck · Hydro Pump']);
   await app.page.locator('nav[aria-label=Main] button').filter({ hasText: 'Today' }).first().click();
   await app.page.waitForTimeout(500);
   t.eq('app: the card is not on other screens', await card.evaluateAll(a => a.filter(e => e.offsetParent).length), 0);

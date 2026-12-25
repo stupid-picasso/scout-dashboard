@@ -26,13 +26,14 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func start(_ call: CAPPluginCall) {
         let mode = call.getString("mode") ?? "details"
+        let data = call.getString("data") ?? ""
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) {
             DispatchQueue.main.async {
                 let engine = (self.engine as? CaptureEngine) ?? CaptureEngine()
                 self.engine = engine
                 engine.hostView = self.bridge?.viewController?.view
-                engine.present(mode: mode)
+                engine.present(mode: mode, data: data)
                 call.resolve()
             }
             return

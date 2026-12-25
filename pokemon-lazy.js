@@ -428,7 +428,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   thumb.alt = 'Last captured frame';
   const log = el('pre', 'max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px monospace;margin:8px 0 0;user-select:text;-webkit-user-select:text');
   const fail = e => { note.textContent = 'Error: ' + ((e && e.message) || e); };
-  const start = mode => plugin.start({ mode }).then(refresh, fail);
+  // What the native reader checks its text against: base stats per name (all forms), CP multipliers, move names.
+  const readerData = () => {
+    const m = window.PokemonMechanics || {}, species = {}, fast = new Set(), charged = new Set(['frustration', 'return']);
+    const add = (dex, stats) => { const n = (m.DEX_NAMES || {})[dex]; if (n && stats) (species[n] = species[n] || []).push(stats); };
+    Object.keys(m.BASE_STATS || {}).forEach(d => add(d, m.BASE_STATS[d]));
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => add(parseInt(k, 10), m.BASE_STATS_BY_FORM[k]));
+    [...Object.values(m.MOVEPOOL_TABLE || {}), ...Object.values(m.AUTHORITATIVE_MOVES || {})].forEach(p => {
+      [...(p.fast || []), ...(p.fastLegacy || [])].forEach(x => fast.add(String(x).toLowerCase()));
+      [...(p.charge || []), ...(p.chargeLegacy || []), ...(p.charged || [])].forEach(x => charged.add(String(x).toLowerCase()));
+    });
+    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged] });
+  };
+  const start = mode => plugin.start({ mode, data: readerData() }).then(refresh, fail);
   button('Read details', () => start('details'));
   button('Read IVs', () => start('ivs'));
   button('Stop', () => plugin.stop().then(refresh, fail));
@@ -441,17 +453,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
   tools.append(copyReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
-    el('div', 'margin-bottom:8px', 'Read details reads name, CP, HP, weight and height while you swipe in the game. Nothing is added to your Pokemon yet. IV reading is not built yet.'),
+    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Nothing is added to your Pokemon yet. IV reading is not built yet.'),
     row, note, now, thumb, list, tools, log);
   let listed = '';
   const showRead = s => {
-    const r = s.read || {}, mark = (label, v) => label + (v ? ' ✓ ' + v : ' ✗ missing');
-    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Weight', r.weight), mark('Height', r.height),
+    const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
+    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
     const reads = s.state === 'capturing' ? [] : r.reads || [], key = JSON.stringify(reads);
     list.style.display = reads.length ? 'block' : 'none';
-    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height].filter(Boolean).join(' · ')))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(x => el('li', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy].filter(Boolean).join(' · ')))); }
   };
   let busy = false;
   function refresh() {

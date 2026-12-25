@@ -14,11 +14,13 @@ final class TextReader {
     private var runs = 0
     private var lastError = ""
 
-    init() {
+    /// `data`: species, CP multipliers and move names from the web app (JSON), for reader.js.
+    init(data: String = "") {
         context?.exceptionHandler = { _, value in CaptureLog.shared.add("reader.js error: \(value?.toString() ?? "?")") }
         if let url = Bundle.module.url(forResource: "reader", withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) {
             context?.evaluateScript(source)
             reader = context?.evaluateScript("createReader()")
+            if !data.isEmpty { reader?.invokeMethod("setData", withArguments: [data]) }
         } else {
             log.add("reader.js is missing from the app")
         }
