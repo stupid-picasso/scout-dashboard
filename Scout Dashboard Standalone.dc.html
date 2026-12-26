@@ -1519,6 +1519,8 @@
   :root{--t-title:28px;--t-head:17px;--t-body:15px;--t-cap:13px;--w-reg:400;--w-strong:600;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--rad-box:14px;--rad-field:10px;--tap:44px;
     --v-keep:var(--grass-700);--v-transfer:var(--ios-red);--v-trade:var(--info);--v-build:var(--amber-text)}
   .seg,.seg2{box-sizing:border-box;display:flex;gap:var(--sp-1);padding:var(--sp-1);margin-bottom:var(--sp-4);border-radius:var(--rad-box);background:var(--surface-muted)}
+  [data-scan-slot]:not(:empty)~[data-scan-web]{display:none}
+  .seg:has(>button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
   .seg button,.seg2 button{flex:1;min-width:0;justify-content:center;text-align:center;min-height:var(--tap);border-radius:var(--rad-field);font:var(--w-reg) var(--t-body) var(--font-body);color:var(--text-2)}
   .seg button[aria-pressed=true],.seg2 button[aria-pressed=true]{background:var(--surface-1);color:var(--text);font-weight:var(--w-strong)}
   .seg-tools button{font-size:13px;line-height:1.2;padding:0 2px}
@@ -1769,7 +1771,7 @@
 
       <sc-if value="{{ frStep2 }}" hint-placeholder-val="{{ false }}">
         <h2 class="fr-h">Bring your Pokemon</h2>
-        <div class="fr-p">Add them now, or later from Today and Settings.</div>
+        <div class="fr-p">Add them now, or later from Import.</div>
         <div class="ui-list">
           <label class="om-press ui-row-link"><span>Import screenshots</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span><input type="file" accept="image/*" multiple="multiple" aria-label="Import screenshots" onChange="{{ frShots }}" class="su46" /></label>
           <label class="om-press ui-row-link"><span>Import a screen recording</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span><input type="file" accept="video/*" aria-label="Import a screen recording" onChange="{{ frVideo }}" class="su46" /></label>
@@ -1877,13 +1879,28 @@
     </div>
   </sc-if>
 
+  <sc-if value="{{ hasSegs2 }}">
+    <div class="seg2" role="group" aria-label="Clean up">
+      <sc-for list="{{ segs2 }}" as="g" hint-placeholder-count="3"><button type="button" onClick="{{ g.onClick }}" class="om-press" aria-pressed="{{ g.pressed }}">{{ g.label }}</button></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isScan }}">
+  <div role="main" class="su40">
+    <div data-scan-slot></div>
+    <div data-scan-web class="ui-disc" style="padding:16px">
+      <div>Live screen scan (Read details, Read IVs, Keep or transfer) needs the iPhone app. Here, record or screenshot the game and import it.</div>
+      <button type="button" onClick="{{ goMedia }}" class="om-press ui-btn-tint" style="margin-top:12px">Photos and video</button>
+    </div>
+  </div>
+  </sc-if>
+
   <sc-if value="{{ sub }}">
   <div class="su75"><button type="button" onClick="{{ sub.back }}" class="ui-btn-plain">&lsaquo; More</button><h2 style="margin:0;font:600 17px var(--font-display)">{{ sub.label }}</h2></div>
   </sc-if>
 
   <sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="su40">
-    <button type="button" onClick="{{ pickCsv }}" class="om-press ui-btn-fill" style="width:100%;min-height:var(--tap);margin-bottom:var(--sp-4)">Import roster</button>
     <div class="flat" style="margin-bottom:var(--sp-5)">
       <sc-for list="{{ moreRows }}" as="m" hint-placeholder-count="5">
         <button type="button" onClick="{{ m.onClick }}" class="om-press" aria-label="{{ m.label }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ m.iconPath }}"/></svg><span>{{ m.label }}</span><sc-if value="{{ m.badge }}" hint-placeholder-val="{{ false }}"><span aria-label="{{ m.badge }} to review" style="min-width:20px;height:20px;padding:0 8px;border-radius:10px;background:var(--bad-fill);color:#fff;font:600 13px/20px var(--font-body);text-align:center">{{ m.badge }}</span></sc-if><span aria-hidden="true" style="color:var(--text-3)">&rsaquo;</span></button>
@@ -2436,8 +2453,9 @@
   </div>
   </sc-if>
 
-  <sc-if value="{{ isHome }}" hint-placeholder-val="{{ false }}">
+  <sc-if value="{{ isSetImp }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="flatpage" style="animation:fadeSlideIn 0.36s ease;display:flex;flex-direction:column;gap:20px">
+<sc-if value="{{ isHome }}">
     <div class="su7">{{ digest.greeting }}</div>
 
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:16px">
@@ -2457,9 +2475,40 @@
         </div>
       </div>
     </div>
+</sc-if>
 
+<sc-if value="{{ isFiles }}">
+    <div class="ui-list">
+      <label class="om-press ui-row-link"><span>Import a CSV</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span><input type="file" accept=".csv" aria-label="Import a CSV file" onChange="{{ onFileChange }}" class="su46" /></label>
+      <button type="button" onClick="{{ exportCsv }}" class="om-press ui-row-link"><span>Export a CSV</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></button>
+      <sc-if value="{{ hasCloudUser }}"><button type="button" onClick="{{ goSettings }}" class="om-press ui-row-link"><span>Cloud backup and snapshots</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></button></sc-if>
+    </div>
+    <sc-if value="{{ deviceBackupShown }}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Backup and restore on this device" style="background:var(--surface-card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px">
+        <div class="su51">Backup &amp; restore</div>
+        <div style="font:15px/1.45 var(--font-body);color:var(--ink-500);text-wrap:pretty">Your roster, IVs, candy, stardust and log in one file.</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+          <button type="button" onClick="{{ backupDevice }}" style="font:600 17px var(--font-body);color:var(--accent-text);padding:8px 0">Back up this device</button>
+          <label style="font:600 17px var(--font-body);color:var(--accent-text);padding:8px 0;cursor:pointer">Restore from file<input type="file" accept=".json,application/json" onChange="{{ onRestoreFile }}" aria-label="Restore from backup file" class="su46" /></label>
+        </div>
+        <sc-if value="{{ restorePendingDisplay }}" hint-placeholder-val="{{ false }}">
+          <div role="alertdialog" aria-label="Confirm restore" style="background:var(--surface-muted);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px">
+            <div style="font:15px/1.45 var(--font-body);text-wrap:pretty">{{ restorePendingDisplay.summary }}</div>
+            <div style="display:flex;gap:16px">
+              <button type="button" onClick="{{ confirmRestore }}" style="font:600 17px var(--font-body);color:var(--red-text);padding:8px 0">Restore</button>
+              <button type="button" onClick="{{ cancelRestore }}" style="font:400 17px var(--font-body);color:var(--accent-text);padding:8px 0">Cancel</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ backupError }}" hint-placeholder-val="{{ false }}">
+          <div style="font:13px var(--font-body);color:var(--red-text);text-wrap:pretty">{{ backupError }}</div>
+        </sc-if>
+      </section>
+    </sc-if>
+</sc-if>
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px">
       <div class="su92">
+<sc-if value="{{ isHome }}">
         <div>
           <div style="font:13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-bottom:8px">STARDUST BALANCE (enter manually)</div>
           <div class="su6">
@@ -2504,6 +2553,8 @@
             <input type="password" placeholder="github_pat_…" value="{{ githubToken }}" onChange="{{ onGithubTokenChange }}" spellcheck="false" autocapitalize="off" autocorrect="off" style="width:100%;box-sizing:border-box;background:var(--surface-card);border:1px solid var(--line-300);color:var(--ink-900);padding:8px 12px;border-radius:6px;font:13px var(--font-display)" />
           </div>
         </details>
+</sc-if>
+<sc-if value="{{ isMedia }}">
         <details class="ui-disc">
           <summary>Video import from the server</summary>
           <div class="su19">
@@ -2635,7 +2686,9 @@
             <sc-if value="{{ driveWorkflowGridSummary }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:13px var(--font-body);color:var(--ink-700)">{{ driveWorkflowGridSummary }}</div></sc-if>
           </div>
         </details>
+</sc-if>
       </div>
+<sc-if value="{{ isMedia }}">
       <div class="su34">Update your roster from a screenshot or a screen recording.</div><details class="ui-more"><summary>More</summary><div>A detail screenshot updates Stardust, that species' candy/XL candy and its type. A screen recording panning your collection/appraise screens to bulk-update or add many Pokemon at once. For a Pokemon that can Dynamax, scroll down to its Max Moves so the levels are recorded.</div></details>
       <sc-if value="{{ importProgressLine }}" hint-placeholder-val="{{ false }}">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-card);border:1px solid var(--line-200);border-radius:6px;padding:8px 12px">
@@ -2731,6 +2784,8 @@
           </div>
         </details>
       </sc-if>
+</sc-if>
+<sc-if value="{{ isFiles }}">
       <div style="border-top:1px solid var(--surface-muted);margin-top:2px;padding-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         <sc-if value="{{ clearArmed }}" hint-placeholder-val="{{ false }}">
           <div style="font:13px var(--font-display);color:var(--type-fighting)">{{ clearWarning }}</div>
@@ -2742,6 +2797,8 @@
           <div class="su34">Wipes every Pokemon and all candy/XL counts before a fresh import. Stardust, resources and settings are kept.</div>
         </sc-if>
       </div>
+</sc-if>
+<sc-if value="{{ isMedia }}">
             <sc-if value="{{ hasVideoImport }}" hint-placeholder-val="{{ false }}">
         <div style="background:var(--surface-page);border:1px solid var(--line-300);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -2970,6 +3027,8 @@
           </div>
         </div>
       </sc-if>
+</sc-if>
+<sc-if value="{{ isHome }}">
       <sc-if value="{{ candyEntries }}" hint-placeholder-val="{{ false }}">
         <details class="su3">
           <summary class="om-press" style="cursor:pointer;list-style:none;font:600 13px var(--font-display);color:var(--ink-500);letter-spacing:.05em;padding:8px 0">CANDY BY SPECIES ({{ candyCount }})</summary>
@@ -2983,8 +3042,10 @@
           </div>
         </details>
       </sc-if>
+</sc-if>
     </div>
 
+<sc-if value="{{ isHome }}">
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px">
       <div style="font:13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">RESOURCES (enter manually)</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">
@@ -3362,7 +3423,9 @@
       </sc-if>
       <sc-if value="{{ pushMsg }}" hint-placeholder-val="{{ false }}"><div role="status" style="font:13px var(--font-body);color:var(--ink-700);margin-top:8px">{{ pushMsg }}</div></sc-if>
     </div>
+</sc-if>
 
+<sc-if value="{{ isHome }}">
     <details style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:4px 16px;margin-bottom:16px">
       <summary style="cursor:pointer;list-style:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:48px;padding:8px 0;font:600 17px var(--font-body)">Setup, sync and backup<span style="font:400 13px var(--font-body);color:var(--ink-500)">Text size, size protection, cloud, backup</span></summary>
       <div style="display:flex;flex-direction:column;gap:12px;padding:8px 0 16px">
@@ -3396,28 +3459,6 @@
       </div>
     </div>
 
-    <sc-if value="{{ deviceBackupShown }}" hint-placeholder-val="{{ false }}">
-      <section aria-label="Backup and restore on this device" style="background:var(--surface-card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px">
-        <div class="su51">Backup &amp; restore</div>
-        <div style="font:15px/1.45 var(--font-body);color:var(--ink-500);text-wrap:pretty">Your roster, IVs, candy, stardust and log in one file.</div>
-        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-          <button type="button" onClick="{{ backupDevice }}" style="font:600 17px var(--font-body);color:var(--accent-text);padding:8px 0">Back up this device</button>
-          <label style="font:600 17px var(--font-body);color:var(--accent-text);padding:8px 0;cursor:pointer">Restore from file<input type="file" accept=".json,application/json" onChange="{{ onRestoreFile }}" aria-label="Restore from backup file" class="su46" /></label>
-        </div>
-        <sc-if value="{{ restorePendingDisplay }}" hint-placeholder-val="{{ false }}">
-          <div role="alertdialog" aria-label="Confirm restore" style="background:var(--surface-muted);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px">
-            <div style="font:15px/1.45 var(--font-body);text-wrap:pretty">{{ restorePendingDisplay.summary }}</div>
-            <div style="display:flex;gap:16px">
-              <button type="button" onClick="{{ confirmRestore }}" style="font:600 17px var(--font-body);color:var(--red-text);padding:8px 0">Restore</button>
-              <button type="button" onClick="{{ cancelRestore }}" style="font:400 17px var(--font-body);color:var(--accent-text);padding:8px 0">Cancel</button>
-            </div>
-          </div>
-        </sc-if>
-        <sc-if value="{{ backupError }}" hint-placeholder-val="{{ false }}">
-          <div style="font:13px var(--font-body);color:var(--red-text);text-wrap:pretty">{{ backupError }}</div>
-        </sc-if>
-      </section>
-    </sc-if>
 
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px">
       <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">Cloud sync</div>
@@ -3533,6 +3574,7 @@
     </details>
 
     <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.629 &middot; built 2026-12-25{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+</sc-if>
   </div>
   </sc-if>
 
@@ -4903,76 +4945,18 @@
   </div>
   </sc-if>
 
-  <sc-if value="{{ isBestIv }}" hint-placeholder-val="{{ false }}">
-  <div role="main" class="su57">
-    <sc-if value="{{ bestIvNoSel }}" hint-placeholder-val="{{ false }}">
-      <div style="font:600 17px var(--font-display);letter-spacing:-.012em">Best IV</div>
-      <div class="su22">Pick a species. G, U, L: tier in Great, Ultra, Little (– none).</div><details class="ui-more"><summary>More</summary><div>The spreads that still rank 99% and 98% (league ranks are squeezed, so nearly every spread is 90% or better and only the top few are worth chasing), and how your own copies compare.</div></details>
-      <input value="{{ bestIvQuery }}" onInput="{{ onBestIvQuery }}" placeholder="Search by name or number" aria-label="Search species" autocapitalize="off" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:10px;border:1px solid var(--line-300);background:var(--surface-card);color:var(--ink-900);font:400 17px var(--font-body)" />
-      <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">{{ bestIvCount }}</div>
-      <div class="su3">
-        <sc-for list="{{ bestIvRows }}" as="r" hint-placeholder-count="6">
-          <button type="button" onClick="{{ r.onOpen }}" class="om-press" aria-label="{{ r.name }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:8px 12px;min-height:56px;color:var(--ink-900)">
-            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
-            <div class="su16"><div style="font:600 15px var(--font-body)">{{ r.name }} <span class="su18">{{ r.dexNo }}</span></div><div class="su21">{{ r.owned }}</div></div>
-            <div style="display:flex;gap:4px"><sc-for list="{{ r.tiers }}" as="t" hint-placeholder-count="3"><span style="font:600 13px var(--font-display);color:{{ t.color }}">{{ t.label }}</span></sc-for></div>
-          </button>
-        </sc-for>
-      </div>
-      <sc-if value="{{ bestIvMore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ onBestIvMore }}" class="om-press" style="align-self:center;font:400 15px var(--font-body);color:var(--accent-text);padding:12px 16px">Show more</button></sc-if>
-    </sc-if>
-    <sc-if value="{{ bestIvHasSel }}" hint-placeholder-val="{{ false }}">
-      <button type="button" onClick="{{ bestIvBack }}" class="om-press" style="align-self:flex-start;font:600 15px var(--font-body);color:var(--accent-text);padding:0 4px">&lsaquo; All Pokemon</button>
-      <div class="su49">
-        <div style="width:64px;height:64px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><img ref="{{ bestIvSprite }}" alt="" decoding="async" class="su1" /></div>
-        <div><div style="font:600 17px var(--font-display);letter-spacing:-.012em">{{ bestIvName }}</div><div class="su18">{{ bestIvDex }}</div></div>
-      </div>
-      <div class="su5">
-        <sc-for list="{{ bestIvFormChips }}" as="c" hint-placeholder-count="0"><button type="button" onClick="{{ c.onClick }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }};font:600 13px var(--font-display);min-height:36px">{{ c.label }}</button></sc-for>
-        <sc-for list="{{ bestIvShadowChips }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.onClick }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }};font:600 13px var(--font-display);min-height:36px">{{ c.label }}</button></sc-for>
-      </div>
-      <sc-if value="{{ bestIvEvolves }}" hint-placeholder-val="{{ false }}">
-        <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px;display:flex;flex-direction:column;gap:8px"><div class="su53">{{ bestIvEvolves.text }}</div><button type="button" onClick="{{ bestIvEvolves.onOpen }}" class="om-press" style="align-self:flex-start;padding:8px 16px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-900);font:600 13px var(--font-display)">{{ bestIvEvolves.label }}</button></div>
-      </sc-if>
-      <sc-for list="{{ bestIvLeagueCards }}" as="l" hint-placeholder-count="4">
-        <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:4px">
-          <div class="su15"><div style="font:600 13px var(--font-display);letter-spacing:.04em">{{ l.name }}</div><div class="su18">{{ l.cap }}</div></div>
-          <div style="font:600 28px var(--font-display);letter-spacing:.02em">{{ l.ivs }}</div>
-          <div class="su30">{{ l.ivNames }}</div>
-          <div class="su21">{{ l.lvCp }}</div>
-          <sc-if value="{{ l.r95 }}" hint-placeholder-val="{{ false }}"><div class="su37">{{ l.r95 }}</div></sc-if>
-          <sc-if value="{{ l.r90 }}" hint-placeholder-val="{{ false }}"><div class="su37">{{ l.r90 }}</div></sc-if>
-          <sc-if value="{{ l.bar }}" hint-placeholder-val="{{ false }}"><div style="font:600 13px/1.45 var(--font-body);color:var(--grass-700)">{{ l.bar }}</div></sc-if>
-          <sc-if value="{{ l.note }}" hint-placeholder-val="{{ false }}"><div class="su37">{{ l.note }}</div></sc-if>
-        </div>
-      </sc-for>
-      <sc-if value="{{ bestIvLittleNote }}" hint-placeholder-val="{{ false }}"><div style="font:13px/1.45 var(--font-body);color:var(--ink-400)">{{ bestIvLittleNote }}</div></sc-if>
-      <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-top:6px">YOUR COPIES</div>
-      <sc-if value="{{ bestIvNoCopies }}" hint-placeholder-val="{{ false }}"><div class="su7">{{ bestIvNoCopies }}</div></sc-if>
-      <sc-for list="{{ bestIvCopies }}" as="c" hint-placeholder-count="0">
-        <button type="button" onClick="{{ c.onOpen }}" class="om-press" style="text-align:left;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:3px;color:var(--ink-900)">
-          <div class="su11"><div style="font:600 15px var(--font-body)">{{ c.name }}</div><div style="font:600 13px var(--font-display);color:{{ c.tagColor }}">{{ c.tag }}</div></div>
-          <div class="su30">{{ c.iv }}</div>
-          <div class="su7">{{ c.ranks }}</div>
-          <div style="font:600 13px var(--font-display);color:{{ c.appColor }}">{{ c.app }}</div>
-        </button>
-      </sc-for>
-    </sc-if>
-  </div>
-  </sc-if>
-
   <sc-if value="{{ isDitto }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="su57">
     <sc-if value="{{ dtNoSel }}" hint-placeholder-val="{{ false }}">
       <div style="font:600 17px var(--font-display);letter-spacing:-.012em">Ditto ranking</div>
-      <div class="su22">Ranks every IV spread the way Dittobase does.</div><details class="ui-more"><summary>More</summary><div>Stat product at the highest level under the CP cap, ties broken by Attack stat, then HP stat, then CP, then Stamina IV. Pick a species to see its top spreads per league and where your own copies rank out of 4096. This page is for reference; the keep and transfer logic uses Best IV.</div></details>
+      <div class="su22">Ranks every IV spread the way Dittobase does. G, U, L: tier in Great, Ultra, Little (&ndash; none).</div><details class="ui-more"><summary>More</summary><div>Stat product at the highest level under the CP cap, ties broken by Attack stat, then HP stat, then CP, then Stamina IV. Pick a species to see its top spreads per league and where your own copies rank out of 4096. This page is for reference and changes no keep or transfer decision.</div></details>
       <input value="{{ dtQuery }}" onInput="{{ onDtQuery }}" placeholder="Search by name or number" aria-label="Search species for Ditto ranking" autocapitalize="off" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:12px 16px;min-height:44px;border-radius:10px;border:1px solid var(--line-300);background:var(--surface-card);color:var(--ink-900);font:400 17px var(--font-body)" />
       <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">{{ dtCount }}</div>
       <div class="su3">
         <sc-for list="{{ dtRows }}" as="r" hint-placeholder-count="6">
           <button type="button" onClick="{{ r.onOpen }}" class="om-press" aria-label="{{ r.name }}" style="text-align:left;display:flex;align-items:center;gap:12px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:8px 12px;min-height:56px;color:var(--ink-900)">
             <div style="width:44px;height:44px;border-radius:50%;background:var(--surface-sunken);position:relative;overflow:hidden;flex-shrink:0"><span aria-hidden="true" class="su97" style="font:600 17px var(--font-display);color:var(--ink-400)">{{ r.initial }}</span><img ref="{{ r.spriteRef }}" alt="" loading="lazy" decoding="async" class="su1" /></div>
-            <div class="su16"><div style="font:600 15px var(--font-body)">{{ r.name }} <span class="su18">{{ r.dexNo }}</span></div><div class="su21">{{ r.owned }}</div></div>
+            <div class="su16"><div style="font:600 15px var(--font-body)">{{ r.name }} <span class="su18">{{ r.dexNo }}</span></div><div class="su21">{{ r.owned }}</div></div><div class="su18"><sc-for list="{{ r.tiers }}" as="t" hint-placeholder-count="3"><span style="margin-left:8px;color:{{ t.color }}">{{ t.label }}</span></sc-for></div>
           </button>
         </sc-for>
       </div>
@@ -4988,10 +4972,14 @@
         <sc-for list="{{ dtFormChips }}" as="c" hint-placeholder-count="0"><button type="button" onClick="{{ c.onClick }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }};font:600 13px var(--font-display);min-height:36px">{{ c.label }}</button></sc-for>
         <sc-for list="{{ dtShadowChips }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.onClick }}" class="om-press" style="padding:8px 16px;border-radius:var(--r-pill);background:{{ c.bg }};color:{{ c.fg }};font:600 13px var(--font-display);min-height:36px">{{ c.label }}</button></sc-for>
       </div>
+      <sc-if value="{{ dtEvolves }}">
+        <div class="su3"><div class="su53">{{ dtEvolves.text }}</div><button type="button" onClick="{{ dtEvolves.onOpen }}" class="om-press ui-btn-tint" style="align-self:flex-start">{{ dtEvolves.label }}</button></div>
+      </sc-if>
       <sc-for list="{{ dtLeagueCards }}" as="l" hint-placeholder-count="4">
         <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:4px">
           <div class="su15"><div style="font:600 13px var(--font-display);letter-spacing:.04em">{{ l.name }}</div><div class="su18">{{ l.cap }}</div></div>
           <sc-for list="{{ l.top }}" as="t" hint-placeholder-count="5"><div class="su30">{{ t.text }}</div></sc-for>
+          <sc-for list="{{ l.more }}" as="x"><div class="su37">{{ x.text }}</div></sc-for>
         </div>
       </sc-for>
       <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em;margin-top:6px">YOUR COPIES</div>
@@ -5001,6 +4989,7 @@
           <div style="font:600 15px var(--font-body)">{{ c.name }}</div>
           <div class="su30">{{ c.iv }}</div>
           <sc-for list="{{ c.lines }}" as="x" hint-placeholder-count="3"><div class="su7">{{ x.text }}</div></sc-for>
+          <div class="su30">{{ c.tag }} &middot; {{ c.app }}</div>
         </button>
       </sc-for>
     </sc-if>
@@ -5436,7 +5425,7 @@
   <sc-if value="{{ isBulk }}" hint-placeholder-val="{{ false }}">
   <div role="main" class="su40 flatpage">
     <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:10px;padding:16px 20px;margin-bottom:20px">
-      <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">BULK UPDATE</div>
+      <div style="font:600 17px/1.2 var(--font-display);color:var(--ink-900);letter-spacing:-.012em">CONFIRM MAYBES</div>
       <details class="su93"><summary style="list-style:none;cursor:pointer">Checks that need your eye on many Pokemon at once. <span style="color:var(--accent-text);font-weight:600">More</span></summary><div class="su56">Nothing is changed automatically: you choose for each one, and every choice can be undone right after.</div></details>
     </div>
     <sc-if value="{{ hasImportHold }}" hint-placeholder-val="{{ false }}">
@@ -13279,7 +13268,7 @@ class Component extends DCLogic {
 
   // Where the person is, so "should I keep this one?" needs no name: the tab, the Pokemon whose sheet is open, the raid boss picked.
   chatScreenLine() {
-    const TAB = { today: 'Today', home: 'Home', pvp: 'PvP rankings', raid: 'Raid counters', bulk: 'Bulk update', bestiv: 'Best IV', dittorank: 'Ditto ranking', keepreview: 'Keeper review', more: 'More', recommend: 'Transfer', roster: 'Box', attackers: 'Attackers' };
+    const TAB = { today: 'Today', home: 'Home', pvp: 'PvP rankings', raid: 'Raid counters', bulk: 'Confirm maybes', scan: 'Scan screen', media: 'Photos and video', files: 'Files and backup', dittorank: 'Ditto ranking', keepreview: 'Keeper review', more: 'More', recommend: 'Transfer', roster: 'Box', attackers: 'Attackers' };
     const bits = ['Screen: ' + (TAB[this.state.tab] || this.state.tab || 'unknown')];
     const dp = this.state.detailPoke;
     if (dp && dp.idx != null) {
@@ -21164,8 +21153,8 @@ class Component extends DCLogic {
     return { base, leagues };
   }
 
-  bestIvVals() {
-    const st = this.state, m = this.mechanics;
+  bestIvVals(st = this.state) {
+    const m = this.mechanics;
     if (!m) return {};
     const q = this.costumeNorm(st.bestIvQuery || '');
     const sel = st.bestIvSel;
@@ -21227,7 +21216,7 @@ class Component extends DCLogic {
     out.bestIvLittleNote = rec && rec.to ? '' : 'Little Cup is left out: this species cannot evolve any further.';
     out.bestIvCopies = copies.slice(0, 40).map(c => {
       const tag = c.best;
-      return { name: c.p.name + ' ' + (c.p.cp ? c.p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + c.ivs.join('/') + ' \u00b7 IV total ' + Math.round(c.ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%',
+      return { p: c.p, name: c.p.name + ' ' + (c.p.cp ? c.p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + c.ivs.join('/') + ' \u00b7 IV total ' + Math.round(c.ivs.reduce((a, b) => a + b, 0) / 45 * 100) + '%',
         ranks: c.ranks.filter(x => (x.r != null || x.over) && (x.lk !== 'little' || (rec && rec.to))).map(x => x.over ? x.l + ': over CP cap' : x.l + ' ' + x.r.toFixed(1) + '% (top ' + (x.top < 10 ? x.top.toFixed(1) : Math.round(x.top)) + '%)').join(' · '),
         tag, tagColor: tag === 'AVERAGE' ? 'var(--ink-400)' : tag === 'GOOD' ? 'var(--type-electric)' : 'var(--grass-700)',
         app: c.kept ? 'The app keeps it' : 'The app would let it go', appColor: c.kept ? 'var(--grass-700)' : 'var(--ink-500)', onOpen: () => this.openDetail(c.p) };
@@ -21237,7 +21226,7 @@ class Component extends DCLogic {
     return out;
   }
 
-  // Ditto ranking page: Dittobase's ordering of all 4096 spreads (see PokemonMechanics.dittoRanking). Reference only; keep logic stays on Best IV.
+  // Ditto ranking page: Dittobase's ordering of all 4096 spreads (see PokemonMechanics.dittoRanking). Reference only.
   dittoVals() {
     const st = this.state, m = this.mechanics;
     if (!m || !m.dittoRanking) return {};
@@ -21249,6 +21238,8 @@ class Component extends DCLogic {
       roster.forEach(p => { if (p.dex != null) own[p.dex] = (own[p.dex] || 0) + 1; });
       out.dtRows = shown.map(x => ({ key: String(x.dex), name: x.name, dexNo: '#' + x.dex, owned: own[x.dex] ? 'you own ' + own[x.dex] : '', spriteRef: this.makeSpriteRefByDex(x.dex, ''), initial: x.name.charAt(0), onOpen: () => this.setState({ dtSel: x.dex, dtForm: 'normal', dtShadow: false }) }));
       out.dtCount = (all.length || 'No matching') + ' species' + (all.length > shown.length ? ', showing ' + shown.length : '');
+      const b = this.bestIvVals({ bestIvQuery: st.dtQuery, bestIvVisible: st.dtVisible });
+      out.dtRows.forEach((r, i) => { r.tiers = b.bestIvRows[i].tiers; });
       out.dtMore = all.length > shown.length;
       out.onDtMore = () => this.setState({ dtVisible: (st.dtVisible || 60) + 60 });
       return out;
@@ -21265,11 +21256,16 @@ class Component extends DCLogic {
     out.dtBack = () => this.setState({ dtSel: null });
     out.dtFormChips = forms.length > 1 ? forms.map(f => ({ label: this.bulkFormLabel(f).toUpperCase(), bg: f === formKey ? 'var(--ink-900)' : 'var(--surface-card)', fg: f === formKey ? 'var(--surface-page)' : 'var(--ink-700)', onClick: () => this.setState({ dtForm: f }) })) : [];
     out.dtShadowChips = [[false, 'NORMAL'], [true, 'SHADOW']].map(([v, l]) => ({ label: l, bg: v === shadow ? 'var(--ink-900)' : 'var(--surface-card)', fg: v === shadow ? 'var(--surface-page)' : 'var(--ink-700)', onClick: () => this.setState({ dtShadow: v }) }));
-    out.dtLeagueCards = base ? leagues.map(([lk, ln, cap]) => ({ name: ln, cap, top: m.dittoRanking(base, lk, shadow).rows.slice(0, 5).map(r => ({ text: fmt(r) })) })) : [];
+    // The 99%/98% ranges, the keeper grade line, the evolve note and each copy's grade and kept reason.
+    const b = this.bestIvVals({ bestIvSel: dex, bestIvForm: formKey, bestIvShadow: shadow, keepGrade: st.keepGrade });
+    out.dtEvolves = b.bestIvEvolves ? { ...b.bestIvEvolves, onOpen: () => { const d = m.resolveDexByName ? m.resolveDexByName(rec.to) : null; if (d != null) this.setState({ dtSel: d, dtForm: 'normal', dtShadow: false }); } } : null;
+    out.dtLeagueCards = base ? leagues.map(([lk, ln, cap]) => { const x = b.bestIvLeagueCards.find(y => y.name === ln) || {}; return { name: ln, cap, top: m.dittoRanking(base, lk, shadow).rows.slice(0, 5).map(r => ({ text: fmt(r) })), more: [x.r95, x.r90, x.bar].filter(Boolean).map(text => ({ text })) }; }) : [];
     const copies = base ? roster.filter(p => p.dex === dex && this.bestIvFormOf(p, forms) === formKey && !!this.isShadow(p) === shadow && this.ivsOf(p)) : [];
+    const graded = new Map((b.bestIvCopies || []).map(c => [c.p, c]));
     out.dtCopies = copies.slice(0, 40).map(p => {
       const ivs = this.ivsOf(p);
-      return { name: p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + ivs.join('/'), onOpen: () => this.openDetail(p),
+      const x = graded.get(p) || {}, why = this.keepReasons(p)[0];
+      return { name: p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown'), iv: 'IV ' + ivs.join('/'), onOpen: () => this.openDetail(p), tag: x.tag, app: why ? 'Kept: ' + why : 'The app would let it go',
         lines: leagues.map(([lk, ln]) => { const r = m.dittoRankOf(base, ivs, lk, shadow); return { text: ln.replace(' League', '').replace(' Cup', '') + (r ? ' ' + fmt(r) : ' \u2014') }; }) };
     });
     out.dtNoCopies = copies.length === 0 ? 'You have no ' + (shadow ? 'shadow ' : '') + name + ' with known IVs.' : '';
@@ -27483,26 +27479,29 @@ class Component extends DCLogic {
       intel: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
       attackers: 'M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 2v4M12 18v4M2 12h4M18 12h4',
       progress: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
-      tools: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3'
+      tools: 'M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3', import: 'M12 3v12M7 10l5 5 5-5M4 20h16'
     };
     // Five hubs. state.tab still names one screen; a hub is the screens under one tab (the first is where the tab lands).
     const hubDefs = [
       { key: 'today', label: 'Today', icon: ICON.today, screens: [['today', 'Today']] },
-      { key: 'box', label: 'Box', icon: ICON.roster, screens: [['roster', 'Pokemon'], ['bestiv', 'Best IV'], ['dittorank', 'Ditto']] },
-      { key: 'sort', label: 'Sort', icon: ICON.keepreview, screens: [['keepreview', 'Review'], ['recommend', 'Transfer'], ['tags', 'Tag']] },
+      { key: 'box', label: 'Box', icon: ICON.roster, screens: [['roster', 'Pokemon'], ['keepreview', 'Clean up', [['keepreview', 'Review'], ['recommend', 'Transfer'], ['tags', 'Tag']]], ['dittorank', 'Ditto']] },
+      { key: 'import', label: 'Import', icon: ICON.import, screens: [['scan', 'Scan screen'], ['media', 'Photos and video'], ['files', 'Files and backup'], ['bulk', 'Confirm maybes']] },
       { key: 'battle', label: 'Battle', icon: ICON.pvp, screens: [['pvp', 'PvP'], ['raid', 'Raids & Max'], ['attackers', 'Attackers']] },
       { key: 'more', label: 'More', icon: ICON.more, screens: [['more', 'More']] }
     ];
     const screen = tab === 'tools' && this.state.toolsMode === 'tags' ? 'tags' : tab;
-    const hub = hubDefs.find(h => h.screens.some(x => x[0] === screen)) || hubDefs[4];   // Settings, Bulk update, rename, intel and log live under More
+    const holds = x => x[0] === screen || (x[2] || []).some(y => y[0] === screen);
+    const hub = hubDefs.find(h => h.screens.some(holds)) || hubDefs[4];   // Settings, rename, intel and log live under More
     const openScreen = (k) => { if (k === 'tags') { this.setState({ toolsMode: 'tags' }); this.goToTab('tools'); } else this.goToTab(k); };
     const tint = on => (on ? 'var(--ios-blue)' : 'var(--ink-400)');
     // The small label needs 4.5:1 on whatever page colour shows through the translucent bar; the icon keeps the system blue.
     const labelTint = on => (on ? 'var(--accent-text)' : 'var(--ink-400)');
     const badge = tab !== 'bulk' ? this.bulkBadge() : '';
-    const tabList = hubDefs.map(h => ({ key: h.key, label: h.key === 'more' && badge ? h.label + ', ' + badge + ' pending' : h.label, navLabel: h.label, badge: h.key === 'more' ? badge : '', iconPath: h.icon, color: tint(h === hub), labelColor: labelTint(h === hub), current: h === hub ? 'page' : undefined, onClick: () => openScreen(h.screens[0][0]) }));
-    const segs = hub.screens.length > 1 ? hub.screens.map(([k, label]) => ({ key: k, label, pressed: k === screen ? 'true' : 'false', onClick: () => openScreen(k) })) : [];
-    const moreRows = [['bulk', 'Bulk update'], ['tools', 'Rename & search'], ['intel', 'Collection intel'], ['progress', 'Progress log'], ['home', 'Settings']].map(([k, label]) => ({ key: k, label, badge: k === 'bulk' ? badge : '', iconPath: ICON[k], onClick: () => { if (k === 'tools' && this.state.toolsMode === 'tags') this.setState({ toolsMode: 'rename' }); this.goToTab(k); } }));
+    const tabList = hubDefs.map(h => ({ key: h.key, label: h.key === 'import' && badge ? h.label + ', ' + badge + ' pending' : h.label, navLabel: h.label, badge: h.key === 'import' ? badge : '', iconPath: h.icon, color: tint(h === hub), labelColor: labelTint(h === hub), current: h === hub ? 'page' : undefined, onClick: () => openScreen(h.screens[0][0]) }));
+    const seg = x => ({ key: x[0], label: x[1], pressed: holds(x) ? 'true' : 'false', onClick: () => openScreen(x[0]) });
+    const segs = hub.screens.length > 1 ? hub.screens.map(seg) : [];
+    const segs2 = (((hub.screens.find(holds) || [])[2]) || []).map(seg);
+    const moreRows = [['tools', 'Rename & search'], ['intel', 'Collection intel'], ['progress', 'Progress log'], ['home', 'Settings']].map(([k, label]) => ({ key: k, label, iconPath: ICON[k], onClick: () => { if (k === 'tools' && this.state.toolsMode === 'tags') this.setState({ toolsMode: 'rename' }); this.goToTab(k); } }));
 
     return {
       rootRef: (el) => this.rootRef(el),
@@ -27550,20 +27549,19 @@ class Component extends DCLogic {
       skeletonCards: Array.from({ length: 8 }, (_, i) => ({ nameWidth: [70, 58, 82, 64][i % 4] + '%' })),
       stats,
       tab,
-      isHome: tab === 'home',
+      isHome: tab === 'home', isScan: tab === 'scan', isMedia: tab === 'media', isFiles: tab === 'files', isSetImp: tab === 'home' || tab === 'media' || tab === 'files',
+      goMedia: () => this.goToTab('media'), goSettings: () => this.goToTab('home'),
       isRoster: tab === 'roster',
       isPvp: tab === 'pvp',
       ...(() => { const ts = this.mechanics && this.mechanics.tierDataStatus ? this.mechanics.tierDataStatus() : null;
         return { tierStale: !!(ts && ts.stale), tierStaleLine: !ts ? '' : ts.asOf == null || ts.checkedOn == null ? 'PvP tier data has no date, so it may be out of date.' : 'PvP tier data is ' + Math.max(ts.ageAsOf, ts.ageChecked) + ' days old (imported ' + ts.asOf + ', last checked ' + ts.checkedOn + '), so tiers may be out of date.' }; })(),
       isAttackers: tab === 'attackers',
-      isBestIv: tab === 'bestiv',
       isDitto: tab === 'dittorank',
       isKeepReview: tab === 'keepreview',
       ...(() => { const sort = ['keepreview', 'recommend', 'tags'].indexOf(screen) >= 0 && (roster.length || screen === 'keepreview'), kr = tab === 'keepreview' ? this.keeperReviewVals() : {}; return { ...kr, sq: sort ? this.sortVals(screen, kr) : null }; })(),
       openQueue: () => this.goToTab('recommend'),
       openQueueLabel: 'Transfer list' + ((this.state.transferQueue || []).length ? ' \u00b7 ' + this.state.transferQueue.length + ' queued' : ''),
       ...(tab === 'dittorank' ? this.dittoVals() : {}),
-      ...(tab === 'bestiv' ? this.bestIvVals() : {}),
       isRecommend: tab === 'recommend',
       isIntel: tab === 'intel',
       isToday: tab === 'today',
@@ -27580,7 +27578,7 @@ class Component extends DCLogic {
       ...(tab === 'bulk' && typeof this.dupCleanupVals === 'function' ? this.dupCleanupVals() : { hasDupPairs: false, dupPairCount: 0, dupPairRows: [], dupPairLabel: '', onMergeDupPairs: () => {}, hasDupReadings: false, dupReadingCount: 0, dupReadingRows: [], dupReadingLabel: '', onRemoveDupReadings: () => {}, hasDupReceipt: false, dupReceiptLine: '', onUndoDup: () => {} }),
       hasImportHold: (this.state.importHold || []).length > 0, importHoldCount: (this.state.importHold || []).length, importHoldRows: tab === 'bulk' ? this.importHoldRows() : [],
       tabList,
-      segs, hasSegs: segs.length > 0,
+      segs, hasSegs: segs.length > 0, segs2, hasSegs2: segs2.length > 0,
       isMore: tab === 'more', moreRows, sub: moreRows.map(m => m.key === screen && { label: m.label, back: () => this.goToTab('more') }).find(Boolean),
       setTab: (t) => this.goToTab(t),
       search,
@@ -28764,7 +28762,7 @@ class Component extends DCLogic {
       frShots: (e) => { const files = Array.from(e.target.files || []); if (files.length) { this.startOcrQueue(files); this.leaveFirstRun('closed'); } },
       frVideo: (e) => { if (e.target.files && e.target.files[0]) { this.onVideoUpload(e); this.leaveFirstRun('closed'); } },
       frCsv: (e) => { if (e.target.files && e.target.files[0]) { this.onFileChange(e); this.leaveFirstRun('closed'); } },
-      frRestore: (e) => { if (e.target.files && e.target.files[0]) { this.onRestoreFile(e); this.leaveFirstRun('closed'); this.goToTab('home'); } },
+      frRestore: (e) => { if (e.target.files && e.target.files[0]) { this.onRestoreFile(e); this.leaveFirstRun('closed'); this.goToTab(this.state.cloudUser ? 'home' : 'files'); } },
       frReminders: () => this.firstRunReminders(),
       frReminderLabel: this.state.remindersOn ? 'Reminders are on' : 'Turn on reminders',
       firstRunNote: this.state.firstRunNote,

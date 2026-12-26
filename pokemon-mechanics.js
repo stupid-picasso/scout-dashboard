@@ -7318,7 +7318,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     if (undo) box.appendChild(button('Undo last answer', () => { const u = undo; undo = null; told = 'Undone'; u(); window.ScoutApp.setState({}, place); }));
   };
   const place = () => {
-    const c = window.ScoutApp, head = c && [...document.querySelectorAll('[role=main].flatpage > div:first-child')].find(d => d.textContent.trim().toUpperCase().startsWith('BULK UPDATE'));
+    const c = window.ScoutApp, head = c && [...document.querySelectorAll('[role=main].flatpage > div:first-child')].find(d => d.textContent.trim().toUpperCase().startsWith('CONFIRM MAYBES'));
     if (!head) { undo = null; told = ''; return; }
     const rows = waiting(c);
     if (!rows.length && !undo && !told) { box.remove(); shown = ''; return; }
@@ -7882,7 +7882,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     saving.append(act(flag ? 'Tag as ' + flag : 'Save', () => {
       buzz();
       result = flag ? live.tag(c, entries, choices) : live.save(c, entries, choices);
-      said = flag ? result.tagged + ' tagged ' + flag + '.' : result.saved + ' saved' + (result.maybe ? ', ' + result.maybe + ' to confirm in Bulk update' : '') + '.';
+      said = flag ? result.tagged + ' tagged ' + flag + '.' : result.saved + ' saved' + (result.maybe ? ', ' + result.maybe + ' to confirm in Import > Confirm maybes' : '') + '.';
       asked = null; drawSave();
     }), act('Cancel', () => { asked = null; drawSave(); }));
   };
@@ -8003,12 +8003,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       if (log.textContent !== text) { log.textContent = text; log.scrollTop = log.scrollHeight; }
     }, e => { busy = false; fail(e); });
   }
-  // The card sits above the Import screen's file list (the one whose screen recording input has no label of its own).
+  // The card fills Import > Scan screen.
   const place = () => {
-    const input = document.querySelector('label.ui-row-link input[type="file"][accept="video/*"]:not([aria-label])');
-    const list = input && input.closest('.ui-list');
-    if (!list) { card.remove(); return; }
-    if (card.nextSibling !== list) { list.parentNode.insertBefore(card, list); refresh(); }
+    const slot = document.querySelector('[data-scan-slot]');
+    if (!slot) { card.remove(); return; }
+    if (card.parentNode !== slot) { slot.appendChild(card); refresh(); }
   };
   // Bulk update, the flag card: "Read live" reads the tiles of an in-game search while the list is scrolled. The tiles go to the
   // same match, preview, mark and Undo as the screenshots. Two or more of your Pokemon with that name and CP: you say which.

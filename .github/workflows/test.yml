@@ -501,6 +501,9 @@ jobs:
       - name: iOS screen reader parsing
         run: node scripts/test_ios_reader.js
 
+      - name: iOS floating window count
+        run: node scripts/test_ios_count.js
+
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster
         run: node scripts/test_ios_save.js

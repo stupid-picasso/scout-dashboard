@@ -219,7 +219,10 @@ final class TextReader {
     }
 
     func panel(mode: String) -> [String] {
-        reader?.invokeMethod("panel", withArguments: [mode])?.toArray() as? [String] ?? []
+        let lines = reader?.invokeMethod("panel", withArguments: [mode])?.toArray() as? [String] ?? []
+        // The last entry is the running count; the window draws it in its own column. The list pass counts tiles itself.
+        if mode == "grid" { return lines }
+        return lines + ["#\(reader?.invokeMethod("count", withArguments: [mode])?.toInt32() ?? 0)"]
     }
 
     func text() -> String {

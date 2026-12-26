@@ -121,7 +121,8 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
     /// The marks of reader.js panel(): one line of the strip each, cells apart by tabs, "mark label|value"; or the
     /// whole strip green when nothing is missing.
     private func strip(_ context: CGContext, width: Int, height: Int) {
-        let inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
+        var inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
+        var lines = self.lines
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
         centred.lineBreakMode = .byTruncatingTail
@@ -131,6 +132,12 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             let fitted = max(20, min(size, size * (box.width - 6) / max(natural, 1)))
             (text as NSString).draw(in: box, withAttributes: [.font: UIFont.systemFont(ofSize: fitted, weight: .bold),
                                                               .foregroundColor: color, .paragraphStyle: centred])
+        }
+        // "#12", the count of Pokemon read: a column of its own on the right, large enough to read in a small window.
+        if let last = lines.last, last.hasPrefix("#") {
+            lines.removeLast()
+            inner.size.width -= 160
+            write(String(last.dropFirst()), CGRect(x: inner.maxX, y: inner.midY - 60, width: 160, height: 120), 96, .white)
         }
         if lines == ["✓ NEXT"] {
             context.setFillColor(UIColor.systemGreen.cgColor)

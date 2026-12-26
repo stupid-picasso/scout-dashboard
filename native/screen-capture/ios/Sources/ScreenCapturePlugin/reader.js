@@ -1183,6 +1183,11 @@ function createReader() {
   function whole(x) { return cells(x).every(function (row) { return row.every(function (c) { return c.charAt(0) !== '☐'; }); }); }
   function complete() { return !!visit && whole(visit); }
 
+  // Pokemon read this session, to compare with the game: the rows Save to roster (IVs: Apply) would keep. A revisit is one row.
+  function count(mode) {
+    return (mode === 'ivs' ? ivs : mode === 'keep' ? keeps : reads).filter(function (x) { return x.name && x.cp && x.hp; }).length;
+  }
+
   function panel(mode) {
     if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
@@ -1202,6 +1207,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, count: count, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;
