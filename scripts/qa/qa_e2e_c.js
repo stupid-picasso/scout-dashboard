@@ -208,7 +208,7 @@ module.exports = async function suiteC() {
   await T('HOM-05', 'Home', 'Mega energy admin list: adding a species and amount creates an entry', async () => { await s.page.getByPlaceholder('species').fill('Beedrill'); await s.page.getByPlaceholder('amount').fill('215'); await s.page.getByText('ADD', { exact: true }).last().click(); await s.page.waitForTimeout(400); expect(/Beedrill/.test(await s.text()) && (await s.state()).megaEnergyInventory.beedrill.amount === 215); });
   await T('HOM-06', 'Home', 'Mega energy admin list: a non-numeric amount is rejected', async () => { await s.page.getByPlaceholder('species').fill('Gengar'); await s.page.getByPlaceholder('amount').fill('abc'); await s.page.getByText('ADD', { exact: true }).last().click(); await s.page.waitForTimeout(300); expect(!(await s.state()).megaEnergyInventory.gengar); });
   await T('HOM-07', 'Home', 'Mega list shows cost and READY / NEED n MORE per form', async () => expect(/MEGA .*· \d+ energy/.test(await s.text()) && /(READY|NEED \d+ MORE)/.test(await s.text())));
-  await T('HOM-08', 'Home', 'CLEAR ROSTER needs a second confirmation tap, and CANCEL keeps the roster', async () => {
+  await T('HOM-08', 'Home', 'CLEAR ROSTER needs a second confirmation tap, and CANCEL keeps the roster', async () => { await s.set({ tab: 'files' });
     await s.page.getByText('CLEAR ROSTER', { exact: true }).click();
     const yes = s.page.getByText('YES, DELETE ALL', { exact: true }); await yes.waitFor({ timeout: 5000 });
     expect((await s.state()).roster.length === 64, 'cleared on first tap');
@@ -216,6 +216,7 @@ module.exports = async function suiteC() {
     await s.page.getByText('CLEAR ROSTER', { exact: true }).waitFor({ timeout: 5000 });
     const st = await s.state(); expect(st.roster.length === 64 && !st.clearArmed, 'cancel left roster ' + st.roster.length + ', armed ' + st.clearArmed);
   });
+  await s.go('HOME');
   await T('HOM-09', 'Home', 'Storage planner reports whether the roster is within the keep target', async () => expect(/keep-target|within target|over/i.test(await s.text())));
   await T('HOM-10', 'Home', 'Evolution items and TM resources sections are present', async () => { const t = await s.text(); expect(/EVOLUTION ITEMS/.test(t) && /RESOURCES/.test(t)); });
   await T('HOM-11', 'Home', 'Trainer level is a working field: clamped to 1-50, junk ignored', async () => {
@@ -231,7 +232,7 @@ module.exports = async function suiteC() {
     await s.call('setStardust', '1,480,000'); expect((await s.state()).stardustBalance === 1480000, 'valid'); await s.call('setStardust', '-10'); expect((await s.state()).stardustBalance === null, 'negative kept');
     await s.call('setStardust', '999999999999'); expect((await s.state()).stardustBalance === null, 'huge kept'); await s.call('setStardust', '250000'); expect((await s.state()).stardustBalance === 250000);
   }, 'medium');
-  await T('HOM-14', 'Home', 'Device backup is offered without an account and never contains API keys', async () => { await s.go('HOME'); await openSetup();
+  await T('HOM-14', 'Home', 'Device backup is offered without an account and never contains API keys', async () => { await s.set({ tab: 'files' }); await openSetup();
     expect(await s.page.getByRole('button', { name: 'Back up this device' }).count() === 1, 'no button'); await s.set({ geminiKey: 'SECRET-KEY-123', githubToken: 'ghp_SECRET' });
     const text = await s.call('deviceBackupText'); expect(!/SECRET/.test(text), 'secret leaked'); const j = JSON.parse(text); expect(j._backup.kind === 'device' && j._backup.count === 64 && (Array.isArray(j.data.roster)), JSON.stringify(j._backup));
   }, 'critical');
@@ -333,6 +334,7 @@ module.exports = async function suiteC() {
   // ------------------------------------------------------------------ ACCESSIBILITY
   s = await session({ feed: feed() });
   await s.load(QA); await s.recalc();
+  await s.go('HOME');
   await T('A11Y-01', 'Accessibility', 'Bottom-nav tap targets are at least 44x44 px', async () => { const small = await s.page.evaluate(() => [...document.querySelectorAll('[data-navbar] button')].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; }).filter(x => x[1] < 44 || x[2] < 44)); expect(small.length === 5 || small.length === 0, JSON.stringify(small)); expect(small.length === 0, JSON.stringify(small)); const _unused = await s.page.evaluate(() => [].map(l => { const el = [...document.querySelectorAll('div,span,button')].filter(e => e.children.length === 0 && e.innerText && e.innerText.trim() === l).pop(); let n = el; while (n && n.parentElement && getComputedStyle(n).cursor !== 'pointer') n = n.parentElement; while (n && n.parentElement && getComputedStyle(n.parentElement).cursor === 'pointer') n = n.parentElement; const r = (n || el).getBoundingClientRect(); return [l, Math.round(r.width), Math.round(r.height)]; }).filter(x => x[1] < 44 || x[2] < 44)); expect(small.length === 0, JSON.stringify(small)); }, 'high');
   await T('A11Y-02', 'Accessibility', 'Interactive elements expose a role or accessible name (VoiceOver)', async () => { const r = await s.page.evaluate(() => { const els = [...document.querySelectorAll('*')].filter(e => e.style && e.style.cursor === 'pointer' && e.offsetWidth > 0); const ok = els.filter(e => e.getAttribute('role') || e.getAttribute('aria-label') || ['A', 'BUTTON', 'INPUT', 'SELECT', 'LABEL'].includes(e.tagName)); return [els.length, ok.length]; }); expect(r[1] / r[0] > 0.8, `${r[1]} of ${r[0]} clickable elements are accessible`); return `${r[1]}/${r[0]}`; }, 'high');
   await T('A11Y-03', 'Accessibility', 'Interactive elements are reachable by keyboard (tabindex or native)', async () => { const r = await s.page.evaluate(() => { const els = [...document.querySelectorAll('*')].filter(e => e.style && e.style.cursor === 'pointer' && e.offsetWidth > 0); const ok = els.filter(e => e.tabIndex >= 0); return [els.length, ok.length]; }); expect(r[1] / r[0] > 0.8, `${r[1]} of ${r[0]} focusable`); return `${r[1]}/${r[0]}`; }, 'medium');
@@ -350,7 +352,7 @@ module.exports = async function suiteC() {
   // ------------------------------------------------------------------ PERFORMANCE
   s = await session({ feed: feed() });
   await s.load(QA);
-  await T('PERF-01', 'Performance', 'Average tab switch (click to new content) is under 400 ms with 64 Pokemon', async () => { const ts = []; for (const l of ['Box', 'Battle', 'Sort', 'Today', 'Box', 'Battle', 'Sort', 'Today']) { const prev = await s.page.evaluate(() => document.body.innerText.length); const t = Date.now(); await s.page.getByText(l, { exact: true }).last().click(); await s.page.waitForFunction(p => document.body.innerText.length !== p, prev, { timeout: 5000 }).catch(() => {}); ts.push(Date.now() - t); } const avg = ts.reduce((a, b) => a + b, 0) / ts.length; expect(avg < 400, 'avg ' + avg.toFixed(0) + ' ms'); return avg.toFixed(0) + ' ms avg'; });
+  await T('PERF-01', 'Performance', 'Average tab switch (click to new content) is under 400 ms with 64 Pokemon', async () => { const ts = []; for (const l of ['Box', 'Battle', 'Import', 'Today', 'Box', 'Battle', 'Import', 'Today']) { const prev = await s.page.evaluate(() => document.body.innerText.length); const t = Date.now(); await s.page.getByText(l, { exact: true }).last().click(); await s.page.waitForFunction(p => document.body.innerText.length !== p, prev, { timeout: 5000 }).catch(() => {}); ts.push(Date.now() - t); } const avg = ts.reduce((a, b) => a + b, 0) / ts.length; expect(avg < 400, 'avg ' + avg.toFixed(0) + ' ms'); return avg.toFixed(0) + ' ms avg'; });
   await T('PERF-02', 'Performance', 'No long tasks over 200 ms during a full tab tour', async () => {
     const ok = await s.page.evaluate(() => { try { window.__lt = []; window.__ltObs = new PerformanceObserver(l => l.getEntries().forEach(e => window.__lt.push(e.duration))); window.__ltObs.observe({ entryTypes: ['longtask'] }); return true; } catch (e) { return false; } });
     if (!ok) skip('longtask API unavailable');

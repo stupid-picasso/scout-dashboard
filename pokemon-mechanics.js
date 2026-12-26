@@ -1161,14 +1161,17 @@ function solveIVs(base, cp, hp, hint, levelFilter) {
 
 // The lowest each IV can be, by how the Pokemon was obtained. Values from Pokemon GO Hub / Bulbapedia: wild 0, weather-boosted wild 4,
 // hatched / raid / research / reward 10, trade by friendship Good 1, Great 2, Ultra 3, Best 5, lucky 12, purified = original + 2 (so at least 2).
-// Shadows have no floor. A purified copy's stored IVs are the post-purify ones.
-const CAUGHT_HOW_FLOORS = { wild: 0, wildWeather: 4, floor10: 10, tradeGood: 1, tradeGreat: 2, tradeUltra: 3, tradeBest: 5 };
-// origin = { lucky, purified, caughtHow }; -> the floor (0-15) every IV of that Pokemon must meet. Unknown origin gives 0, which prunes nothing.
+// A Shadow from a raid keeps 6 (sources say 6 or 10). A purified copy's stored IVs are the post-purify ones; a trade rolls new IVs,
+// so only a catch origin gets the + 2.
+const CAUGHT_HOW_FLOORS = { wild: 0, wildWeather: 4, floor10: 10, maxBattle: 10, gblReward: 10, tradeGood: 1, tradeGreat: 2, tradeUltra: 3, tradeBest: 5 };
+// origin = { lucky, shadow, purified, caughtHow }; -> the floor (0-15) every IV of that Pokemon must meet. Unknown origin gives 0, which prunes nothing.
 function ivFloorForOrigin(origin) {
   const o = origin || {};
   let f = 0;
-  if (typeof o.caughtHow === 'string' && Object.prototype.hasOwnProperty.call(CAUGHT_HOW_FLOORS, o.caughtHow)) f = CAUGHT_HOW_FLOORS[o.caughtHow];
-  if (o.purified) f = Math.max(f, 2);
+  const known = typeof o.caughtHow === 'string' && Object.prototype.hasOwnProperty.call(CAUGHT_HOW_FLOORS, o.caughtHow);
+  if (known) f = CAUGHT_HOW_FLOORS[o.caughtHow];
+  if ((o.shadow || o.purified) && f === 10) f = 6;
+  if (o.purified) f = known && !/^trade/.test(o.caughtHow) ? Math.min(15, f + 2) : Math.max(f, 2);
   if (o.lucky) f = Math.max(f, 12);
   return f;
 }
@@ -4179,6 +4182,21 @@ const MOVEPOOL_TABLE = {
 // The movepool table is fixed, and the app asks for the same species/form many times per render (Elite-TM checks per move per Pokemon),
 // so a lookup is remembered; building the name variants was the biggest cost left in a render of a 2,000-Pokemon roster.
 const _movepoolCache = new Map();
+// The game writes "Weather Ball" and "Techno Blast" with no type. The species (its form, else its own type) says which one it is;
+// when more than one still fits, the name stays as written.
+function variantMove(name, species, form, type) {
+  const n = String(name || '').trim().toLowerCase();
+  if (n !== 'weather ball' && n !== 'techno blast') return name;
+  const variants = pool => [...((pool || {}).charge || []), ...((pool || {}).chargeLegacy || [])].filter(x => x.startsWith(n + ' '));
+  let own = variants(movepoolFor(species, form));
+  if (!own.length) {
+    const base = String(species || '').toLowerCase().trim();
+    own = [...new Set(Object.keys(MOVEPOOL_TABLE).filter(k => k === base || k.startsWith(base + '|')).flatMap(k => variants(MOVEPOOL_TABLE[k])))];
+    const typed = own.filter(x => String(type || '').toLowerCase() === x.slice(n.length + 1));
+    if (typed.length === 1) own = typed;
+  }
+  return own.length === 1 ? own[0].replace(/\b\w/g, c => c.toUpperCase()) : name;
+}
 function movepoolFor(name, form) {
   const ck = (name == null ? '' : name) + '\u0000' + (form == null ? '' : form);
   if (_movepoolCache.has(ck)) return _movepoolCache.get(ck);
@@ -6806,6 +6824,7 @@ if (typeof window !== 'undefined') window.ScoutRescan = (function () {
   // item number -> the row it updates. A row read at its own CP in this import, or claimed by two different reads, is never taken.
   const plan = (c, items, roster, added, removedSet, overrides) => {
     const out = new Map();
+    if (items.some(it => it.liveRow != null)) return out;
     try {
       const claimed = new Set(), open = [];
       items.forEach((it, i) => {
@@ -6851,6 +6870,56 @@ if (typeof window !== 'undefined') window.ScoutRescan = (function () {
     return b ? { ...c.mechanics.spreadFields(n, b.base, a, { level: s.length === 1 ? s[0].level : null, shadow: c.isShadow(n), littleEligible: c.littleCupEligible(n) }), ivSolved: true, ivRange: null } : {};
   };
   return { plan, ask, carry };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (raid: about how many trainers the chosen boss needs)
+if (typeof window !== 'undefined') window.ScoutRaid = (function () {
+  // Tier: label, boss HP, seconds, boss CP multiplier (Bulbapedia, "Raid Battle (GO)"). Friendship attack bonus % and weather: the game master.
+  const TIERS = [['1\u2605', 600, 180, 0.5974], ['3\u2605', 3600, 180, 0.73], ['MEGA', 9000, 300, 0.79], ['5\u2605', 15000, 300, 0.79]];
+  const FRIEND = [0, 3, 5, 7, 10, 12];
+  // The boss's base Defence; null when its form is not one the tables hold.
+  const bossDefence = (m, t) => {
+    if (t.primal) { const f = m.primalFormsFor(t.species)[0]; return f ? f.base[1] : null; }
+    if (t.mega != null) { const all = m.megaFormsFor(t.species), f = all.find(x => (x.form || '') === t.mega) || all[0]; return f ? f.base[1] : null; }
+    const dex = m.resolveDexByName(t.species);
+    if (dex == null) return null;
+    const f = String(t.form || '').toLowerCase().replace(/ /g, '_');
+    for (const k of f && f !== 'normal' ? [f, f.replace(/n$/, ''), f.replace(/ian$/, ''), f.replace(/an$/, '')] : []) {
+      const hit = m.BASE_STATS_BY_FORM[dex + '_' + k];
+      if (hit) return hit[1];
+    }
+    return m.BASE_STATS[dex] ? m.BASE_STATS[dex][1] : null;
+  };
+  return function (c, rows) {
+    const m = c.mechanics, s = c.state, name = String(s.raidBossName || '').trim();
+    if (!m || !rows || !rows.length) return null;
+    const boss = name ? c.raidBossTarget(name) : null;
+    const tier = s.raidTier != null ? s.raidTier : /^mega\s/i.test(name) ? 2 : /^primal\s/i.test(name) ? null : 3;
+    const friend = s.raidFriend || 0;
+    const chip = (label, on, patch) => ({ label, bg: on ? 'var(--ink-900)' : 'var(--surface-card)', fg: on ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => c.setState(patch) });
+    const out = {
+      tiers: TIERS.map((t, i) => chip(t[0], tier === i, { raidTier: i })),
+      friends: FRIEND.map(f => chip(f ? '+' + f + '%' : 'NONE', friend === f, { raidFriend: f })),
+      line: '', sub: ''
+    };
+    // Six different Pokemon, one Mega at most, in the ranking's order.
+    const team = [];
+    rows.forEach(r => { if (team.length < 6 && !team.some(x => x.p.idx === r.p.idx || (r.mega && x.mega))) team.push(r); });
+    // A boss picked by types alone, or one whose types were changed by hand, has no Defence to use.
+    const def = boss && boss.types.slice().sort().join() === (s.raidBossTypes || []).slice().sort().join() ? bossDefence(m, boss) : null;
+    if (def == null) { out.line = 'Type the boss\u2019s name to estimate trainers.'; return out; }
+    if (tier == null) { out.line = 'Pick the raid tier.'; return out; }
+    const [, hp, secs, cpm] = TIERS[tier];
+    const opts = { defenderTypes: s.raidBossTypes, weatherTypes: (m.WEATHER_TYPES || {})[s.raidWeather] || null, defenceStat: (def + 15) * cpm };
+    const dps = team.reduce((a, r) => a + m.raidRating(r.base, c.ivsOf(r.p), r.level, r.fastMove, r.chargedMove, { ...opts, ownTypes: r.ownTypes, isShadow: c.isShadow(r.p) }).dps, 0)
+      / team.length * (1 + friend / 100);
+    const need = hp / (dps * secs);
+    out.need = need;
+    out.line = need <= 1 ? 'You may manage it alone' : 'About ' + Math.ceil(need) + ' trainers like you, or more';
+    out.sub = 'Your best ' + team.length + ' deal about ' + Math.round(100 / need) + '% of ' + hp.toLocaleString('en-US') + ' HP in ' + secs + ' s. No dodging, fainting or rejoin time is counted, so bring spares.';
+    return out;
+  };
 })();
 // LAZY-CODE-END
 
@@ -6902,6 +6971,69 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
 
 // Formes whose height is not the base forme's and that have no SIZE_DATA row of their own: the base cut-offs cannot judge them.
 if (typeof window !== 'undefined') window.ScoutOtherHeight = /^(483_origin|484_origin|487_origin|492_sky|555_galar|64[125]_therian|646_(black|white)|718_(10|ten|complete)|720_unbound|745_midnight|746_school|800_(dusk|dawn|ultra)|898_(ice|shadow)|964_hero|982_three)/;
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (speed: battle simulations are kept on the device across launches; the app's open time)
+// A simulation depends only on the two fighters and the simulator's code and tables. So it is kept under the whole fighter as its
+// key, under a stamp that is a hash of this file (window.PokemonLazyStamp, scripts/build_bundles.py): a new version or new game
+// data drops everything, and a changed Pokemon or setting (IVs, moves, level cap) is simply another key. In doubt, simulate again:
+// an entry of the wrong shape is ignored, and the first one used each launch in a league is recomputed and compared.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
+  const MAX = 4000, mem = new Map(), checked = new Set();
+  let timer = null, db = null;
+  const stamp = () => window.PokemonLazyStamp;
+  const open = () => db || (db = new Promise((ok, no) => {
+    const q = window.indexedDB.open('scout-sims', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('c');
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+  }));
+  const store = mode => open().then(d => d.transaction('c', mode).objectStore('c'));
+  const save = () => {
+    timer = null;
+    store('readwrite').then(s => s.put({ stamp: stamp(), rows: [...mem] }, 'sims')).catch(() => {});
+  };
+  const later = () => { if (!timer) timer = setTimeout(save, 2000); };
+  const load = () => store('readonly').then(s => new Promise((ok, no) => { const q = s.get('sims'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }))
+    .then(kept => { if (kept && stamp() && kept.stamp === stamp() && Array.isArray(kept.rows)) kept.rows.forEach(([k, v]) => { if (!mem.has(k)) mem.set(k, v); }); })
+    .catch(() => {});
+  // The app waits for this before it fills the simulator pool; never longer than 400 ms.
+  window.ScoutSimsReady = Promise.race([Promise.resolve().then(load), new Promise(ok => setTimeout(ok, 400))]);
+  window.ScoutSimsClear = () => { mem.clear(); checked.clear(); clearTimeout(timer); timer = null; store('readwrite').then(s => s.delete('sims')).catch(() => {}); };
+  // The fighter against each of the pool, 1 shield each: [{ rating, winner }], from the device when known.
+  window.ScoutSims = function (m, leagueKey, f, pool) {
+    // Who is fought is part of the key, so that a different list of opponents is never answered from an earlier one.
+    let who = 0;
+    for (const o of pool) for (let i = 0; i < String(o.id).length; i++) who = (who * 31 + String(o.id).charCodeAt(i)) | 0;
+    const key = leagueKey + who + JSON.stringify(f), kept = mem.get(key);
+    const usable = Array.isArray(kept) && kept.length === pool.length * 2 && kept.every(Number.isFinite);
+    const from = a => pool.map((o, i) => ({ rating: a[2 * i], winner: a[2 * i + 1] }));
+    if (usable && checked.has(leagueKey)) return from(kept);
+    const out = pool.map(o => { const r = m.pvpSimulate(f, o, 1, 1); return { rating: r.rating, winner: r.winner }; });
+    const flat = [].concat(...out.map(r => [r.rating, r.winner]));
+    if (usable) {
+      checked.add(leagueKey);
+      if (flat.join() !== kept.join()) { mem.clear(); later(); }
+    }
+    if (!usable || !mem.has(key)) {
+      mem.delete(key); mem.set(key, flat);
+      while (mem.size > MAX) mem.delete(mem.keys().next().value);
+      later();
+    }
+    return out;
+  };
+  // "Opened in X s": from the start of the page to the first screen with the roster and its tables, measured once per launch.
+  window.ScoutOpened = function (c) {
+    if (c._openMs !== undefined || !c.state.lazyMech || !(c.state.roster || []).length) return;
+    c._openMs = 0;
+    setTimeout(() => { c._openMs = performance.now(); }, 0);
+  };
+  window.ScoutOpenText = function (c) {
+    const day = v => (Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+    const feed = day((c.state.feed || {}).fetchedAt), max = day((c.state.maxData || {}).generatedAt);
+    return [c._openMs ? 'Opened in ' + (c._openMs / 1000).toFixed(1) + ' s.' : '',
+      'Kept for use with no signal: ' + (feed ? 'events of ' + feed : 'no events yet') + ', ' + (max ? 'Max data of ' + max : 'the built-in Max data') + '.'].filter(Boolean).join(' ');
+  };
+})();
 // LAZY-CODE-END
 
 // LAZY-CODE-BEGIN (speed: a new minute or an edit redoes only what changed. c = the page's logic.)
@@ -6991,6 +7123,1090 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
   }
   return picks.concat(xl).slice(0, 12);
 };
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (live reads to the roster: save, tag pass, and the "maybe" flags waiting in Bulk update. c = the page's logic.)
+// A "maybe" is kept in p.maybe and never sets the flag itself; keepFull holds such a Pokemon back from transfer strings and cut lists.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutLive = (function () {
+  const FLAGS = { shiny: 'shiny', purified: 'purified', background: 'special background', costume: 'costume', lucky: 'lucky', shadow: 'shadow', read: 'doubtful read', cp: 'CP' };
+  // A CP the sprite hid and nothing has settled yet: its candidates, or none to offer.
+  const CLEAR_CP = { cpCheck: false, cpCandidates: null, cpNote: '' };
+  const KEYS = ['roster', 'addedPokemon', 'ivOverrides', 'removedIds', 'candyInventory', 'typeTable', 'lastImport', 'recentChanged'];
+  const low = v => String(v || '').trim().toLowerCase(), form = p => low(p.matchedForm || p.form) || 'normal';
+  const size = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
+  const num = v => (v == null || v === '' ? null : Number(v));
+  // The caught box's heading says how it was obtained, or nothing when that does not settle the IV floor (a trade's friendship
+  // level is not shown, a Go Pass can be anything). A GO Battle League reward on a GO Battle Day or Week has no floor, so one
+  // is assumed only for a dated catch outside every such event in the events the app holds.
+  const howCaught = (c, r) => {
+    const h = String(r.caught || '').toUpperCase();
+    if (r.traded || /\b(RECEIVED|TRADED)\b/.test(h)) return '';
+    if (/\bGBL\b|BATTLE LEAGUE/.test(h)) {
+      const d = day(r.date), events = ((c.state.feed || {}).events) || [];
+      const boosted = events.some(e => /go battle (day|week)/i.test(e.name || '') && d >= String(e.start).slice(0, 10) && d <= String(e.end).slice(0, 10));
+      return d && events.length && !boosted ? 'gblReward' : '';
+    }
+    if (/\bMAX BATTLE\b/.test(h)) return 'maxBattle';
+    if (/\b(RAID|HATCHED|RESEARCH|EGG)\b/.test(h)) return 'floor10';
+    return /\bIN THE WILD\b/.test(h) ? 'wild' : '';
+  };
+  const title = v => v.charAt(0) + v.slice(1).toLowerCase();
+  const day = v => { const t = v ? new Date(v) : null; return t && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : null; };
+
+  // What the flag says once it is true.
+  const patch = flag => ({
+    shiny: { shiny: true, shinyState: null }, purified: { shadowPurified: '2', shadowPurifiedOwner: true }, shadow: { shadowPurified: '1', shadowPurifiedOwner: true },
+    lucky: { lucky: true }, costume: { costume: true, costumeSuspected: false }, background: { background: true, backgroundSuspected: false }
+  }[flag] || {});
+
+  // The screen writes "Weather Ball" and "Techno Blast" without the type: the species' own variant.
+  const move = (c, r, name) => (name && c.mechanics.variantMove ? c.mechanics.variantMove(name, r.name, r.form || '', r.types) : name || null);
+  // Mega energy read with one label only; with two (two Mega forms) no single number is the Pokemon's.
+  const mega = r => ((r.mega || []).length === 1 ? num(r.mega[0].n || null) : null);
+
+  // One read of the screen as an item of the app's import.
+  const item = (c, r) => {
+    const charged = r.charged || [], yn = v => (v === 'yes' ? true : v === 'no' ? false : undefined);
+    return {
+      name: r.name, dex: c.mechanics.resolveDexByName(r.name), cp: r.cp || null, hp: Number(String(r.hp).split('/').pop()) || null,
+      ...(r.cpFrom || r.cpChoices ? { cpCheck: true, cpCovered: true, cpVisible: r.cpSeen || null, cpFrom: r.cpFrom || 'hidden', cpCandidates: r.cpChoices || null,
+        cpNote: r.cpFrom ? 'The CP was hidden behind the Pokemon: worked out from its HP, Power Up cost and the digits seen.' : 'The CP was hidden behind the Pokemon: pick it.' } : {}),
+      weight: r.weight || null, height: r.height || null, sizeClass: r.size || null, matchedForm: r.form || null,
+      type: r.types ? r.types.split('/').map(x => title(x.trim())).join(' / ') : null,
+      fastMove: r.fast || null, chargeMove1: move(c, r, charged[0]), chargeMove2: move(c, r, charged[1]),
+      candy: num(r.candy), xlCandy: num(r.candyXL), megaEnergy: mega(r), powerUpDust: num(r.dust),
+      lucky: r.lucky === 'yes', shadow: r.shadow === 'yes', favorite: r.favorite === 'yes', shiny: yn(r.shiny), shinyIcon: true,
+      evolveButton: yn(r.canEvolve), dynamax: !!r.dmax, gigantamax: r.dmax === 'gigantamax',
+      maxMoveName: r.maxAttack || null, maxAttackLevel: num(r.maxAttackLevel), maxGuardLevel: num(r.guardLevel), maxSpiritLevel: num(r.spiritLevel)
+    };
+  };
+
+  // The roster rows one read can be: same name, CP, HP, size and form. None: a row with the same weight and height at a lower CP (powered up).
+  const rowsFor = (it, rows) => {
+    const sizes = (p, strict) => ['weight', 'height'].every(k => { const a = size(p[k]), b = size(it[k]); return a && b ? a === b : !strict; });
+    const same = p => low(p.name) === low(it.name) && (!it.type || form(p) === form(it));
+    const hp = p => it.hp == null || p.hp == null || +p.hp === it.hp;
+    // A hidden CP: the row with that HP, weight and height whose CP is one of the choices, or still open itself.
+    if (it.cp == null) return rows.filter(p => same(p) && hp(p) && sizes(p, true) && (p.cp == null || (it.cpCandidates || []).includes(p.cp)));
+    const at = rows.filter(p => same(p) && (p.cp === it.cp || (p.cp == null && (p.cpCandidates || []).includes(it.cp))) && hp(p) && sizes(p));
+    return at.length ? at : rows.filter(p => same(p) && p.cp != null && p.cp < it.cp && sizes(p, true));
+  };
+
+  // What saving would do, nothing written yet: [{ read, item, status: 'new' | 'update' | 'ask' | 'skip', row, rows, maybe, why }]
+  const plan = (c, reads) => {
+    const rows = c.effectiveRosterForMatch(), removed = new Set(c.state.removedIds || []), claimed = new Set();
+    const dead = [...(c.state.roster || []), ...(c.state.addedPokemon || [])].filter(p => removed.has(p.idx)).map(p => ({ ...p, ...(c.state.ivOverrides || {})[p.idx] }));
+    return reads.map(r => {
+      if (!r.name || !(r.cp || r.cpChoices) || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
+      const it = item(c, r), found = rowsFor(it, rows).filter(p => !claimed.has(p.idx)), e = { read: r, item: it, rows: found, maybe: [] };
+      if (!found.length && dead.some(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp))) return { ...e, status: 'skip', why: 'you deleted or transferred it' };
+      // A Pokemon new to the roster that was never read completely is a "maybe" too.
+      if (c.importCheck(it).length || (r.partial && !found.length)) e.maybe.push('read');
+      if (r.locationCard === 'yes' && !r.background) e.maybe.push('background');
+      if (r.maybeShiny === 'yes' && !r.shiny) e.maybe.push('shiny');
+      e.status = found.length > 1 ? 'ask' : found.length ? 'update' : 'new';
+      if (found.length === 1) { e.row = found[0]; claimed.add(found[0].idx); }
+      // A row that has its CP keeps it: a hidden read never blanks or replaces it.
+      if (e.row && e.row.cp != null && (it.cp == null || it.cpFrom === 'solved') && (it.cp == null || it.cp === e.row.cp)) { it.cp = e.row.cp; delete it.cpCheck; delete it.cpFrom; delete it.cpCandidates; delete it.cpNote; delete it.cpCovered; }
+      if (it.cp == null) e.maybe.push('cp');
+      return e;
+    });
+  };
+  const counts = p => ({ new: p.filter(e => e.status === 'new').length, updated: p.filter(e => e.status === 'update').length,
+    unsure: p.filter(e => e.status === 'ask' || (e.status !== 'skip' && e.maybe.length)).length, skipped: p.filter(e => e.status === 'skip').length });
+
+  const snapshot = (c, keys) => { const s = {}; keys.forEach(k => { s[k] = c.state[k]; }); return s; };
+  const restore = (c, snap) => c.setState({ ...snap }, () => { c.clearDerivedCaches && c.clearDerivedCaches(1); c.pushNow(); });
+
+  // Writes the plan through the app's own import. choices[i] for an 'ask' entry: a row's idx, 'new', or nothing (left out). -> { saved, maybe, undo }
+  const save = (c, entries, choices) => {
+    const before = snapshot(c, KEYS), items = [];
+    let waiting = 0;
+    entries.forEach((e, i) => {
+      if (e.status === 'skip') return;
+      let row = e.row;
+      if (e.status === 'ask') { const pick = (choices || {})[i]; if (pick == null || pick === '') return; row = e.rows.find(p => String(p.idx) === String(pick)); }
+      const r = e.read, live = {};
+      ['purified', 'costume', 'background'].forEach(f => { if (r[f] === 'yes') Object.assign(live, patch(f)); });
+      if (day(r.date)) live.catchDate = day(r.date);
+      if (r.place) live.catchPlace = r.place;
+      if (r.traded) live.traded = true;
+      const how = howCaught(c, r);
+      if (how && !(row && row.caughtHow)) live.caughtHow = how;
+      if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
+      if (r.megaLevel) live.megaCircles = r.megaLevel;
+      if (r.event) live.event = r.event;
+      // No Dynamax badge where it would be, or the page read down to where it was caught with nothing about Max: this one
+      // cannot, unless the roster has proof that it can.
+      const noMax = r.noDmax === 'yes' || (!r.partial && !!(r.candy && r.fast && r.caught));
+      if (noMax && !r.dmax && !r.maxAttack && !(row && (row.gigantamax || row.maxAttackLevel != null))) live.dynamax = false;
+      if (e.item.cpCheck) Object.assign(live, { cp: e.item.cp, cpCheck: true, cpCandidates: e.item.cpCandidates || null, cpNote: e.item.cpNote });
+      else if (row && row.cpCheck && r.cp && !r.cpFrom) Object.assign(live, CLEAR_CP);
+      const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
+      if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
+      if (maybe.length) waiting++;
+      items.push({ ...e.item, liveRow: row ? row.idx : '', live });
+    });
+    // A doubtful read is saved as a "maybe" instead of waiting in Import check.
+    c._gateBypass = true;
+    try { if (items.length) c.mergeVideoImport(items); } finally { c._gateBypass = false; }
+    c.setState({}, () => c.pushNow());
+    return { saved: items.length, maybe: waiting, undo: () => restore(c, before) };
+  };
+
+  // A tag pass: the game's search showed only Pokemon with this flag, so each read is one of them. Matched on name, CP and HP.
+  const tagPlan = (c, reads, flag) => {
+    const rows = c.effectiveRosterForMatch(), claimed = new Set();
+    return reads.map(r => {
+      const it = item(c, r), found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp));
+      const sized = found.filter(p => ['weight', 'height'].every(k => !size(p[k]) || !size(it[k]) || size(p[k]) === size(it[k])));
+      const left = sized.length ? sized : found, e = { read: r, rows: left, flag, status: left.length > 1 ? 'ask' : left.length ? 'match' : 'none' };
+      if (left.length === 1) { e.row = left[0]; claimed.add(left[0].idx); }
+      return e;
+    });
+  };
+  const tag = (c, entries, choices) => {
+    const before = snapshot(c, ['ivOverrides']), patches = {};
+    entries.forEach((e, i) => {
+      const row = e.row || (e.status === 'ask' && e.rows.find(p => String(p.idx) === String((choices || {})[i])));
+      if (row) patches[row.idx] = { ...patch(e.flag), ...(row.maybe ? { maybe: row.maybe.filter(f => f !== e.flag) } : {}) };
+    });
+    c.patchMons(patches, { push: 'now' });
+    return { tagged: Object.keys(patches).length, undo: () => restore(c, before) };
+  };
+
+  // IVs from the appraisal screen go to the row with the same name, CP and max HP (not height: the appraisal character covers
+  // it). Weight and catch date tell twins apart. [{ read, item, rows, status: 'match' | 'ask' | 'none' | 'skip', row, why }]
+  const ivPlan = (c, ivs) => {
+    const rows = c.effectiveRosterForMatch(), claimed = new Set();
+    return ivs.map(x => {
+      const name = low(x.name);
+      // The CPs this appraisal allows for a row: its own read; a hidden one is narrowed by the row's HP, IVs and choices.
+      const cpsFor = p => {
+        const open = p.cp == null ? p.cpCandidates || [] : [p.cp];
+        if (x.cp) return open.includes(x.cp) ? [x.cp] : [];
+        const fit = c.mechanics.cpCandidatesFor(c.baseStatCandidates(p).map(b => b.base), { hp: x.hp, ivs: x.iv, lucky: !!p.lucky, shadow: !!c.isShadow(p), purified: !!c.isPurified(p) }).cps;
+        return fit.filter(cp => (!open.length || open.includes(cp)) && (!x.cpChoices || !x.cpChoices.length || x.cpChoices.includes(cp)));
+      };
+      let found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === name && (p.hp == null || +p.hp === x.hp) &&
+        cpsFor(p).length && !(size(p.weight) && size(x.weight) && size(p.weight) !== size(x.weight)));
+      const dated = found.filter(p => x.date && p.catchDate === day(x.date));
+      if (dated.length) found = dated;
+      // An unsure read offers the values one step around it: the app's pick list keeps those that give this CP and HP.
+      const item = { name: x.name, dex: c.mechanics.resolveDexByName(x.name), cp: x.cp, hp: x.hp, atkIV: x.iv[0], defIV: x.iv[1], staIV: x.iv[2],
+        ivSource: 'bar-measure', barConfidence: x.sure ? 'high' : 'low',
+        ...(x.sure ? {} : { ivCandidateSets: x.iv.map(v => [v, v - 1, v + 1].filter(n => n >= 0 && n <= 15)) }) };
+      const e = { read: x, item, rows: found, status: found.length > 1 ? 'ask' : found.length ? 'match' : 'none' };
+      if (e.status === 'match') { e.row = found[0]; claimed.add(found[0].idx); }
+      // Level and IVs settle a hidden CP when only one is left.
+      if (e.row) {
+        const cps = cpsFor(e.row);
+        if (cps.length === 1) { item.cp = cps[0]; if (e.row.cp == null || e.row.cpCheck) e.settle = cps[0]; }
+        else Object.assign(e, { status: 'skip', why: 'its hidden CP is not settled: pick it first' });
+      }
+      // The POWER UP cost read with the details bounds the level: IVs that only fit another level are not applied.
+      const p = e.row, m = c.mechanics;
+      if (p && x.sure && Number.isFinite(p.ivDust) && p.ivDustCp === p.cp) {
+        const levels = m.levelsForPowerUpDust(p.ivDust, { lucky: !!p.lucky, shadow: !!c.isShadow(p), purified: !!c.isPurified(p) });
+        const hits = c.baseStatCandidates(p).flatMap(b => m.solveIVs(b.base, x.cp, x.hp)).filter(h => h.atkIV === x.iv[0] && h.defIV === x.iv[1] && h.staIV === x.iv[2]);
+        if (levels.length && hits.length && !hits.some(h => levels.includes(h.level))) Object.assign(e, { status: 'skip', why: 'the IVs do not fit its POWER UP cost' });
+      }
+      return e;
+    });
+  };
+  // Writes them: a sure read through the app's appraisal rule (the IVs must give that CP and HP; typed or earlier IVs are
+  // kept), an unsure one through the appraisal import's pick list. -> { applied, kept, unfit, unsure, undo }
+  const ivApply = (c, entries, choices) => {
+    const before = snapshot(c, ['roster', 'addedPokemon', 'ivOverrides', 'removedIds', 'videoImport']), overrides = { ...c.state.ivOverrides };
+    const out = { applied: 0, kept: 0, unfit: 0, unsure: 0, undo: () => restore(c, before) }, doubtful = [];
+    entries.forEach((e, i) => {
+      const row = e.row || (e.status === 'ask' && e.rows.find(p => String(p.idx) === String((choices || {})[i])));
+      if (e.status === 'skip' || !row) return;
+      if (!e.read.sure) { if (e.item.cp) doubtful.push(e.item); return; }
+      const cp = e.settle || e.item.cp || row.cp;
+      if (cp == null) return;
+      if (e.settle) { overrides[row.idx] = { ...overrides[row.idx], cp, ...CLEAR_CP, maybe: (row.maybe || []).filter(f => f !== 'cp') }; out.settled = (out.settled || 0) + 1; }
+      const res = c.applyMeasuredIv(e.settle ? { ...row, cp } : row, { ...e.item, cp }, overrides, { keepTyped: true });
+      out[res.contradiction ? 'unfit' : res.kept ? 'kept' : 'applied']++;
+    });
+    if (out.applied || out.settled) c.commitBaked(overrides);
+    if (doubtful.length) {
+      // After the sure ones have been stored.
+      c.setState({}, () => {
+        const summary = c.mergeAppraisalImport(doubtful);
+        c.setState({ videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary } });
+      });
+      out.unsure = doubtful.length;
+    }
+    return out;
+  };
+
+  // The owner's yes or no in Bulk update. No to a doubtful read removes that Pokemon.
+  // A CP picked on the detail sheet is answered too.
+  const waiting = c => c.effectiveRosterForMatch().map(p => (p.cp != null && !p.cpCheck && (p.maybe || []).includes('cp') ? { ...p, maybe: p.maybe.filter(f => f !== 'cp') } : p)).filter(p => (p.maybe || []).length);
+  const pickCp = (c, p, cp) => {
+    const before = snapshot(c, ['ivOverrides']);
+    c.patchMons({ [p.idx]: { cp, ...CLEAR_CP, maybe: (p.maybe || []).filter(f => f !== 'cp') } }, { push: 'now' });
+    return { undo: () => restore(c, before) };
+  };
+  const answer = (c, rows, flag, yes) => {
+    const before = snapshot(c, ['ivOverrides', 'removedIds']), patches = {};
+    rows.forEach(p => { patches[p.idx] = { ...(yes ? patch(flag) : flag === 'background' || flag === 'costume' ? { [flag + 'Suspected']: false } : {}), maybe: (p.maybe || []).filter(f => f !== flag) }; });
+    const gone = flag === 'read' && !yes ? rows.map(p => p.idx) : [];
+    c.patchMons(patches, { push: 'now', state: gone.length ? { removedIds: [...(c.state.removedIds || []), ...gone] } : {} });
+    return { undo: () => restore(c, before) };
+  };
+
+  // The list in the Bulk update tab. It is only there while something waits (or can be undone).
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const button = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const box = el('section', 'margin-bottom:24px;color:var(--ink-900);font:15px var(--font-body)');
+  box.setAttribute('data-live-maybe', '');
+  const picked = new Set(), pictures = new Map();
+  let shown = '', undo = null, told = '';
+  const picture = id => {
+    const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenCapture;
+    const img = el('img', 'display:none;width:160px;border-radius:6px');
+    img.alt = 'The Pokemon as captured';
+    let big = false;   // tap to enlarge; not a tick of the row's box
+    img.onclick = e => { e.preventDefault(); big = !big; img.style.width = big ? '100%' : '160px'; };
+    const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
+    if (pictures.has(id)) show(pictures.get(id));
+    else if (plugin && id) plugin.crop({ id }).then(r => { if (r && r.data) { pictures.set(id, r.data); show(r.data); } }, () => {});
+    return img;
+  };
+  const draw = (c, rows) => {
+    const key = JSON.stringify([rows.map(p => [p.idx, p.maybe]), [...picked], !!undo, told]);
+    if (key === shown) return;
+    shown = key;
+    box.replaceChildren(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Confirm from the screen reads'),
+      el('div', 'margin-bottom:8px', 'Saved as "maybe": they do not count, and these Pokemon are never put in a transfer string or cut list until you answer.'));
+    Object.keys(FLAGS).forEach(flag => {
+      const list = rows.filter(p => p.maybe.includes(flag));
+      if (!list.length) return;
+      if (flag === 'cp') {   // one Pokemon at a time: its picture, the CPs that fit, or type it
+        const group = el('div', 'margin-bottom:12px');
+        group.appendChild(el('div', 'font-weight:600;margin-bottom:4px', 'CP hidden behind the Pokemon (' + list.length + ')'));
+        list.slice(0, 40).forEach(p => {
+          const line = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0');
+          const set = cp => { undo = pickCp(c, p, cp).undo; told = p.name + ' saved with CP ' + cp; c.setState({}, place); };
+          line.append(picture(p.liveRead), el('div', 'flex:1 1 100%', p.name + ' · HP ' + p.hp));
+          (p.cpCandidates || []).forEach(n => { const b = button('CP ' + n, () => set(n)); b.style.margin = '0'; line.appendChild(b); });
+          const typed = el('input', 'min-height:44px;width:120px');
+          typed.type = 'number'; typed.inputMode = 'numeric'; typed.placeholder = 'Type CP'; typed.setAttribute('aria-label', 'Type the CP of ' + p.name);
+          typed.onchange = () => { const n = Math.round(Number(typed.value)); if (n >= 10 && n <= 6000) set(n); };
+          line.appendChild(typed);
+          group.appendChild(line);
+        });
+        box.appendChild(group);
+        return;
+      }
+      const id = p => flag + '|' + p.idx, chosen = () => list.filter(p => picked.has(id(p)));
+      // The page itself does not change with an answer, so the list is drawn again from here.
+      const act = yes => () => {
+        const some = chosen();
+        if (!some.length) { told = 'Nothing is ticked. Tick a Pokemon, or Select all.'; draw(c, rows); return; }
+        some.forEach(p => picked.delete(id(p)));
+        undo = answer(c, some, flag, yes).undo;
+        told = some.length + (flag === 'read' ? (yes ? ' kept' : ' removed') : yes ? ' confirmed ' + FLAGS[flag] : ' marked not ' + FLAGS[flag]);
+        c.setState({}, place);
+      };
+      const group = el('div', 'margin-bottom:12px');
+      group.appendChild(el('div', 'font-weight:600;margin-bottom:4px', 'Maybe ' + FLAGS[flag] + ' (' + list.length + ')'));
+      list.slice(0, 40).forEach(p => {
+        const line = el('label', 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px;padding:4px 0');
+        const tick = el('input', 'width:24px;height:24px');
+        tick.type = 'checkbox'; tick.checked = picked.has(id(p));
+        tick.onchange = () => { if (tick.checked) picked.add(id(p)); else picked.delete(id(p)); };
+        line.append(tick, picture(p.liveRead), el('span', '', p.name + ' · CP ' + p.cp + ' · HP ' + p.hp));
+        group.appendChild(line);
+      });
+      group.append(button('Select all', () => { list.slice(0, 40).forEach(p => picked.add(id(p))); draw(c, rows); }),
+        button(flag === 'read' ? 'Read is right' : 'Yes, ' + FLAGS[flag], act(true)), button(flag === 'read' ? 'Remove' : 'No', act(false)));
+      box.appendChild(group);
+    });
+    if (told) { const line = el('div', 'margin:4px 0;font-weight:600', told); line.setAttribute('role', 'status'); box.appendChild(line); }
+    if (undo) box.appendChild(button('Undo last answer', () => { const u = undo; undo = null; told = 'Undone'; u(); window.ScoutApp.setState({}, place); }));
+  };
+  const place = () => {
+    const c = window.ScoutApp, head = c && [...document.querySelectorAll('[role=main].flatpage > div:first-child')].find(d => d.textContent.trim().toUpperCase().startsWith('CONFIRM MAYBES'));
+    if (!head) { undo = null; told = ''; return; }
+    const rows = waiting(c);
+    if (!rows.length && !undo && !told) { box.remove(); shown = ''; return; }
+    if (head.nextSibling !== box) head.parentNode.insertBefore(box, head.nextSibling);
+    draw(c, rows);
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  // The words of the Bulk update flag card (kept here: index.html has no bytes to spare).
+  window.ScoutTagBlurb = fl => {
+    if (fl === 'costume') return 'Costume Pokemon are the ones some events make unable to evolve. In the game, search `costume`, scroll the list and screenshot it (the Evolutionary line box can stay ticked). Upload those screenshots here: the app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm. Marking changes nothing about keeping or transferring.';
+    const what = { shiny: 'the shiny sparkles', background: 'a special background', shadow: 'a Shadow', purified: 'been purified', lucky: 'Lucky stats' }[fl];
+    return 'The game knows which Pokemon have ' + what + '; this app may not. In the game, search `' + fl + '`' + (fl === 'background' ? ' (or `specialbackground` for global events, `locationbackground` for in-person events)' : '') + ', then screenshot the list or record the screen while you scroll it slowly. The app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm.' + (fl === 'shiny' ? ' A match is marked as a confirmed shiny.' : '');
+  };
+  return { item, plan, counts, save, ivPlan, ivApply, tagPlan, tag, answer, waiting, place, FLAGS };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (game-like motion: our own shapes only; 100/160/240/360/520 ms, transform and opacity)
+// Press bounce, a float of the picture, stars for a measured spread, the verdict's arrival, and the Settings off switch. Nothing
+// here moves under Reduce Motion or with Animations off (html[data-motion=off] in the page's own style), and none of it is on list rows.
+// iOS app only: the web app stays as it was.
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.head) (function () {
+  if (!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) return;
+  const css = document.createElement('style');
+  css.textContent = '@media (prefers-reduced-motion: no-preference){' +
+    '.om-tap,.om-press{transition-timing-function:cubic-bezier(.34,1.56,.64,1),ease,ease,ease,ease}' +
+    'html:not([data-motion=off]) [aria-label="Pokemon details"] [style*="heroFloat"]{animation:fxFloat .52s ease-in-out 6 alternate !important}' +
+    'html:not([data-motion=off]) .fx-verdict{animation:fxPop .36s cubic-bezier(.34,1.56,.64,1) .24s backwards}' +
+    'html:not([data-motion=off]) .fx-star{animation:fxPop .36s cubic-bezier(.34,1.56,.64,1) backwards}}' +
+    '@keyframes fxFloat{from{transform:translateY(0)}to{transform:translateY(-6px)}}' +
+    '@keyframes fxPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}';
+  document.head.appendChild(css);
+  const make = (tag, style, text) => { const e = document.createElement(tag); e.style.cssText = style; if (text) e.textContent = text; return e; };
+  const stars = make('div', 'display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:22px;line-height:1');
+  stars.setAttribute('role', 'img');
+  let shown = '';
+  // Under the three IV rings: the appraisal's stars for the spread (all three in red for 15/15/15).
+  const placeStars = () => {
+    const c = window.ScoutApp, p = c && c.state.detailPoke, ring = p && document.querySelector('[aria-label="Pokemon details"] circle.om-arc[r="23"]');
+    const ivs = ring && c.ivsOf(c.monWithOverrides(p.idx) || p);
+    if (!ivs) { stars.remove(); shown = ''; return; }
+    const sum = ivs[0] + ivs[1] + ivs[2], n = sum >= 37 ? 3 : sum >= 30 ? 2 : sum >= 23 ? 1 : 0;
+    const row = ring.closest('svg').parentNode.parentNode.parentNode, key = p.idx + '|' + sum;
+    if (row.nextSibling !== stars) row.parentNode.insertBefore(stars, row.nextSibling);
+    if (key === shown) return;
+    shown = key;
+    stars.setAttribute('aria-label', sum === 45 ? 'Perfect appraisal' : n + ' of 3 appraisal stars');
+    stars.replaceChildren(...[0, 1, 2].map(i => {
+      const s = make('span', 'display:inline-block;animation-delay:' + [100, 160, 240][i] + 'ms;color:' + (i >= n ? 'var(--line-300)' : sum === 45 ? 'var(--ios-red)' : 'var(--amber-text)'), '\u2605');
+      s.className = 'fx-star';
+      return s;
+    }));
+  };
+  const toggle = make('label', 'display:flex;align-items:center;gap:12px;min-height:44px;margin:0 4px 12px;font:15px var(--font-body);color:var(--ink-900)');
+  toggle.setAttribute('data-motion-toggle', '');
+  const box = make('input', 'width:24px;height:24px');
+  box.type = 'checkbox';
+  box.onchange = () => {
+    if (box.checked) delete document.documentElement.dataset.motion; else document.documentElement.dataset.motion = 'off';
+    try { localStorage.setItem('scout-motion', box.checked ? 'on' : 'off'); } catch (e) {}
+  };
+  toggle.append(box, document.createTextNode('Animations'));
+  const place = () => {
+    const line = document.querySelector('[data-open-line]');
+    if (line && line.nextSibling !== toggle) { box.checked = document.documentElement.dataset.motion !== 'off'; line.parentNode.insertBefore(toggle, line.nextSibling); }
+    placeStars();
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  place();
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iOS app only: backup files, event reminders, opening the game)
+// Does nothing in the browser or the installed web app. Nothing here leaves the phone.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
+  const cap = window.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || window.ScoutNative) return;
+  const plugin = cap.Plugins && cap.Plugins.ScreenCapture;
+  if (!plugin || !plugin.filesList) return;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
+  const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
+
+  // ---- Backups: a few dated copies. An empty roster is never written, and a smaller one never replaces a bigger file. ----
+  const KEEP = 8;
+  // professor-auto-2026-12-26T18-05-09-1381.json: when, and how many Pokemon.
+  const parts = name => { const m = /^professor-auto-(\d{4}-\d\d-\d\d)T([\d-]{8})-(\d+)\.json$/.exec(name); return m && { name, day: m[1], at: m[1] + 'T' + m[2], count: +m[3] }; };
+  const listed = names => names.map(parts).filter(Boolean).sort((a, b) => (a.at < b.at ? 1 : -1));
+  const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/:/g, '-');
+  // Which old files a new one of `count` Pokemon makes unnecessary.
+  const stale = (names, fresh, count) => {
+    const old = listed(names).filter(f => f.name !== fresh), day = parts(fresh).day;
+    // Today's earlier copy goes, unless it holds more than the new one.
+    const gone = old.filter(f => f.day === day && f.count <= count);
+    const rest = old.filter(f => !gone.includes(f));
+    const biggest = rest.slice().sort((a, b) => b.count - a.count)[0];
+    return gone.concat(rest.slice(KEEP - 1).filter(f => f !== biggest)).map(f => f.name);
+  };
+  const info = () => read('scout-autobackup');   // { at, count, folder, error }
+  const backup = async () => {
+    const c = window.ScoutApp;
+    if (!c || !c.deviceBackupText) return false;
+    const count = (c.effectiveRosterForMatch() || []).length;
+    if (!count) return false;
+    const name = 'professor-auto-' + local(new Date()) + '-' + count + '.json', text = c.deviceBackupText();
+    const save = async place => {
+      await plugin.fileWrite({ place, name, text });
+      const res = await plugin.filesList({ place });
+      for (const n of stale(res.names, name, count)) await plugin.fileDelete({ place, name: n });
+      return res.folder || '';
+    };
+    try {
+      let folder = await save('documents'), error = '';
+      if (folder) await save('folder').catch(e => { error = (e && e.message) || String(e); });
+      write('scout-autobackup', { at: Date.now(), count, folder, error });
+    } catch (e) { write('scout-autobackup', { ...info(), error: (e && e.message) || String(e) }); }
+    draw();
+    return true;
+  };
+
+  // ---- Reminders: off until switched on. ----
+  const prefs = () => ({ on: false, lead: 60, day: true, hour: true, other: true, ...read('scout-reminders') });
+  const kindOf = e => (e.type === 'community-day' ? 'day' : e.type === 'raid-hour' || e.type === 'pokemon-spotlight-hour' ? 'hour' : e.type === 'season' ? null : 'other');
+  // The feed's times are local ones ("2026-12-29T18:00:00.000"), as the game runs them.
+  const reminders = (events, now, p) => (events || []).map(e => {
+    const k = kindOf(e), start = new Date(e.start).getTime();
+    if (!k || !p[k] || !e.name || !(start - p.lead * 60000 > now)) return null;
+    const d = new Date(start);
+    return { id: 'ev-' + start + '-' + String(e.name).replace(/[^A-Za-z0-9]+/g, '').slice(0, 40), title: e.name, at: start - p.lead * 60000,
+      body: 'Starts ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) };
+  }).filter(Boolean).sort((a, b) => a.at - b.at).slice(0, 60);
+  let remindNote = '', sent = '';
+  const remind = () => {
+    const c = window.ScoutApp, p = prefs(), feed = c && c.state.feed;
+    if (p.on && !(c && c.validFeed && c.validFeed(feed))) return Promise.resolve();
+    const list = p.on ? reminders(feed.events, Date.now(), p) : [], sign = JSON.stringify(list);
+    if (sign === sent) return Promise.resolve();
+    sent = sign;
+    return plugin.remindersSet({ list }).then(r => {
+      remindNote = !p.on ? '' : r.granted ? r.scheduled + ' reminder' + (r.scheduled === 1 ? '' : 's') + ' set' : 'iOS does not allow notifications for Professor: turn them on in Settings, Notifications.';
+      draw();
+    }, e => { sent = ''; remindNote = (e && e.message) || String(e); draw(); });
+  };
+
+  // ---- A copied search string opens the game (on unless switched off). ----
+  const SEARCH = /^(search|r.+|left\d|keep\d|bulk\d|tag(?!name).+|tsstr\d|grid.+|ivrecon|protect|negtest)$/;
+  const toast = text => {
+    const t = el('div', 'position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:200;padding:12px 16px;border-radius:14px;background:var(--surface-card);border:1px solid var(--line-300);color:var(--ink-900);font:15px var(--font-body)', text);
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  };
+  const hookCopy = () => {
+    const c = window.ScoutApp;
+    if (!c || !c.copyText || c.copyText.opensGame) return;
+    const copy = c.copyText.bind(c);
+    c.copyText = (text, key) => {
+      copy(text, key);
+      if (read('scout-opengame').off || !SEARCH.test(String(key)) || !text) return;
+      const failed = () => toast('Copied. Pokémon GO could not be opened from here: open it yourself and paste into the search.');
+      plugin.openGame({ text }).then(r => { if (!r.opened) failed(); }, failed);
+    };
+    c.copyText.opensGame = true;
+  };
+
+  // ---- The card in Settings. ----
+  const card = el('section', 'background:var(--surface-card);border:1px solid var(--line-300);border-radius:14px;padding:12px 16px;margin:0 4px 12px;color:var(--ink-900);font:15px var(--font-body)');
+  card.setAttribute('data-native-extras', '');
+  const head = t => el('div', 'font-weight:600;margin:8px 0', t);
+  const line = () => el('div', 'margin:4px 0;color:var(--ink-500)');
+  const button = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const check = (label, on, set) => {
+    const l = el('label', 'display:flex;align-items:center;gap:12px;min-height:44px'), box = el('input', 'width:24px;height:24px');
+    box.type = 'checkbox'; box.checked = on; box.onchange = () => set(box.checked);
+    l.append(box, label);
+    return l;
+  };
+  const last = line(), folder = line(), files = el('div'), note = line();
+  const fail = e => { folder.textContent = 'Error: ' + ((e && e.message) || e); };
+  const when = f => f.at.slice(0, 10) + ' ' + f.at.slice(11, 16).replace('-', ':');
+  const restore = (place, f) => plugin.fileRead({ place, name: f.name }).then(r => {
+    const c = window.ScoutApp;
+    c.onRestoreFile({ target: { files: [new File([r.text], f.name, { type: 'application/json' })], value: '' } });
+    const ask = tries => {
+      const p = c.state.restorePending;
+      // The app's own inline question is put away; this dialog asks, and Cancel changes nothing.
+      if (p) { c.cancelRestore(); c.askConfirm({ title: 'Restore this backup?', message: p.count + ' Pokemon from ' + when(f) + '. It replaces what is in the app now.',
+        actions: [{ label: 'Restore', run: () => { c.closeConfirm(); c.setState({ restorePending: p }, () => c.confirmRestore()); } }] }); }
+      else if (c.state.backupError) toast(c.state.backupError);
+      else if (tries) setTimeout(() => ask(tries - 1), 100);
+    };
+    ask(30);
+  }, fail);
+  const listBackups = async () => {
+    files.replaceChildren();
+    const rows = [];
+    for (const place of ['documents', 'folder']) {
+      const res = await plugin.filesList({ place }).catch(() => null);
+      if (res) listed(res.names).forEach(f => rows.push({ place, f }));
+    }
+    rows.sort((a, b) => (a.f.at < b.f.at ? 1 : -1));
+    if (!rows.length) files.appendChild(el('div', 'margin:4px 0', 'No backups yet.'));
+    rows.forEach(({ place, f }) => files.appendChild(button('Restore ' + when(f) + ' · ' + f.count + ' Pokemon' + (place === 'folder' ? ' · your folder' : ''), () => restore(place, f))));
+  };
+  const lead = el('select', 'min-height:44px');
+  [[15, '15 minutes before'], [60, '1 hour before'], [180, '3 hours before'], [1440, '1 day before']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; lead.appendChild(o); });
+  lead.setAttribute('aria-label', 'How long before an event');
+  const setPref = (k, v) => { write('scout-reminders', { ...prefs(), [k]: v }); draw(); remind(); };
+  lead.onchange = () => setPref('lead', +lead.value);
+  const kinds = el('div');
+  const draw = () => {
+    const i = info(), p = prefs();
+    last.textContent = i.at ? 'Last backup ' + new Date(i.at).toLocaleString() + ' · ' + i.count + ' Pokemon' : 'No backup yet: one is made when your roster changes.';
+    folder.textContent = i.error ? 'The last backup had a problem: ' + i.error : i.folder ? 'Also saved to your folder "' + i.folder + '".' : 'Files app, On My iPhone, Professor, Backups. These are deleted with the app: pick a folder (iCloud Drive) to keep a copy.';
+    note.textContent = remindNote;
+    lead.value = p.lead;
+    kinds.replaceChildren(...(p.on ? [lead, check('Community Days', p.day, v => setPref('day', v)), check('Raid Hours and Spotlight Hours', p.hour, v => setPref('hour', v)), check('Other events', p.other, v => setPref('other', v))] : []));
+    onBox.querySelector('input').checked = p.on;
+  };
+  const onBox = check('Remind me about events', prefs().on, v => setPref('on', v));
+  card.append(head('Backup'), last, folder,
+    button('Back up now', () => backup().then(ok => { if (!ok) fail('there are no Pokemon to back up'); else listBackups(); })),
+    button('Pick a folder', () => plugin.folderPick().then(r => { if (r.folder) return backup().then(draw); }, fail)),
+    button('Show backups', () => listBackups().catch(fail)), files,
+    head('Reminders'), onBox, kinds, note,
+    head('Pokémon GO'), check('Open it after copying a search string', !read('scout-opengame').off, v => write('scout-opengame', { off: !v })));
+
+  // ---- What to watch: the roster for a backup, the feed for the reminders. ----
+  let seen = null, due = 0;
+  const FIELDS = ['roster', 'addedPokemon', 'ivOverrides', 'removedIds'];
+  const tick = () => {
+    const c = window.ScoutApp;
+    if (!c) return;
+    hookCopy();
+    const now = FIELDS.map(k => c.state[k]);
+    if (seen && now.some((v, i) => v !== seen[i])) due = Date.now() + 8000;
+    else if (!seen && !info().at) due = Date.now() + 8000;
+    seen = now;
+    if (due && Date.now() >= due) { due = 0; backup(); }
+    remind();
+  };
+  setInterval(tick, 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && due) { due = 0; backup(); } });
+  const place = () => {
+    hookCopy();
+    const anchor = document.querySelector('[data-open-line]');
+    if (anchor && card.parentNode !== anchor.parentNode) { draw(); anchor.parentNode.appendChild(card); }
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.ScoutNative = { backup, stale, reminders, tick, remind };
+  place();
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (keep tests shared by the app's keep check and the iOS live screen; the owner's rules)
+if (typeof window !== 'undefined') window.ScoutKeep = (function () {
+  const RULE = 'scout-keep-rule', LINE = 43;
+  let forced = null, graph = null;
+  const M = () => window.PokemonMechanics;
+  // The new rules are off until the owner applies them on this device.
+  const on = () => { if (forced !== null) return forced; try { return window.localStorage.getItem(RULE) === '2'; } catch (e) { return false; } };
+  const set = v => { try { if (v) window.localStorage.setItem(RULE, '2'); else window.localStorage.removeItem(RULE); } catch (e) {} };
+  // The IV total (of 45) that keeps a copy on its own: 43 under the new rules, else the app's bar (90% is 41).
+  const line = app => on() ? LINE : Math.ceil(app.keepRules().keepIv * 45 / 100);
+  // Every stage, branch and regional form a species evolves into, by dex number: both of the game's tables, the app's list and what it learned.
+  const evolutions = (app, dex) => {
+    const m = M(), learned = app.state && app.state.evoTable;
+    if (!graph || graph.learned !== learned) {
+      const next = {};
+      const edge = (from, to) => { const x = m.resolveDexByName(String(from).split('|')[0]), y = to && m.resolveDexByName(to); if (x != null && y != null && x !== y) (next[x] = next[x] || new Set()).add(y); };
+      Object.entries(m.REAL_EVOLUTION_TABLE || {}).forEach(([k, r]) => edge(k, r && r.to));
+      Object.entries(m.EVOLUTION_BRANCHES || {}).forEach(([k, rows]) => (Array.isArray(rows) ? rows : []).forEach(r => edge(k, r.to)));
+      Object.entries(app.evoBranchMap()).forEach(([k, tos]) => tos.forEach(to => edge(k, to)));
+      Object.entries(learned || {}).forEach(([k, r]) => edge(k, r && r.to));
+      graph = { learned, next };
+    }
+    const seen = [dex];
+    for (let i = 0; i < seen.length; i++) (graph.next[seen[i]] || []).forEach(d => { if (!seen.includes(d)) seen.push(d); });
+    return seen.slice(1);
+  };
+  const cpOf = (f, iv, cpm) => M().cpAt(f[0] + iv[0], f[1] + iv[1], f[2] + iv[2], cpm);
+  // "Great as Azumarill", or ''. Top 5% of the 4096 spreads (rank 205 or better, ranked at the app's max level) in Great or Ultra, for this
+  // species or one it evolves into whose CP at this level is under the cap; Little the same for the caught species where Little Cup takes it
+  // (never an evolution); Master: the app's own spread gate on a species Master plays, evolutions too.
+  const pvp = (o, iv, fits, shadow) => {
+    const m = M();
+    let found = '';
+    [o.name].concat(o.evolves).some((name, at) => fits.some(x => (at ? o.bases(name) : [x.base]).some(base => {
+      if ((!at && o.little ? ['great', 'ultra', 'little'] : ['great', 'ultra']).some(lk => {
+        if (cpOf(base, iv, x.cpm) > m.LEAGUE_CAPS[lk]) return false;
+        const st = m.spreadStanding(base, iv, lk, shadow);
+        if (st && Math.round(st.topPct * 40.96) <= 205) found = m.leagueOf(lk).label + ' as ' + name;
+        return !!found;
+      })) return true;
+      if (o.plays(name, shadow) && m.masterSpreadOk(base, iv, shadow)) found = 'Master as ' + name;
+      return !!found;
+    })));
+    return found;
+  };
+  // o: { name, iv, shadow, fits: [{ base, cpm }], evolves: [names], bases(name), little, plays(name, shadow), line }
+  // -> { iv: at or over the line, pvp, pure: IV% once purified if that reaches the line, purePvp }
+  const tests = o => {
+    const sum = o.iv[0] + o.iv[1] + o.iv[2], out = { iv: sum >= o.line, pvp: pvp(o, o.iv, o.fits, !!o.shadow), pure: 0, purePvp: '' };
+    if (o.shadow) {   // purifying adds 2 to each (15 at most) and lifts it to level 25
+      const clean = o.iv.map(v => Math.min(15, v + 2)), total = clean[0] + clean[1] + clean[2];
+      if (total >= o.line) out.pure = Math.round(total * 100 / 45);
+      out.purePvp = pvp(o, clean, o.fits.map(x => ({ base: x.base, cpm: Math.max(x.cpm, M().CPM[25]) })), false);
+    }
+    return out;
+  };
+  // The app's side of the new rules, over its keep check's answer for one copy: the 90% and "Shadow with good IVs" reasons give way
+  // to the owner's tests. Everything else the app holds a copy for stays.
+  const apply = (app, p, c, res) => {
+    if (!on() || app.needsAppraisal(p)) return res;
+    const m = M(), iv = app.ivsOf(p), dex = p.dex != null ? p.dex : m.resolveDexByName(p.name);
+    if (!iv || !iv.every(Number.isFinite)) return res;
+    const form = (m.formBaseKey && m.formBaseKey(p.form)) || String(p.form || '').toLowerCase();
+    const stats = d => (form && m.BASE_STATS_BY_FORM[d + '_' + form]) || m.BASE_STATS[d];
+    const base = stats(dex), shadow = app.isShadow(p), add = [];
+    const old = x => /^IV \d/.test(x) || x === 'Shadow with good IVs';
+    const sum = iv[0] + iv[1] + iv[2];
+    if (sum >= LINE) add.push('IV ' + Math.round(sum * 100 / 45) + '% (43 or more of 45)');
+    if (base) {
+      // The levels this CP (and HP) allow; with none, the lowest the app has, which leaves the most leagues open.
+      let fits = Object.values(m.CPM).filter(cpm => cpOf(base, iv, cpm) === p.cp && (!p.hp || m.hpAt(base[2] + iv[2], cpm) === parseInt(p.hp, 10))).map(cpm => ({ base, cpm }));
+      if (!fits.length) fits = [{ base, cpm: m.CPM[p.lvlMin] || m.CPM[1] }];
+      const to = evolutions(app, dex), name = d => (m.DEX_NAMES || {})[d];
+      const t = tests({ name: p.name, iv, shadow, fits, evolves: to.map(name), bases: n => [stats(m.resolveDexByName(n))].filter(Boolean),
+        little: to.length > 0 && app.littleCupEligible(p), plays: (n, sh) => { const x = m.pvpTierFor(n, sh, 'master', p.form); return !!x && m.TIER_RANK[x.tier] <= 2; }, line: LINE });
+      if (t.pvp) add.push('PvP top 5% ' + t.pvp);
+      if (t.pure) add.push(t.pure + '% IV once purified');
+      if (t.purePvp) add.push('PvP top 5% once purified: ' + t.purePvp);
+      // A shadow that only attacks well after evolving, which the app's raid role (its own stats) does not see: the best shadow of its kind.
+      if (shadow && (c.groups[app.keepKey(p)] || []).filter(q => app.isShadow(q))[0] === p) {
+        const x = to.find(d => app.hasRaidRole({ ...p, idx: p.idx + '-sr' + d, name: name(d), dex: d }, c.typeBest));
+        if (x) add.push('Shadow raid attacker as ' + name(x));
+      }
+    }
+    let all = res.all.filter(x => !old(x)).concat(add);
+    if (!all.length && app.bestRank(p) >= 96) all = ['PvP rank 96%+'];
+    const soft = res.soft.filter(x => all.includes(x));
+    return { ...res, all, soft, hard: all.filter(x => !soft.includes(x)), prot: (res.prot || []).filter(x => all.includes(x)) };
+  };
+  // Every copy whose answer the new rules change. Both answers come from the app's own keepReasons, each on a fresh context.
+  const preview = app => {
+    const roster = app.effectiveRosterForMatch();
+    const run = v => { forced = v; try { const c = app.keepContext(roster, true); return roster.map(p => p.forTrade ? null : app.keepReasons(p, c)); } finally { forced = null; } };
+    const was = run(false), now = run(true), out = { total: roster.length, toTransfer: [], toKeep: [] };
+    roster.forEach((p, i) => {
+      if (!was[i] || !now[i] || !was[i].length === !now[i].length) return;
+      (now[i].length ? out.toKeep : out.toTransfer).push({ p, was: was[i], now: now[i] });
+    });
+    return out;
+  };
+  return { on, set, line, evolutions, tests, apply, preview };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
+// Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
+  const cap = window.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || window.ScoutCapture) return;
+  const plugin = cap.Plugins && cap.Plugins.ScreenCapture;
+  if (!plugin) return;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const card = el('section', 'background:var(--surface-card);border:1px solid var(--line-300);border-radius:14px;padding:12px 16px;margin:0 0 12px;color:var(--ink-900);font:15px var(--font-body)');
+  card.setAttribute('data-screen-capture', '');
+  const row = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+  const button = (label, onTap) => {
+    const b = el('button', 'min-height:44px', label);
+    b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; row.appendChild(b); return b;
+  };
+  const note = el('div', 'margin:8px 0;font-weight:600');
+  const thumb = el('img', 'display:none;width:120px;border:1px solid var(--line-300);border-radius:6px');
+  thumb.alt = 'Last captured frame';
+  const log = el('pre', 'max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:11px monospace;margin:8px 0 0;user-select:text;-webkit-user-select:text');
+  const fail = e => { note.textContent = 'Error: ' + ((e && e.message) || e); };
+  // What the native reader checks its text against: base stats per name (all forms), CP multipliers, move names.
+  const readerData = () => {
+    const m = window.PokemonMechanics || {}, species = {}, fast = new Set(), charged = new Set(['frustration', 'return']);
+    // The game shows "Tornadus", the table says "Tornadus-incarnate": the form word is dropped.
+    const shown = n => String(n || '').replace(/-(land|normal|incarnate|standard|altered|average|red-striped|aria|ordinary|shield|disguised|plant|male|baile|midday|solo|amped|ice|full-belly|single-strike|family-of-four|green-plumage|zero|curly|two-segment)$/i, '');
+    const add = (dex, stats) => { const n = shown((m.DEX_NAMES || {})[dex]); if (n && stats) (species[n] = species[n] || []).push(stats); };
+    Object.keys(m.BASE_STATS || {}).forEach(d => add(d, m.BASE_STATS[d]));
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => add(parseInt(k, 10), m.BASE_STATS_BY_FORM[k]));
+    // The move table is keyed by name: Aura Wheel and others are in no species' list.
+    Object.entries(m.AUTHORITATIVE_MOVES || {}).forEach(([n, move]) => (move.kind === 'fast' ? fast : charged).add(n));
+    Object.values(m.MOVEPOOL_TABLE || {}).forEach(p => {
+      [...(p.fast || []), ...(p.fastLegacy || [])].forEach(x => fast.add(String(x).toLowerCase()));
+      [...(p.charge || []), ...(p.chargeLegacy || []), ...(p.charged || [])].forEach(x => charged.add(String(x).toLowerCase()));
+    });
+    // Which regional form a types line means ("POISON / GROUND" is the Paldean Wooper).
+    const forms = {};
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => {
+      const dex = parseInt(k, 10), n = (m.DEX_NAMES || {})[dex], f = k.slice(k.indexOf('_') + 1);
+      if (!n || !/^(alola|galarian|hisuian|paldea)$/.test(f) || !m.formForTypes) return;
+      ['', f].forEach(form => {
+        const info = m.speciesInfo(n, form), types = info && info.types.map(t => t.toLowerCase()).sort().join('/');
+        if (types && m.formForTypes(n, types, dex) === (form || 'normal')) (forms[n] = forms[n] || {})[types] = form || 'normal';
+      });
+    });
+    // The types of all forms of a name: a read with none of them is two pages mixed.
+    const types = {};
+    Object.keys(species).forEach(n => ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(f => {
+      const info = m.speciesInfo && m.speciesInfo(n, f);
+      (info ? info.types : []).forEach(t => { if (!(types[n] = types[n] || []).includes(t.toLowerCase())) types[n].push(t.toLowerCase()); });
+    }));
+    // Forms whose stats differ from the species' usual ones: CP and HP can tell them apart.
+    const alt = {};
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => {
+      const dex = parseInt(k, 10), f = k.slice(k.indexOf('_') + 1), base = (m.BASE_STATS || {})[dex], s = m.BASE_STATS_BY_FORM[k], n = shown((m.DEX_NAMES || {})[dex]);
+      if (n && base && f !== 'normal' && String(s) !== String(base)) (alt[n] = alt[n] || { base, forms: {} }).forms[f] = s;
+    });
+    const gmax = {};
+    Object.entries(m.MAX_GMAX || {}).forEach(([n, move]) => { gmax[n] = move[0]; });
+    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], gmax, forms, types, alt };
+  };
+  // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
+  const keepData = names => {
+    const c = window.ScoutApp, m = window.PokemonMechanics, evolves = {}, best = {}, unrated = {}, special = {};
+    const named = {}, little = {}, master = {}, masterShadow = {};
+    names.forEach(n => { const dex = m.resolveDexByName(n); if (dex != null) named[dex] = n; });
+    names.forEach(n => {
+      const dex = m.resolveDexByName(n);
+      const to = dex == null ? [] : window.ScoutKeep.evolutions(c, dex).map(d => named[d]).filter(Boolean);
+      if (to.length) evolves[n] = to;
+      if (dex != null) {
+        const forms = ['', ...Object.keys(m.BASE_STATS_BY_FORM || {}).filter(k => parseInt(k, 10) === dex).map(k => k.slice(k.indexOf('_') + 1))];
+        if (to.length && forms.some(form => c.littleCupEligible({ name: n, dex, form }))) little[n] = true;
+        const plays = shadow => forms.some(form => { const t = m.pvpTierFor(n, shadow, 'master', form); return t && m.TIER_RANK[t.tier] <= 2; });
+        if (plays(false)) master[n] = true;
+        if (plays(true)) masterShadow[n] = true;
+      }
+      const cls = dex && m.speciesClassFor(dex);
+      if (cls) special[n] = { L: 'legendary', M: 'mythical' }[cls] || 'ultra beast';
+    });
+    c.effectiveRosterForMatch().forEach(p => {
+      if (!c.needsAppraisal(p) && Number.isFinite(p.atkIV)) best[p.name] = Math.max(best[p.name] || 0, p.atkIV + p.defIV + p.staIV);
+      else unrated[p.name] = true;
+    });
+    // What the app's own keep check could hold a new catch for, as far as the species says it.
+    const elite = {}, holds = {}, mega = {}, raid = {}, R = c.keepRules(), now = Date.now(), lower = x => String(x || '').toLowerCase();
+    const roster = c.effectiveRosterForMatch(), typeBest = c.raidRoleTypeBest(roster);
+    const events = ((c.state.eventMoves || {}).moves || []).filter(e => e.to && c.eventMoveWindow(e).end >= now).map(e => lower(e.to));
+    names.forEach(n => {
+      const dex = m.resolveDexByName(n);
+      if (dex == null) return;
+      const only = new Set();
+      ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(form => {
+        const pool = m.movepoolFor(n, form) || {}, plain = [...(pool.fast || []), ...(pool.charge || [])].map(lower);
+        [...(pool.fastLegacy || []), ...(pool.chargeLegacy || [])].map(lower).forEach(x => { if (!plain.includes(x)) only.add(x); });
+      });
+      if (only.size) elite[n] = [...only];
+      // A perfect copy of the species, asked the app's own questions. It counts itself among your attackers, as an import would.
+      const probe = { idx: 'keep-probe-' + n, name: n, dex, cp: 10, hp: 10, atkIV: 10, defIV: 15, staIV: 15, ivAvg: 100, ivMeasured: true, lvlMin: 20, lvlMax: 20, shadowPurified: '0', great: {}, ultra: {}, little: {} };
+      const top = { ...probe, idx: probe.idx + '-top', atkIV: 15 }, mine = c.raidRoleTypeBest([top]), with_ = { r: { ...typeBest.r }, s: { ...typeBest.s } };
+      ['r', 's'].forEach(k => Object.entries(mine[k]).forEach(([t, v]) => { if (with_[k][t] == null || v > with_[k][t]) with_[k][t] = v; }));
+      const line = [n, ...(evolves[n] || [])].map(lower);
+      const why = events.some(e => line.includes(e)) ? 'event evolve coming' : R.formCollectors.includes(dex) ? 'form collector species'
+        : c.hasRaidRole(top, with_) ? 'could be a raid attacker for you' : c.risingReason(probe) ? 'rising in PvP' : '';
+      if (why) holds[n] = why;
+      if (c.megaTagFor(probe)) mega[n] = true;
+      // A raid attacker as a shadow, itself or after evolving: the one reason to keep a shadow for what it is.
+      if ([n, ...(evolves[n] || [])].some(x => {
+        // Against the roster's attackers only: with none of its type this is false, and the hold above says CHECK.
+        return c.hasRaidRole({ ...top, idx: 'keep-shadow-' + x, name: x, dex: m.resolveDexByName(x), shadowPurified: '1' }, typeBest);
+      })) raid[n] = true;
+    });
+    return { line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+  };
+  const start = mode => {
+    result = null; said = ''; asked = null;
+    const data = readerData();
+    if (mode === 'keep') data.keep = keepData(Object.keys(data.species));
+    return plugin.start({ mode, data: JSON.stringify(data) }).then(refresh, fail);
+  };
+  button('Read details', () => start('details'));
+  button('Read IVs', () => start('ivs'));
+  button('Keep or transfer', () => start('keep'));
+  button('Stop', () => plugin.stop().then(refresh, fail));
+  button('Show window', () => plugin.showWindow().then(refresh, fail));
+  if (plugin.importPhotos) button('Read screenshots', () => {
+    result = null; said = ''; asked = null;
+    plugin.importPhotos({ data: JSON.stringify(readerData()) }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
+  });
+  const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
+  ding.type = 'checkbox'; ding.checked = true;
+  ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
+  dingLabel.append(ding, 'Ding when a Pokemon is fully read');
+  row.appendChild(dingLabel);
+  const speakLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), speak = el('input');
+  speak.type = 'checkbox'; speak.checked = true;
+  speak.onchange = () => plugin.setSpeak({ on: speak.checked }).then(refresh, fail);
+  speakLabel.append(speak, 'Say “keep”, “transfer” or “check” out loud');
+  if (plugin.setSpeak) row.appendChild(speakLabel);
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. A shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
+  // The new keep rules: off until the owner has seen what they change on this roster and applies them. There is a way back.
+  const rules = el('div', 'flex-basis:100%');
+  const drawRules = found => {
+    const K = window.ScoutKeep, on = K.on();
+    const switchTo = v => { const c = window.ScoutApp; K.set(v); c.setState({ keepRule: Date.now() }); plugin.status().then(() => drawRules(null)); };
+    const button_ = (label, tap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = tap; return b; };
+    rules.replaceChildren(el('div', 'font-weight:600;margin:8px 0', 'Keep rules: ' + (on ? 'new (IV 43 of 45, PvP top 5%)' : 'current')),
+      button_('Preview new keep rules', () => drawRules(K.preview(window.ScoutApp))));
+    if (on) rules.appendChild(button_('Go back to the current rules', () => switchTo(false)));
+    if (!found) return;
+    const c = window.ScoutApp;
+    rules.appendChild(el('div', 'margin-bottom:8px', found.total + ' Pokemon checked: ' + found.toTransfer.length + ' go from Keep to Transfer, ' + found.toKeep.length + ' from Transfer to Keep.'));
+    if (!on) rules.appendChild(button_('Apply new rules', () => switchTo(true)));
+    rules.appendChild(button_(on ? 'Close' : 'Not now', () => drawRules(null)));
+    [['Keep to Transfer', found.toTransfer], ['Transfer to Keep', found.toKeep]].forEach(([title, rows]) => {
+      if (!rows.length) return;
+      rules.appendChild(el('div', 'font-weight:600;margin:8px 0 4px', title + ' (' + rows.length + ')'));
+      const list = el('div', 'max-height:320px;overflow:auto;font-size:13px');
+      rows.forEach(r => {
+        const p = r.p, ivs = c.ivsOf(p) || [];
+        list.appendChild(el('div', 'padding:6px 0;border-top:1px solid var(--line-300)', p.name + ' CP ' + (p.cp || '?') + ' \u00b7 ' + ivs.join('/') + (c.isShadow(p) ? ' \u00b7 shadow' : '')));
+        list.lastChild.appendChild(el('div', 'color:var(--ink-500)', 'Now: ' + (r.was.join('; ') || 'Transfer, no reason to keep')));
+        list.lastChild.appendChild(el('div', 'color:var(--ink-500)', 'New: ' + (r.now.join('; ') || 'Transfer, no reason to keep')));
+      });
+      rules.appendChild(list);
+    });
+  };
+  row.appendChild(rules);
+  drawRules(null);
+  // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
+  const saving = el('div', 'margin:8px 0');
+  let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '', ivs: [] };
+  const buzz = () => { if (plugin.haptic) plugin.haptic().catch(() => {}); };
+  const act = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const who = r => r.name + ' CP ' + r.cp;
+  const drawSave = () => {
+    const c = window.ScoutApp, live = window.ScoutLive, flag = /^tag:/.test(last.mode) ? last.mode.slice(4) : '';
+    const key = JSON.stringify([last, said, !!asked, !!result]);
+    if (key === drawn) return;
+    drawn = key;
+    saving.replaceChildren();
+    if (said) saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', said));
+    if (result) saving.appendChild(act('Undo', () => { result.undo(); result = null; said = 'Undone.'; drawSave(); }));
+    if (!c || !live || !(last.reads.length || last.ivs.length)) return;
+    if (!asked) {
+      if (last.reads.length) saving.appendChild(act(flag ? 'Check the tag pass' : 'Save to roster', () => {
+        asked = { entries: flag ? live.tagPlan(c, last.reads, flag) : live.plan(c, last.reads), choices: {}, flag }; said = ''; drawSave();
+      }));
+      if (last.ivs.length) saving.appendChild(act('Apply IVs', () => {
+        asked = { iv: true, entries: live.ivPlan(c, last.ivs), choices: {} }; said = ''; drawSave();
+      }));
+      return;
+    }
+    if (asked.iv) return drawIvs(c, live);
+    const { entries, choices } = asked, n = flag ? null : live.counts(entries);
+    saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', flag
+      ? entries.filter(e => e.status === 'match').length + ' matched · ' + entries.filter(e => e.status === 'ask').length + ' to choose · ' + entries.filter(e => e.status === 'none').length + ' not found'
+      : n.new + ' new · ' + n.updated + ' updated · ' + n.unsure + ' unsure · ' + n.skipped + ' skipped'));
+    entries.forEach((e, i) => {
+      if (e.status === 'none' || e.status === 'skip') saving.appendChild(el('div', 'margin-bottom:4px', who(e.read) + ': ' + (e.why || 'not in your roster')));
+      if (e.status !== 'ask') return;
+      const line = el('label', 'display:block;margin-bottom:8px', 'Which one is ' + who(e.read) + '? ');
+      const pick = el('select', 'min-height:44px;max-width:100%');
+      const opt = (v, text) => { const o = el('option', '', text); o.value = v; pick.appendChild(o); };
+      opt('', 'Leave it out');
+      e.rows.forEach(p => opt(String(p.idx), [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.quickMove, p.chargeMove].filter(Boolean).join(' · ')));
+      if (!flag) opt('new', 'Add as a new one');
+      pick.value = choices[i] || '';
+      pick.onchange = () => { choices[i] = pick.value; };
+      line.appendChild(pick); saving.appendChild(line);
+    });
+    saving.append(act(flag ? 'Tag as ' + flag : 'Save', () => {
+      buzz();
+      result = flag ? live.tag(c, entries, choices) : live.save(c, entries, choices);
+      said = flag ? result.tagged + ' tagged ' + flag + '.' : result.saved + ' saved' + (result.maybe ? ', ' + result.maybe + ' to confirm in Import > Confirm maybes' : '') + '.';
+      asked = null; drawSave();
+    }), act('Cancel', () => { asked = null; drawSave(); }));
+  };
+  // The same steps for the appraisals: what matches, then the owner's tap.
+  const ivText = x => [x.name, x.cp ? 'CP ' + x.cp : 'CP hidden', 'HP ' + x.hp, x.iv.join('/') + (x.sure ? '' : ' (unsure)'), x.weight, x.date].filter(Boolean).join(' · ');
+  const drawIvs = (c, live) => {
+    const { entries, choices } = asked, n = f => entries.filter(f).length;
+    saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', n(e => e.status === 'match' && e.read.sure) + ' matched · ' + n(e => e.status === 'match' && !e.read.sure) + ' to check · ' +
+      n(e => e.status === 'ask') + ' to choose · ' + n(e => e.status === 'none') + ' not found' + (n(e => e.status === 'skip') ? ' · ' + n(e => e.status === 'skip') + ' skipped' : '')));
+    entries.forEach((e, i) => {
+      if (e.status === 'none' || e.status === 'skip') saving.appendChild(el('div', 'margin-bottom:4px', ivText(e.read) + ': ' + (e.why || 'not in your roster')));
+      if (e.status !== 'ask') return;
+      const line = el('label', 'display:block;margin-bottom:8px', 'Which one is ' + ivText(e.read) + '? ');
+      const pick = el('select', 'min-height:44px;max-width:100%');
+      const opt = (v, text) => { const o = el('option', '', text); o.value = v; pick.appendChild(o); };
+      opt('', 'Leave it out');
+      e.rows.forEach(p => opt(String(p.idx), [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.catchDate, p.quickMove].filter(Boolean).join(' · ')));
+      pick.value = choices[i] || '';
+      pick.onchange = () => { choices[i] = pick.value; };
+      line.appendChild(pick); saving.appendChild(line);
+    });
+    saving.append(act('Apply', () => {
+      buzz();
+      result = live.ivApply(c, entries, choices);
+      said = result.applied + ' IVs applied' + (result.unsure ? ', ' + result.unsure + ' to pick below' : '') + (result.kept ? ', ' + result.kept + ' kept as they were' : '') +
+        (result.unfit ? ', ' + result.unfit + ' do not fit' : '') + '.';
+      asked = null; drawSave();
+    }), act('Cancel', () => { asked = null; drawSave(); }));
+  };
+  const now = el('div', 'white-space:pre-line;margin-bottom:8px');
+  const list = el('ol', 'max-height:420px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
+  const tools = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px');
+  const copy = button('Copy log', () => plugin.copyLog().then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy log'; }, 1500); }, fail));
+  const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
+  const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
+  // Pictures of saved Pokemon that still wait for a yes or no are kept.
+  const forget = keep => plugin.clearReads({ keep }).then(() => { pictures.clear(); open.clear(); result = null; asked = null; said = ''; return refresh(); }, fail);
+  const clearReads = button('Clear reads', () => {
+    const c = window.ScoutApp;
+    return forget(c && window.ScoutLive ? window.ScoutLive.waiting(c).map(p => p.liveRead).filter(Boolean) : []);
+  });
+  // CLEAR ROSTER can forget the saved reads too; with the roster gone no picture waits for an answer.
+  window.ScoutReads = {
+    count: () => plugin.status().then(s => { const r = (s && s.read) || {}; return (r.reads || []).length + (r.ivs || []).length; }),
+    clear: () => forget([])
+  };
+  tools.append(copyReads, clearReads, copy, clear);
+  card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
+    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Read IVs reads the appraisal: swipe through your Pokemon with the appraisal open. The reads are kept until you clear them, and nothing is added to your Pokemon until you tap Save or Apply.'),
+    row, note, now, thumb, saving, list, tools, log);
+  let listed = '';
+  // After Stop each read can be checked against the picture of the model: a guess is asked about, any flag can be set by hand.
+  // Unanswered stays blank in the copied list.
+  const FLAGS = [['shiny', 'shiny'], ['purified', 'purified'], ['background', 'special background'], ['costume', 'costume'], ['lucky', 'lucky']];
+  const pictures = new Map(), open = new Set();
+  const flagRow = (x, id, flag, label, guessed) => {
+    const line = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0');
+    line.appendChild(el('span', guessed ? 'font-weight:700' : '', x[flag] ? label + ': ' + x[flag] : guessed ? 'maybe ' + label : label));
+    for (const [text, value] of [['Yes', 'yes'], ['No', 'no']]) {
+      const b = el('button', 'min-height:44px;min-width:56px' + (x[flag] === value ? ';outline:2px solid currentColor' : ''), text);
+      b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.setAttribute('aria-label', label + ' ' + text + ' for ' + x.name + ' CP ' + (x.cp || '?'));
+      b.setAttribute('aria-pressed', String(x[flag] === value));
+      // A second tap on the chosen answer takes it back.
+      b.onclick = () => plugin.setFlag({ id, flag, value: x[flag] === value ? '' : value }).then(refresh, fail);
+      line.appendChild(b);
+    }
+    return line;
+  };
+  const picture = id => {
+    const img = el('img', 'display:none;width:100%;max-width:360px;border-radius:6px;margin:4px 0');
+    img.alt = 'The Pokemon as captured';
+    const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
+    if (pictures.has(id)) show(pictures.get(id));
+    else plugin.crop({ id }).then(r => { if (r && r.data) { pictures.set(id, r.data); show(r.data); } }, () => {});
+    return img;
+  };
+  const readItem = x => {
+    const i = x.id;
+    const item = el('li', 'margin-bottom:12px');
+    item.appendChild(el('div', '', [x.name, x.cpFrom ? 'CP ' + x.cp + ' (worked out)' : x.cp ? 'CP ' + x.cp : 'CP hidden', 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.dust && 'power up ' + x.dust, x.partial && 'partly read', x.traded && 'traded',
+      x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
+    item.appendChild(picture(i));
+    const guess = { background: x.locationCard === 'yes', shiny: x.maybeShiny === 'yes' };
+    const more = el('details');
+    more.open = open.has(i);
+    more.ontoggle = () => { if (more.open) open.add(i); else open.delete(i); };
+    more.appendChild(el('summary', 'min-height:44px;cursor:pointer', 'Set flags'));
+    for (const [flag, label] of FLAGS) {
+      const asked = guess[flag] && !x[flag];
+      (asked ? item : more).appendChild(flagRow(x, i, flag, label, asked));
+    }
+    item.appendChild(more);
+    return item;
+  };
+  const showRead = s => {
+    const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
+    now.textContent = s.state === 'capturing' && s.mode === 'grid' ? 'Tiles read: ' + (r.count || 0) : s.state === 'capturing' && (s.mode === 'ivs' || s.mode === 'keep') ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
+      r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
+    // The list is shown once reading has stopped.
+    const partial = new Set(r.partial || []);
+    const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x));
+    const keeps = s.state !== 'capturing' && s.mode === 'keep' ? r.keeps || [] : [];
+    const ivs = s.state === 'capturing' || s.mode === 'keep' ? [] : r.ivs || [], key = JSON.stringify([reads, ivs, keeps]);
+    list.style.display = reads.length || ivs.length || keeps.length ? 'block' : 'none';
+    if (s.state === 'capturing') pictures.clear();
+    last = { reads, mode: s.mode || '', ivs };
+    drawSave();
+    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
+  };
+  let busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    return plugin.status().then(s => {
+      busy = false;
+      ding.checked = s.ding !== false;
+      speak.checked = s.speak !== false;
+      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : s.mode === 'keep' ? 'keep or transfer' : s.mode === 'grid' ? 'list' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
+        ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
+        ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
+      showRead(s);
+      thumb.style.display = s.thumbnail ? 'block' : 'none';
+      if (s.thumbnail) thumb.src = 'data:image/jpeg;base64,' + s.thumbnail;
+      const text = s.log || '';
+      if (log.textContent !== text) { log.textContent = text; log.scrollTop = log.scrollHeight; }
+    }, e => { busy = false; fail(e); });
+  }
+  // The card fills Import > Scan screen.
+  const place = () => {
+    const slot = document.querySelector('[data-scan-slot]');
+    if (!slot) { card.remove(); return; }
+    if (card.parentNode !== slot) { slot.appendChild(card); refresh(); }
+  };
+  // Bulk update, the flag card: "Read live" reads the tiles of an in-game search while the list is scrolled. The tiles go to the
+  // same match, preview, mark and Undo as the screenshots. Two or more of your Pokemon with that name and CP: you say which.
+  const grid = el('div', 'display:flex;flex-direction:column;gap:8px'), gridNote = el('div', 'font:13px var(--font-body);color:var(--ink-500)'), twins = el('div');
+  grid.setAttribute('data-grid-live', '');
+  const flagNow = () => (window.ScoutApp.state.costumeFlag || 'costume');
+  const gridStart = el('button', 'min-height:44px', 'Read live'), gridStop = el('button', 'min-height:44px', 'Stop and match');
+  [gridStart, gridStop].forEach(b => { b.type = 'button'; b.className = 'om-press ui-btn-tint'; });
+  gridStart.onclick = () => {
+    const c = window.ScoutApp;
+    twins.replaceChildren(); c.setState({ costumePending: null, costumeError: '' });
+    plugin.start({ mode: 'grid', data: JSON.stringify(readerData()) }).then(() => { gridNote.textContent = 'Open Pokemon GO, search `' + flagNow() + '`, scroll the list slowly to the end, come back and tap Stop and match.'; }, fail);
+  };
+  gridStop.onclick = () => plugin.stop().then(() => plugin.status()).then(s => {
+    const tiles = (s.read && s.read.tiles) || [];
+    if (s.mode !== 'grid' || !tiles.length) { gridNote.textContent = 'No tiles read. Tap Read live and scroll the search results.'; return; }
+    gridMatch(window.ScoutApp, tiles);
+  }, fail);
+  const gridMatch = (c, tiles) => {
+    gridFlag = flagNow();   // the lines below belong to this flag: placeGrid must not clear them
+    const res = c.flagMatch(tiles, flagNow(), c.state.costumeKind), rows = c.effectiveRosterForMatch(), ask = [];
+    res.read = { input: 'shots', tiles: res.tiles, dropped: 0, blank: 0 };
+    const f = flagNow(), sp = { shadow: '1', purified: '2' }[f];
+    const has = p => sp ? String(p.shadowPurified) === sp : !!p[f] && (f !== 'shiny' || p.shinyState !== 'suspected');
+    tiles.forEach(t => {
+      const same = rows.filter(p => c.costumeNorm(p.name) === c.costumeNorm(t.name) && p.cp === t.cp), open = same.filter(p => !has(p));
+      const need = t.n - (same.length - open.length);
+      if (need <= 0 || open.length <= need) return;
+      ask.push({ t, need, open });
+      open.forEach(p => { const i = res.idxs.indexOf(p.idx); if (i >= 0) { res.idxs.splice(i, 1); res.names.splice(i, 1); } });
+    });
+    res.ambiguous = [];
+    gridNote.textContent = tiles.length + ' different tiles read.';
+    c.setState({ costumePending: res });
+    twins.replaceChildren(...ask.map(a => {
+      const box = el('fieldset', 'border:1px solid var(--line-300);border-radius:10px;margin:0 0 8px;font:13px var(--font-body)');
+      box.appendChild(el('legend', '', a.t.name + ' ' + a.t.cp + ': ' + a.need + ' showed, you own ' + a.open.length + '. Which?'));
+      a.open.forEach(p => {
+        const line = el('label', 'display:flex;gap:8px;align-items:center;min-height:44px'), tick = el('input', 'width:24px;height:24px');
+        tick.type = 'checkbox';
+        tick.onchange = () => {
+          const pend = c.state.costumePending || res, i = pend.idxs.indexOf(p.idx), idxs = pend.idxs.slice(), names = pend.names.slice();
+          if (tick.checked && i < 0) { idxs.push(p.idx); names.push(p.name + ' ' + p.cp); } else if (!tick.checked && i >= 0) { idxs.splice(i, 1); names.splice(i, 1); }
+          c.setState({ costumePending: { ...pend, idxs, names } });
+        };
+        line.append(tick, el('span', '', [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.catchDate].filter(Boolean).join(' · ')));
+        box.appendChild(line);
+      });
+      return box;
+    }));
+  };
+  grid.append(gridStart, gridStop, gridNote, twins);
+  let gridFlag = '';
+  const placeGrid = () => {
+    const input = document.querySelector('input[aria-label="Search results recording"]'), at = input && input.parentNode.parentNode;
+    if (!at || !window.ScoutApp) return;
+    if (at.nextSibling !== grid) at.parentNode.insertBefore(grid, at.nextSibling);
+    if (gridFlag !== flagNow()) { gridFlag = flagNow(); twins.replaceChildren(); gridNote.textContent = ''; }
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); placeGrid(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(() => { if (card.isConnected && !document.hidden && card.offsetParent) refresh(); }, 1000);
+  window.ScoutCapture = { place, refresh };
+  place();
+})();
 // LAZY-CODE-END
 
 // LAZY-CODE-BEGIN (squad honesty: legal cup opponents, unbuilt copies say so, combined search. c = the page's logic.)
@@ -7094,7 +8310,7 @@ if (typeof window !== 'undefined') {
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
-    MOVEPOOL_TABLE, movepoolFor,
+    MOVEPOOL_TABLE, movepoolFor, variantMove,
     PURIFY_COST_TABLE, purifyCostFor, purifyApexCostFor,
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,

@@ -37,10 +37,10 @@ module.exports = async function suiteD() {
     const tap = async () => { await sl.page.locator('header button[aria-label^="Theme"]').click(); await sl.page.waitForTimeout(250); return th(); };
     await sl.call('setThemePref', 'auto'); await sl.page.waitForTimeout(250);
     let t = await th();
-    expect(t.attr === null && /238, 245, 234/.test(t.bg) && /Auto/.test(t.label), 'auto in a light phone is light: ' + JSON.stringify(t));
+    expect(t.attr === null && /244, 245, 248/.test(t.bg) && /Auto/.test(t.label), 'auto in a light phone is light: ' + JSON.stringify(t));
     t = await tap(); expect(t.attr === 'light' && /Light/.test(t.label) && t.ls === 'light', 'first tap is Light: ' + JSON.stringify(t));
     expect(/Theme: Light/.test(await sl.text()), 'a note says which mode it landed on');
-    t = await tap(); expect(t.attr === 'dark' && /12, 27, 31/.test(t.bg) && /Dark/.test(t.label) && t.ls === 'dark', 'second tap is Dark: ' + JSON.stringify(t));
+    t = await tap(); expect(t.attr === 'dark' && /11, 13, 18/.test(t.bg) && /Dark/.test(t.label) && t.ls === 'dark', 'second tap is Dark: ' + JSON.stringify(t));
     t = await tap(); expect(t.attr === null && t.ls === 'auto' && /Auto/.test(t.label), 'third tap is Auto again: ' + JSON.stringify(t));
   }, 'high');
   await T('CASE-01', 'Theme', 'Labels written in capitals are shown in sentence case, acronyms kept', async () => {
@@ -547,8 +547,9 @@ module.exports = async function suiteD() {
     const n = ((await c.state()).roster || []).length;
     expect(n > 5, 'setup: the fixture has ' + n);
     await c.set({ addedPokemon: (await c.state()).roster, roster: [] }); await c.page.waitForTimeout(500);
-    await c.go('HOME'); await c.call('armClearRoster'); await c.page.waitForTimeout(500);
-    const t = await pageText(c);
+    await c.set({ tab: 'media' }); await c.page.waitForTimeout(500); const cover = await pageText(c);
+    await c.set({ tab: 'files' }); await c.call('armClearRoster'); await c.page.waitForTimeout(500);
+    const t = cover + (await pageText(c));
     expect(new RegExp(n + ' Pokemon \\u00b7 \\d+% with IVs').test(t), 'the coverage headline does not count the ' + n + ' added Pokemon');
     expect(t.indexOf('Delete all ' + n + ' Pokemon') >= 0, 'the clear-roster warning does not count the ' + n + ' added Pokemon');
     await c.close();

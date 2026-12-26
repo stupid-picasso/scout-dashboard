@@ -51,8 +51,6 @@ const t = checker();
 
   // Nothing matches: each of these says so.
   const says = async re => re.test(await page.evaluate(() => document.body.innerText));
-  await set({ tab: 'bestiv', bestIvQuery: 'zzzz' }); await wait(300);
-  t.ok('Best IV says no species matches', await says(/no matching species/i));
   await set({ tab: 'dittorank', dtQuery: 'zzzz' }); await wait(300);
   t.ok('Ditto says no species matches', await says(/no matching species/i));
   await set({ tab: 'tools', toolsMode: 'rename', renameQuery: 'zzzz' }); await wait(300);

@@ -401,6 +401,14 @@ jobs:
       # Only what changed is rebuilt: status messages, a new minute and a no-op recalculation redo no roster analysis; an edit reassesses one Pokemon; nothing stale.
       - name: Speed, rebuild only what changed
         run: node scripts/test_speed_rebuild.js
+      - name: Kept battle simulations equal a fresh compute
+        run: node scripts/test_sim_cache.js
+      - name: Game-like motion, its off switch and Reduce Motion
+        run: node scripts/test_game_motion.js
+      - name: iOS app only - backup files, reminders, opening the game, screenshots
+        run: node scripts/test_ios_native.js
+      - name: iOS keep or transfer verdicts
+        run: node scripts/test_ios_keep.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard
@@ -484,6 +492,41 @@ jobs:
       # The candy AI job was started by both passes of the dust allocator with different contested sets: a render loop after sign-in on a big account.
       - name: Candy AI loop
         run: node scripts/test_candy_ai_loop.js
+
+      # The iOS app's live screen capture card: only inside the native shell, the web app unchanged, video import kept.
+      - name: iOS capture card
+        run: node scripts/test_ios_capture.js
+
+      # The iOS app's text parser (reader.js, run natively on the phone): the real strings, the floating window mask, no junk reads.
+      - name: iOS screen reader parsing
+        run: node scripts/test_ios_reader.js
+
+      - name: iOS floating window count
+        run: node scripts/test_ios_count.js
+      - name: Reader - hyphenated moves, covered CP, Armored Mewtwo
+        run: node scripts/test_ios_reader_bugs.js
+      - name: Reader - Aura Wheel, no rows made of two pages
+        run: node scripts/test_ios_reader_blends.js
+      - name: iOS - Clear roster also clears scan reads, caught needs a date, Aura Wheel
+        run: node scripts/test_ios_scan_clear.js
+      - name: Reader - G-Max names, event names, caught box without a place
+        run: node scripts/test_ios_reader_names.js
+      - name: Reader - move variants, cut and split caught headings
+        run: node scripts/test_ios_reader_variants.js
+      - name: Raid - trainers needed
+        run: node scripts/test_raid_need.js
+      - name: Weekly coach on Today (rules pick, AI chooses among their ids)
+        run: node scripts/test_coach.js
+      - name: Live read - a CP hidden behind the sprite is worked out or asked
+        run: node scripts/test_ios_cp_hidden.js
+      - name: Coach tools (event, battle, raid, search, why, trade, dust, space)
+        run: node scripts/test_coach_tools.js
+      - name: Box tools (scan health, gone, history and undo, storage, album, moves, team card, level arc)
+        run: node scripts/test_box_tools.js
+
+      # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
+      - name: iOS reads saved to the roster
+        run: node scripts/test_ios_save.js
 
       # Check against the game > Check from Google Drive, with the workflow dispatch and the result file stubbed (suite f is not part of qa.yml).
       - name: Grid check from Google Drive
