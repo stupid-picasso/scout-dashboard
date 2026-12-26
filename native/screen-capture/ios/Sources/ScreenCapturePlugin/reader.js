@@ -182,6 +182,43 @@ function createReader() {
   var upper = function (t) { return /[A-Z]{3}/.test(t) && t === t.toUpperCase(); };
   var HEAD = /\b(CAUGHT|HATCHED|TRADED|RECEIVED|RAID|RESEARCH|EGG)\b/;
 
+  // Headings seen with letters covered or misread on the owner's phone. Only ones that can mean a single thing: "IN THE" or
+  // "AT A M" alone could be two, and stay as read.
+  var HEADINGS = [
+    [/^CAUGHT IN THE (?:V|W|WI|WIL|MILD)$/, 'CAUGHT IN THE WILD'],
+    [/^CAUGHT AT A M ?(?:BA|B)?T?TLE$/, 'CAUGHT AT A MAX BATTLE'],
+    [/^CAUGHT AT A RAIL$/, 'CAUGHT AT A RAID'],
+    [/^CAUGHT THR[A-Z]* (?:[A-Z] )?G?O PASS$/, 'CAUGHT THROUGH A GO PASS'],
+    [/^CAUGHT AFTER (?:[A-Z]* )?[A-Z]*ING GRUNT$/, 'CAUGHT AFTER DEFEATING GRUNT'],
+    [/^CAUGHT DURING F[A-Z]* ?RESEARCH$/, 'CAUGHT DURING FIELD RESEARCH'],
+    [/^A MEGA RAID REMOTELY CAUG[A-Z ]*$/, 'REMOTELY CAUGHT AT A MEGA RAID']
+  ];
+  function heading(t) { var known = HEADINGS.filter(function (h) { return h[0].test(t); })[0]; return known ? known[1] : t; }
+  // A date the game could show: from 2016 on, with a day and a month that exist.
+  function realDate(d) {
+    var n = String(d).match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (!n) return true;   // written with a month's name, or year first
+    var a = Number(n[1]), b = Number(n[2]);
+    return Number(n[3]) >= 2016 && a >= 1 && b >= 1 && Math.min(a, b) <= 12 && Math.max(a, b) <= 31;
+  }
+  // "1/27/2026" is "11/27/2026" with its start covered.
+  function cutDate(a, b) { return !!a && !!b && a.length < b.length && b.slice(-a.length) === a; }
+  // A place with its end or middle covered ("West Haven, C", "West Haven, States") is the one whole place of that town that
+  // this scan has read. Two whole places for a town, or a state that does not agree, change nothing.
+  var WHOLE = /^([^,]+), ([A-Z]{2}), United States$/;
+  function mendPlaces() {
+    var towns = {};
+    reads.forEach(function (o) { var w = String(o.place || '').match(WHOLE); if (w) (towns[w[1]] = towns[w[1]] || {})[o.place] = w[2]; });
+    reads.forEach(function (o) {
+      var p = String(o.place || '');
+      if (!p || WHOLE.test(p)) return;
+      var cut = p.indexOf(', '), places = cut > 0 ? Object.keys(towns[p.slice(0, cut)] || {}) : [];
+      if (places.length !== 1) return;
+      var state = p.slice(cut + 2).match(/^([A-Z]{1,2})(?![A-Za-z])/);
+      if (!state || towns[p.slice(0, cut)][places[0]].indexOf(state[1]) === 0) o.place = places[0];
+    });
+  }
+
   // The caught boxes: a heading in capitals ("CAUGHT IN THE ...", hatched, received ...), a place and a date. A traded Pokemon
   // has two ("RECEIVED" and where it first came from); the first origin box is reported, and RECEIVED marks it traded - unless
   // the other says HATCHED: then RECEIVED was the egg (the owner's Sableye), and nothing was traded.
@@ -205,12 +242,18 @@ function createReader() {
         // A date with a place above the heading is the end of the box above (RECEIVED, scrolled half away).
         if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; if (i === 0 && /[A-Za-z]{2},/.test(t)) other = true; return; }
         // Only a date right under this box's place (or its heading): with a line hidden, the next box's date is below.
-        if ((m = t.match(DATE))) { if (!out.date && mid(l) - mid(above2 || head) < (above2 ? 0.045 : 0.09)) out.date = m[1]; t = t.replace(m[1], '').trim(); }
+        if ((m = t.match(DATE))) {
+          // A date that starts to the right of the box's other lines has its first digit covered.
+          var shifted = above2 && t === m[1] && Math.abs(above2.x - head.x) < 0.006 && l.x > head.x + 0.012 && l.x < head.x + 0.06;
+          if (!out.date && !shifted && realDate(m[1]) && mid(l) - mid(above2 || head) < (above2 ? 0.045 : 0.09)) out.date = m[1];
+          t = t.replace(m[1], '').trim();
+        }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
         else if ((!above2 || mid(l) - mid(above2) < 0.04) && (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t)))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
         else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
-      if (!out.date && heads.length === 1 && !other) out.date = above;
+      if (!out.date && heads.length === 1 && !other && realDate(above)) out.date = above;
+      out.caught = heading(out.caught);
       // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
       out.place = out.place.replace(/(, [A-Z]{2})\. /, '$1, ').replace(/(, [A-Z]{2}, United)( St[a-z]{0,4})?$/, '$1 States');
       return out;
@@ -253,7 +296,7 @@ function createReader() {
     if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {
       to.caught = fuller(to.caught, from.caught);
       to.place = fuller(to.place, from.place);
-      to.date = to.date || from.date || '';
+      to.date = !to.date || cutDate(to.date, from.date || '') ? from.date || '' : to.date;
     }
   }
 
@@ -868,7 +911,7 @@ function createReader() {
       return 'skip';
     }
     delete shown.odd;
-    if (r.date && shown.date && r.date !== shown.date && r.rank === shown.rank && sameBox(shown, r)) return true;
+    if (r.date && shown.date && r.date !== shown.date && !cutDate(r.date, shown.date) && !cutDate(shown.date, r.date) && r.rank === shown.rank && sameBox(shown, r)) return true;
     var all = (shown.charged || []).slice();
     (r.charged || []).forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); });
     return all.length > 2 ? true : other;
@@ -1098,6 +1141,7 @@ function createReader() {
     if (shown.topName) visit.name = shown.name;
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
+    mendPlaces();
     if (!visit.cp && shown.badCp) visit.badCp = shown.badCp;
     if (shown.cp) delete visit.cpSeen;
     else if (!visit.cp || visit.cpFrom) { if (visit.cpSeen || visit.badCp) solve(visit); }
