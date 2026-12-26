@@ -7,8 +7,10 @@ const path = require('path');
 const { checker, serveRepo, REPO, loadMechanics } = require('./lib/testkit');
 const createReader = require(path.join(REPO, 'native/screen-capture/ios/Sources/ScreenCapturePlugin/reader.js'));
 const t = checker();
-const m = loadMechanics().AUTHORITATIVE_MOVES;
-t.eq('Aura Wheel is scored as the Electric one', m['aura wheel'] && [m['aura wheel'].type, m['aura wheel'].power], ['Electric', 100]);
+const src = require('fs').readFileSync(path.join(REPO, 'Scout Dashboard.dc.html'), 'utf8');
+const lookupMove = new Function('return ({' + src.match(/\n  lookupMove\(name\) \{[\s\S]*?\n  \}\n/)[0] + '}).lookupMove;')();
+const mv = lookupMove.call({ moveKey: n => String(n || '').trim().toLowerCase(), mechanics: loadMechanics(), state: {} }, 'Aura Wheel');
+t.eq('Aura Wheel is scored as the Electric one', mv && [mv.type, mv.power], ['Electric', 100]);
 
 const W = 1206, H = 2622;
 const line = (text, cx, cy, w = 0.2, h = 0.022) => ({ t: text, x: cx - w / 2, y: cy - h / 2, w, h });

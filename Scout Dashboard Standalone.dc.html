@@ -3560,7 +3560,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.631 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.633 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -11352,7 +11352,9 @@ class Component extends DCLogic {
   // Move data comes from an embedded, GAME_MASTER-sourced table first (AUTHORITATIVE_MOVES), falling back to the
   // AI-fetched moveDB only for anything that table doesn't cover.
   lookupMove(name) {
-    const k = this.moveKey(name);
+    let k = this.moveKey(name);
+    // The game writes plain "Aura Wheel". Outside battle Morpeko is Full Belly, where it is Electric.
+    if (k === 'aura wheel') k = 'aura wheel electric';
     if (!k) return null;
     // Authoritative (GAME_MASTER-sourced) data first; the AI-fetched moveDB
     // only fills gaps this table doesn't cover.
@@ -27817,7 +27819,7 @@ class Component extends DCLogic {
         + (this.state.cloudUser ? ' This also clears your synced copy.' : ''),
       clearReadsShown: typeof window !== 'undefined' && !!window.ScoutReads,
       clearReadsToo: this.state.clearReadsToo !== false,
-      clearReadsLabel: 'Also delete saved scan reads' + (this.state.clearReadsN != null ? ' (' + this.state.clearReadsN + ')' : ''),
+      clearReadsLabel: 'Also delete saved scan reads' + (this.state.clearReadsN != null ? ' (' + this.state.clearReadsN + '), and the tag and keep lists' : ''),
       toggleClearReads: e => this.setState({ clearReadsToo: !!e.target.checked }),
       armClearRoster: () => this.armClearRoster(),
       cancelClearRoster: () => this.cancelClearRoster(),

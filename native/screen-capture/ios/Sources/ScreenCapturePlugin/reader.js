@@ -34,7 +34,9 @@ function createReader() {
     Object.keys(d.types || {}).forEach(function (n) { types[speciesKey(n)] = d.types[n]; });
     var charged = set(d.charged);
     Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast|aura wheel) /); if (base) charged[base[1]] = true; });
-    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep), alt: {} };
+    var gmax = {};
+    Object.keys(d.gmax || {}).forEach(function (n) { gmax[speciesKey(n)] = d.gmax[n]; });
+    data = { gmax: gmax, species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep), alt: {} };
     Object.keys(d.alt || {}).forEach(function (n) { data.alt[speciesKey(n)] = d.alt[n]; });
     data.fastLoose = loose(data.fast); data.chargedLoose = loose(data.charged);
     if (d.keep && mechanics && mechanics.setPvpMaxLevel && d.keep.maxLevel) mechanics.setPvpMaxLevel(d.keep.maxLevel);
@@ -219,6 +221,11 @@ function createReader() {
     });
   }
 
+  // A Gigantamax attack is fixed by the species: a name read under a cover ("G-Max Semor") is replaced by the right one.
+  function mendMaxNames() {
+    reads.forEach(function (o) { var right = data.gmax && data.gmax[speciesKey(o.name || '')]; if (right && /^G-/i.test(o.maxAttack || '')) o.maxAttack = right; });
+  }
+
   // The caught boxes: a heading in capitals ("CAUGHT IN THE ...", hatched, received ...), a place and a date. A traded Pokemon
   // has two ("RECEIVED" and where it first came from); the first origin box is reported, and RECEIVED marks it traded - unless
   // the other says HATCHED: then RECEIVED was the egg (the owner's Sableye), and nothing was traded.
@@ -253,6 +260,7 @@ function createReader() {
         else if ((!above2 || mid(l) - mid(above2) < 0.04) && (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t)))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
         else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
+      if (out.date && !out.place && !masked.some(function (r) { return r.y0 < head.y + 0.12 && r.y1 > head.y; })) out.placeless = 1;
       if (!out.date && heads.length === 1 && !other && realDate(above)) out.date = above;
       out.caught = heading(out.caught);
       // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
@@ -569,7 +577,7 @@ function createReader() {
     var label = seen.filter(function (l) { return /^\W*EVENT\W*$/.test(l.t.trim()); })[0];
     if (label) {
       var name = seen.filter(function (l) { var gap = mid(l) - mid(label); return gap > 0.008 && gap < 0.045 && /[A-Za-z]{3}/.test(l.t); }).sort(function (a, b) { return a.y - b.y; })[0];
-      if (name) out.event = name.t.trim();
+      if (name) out.event = name.t.trim().replace(/(Community )Da[vu]\b/i, '$1Day');
     }
     var region = screen && screen.circles && megaRegion(lines);
     if (region && !rects.some(function (r) { return r.x0 < region[2] && r.x1 > region[0] && r.y0 < region[3] && r.y1 > region[1]; })) {
@@ -870,7 +878,7 @@ function createReader() {
   function compatible(a, b) { return !a || !b || a === b; }
   function movesDone(x) { return !!x.fast && !!x.charged && (x.charged.length === 2 || !!x.attackEnd); }
   // All three: a covered date must show as missing, so the owner can scroll to it again.
-  function caughtDone(x) { return !!x.caught && !!x.date && !!x.place; }
+  function caughtDone(x) { return !!x.caught && !!x.date && (!!x.place || x.placeless >= 2); }
   function maxDone(x) { return !x.dmax || (!!x.maxAttackLevel && !!x.guardLevel && !!x.spiritLevel); }
 
   // A CP with digits lost ("180" for 1802, "44" for 448).
@@ -1031,6 +1039,7 @@ function createReader() {
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     if (from.maxAttack && from.maxAttack.length > String(to.maxAttack || '').length) to.maxAttack = from.maxAttack;
+    if (from.placeless > (to.placeless || 0)) to.placeless = from.placeless;
     fillBox(to, from);
     fillMega(to, from);
     if (from.canEvolve && to.canEvolve !== 'yes') to.canEvolve = from.canEvolve;
@@ -1148,6 +1157,7 @@ function createReader() {
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
     mendPlaces();
+    mendMaxNames();
     if (!visit.cp && shown.badCp) visit.badCp = shown.badCp;
     if (shown.cp) delete visit.cpSeen;
     else if (!visit.cp || visit.cpFrom) { if (visit.cpSeen || visit.badCp) solve(visit); }
@@ -1229,6 +1239,8 @@ function createReader() {
     // A Shadow the same way: a frame in the middle of a swipe holds parts of two cards.
     if (r.shadow) { shown.shadowSeen = (shown.shadowSeen || 0) + 1; if (shown.shadowSeen < 2) delete r.shadow; }
     else if (r.powerUp && r.fast && shown.shadowSeen < 2) shown.shadowSeen = 0;
+    // Counted by frame: one frame may simply have missed the place line.
+    if (r.placeless) { shown.placeless = (shown.placeless || 0) + 1; delete r.placeless; }
     fill(shown, r);
     if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sureSparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked), r.name + ' ' + r.cp);
     // A topless view under a name that is no species: the candy label says which it is.

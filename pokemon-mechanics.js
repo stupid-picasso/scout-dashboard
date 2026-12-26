@@ -5277,8 +5277,6 @@ const AUTHORITATIVE_MOVES = {
   "zen headbutt": { type: "Psychic", power: 11, energy: 9, durationMs: 1000, kind: "fast" },
 };
 // END GENERATED BLOCK: AUTHORITATIVE_MOVES
-// The game writes plain "Aura Wheel". Outside battle Morpeko is Full Belly, where it is Electric.
-AUTHORITATIVE_MOVES["aura wheel"] = AUTHORITATIVE_MOVES["aura wheel electric"];
 // Hidden Power takes the type of the Pokemon's own IV-less roll in game, which the app cannot know, so the record's Normal type is a
 // placeholder: it must never earn the same-type bonus (it gave Regigigas and the Porygon line a false +20%).
 if (AUTHORITATIVE_MOVES["hidden power"]) AUTHORITATIVE_MOVES["hidden power"].noStab = true;
@@ -7792,7 +7790,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       const dex = parseInt(k, 10), f = k.slice(k.indexOf('_') + 1), base = (m.BASE_STATS || {})[dex], s = m.BASE_STATS_BY_FORM[k], n = shown((m.DEX_NAMES || {})[dex]);
       if (n && base && f !== 'normal' && String(s) !== String(base)) (alt[n] = alt[n] || { base, forms: {} }).forms[f] = s;
     });
-    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types, alt };
+    const gmax = {};
+    Object.entries(m.MAX_GMAX || {}).forEach(([n, move]) => { gmax[n] = move[0]; });
+    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], gmax, forms, types, alt };
   };
   // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
   const keepData = names => {
