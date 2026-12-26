@@ -27,7 +27,7 @@ function bar(v) {   // a 200 x 24 RGB grid: three segments of five steps
 }
 const top = page => page.filter(l => !/^(Attack|Defense|HP)$/.test(l.t));   // the Pokemon's own page
 const DEX = n => M.resolveDexByName(n);
-const names = ['Snorunt', 'Glalie', 'Froslass', 'Vulpix', 'Tornadus', 'Sableye', 'Azurill', 'Marill', 'Azumarill', 'Zubat'];
+const names = ['Snorunt', 'Glalie', 'Froslass', 'Vulpix', 'Tornadus', 'Sableye', 'Azurill', 'Marill', 'Azumarill', 'Zubat', 'Swampert'];
 const species = {};
 names.forEach(n => { species[n] = [M.BASE_STATS[DEX(n)]]; });
 const evolves = { Snorunt: ['Glalie', 'Froslass'], Azurill: ['Marill', 'Azumarill'], Marill: ['Azumarill'] };
@@ -36,7 +36,7 @@ const best = { Snorunt: 45, Vulpix: 45, Sableye: 45, Azurill: 45, Azumarill: 45,
 const at = (name, iv, level) => { const b = M.BASE_STATS[DEX(name)], m = M.CPM[level];
   return { hp: Math.max(10, Math.floor((b[2] + iv[2]) * m)), cp: Math.max(10, Math.floor((b[0] + iv[0]) * Math.sqrt(b[1] + iv[1]) * Math.sqrt(b[2] + iv[2]) * m * m / 10)) }; };
 const reader = (keep = {}) => { const r = createReader(); r.useMechanics(M);
-  r.setData({ species, cpm: Object.values(M.CPM), keep: { iv: 90, maxLevel: M.getPvpMaxLevel(), evolves, best, special: { Tornadus: 'legendary' }, ...keep } }); r.setMode('keep'); return r; };
+  r.setData({ species, cpm: Object.values(M.CPM), keep: { line: 43, maxLevel: M.getPvpMaxLevel(), evolves, best, special: { Tornadus: 'legendary' }, ...keep } }); r.setMode('keep'); return r; };
 // Its page, then two frames of its appraisal. -> [word, why, the reader's answer]
 function judge(r, name, iv, level, o = {}) {
   const s = at(name, iv, level), page = appraisal(name, o.cp || s.cp, s.hp, o.weight || '5.7kg', o.height);
@@ -50,7 +50,7 @@ function judge(r, name, iv, level, o = {}) {
 // The owner's catches, with the CP and HP the game showed.
 const seen = (name, cp, hp, iv, weight) => { const r = reader(), page = appraisal(name, cp, hp, weight); r.feed(top(page), W, H, {}); let v; for (let i = 0; i < 2; i++) v = r.feed(page, W, H, { bars: iv.map(bar) });
   return [v.keeps[0].word, v.keeps[0].why]; };
-t.eq('Sableye 829, 14/12/15: the IV bar', seen('Sableye', 829, 90, [14, 12, 15], '15.99kg'), ['KEEP', '91% IV']);
+t.eq('Sableye 829, 14/12/15 is under 43: kept for its Ultra rank', seen('Sableye', 829, 90, [14, 12, 15], '15.99kg'), ['KEEP', 'PvP Ultra as Sableye']);
 t.eq('Tornadus 1802: legendary', seen('Tornadus', 1802, 119, [12, 15, 12], '82.15kg'), ['KEEP', 'legendary']);
 // Top 205 is taken as asked, also in a league the species cannot grow into (Snorunt stays under 1100 CP).
 t.eq('Snorunt 370, 15/11/12: rank 87 in Great', seen('Snorunt', 370, 77, [15, 11, 12], '12.82kg'), ['KEEP', 'PvP Great as Snorunt']);
@@ -123,6 +123,36 @@ for (let i = 0; i < 2; i++) w2 = other.feed(p2, W, H, { bars: low.map(bar) });
 t.eq("another Pokemon with the same CP and HP does not borrow the first one's page", w2.keeps[w2.keeps.length - 1].why, 'open its page first: shiny, size, moves');
 // The owner's catches.
 t.eq('Vulpix 253, 3/1/14, its page read', seen('Vulpix', 253, 60, [3, 1, 14], '5.7kg')[0], 'TRANSFER');
+
+// Little Cup: the same top 5%, for the caught species where the rules take it. 0/8/11 is a top Little spread of Zubat and
+// nothing else for it or what it evolves into.
+const zub = { evolves: { Zubat: ['Golbat', 'Crobat'] }, little: { Zubat: true } };
+const line3 = k => { const r = createReader(); r.useMechanics(M); const sp = { ...species }; ['Golbat', 'Crobat'].forEach(n => { sp[n] = [M.BASE_STATS[DEX(n)]]; });
+  r.setData({ species: sp, cpm: Object.values(M.CPM), keep: { line: 43, maxLevel: 50, best, ...k } }); r.setMode('keep'); return r; };
+t.eq('a top Little spread: keep', judge(line3(zub), 'Zubat', [0, 8, 11], 8).slice(0, 2), ['KEEP', 'PvP Little as Zubat']);
+t.eq('not where Little Cup does not take the species', judge(line3({ evolves: zub.evolves }), 'Zubat', [0, 8, 11], 8)[0] === 'KEEP', false);
+t.eq("power-up is ranked to the app's max level", M.getPvpMaxLevel(), 50);
+// Master covers evolutions, and a species the app says Master plays in some form.
+const master = judge(line3({ evolves: zub.evolves, master: { Crobat: true } }), 'Zubat', [15, 12, 7], 20).slice(0, 2);
+t.eq('Master, through the evolutions', master, ['KEEP', 'PvP Master as Crobat']);
+
+// The owner's line: 43 of 45. A shadow is not kept for being one.
+t.eq('43 of 45 is kept', why({}, [15, 14, 14], 20), ['KEEP', '96% IV']);
+t.eq('42 of 45 is not kept for its IVs', why({}, [15, 15, 12], 20)[1] !== '93% IV', true);
+const sh = { extra: [line('PURIFY', 0.2, 0.62)] };
+const shadowOf = (keep, iv, level, name = 'Zubat') => { const r = reader(keep), s = at(name, iv, level), p = appraisal(name, s.cp, s.hp, name === 'Zubat' ? '5.7kg' : '81.9kg', name === 'Zubat' ? '0.58m' : '1.5m'), page = [...top(p), ...sh.extra];
+  r.feed(page, W, H, {}); r.feed(page, W, H, {}); return judge(r, name, iv, level, { page: false, weight: name === 'Zubat' ? '5.7kg' : '81.9kg', height: name === 'Zubat' ? '0.58m' : '1.5m' }).slice(0, 2); };
+const big = { best: { Swampert: 45 } };
+t.eq('a poor shadow: transfer', shadowOf({}, [1, 3, 5], 20), ['TRANSFER', '20% IV']);
+t.eq('a shadow raid attacker', shadowOf({ raid: { Zubat: true } }, [1, 3, 5], 20), ['KEEP', 'shadow raid attacker']);
+t.eq('a legendary shadow', shadowOf({ special: { Zubat: 'legendary' } }, [1, 3, 5], 20), ['KEEP', 'legendary']);
+t.eq('a shadow at 43', shadowOf({}, [15, 14, 14], 20), ['KEEP', '96% IV']);
+t.eq('a shadow that purifies to 43 or more', shadowOf(big, [13, 13, 12], 20, 'Swampert'), ['CHECK', 'purified it would be 98% IV']);
+t.eq('37 purifies to 43', shadowOf(big, [13, 12, 12], 20, 'Swampert'), ['CHECK', 'purified it would be 96% IV']);
+// A spread that is outside the top 5% now and inside it after +2.
+const flat = (iv, names, lks) => names.every(n => lks.every(lk => rankOf(n, iv, lk) > 205));
+const pure = spreads.find(iv => iv.reduce((a, b) => a + b) < 37 && flat(iv, ['Zubat'], ['great', 'ultra']) && rankOf('Zubat', iv.map(v => Math.min(15, v + 2)), 'great') <= 205);
+t.eq('a shadow that enters the top 5% purified', shadowOf({}, pure, 8), ['CHECK', 'purified: PvP Great as Zubat']);
 
 const slow = reader({ evolves: { Snorunt: ['Glalie', 'Froslass'] } }), t0 = Date.now();
 judge(slow, 'Snorunt', [2, 3, 4], 20);

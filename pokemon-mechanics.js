@@ -7632,10 +7632,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
   const keepData = names => {
     const c = window.ScoutApp, m = window.PokemonMechanics, evolves = {}, best = {}, unrated = {}, special = {};
+    // Every stage, branch and regional form, by dex number: both of the game's tables, the app's own list and what it has learned.
+    const next = {}, named = {}, little = {}, master = {}, masterShadow = {};
+    const edge = (from, to) => { const x = m.resolveDexByName(String(from).split('|')[0]), y = to && m.resolveDexByName(to); if (x != null && y != null && x !== y) (next[x] = next[x] || new Set()).add(y); };
+    Object.entries(m.REAL_EVOLUTION_TABLE || {}).forEach(([k, r]) => edge(k, r && r.to));
+    Object.entries(m.EVOLUTION_BRANCHES || {}).forEach(([k, rows]) => (Array.isArray(rows) ? rows : []).forEach(r => edge(k, r.to)));
+    Object.entries(c.evoBranchMap()).forEach(([k, tos]) => tos.forEach(to => edge(k, to)));
+    Object.entries(c.state.evoTable || {}).forEach(([k, r]) => edge(k, r && r.to));
+    names.forEach(n => { const dex = m.resolveDexByName(n); if (dex != null) named[dex] = n; });
     names.forEach(n => {
-      const dex = m.resolveDexByName(n), to = new Set();
-      ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(form => c.evoChainNames({ name: n, dex, form }).slice(1).forEach(x => to.add(x)));
-      if (to.size) evolves[n] = [...to];
+      const dex = m.resolveDexByName(n), seen = [dex];
+      for (let i = 0; i < seen.length; i++) (next[seen[i]] || []).forEach(d => { if (!seen.includes(d)) seen.push(d); });
+      const to = seen.slice(1).map(d => named[d]).filter(Boolean);
+      if (to.length) evolves[n] = to;
+      if (dex != null) {
+        const forms = ['', ...Object.keys(m.BASE_STATS_BY_FORM || {}).filter(k => parseInt(k, 10) === dex).map(k => k.slice(k.indexOf('_') + 1))];
+        if (to.length && forms.some(form => c.littleCupEligible({ name: n, dex, form }))) little[n] = true;
+        const plays = shadow => forms.some(form => { const t = m.pvpTierFor(n, shadow, 'master', form); return t && m.TIER_RANK[t.tier] <= 2; });
+        if (plays(false)) master[n] = true;
+        if (plays(true)) masterShadow[n] = true;
+      }
       const cls = dex && m.speciesClassFor(dex);
       if (cls) special[n] = { L: 'legendary', M: 'mythical' }[cls] || 'ultra beast';
     });
@@ -7644,7 +7660,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       else unrated[p.name] = true;
     });
     // What the app's own keep check could hold a new catch for, as far as the species says it.
-    const elite = {}, holds = {}, mega = {}, R = c.keepRules(), now = Date.now(), lower = x => String(x || '').toLowerCase();
+    const elite = {}, holds = {}, mega = {}, raid = {}, R = c.keepRules(), now = Date.now(), lower = x => String(x || '').toLowerCase();
     const roster = c.effectiveRosterForMatch(), typeBest = c.raidRoleTypeBest(roster);
     const events = ((c.state.eventMoves || {}).moves || []).filter(e => e.to && c.eventMoveWindow(e).end >= now).map(e => lower(e.to));
     names.forEach(n => {
@@ -7665,8 +7681,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
         : c.hasRaidRole(top, with_) ? 'could be a raid attacker for you' : c.risingReason(probe) ? 'rising in PvP' : '';
       if (why) holds[n] = why;
       if (c.megaTagFor(probe)) mega[n] = true;
+      // A raid attacker as a shadow, itself or after evolving: the one reason to keep a shadow for what it is.
+      if ([n, ...(evolves[n] || [])].some(x => {
+        // Against the roster's attackers only: with none of its type this is false, and the hold above says CHECK.
+        return c.hasRaidRole({ ...top, idx: 'keep-shadow-' + x, name: x, dex: m.resolveDexByName(x), shadowPurified: '1' }, typeBest);
+      })) raid[n] = true;
     });
-    return { iv: R.keepIv, maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, elite, holds, mega };
+    return { line: 43, maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -7688,7 +7709,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
-  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. KEEP from 43 of 45 IV; a shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');

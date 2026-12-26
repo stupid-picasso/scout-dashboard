@@ -74,10 +74,32 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   // "Keep or transfer" also sends what only the app knows: the IV bar, the evolutions, the roster's best copies.
   await card.getByRole('button', { name: 'Keep or transfer', exact: true }).click();
   const keep = JSON.parse(await app.page.evaluate(() => window.__data)).keep;
-  t.eq('app: the keep data', [keep.iv, keep.sizes, keep.maxLevel > 39, (keep.evolves.Snorunt || []).sort(), keep.special.Tornadus, keep.special.Mew, keep.special.Snorunt],
-    [90, 'extreme', true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
+  t.eq('app: the keep data', [keep.line, keep.sizes, keep.maxLevel > 39, (keep.evolves.Snorunt || []).sort(), keep.special.Tornadus, keep.special.Mew, keep.special.Snorunt],
+    [43, 'extreme', true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
   t.ok('app: what the keep check holds, from the app\'s own rules', (keep.elite.Zubat || []).includes('sludge bomb'), keep.elite.Zubat);
   t.ok('app: form collectors and raid attackers are held', keep.holds.Unown === 'form collector species' && Object.values(keep.holds).includes('could be a raid attacker for you') && Object.keys(keep.elite).length > 100, [keep.holds.Unown, Object.keys(keep.holds).length, Object.keys(keep.elite).length]);
+  // Every row of the game's evolution tables: the target, and what it goes on to, is checked for the source.
+  const gap = await app.page.evaluate(evolves => {
+    const m = window.PokemonMechanics, dex = n => m.resolveDexByName(String(n).split('|')[0]), of = {}, missing = [];
+    Object.entries(evolves).forEach(([k, v]) => { of[dex(k)] = v.map(dex); });
+    const rows = [...Object.entries(m.REAL_EVOLUTION_TABLE).map(([k, r]) => [k, r.to]), ...Object.entries(m.EVOLUTION_BRANCHES).flatMap(([k, v]) => v.map(r => [k, r.to]))];
+    rows.forEach(([from, to]) => { const x = dex(from), y = dex(to); if (x == null || y == null || x === y) { if (x == null || y == null) missing.push('unknown ' + from + '>' + to); return; }
+      [y, ...(of[y] || [])].forEach(d => { if (!(of[x] || []).includes(d)) missing.push(from + '>' + d); }); });
+    return { rows: rows.length, missing };
+  }, keep.evolves);
+  t.eq('app: every evolution stage, branch and regional form is followed', [gap.rows > 400, gap.missing], [true, []]);
+  t.eq('app: the chains', ['Eevee', 'Zigzagoon', 'Ralts', 'Pichu', 'Zubat'].map(n => (keep.evolves[n] || []).slice().sort().join(' ')),
+    ['Espeon Flareon Glaceon Jolteon Leafeon Sylveon Umbreon Vaporeon', 'Linoone Obstagoon', 'Gallade Gardevoir Kirlia', 'Pikachu Raichu', 'Crobat Golbat']);
+  t.eq('app: Little Cup takes the first stage only', ['Zubat', 'Azurill', 'Golbat', 'Crobat', 'Marill', 'Azumarill'].map(n => !!keep.little[n]), [true, true, false, false, false, false]);
+  t.ok('app: Master species are sent', keep.master.Dialga === true && !keep.master.Zubat, Object.keys(keep.master).length);
+  // Shadow raid attackers are the app's own raid role, against the roster's attackers: here one perfect Machamp.
+  await app.page.evaluate(() => { const c = window.ScoutApp; window.__roster = c.effectiveRosterForMatch;
+    c.effectiveRosterForMatch = () => [{ idx: 'm', name: 'Machamp', dex: 68, cp: 3000, hp: 160, atkIV: 15, defIV: 15, staIV: 15, ivAvg: 100, ivMeasured: true, quickMove: 'Counter', chargeMove: 'Dynamic Punch', shadowPurified: '0', great: {}, ultra: {}, little: {} }]; });
+  await card.getByRole('button', { name: 'Keep or transfer', exact: true }).click();
+  const armed = JSON.parse(await app.page.evaluate(() => window.__data)).keep;
+  await app.page.evaluate(() => { window.ScoutApp.effectiveRosterForMatch = window.__roster; });
+  t.eq('app: a shadow Machop evolves into a raid attacker, a Magikarp does not', [armed.raid.Machop, armed.raid.Magikarp], [true, undefined]);
+  t.eq('app: with no attackers in the roster nothing is kept for the raid role', Object.keys(keep.raid).length, 0);
   t.ok('app: best copies are IV sums', Object.values(keep.best).every(n => n >= 0 && n <= 45), keep.best);
   t.ok('app: species, multipliers and moves are sent', data.cpm.length > 90 && data.fast.includes('astonish') && data.charged.includes('disarming voice') && !data.charged.includes('weather bonus'), data.cpm.length);
   t.eq('app: the CPs the phone cut off are impossible, hundreds are not', [reader.possibleCp('Swablu', 84, 44), reader.possibleCp('Karrablast', 81, 56), reader.possibleCp('Swablu', 84, 440), reader.possibleCp('My 98er', 84, 44)], [false, false, true, null]);

@@ -601,8 +601,8 @@ function createReader() {
   function keepData(k) {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
-    return { iv: k.iv || 90, sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
-      elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega) };
+    return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
+      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega) };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
   // another weight under the same three is another Pokemon.
@@ -634,20 +634,22 @@ function createReader() {
   }
   function cpWith(f, iv, m) { return Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)); }
   // "Great as Azumarill", or ''. Top 5% of the 4096 spreads (rank 205 or better) in Great or Ultra, for this species or one
-  // it evolves into that is still under the cap at this level; Master: the app's own gate on a species Master plays.
-  function pvpKeep(o, fit) {
+  // it evolves into that is still under the cap at this level; Little the same for the caught species where Little Cup takes
+  // it (never an evolution); Master: the app's own gate on a species Master plays, evolutions too.
+  function pvpKeep(o, fit, shadow) {
+    var master = shadow ? data.keep.masterShadow : data.keep.master;
     var M = mechanics, own = speciesKey(o.name), names = [o.name].concat(data.keep.evolves[own] || []), found = '';
     names.some(function (name, at) {
       return fit.some(function (x) {
         return (at ? data.species[speciesKey(name)] || [] : [x.base]).some(function (base) {
-          return ['great', 'ultra'].some(function (lk) {
+          return (!at && data.keep.little[own] ? ['great', 'ultra', 'little'] : ['great', 'ultra']).some(function (lk) {
             if (cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return false;
-            var st = M.spreadStanding(base, o.iv, lk, false);
+            var st = M.spreadStanding(base, o.iv, lk, !!shadow);
             if (st && Math.round(st.topPct * 40.96) <= 205) found = M.leagueOf(lk).label + ' as ' + name;
             return !!found;
           }) || (function () {
-            var t = M.pvpTierFor(name, false, 'master');
-            if (t && M.TIER_RANK[t.tier] <= 2 && M.masterSpreadOk(base, o.iv, false)) found = 'Master as ' + name;
+            var t = M.pvpTierFor(name, !!shadow, 'master');
+            if ((master[speciesKey(name)] || t && M.TIER_RANK[t.tier] <= 2) && M.masterSpreadOk(base, o.iv, !!shadow)) found = 'Master as ' + name;
             return !!found;
           })();
         });
@@ -656,14 +658,14 @@ function createReader() {
     return found;
   }
   // A league rank of 96% or better (the app keeps those), in a league its CP is still under.
-  function rank96(o, fit) {
+  function rank96(o, fit, shadow) {
     var M = mechanics, own = speciesKey(o.name), evo = data.keep.evolves[own] || [], found = '';
     [o.name].concat(evo).forEach(function (name, at) {
       fit.forEach(function (x) {
         (at ? data.species[speciesKey(name)] || [] : [x.base]).forEach(function (base) {
-          (evo.length ? ['little', 'great', 'ultra'] : ['great', 'ultra']).forEach(function (lk) {
+          (!at && data.keep.little[own] ? ['little', 'great', 'ultra'] : ['great', 'ultra']).forEach(function (lk) {
             if (found || cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return;
-            var st = M.spreadStanding(base, o.iv, lk, false);
+            var st = M.spreadStanding(base, o.iv, lk, shadow);
             if (st && st.rank >= 96) found = M.leagueOf(lk).label + ' as ' + name;
           });
         });
@@ -677,16 +679,18 @@ function createReader() {
     var k = data.keep, own = speciesKey(o.name), s = signs[pageKey(o.name, o.cp, o.hp)];
     if (s && s.weight && o.weight && s.weight !== o.weight) s = undefined;
     var sum = o.iv[0] + o.iv[1] + o.iv[2];
-    var flag = s && (s.shadow ? 'shadow' : s.lucky === 'yes' ? 'lucky' : s.purified === 'yes' ? 'purified' : s.favorite === 'yes' ? 'favourite' : '');
+    var shadow = !!(s && s.shadow);   // not kept for being a shadow: it has to pass a test below
+    var flag = s && (s.lucky === 'yes' ? 'lucky' : s.purified === 'yes' ? 'purified' : s.favorite === 'yes' ? 'favourite' : '');
     if (flag) return ['KEEP', flag];
     if (k.special[own]) return ['KEEP', k.special[own]];
+    if (shadow && k.raid[own]) return ['KEEP', 'shadow raid attacker'];
     if (!o.sure) return ['CHECK', 'the bars were not clear'];
     var fit = levelsFor(o);
     if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
-    if (sum * 100 / 45 >= k.iv) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
+    if (sum >= k.line) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
     if (!sum) return ['KEEP', 'all IVs zero'];
     var moves = s ? [s.fast].concat(s.charged || []).filter(Boolean) : [], elite = k.elite[own] || [];
-    var old = moves.filter(function (m) { return elite.indexOf(String(m).toLowerCase()) >= 0; })[0];
+    var old = moves.filter(function (m) { return !/^frustration$/i.test(m) && elite.indexOf(String(m).toLowerCase()) >= 0; })[0];   // every shadow has Frustration
     if (old) return ['KEEP', 'Elite TM move: ' + old];
     if (s && s.charged && s.charged.length > 1) return ['KEEP', 'second charged move'];
     var size = s ? sizeClass(o.name, s) : '';
@@ -699,8 +703,14 @@ function createReader() {
     if (best === undefined && !k.unrated[own]) return ['KEEP', 'first of its species'];
     if (best !== undefined && !k.unrated[own] && sum > best) return ['KEEP', 'your best ' + o.name];
     if (!mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
-    var pvp = pvpKeep(o, fit);
+    var pvp = pvpKeep(o, fit, shadow);
     if (pvp) return ['KEEP', 'PvP ' + pvp];
+    if (shadow) {   // what purifying would make of it: +2 each, and at least level 25
+      var clean = { name: o.name, iv: o.iv.map(function (v) { return Math.min(15, v + 2); }) }, total = clean.iv[0] + clean.iv[1] + clean.iv[2];
+      if (total >= k.line) return ['CHECK', 'purified it would be ' + Math.round(total * 100 / 45) + '% IV'];
+      var after = pvpKeep(clean, fit.map(function (x) { return { base: x.base, cpm: Math.max(x.cpm, mechanics.CPM[25]) }; }), false);
+      if (after) return ['CHECK', 'purified: PvP ' + after];
+    }
     if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
@@ -711,7 +721,7 @@ function createReader() {
     if (elite.length && !allMoves) return ['CHECK', 'moves not read: scroll down (Elite TM moves)'];
     if (fit.every(function (x) { return x.cpm >= 0.7317 - 1e-9; })) return ['CHECK', 'level 30 or higher'];
     if (k.mega[own] && sum * 100 / 45 >= 80) return ['CHECK', 'can Mega Evolve, good IVs'];
-    var near = rank96(o, fit);
+    var near = rank96(o, fit, shadow);
     if (near) return ['CHECK', 'PvP rank 96%+ ' + near];
     return ['TRANSFER', Math.round(sum * 100 / 45) + '% IV'];
   }
