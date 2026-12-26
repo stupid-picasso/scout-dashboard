@@ -120,17 +120,18 @@ function createReader() {
     });
     if (!heads.length) return null;
     var boxes = heads.map(function (head, i) {
-      var next = heads[i + 1], out = { caught: head.t.trim(), place: '', date: '' }, last = head, above = '', above2 = null;
+      var next = heads[i + 1], out = { caught: head.t.trim(), place: '', date: '' }, last = head, above = '', above2 = null, other = false;
       sorted.forEach(function (l) {
         var gap = mid(l) - mid(head), t = l.t.trim(), m;
         if (l === head || gap < -0.1 || gap > 0.2 || (location && mid(l) >= mid(location)) || (next && mid(l) >= mid(next))) return;
-        if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; return; }
+        // A date with a place above the heading is the end of the box above (RECEIVED, scrolled half away).
+        if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; if (i === 0 && /[A-Za-z]{2},/.test(t)) other = true; return; }
         if ((m = t.match(DATE))) { if (!out.date) out.date = m[1]; t = t.replace(m[1], '').trim(); }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
         else if (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
         else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
-      if (!out.date && heads.length === 1) out.date = above;
+      if (!out.date && heads.length === 1 && !other) out.date = above;
       // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
       out.place = out.place.replace(/(, [A-Z]{2}, United)( St?a?t?e?)?$/, '$1 States');
       return out;
@@ -300,7 +301,14 @@ function createReader() {
     }
     if (run) runs.push(run);
     var width = (region[2] - region[0]) / cols;
-    var measured = runs.map(function (r) { return Math.round(r.pink / r.ink) + '/' + Math.round(r.tint / r.ink); }).join(' ');
+    // For the log: where it looked, each blob's place, red and tint, and the strongest colour anywhere in the region.
+    var strong = 0, colour = '';
+    for (var p = 0; p + 2 < px.length; p += 3) {
+      var spread = Math.max(px[p], px[p + 1], px[p + 2]) - Math.min(px[p], px[p + 1], px[p + 2]);
+      if (spread > strong) { strong = spread; colour = px[p] + ',' + px[p + 1] + ',' + px[p + 2]; }
+    }
+    var measured = runs.map(function (r) { return r.from + '-' + r.to + ':' + Math.round(r.pink / r.ink) + '/' + Math.round(r.tint / r.ink); }).join(' ') +
+      '; most colour ' + colour + '; region ' + region.map(function (v) { return v.toFixed(3); }).join(',');
     var circles = runs.filter(function (r) { var w = (r.to - r.from + 1) * width; return w >= 0.035 && w <= 0.07; });
     if (circles.length < 2 || circles.length !== runs.filter(function (r) { return r.to - r.from > 3; }).length) return null;
     var steps = circles.slice(1).map(function (c, i) { return (c.from + c.to - circles[i].from - circles[i].to) / 2; });
@@ -329,7 +337,7 @@ function createReader() {
     var mega = [];
     seen.forEach(function (l) {
       var t = l.t.trim(), field = '';
-      if (/\bcandy\b/i.test(t)) field = /\bXL\b/i.test(t) || below(l, /^XL$/i) ? 'candyXL' : 'candy';
+      if (/\bcandy\b/i.test(t) && !/\bbonus\b|boosted/i.test(t)) field = /\bXL\b/i.test(t) || below(l, /^XL$/i) ? 'candyXL' : 'candy';
       else if (/mega\s*energy|^energy$/i.test(t)) field = 'mega';
       if (!field) return;
       var n = number(l);
@@ -384,7 +392,9 @@ function createReader() {
       if (!out.hp && (m = t.match(/(\d{1,3})\s*\/\s*(\d{1,3})\s*HP\b/i))) { out.hp = m[2] + ' / ' + m[2]; hpLine = l; }
       if (!out.weight && (m = t.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i))) out.weight = m[1].replace(',', '.') + 'kg';
       if (!out.height && (m = t.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*m\b/i))) out.height = m[1].replace(',', '.') + 'm';
-      if (!out.candyName && (m = t.match(/([A-Za-z][A-Za-z.'♀♂-]+)\s+CANDY\b/i))) out.candyName = m[1].toUpperCase();
+      // The label under a candy count is in capitals and names a species. "bonus Candy and boosted CP" is not one.
+      if (!out.candyName && (m = t.match(/([A-Za-z][A-Za-z.'♀♂-]+)\s+CANDY\b/i)) && !/^bonus$/i.test(m[1]) &&
+        (!Object.keys(data.species).length || known(m[1]) || known(t.slice(0, m.index) + m[1]))) out.candyName = m[1].toUpperCase();
       if (/\bnew\s*attack\b/i.test(t)) out.attackEnd = true;
     });
     if (hpLine) {   // the name is the centred line just above the HP bar; without HP there is no name
@@ -560,8 +570,11 @@ function createReader() {
   // Is this frame another Pokemon than the one shown? A scrolled view is told by HP, weight and height, not by the name:
   // the name slides under the clock and is read as anything ("naaus"). Only a name read together with the CP counts.
   // 'cp': the same body with another CP, seen a second time. 'wait': the first time, which may be a misread.
+  // HP, weight and height say which Pokemon it is. The candy label, the move and the Max badge are each one line that can be
+  // misread: one of them alone starts a new Pokemon only when two frames in a row say the same ('skip': read nothing from the first).
   function differs(r) {
-    if (['hp', 'weight', 'height', 'candyName', 'fast', 'dmax'].some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; })) return true;
+    var not = function (f) { return r[f] && shown[f] && r[f] !== shown[f]; };
+    if (['hp', 'weight', 'height'].some(not)) return true;
     var atTop = r.cp || r.badCp;
     if (atTop && r.name && shown.topName && r.name !== shown.name) return true;
     var other = false;
@@ -570,6 +583,15 @@ function createReader() {
       if (!body) return true;
       if (confirmed()) { if (shown.pending === r.cp) return 'cp'; shown.pending = r.cp; other = 'wait'; }
     }
+    var weak = ['candyName', 'fast', 'dmax'].filter(not);
+    if (weak.length > 1) return true;
+    if (weak.length) {
+      var sign = weak[0] + '=' + r[weak[0]];
+      if (shown.odd === sign) return true;
+      shown.odd = sign;
+      return 'skip';
+    }
+    delete shown.odd;
     if (r.date && shown.date && r.date !== shown.date && r.rank === shown.rank && sameBox(shown, r)) return true;
     var all = (shown.charged || []).slice();
     (r.charged || []).forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); });
@@ -715,6 +737,7 @@ function createReader() {
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
     if (!Object.keys(r).length) return result();   // a transition or another screen: keep what is shown
     var other = differs(r);
+    if (other === 'skip') return result();
     if (other === 'wait') delete r.cp;
     else if (other) {   // never carry anything over to another Pokemon
       leave(2);

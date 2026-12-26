@@ -515,6 +515,28 @@ const c1802 = cup.feed(box1802, W, H, { panel: [0.03, 0.845, 0.97, 0.945] }).rea
 t.eq('the full box replaces the bare heading', [c1802.caught, c1802.place, c1802.date, cup.panel('details')[1].includes('✔ CATCH')],
   ['CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGLE EDITION', 'Orange, CT, United States', '12/22/2026', true]);
 
+// Replayed from the owner's phone: the Mega Evolve text "bonus Candy and boosted CP" was read as a candy called BONUS and
+// wiped the Pokemon shown, so the whole caught box of Sableye 818 was lost.
+const replay = createReader(); replay.setData({ cpm: data.cpm, species: { Sableye: stats('Sableye') }, fast: ['feint attack', 'shadow claw'], charged: ['power gem'] });
+const top818 = [...status, line('CP818', 0.47, 0.072), line('Sableye', 0.5, 0.424, 0.26, 0.03), line('89 / 89 HP', 0.5, 0.47, 0.2), line('SABLEYE CANDY', 0.54, 0.62, 0.2)];
+const box818 = [line('Mega Evolve your Pokémon for', 0.6, 0.15, 0.45), line('bonus Candy and boosted CP', 0.6, 0.17, 0.4), line('CAUGHT AT A MAX BATTLE', 0.45, 0.7, 0.5),
+  line('West Hartford, CT, United', 0.45, 0.725, 0.5), line('States', 0.25, 0.75, 0.12), line('9/16/2026', 0.28, 0.775, 0.16)];
+for (let i = 0; i < 3; i++) replay.feed(top818, W, H);
+t.eq('"bonus Candy" is no candy label', replay.parse(box818, W, H).candyName, undefined);
+let res = replay.feed(box818, W, H);
+t.eq('the caught box is kept with its Pokemon', res.reads.map(x => [x.name, x.cp, x.date, x.place]), [['Sableye', 818, '9/16/2026', 'West Hartford, CT, United States']]);
+// One odd line alone does not start over; the same one twice does.
+res = replay.feed([line('ZUBAT CANDY', 0.54, 0.3, 0.2), line('Sableye', 0.5, 0.5)], W, H);
+t.eq('one misread field changes nothing', [res.name, res.date], ['Sableye', '9/16/2026']);
+replay.setData({ cpm: data.cpm, species: { Sableye: stats('Sableye'), Zubat: stats('Sableye') }, fast: [], charged: [] });
+replay.feed([line('ZUBAT CANDY', 0.54, 0.3, 0.2)], W, H); res = replay.feed([line('ZUBAT CANDY', 0.54, 0.3, 0.2)], W, H);
+t.ok('seen twice it is another Pokemon', !res.date, res);
+
+// Two caught boxes, the upper one scrolled half away: its date is not the lowerBox box's.
+const lowerBox = createReader().parse([line('West Haven, CT, United States', 0.45, 0.30, 0.5), line('10/6/2026', 0.28, 0.325, 0.16),
+  line('HATCHED', 0.3, 0.39, 0.2), line('Naugatuck, CT, United States', 0.45, 0.415, 0.5)], W, H);
+t.eq('a date under another place stays with that box', [lowerBox.caught, lowerBox.place, lowerBox.date], ['HATCHED', 'Naugatuck, CT, United States', undefined]);
+
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
 
