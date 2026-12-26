@@ -478,6 +478,16 @@ killed.feed([...top829, line('CAUGHT IN THE WILD', 0.5, 0.8, 0.6)], W, H);
 const back = createReader(); back.load(killed.save());
 t.eq('not listed yet, but kept over a kill', [killed.view().reads.length, back.view().reads.map(x => [x.name, x.cp, x.caught])], [0, [['Sableye', 829, 'CAUGHT IN THE WILD']]]);
 
+// The app died (EXC_BAD_ACCESS in PixelSampler under TextReader.grid): a region from text at the screen edge reached outside
+// the picture. Every region stays inside it, whatever the text says.
+const edge = createReader();
+const staysIn = g => g === null || (g.length === 4 && g.every(n => Number.isFinite(n) && n >= 0 && n <= 1) && g[2] > g[0] && g[3] > g[1]);
+const megaAt = y => edge.megaRegion([line('Evolve your Pokemon', 0.6, y, 0.4)]);
+const barsAt = y => edge.barRegions(['Attack', 'Defense', 'HP'].map((n, i) => line(n, 0.17, y + i * 0.043, 0.1)));
+t.ok('mega circles at and past the edges', [-0.2, 0, 0.5, 0.97, 0.995, 1, 1.4, NaN, Infinity].every(y => staysIn(megaAt(y))) && megaAt(0.995)[3] === 1, [0.995, 1.4, NaN].map(megaAt));
+t.ok('appraisal bars at and past the edges', [-0.2, 0, 0.5, 0.9, 0.93, 0.98, 1.2, NaN].every(y => (barsAt(y) || []).every(staysIn)), [0.9, 0.93].map(barsAt));
+t.eq('a region with nothing on screen or no number is none', [edge.onScreen([0.1, 1.01, 0.4, 1.05]), edge.onScreen([0.1, NaN, 0.4, 0.5]), edge.onScreen([0, 0, Infinity, 1])], [null, null, null]);
+
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
 

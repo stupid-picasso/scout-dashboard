@@ -114,7 +114,8 @@ final class TextReader {
 
     /// RGB of a 200 x 24 grid over a part of the frame, row by row.
     private static func grid(_ pixels: CVPixelBuffer, _ region: [Double]) -> [Int] {
-        guard let sampler = PixelSampler(pixels) else { return [] }
+        // Int() traps on a number that is not finite or too large: reader.js sends neither, and this does not rely on it.
+        guard region.count == 4, region.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1 }), let sampler = PixelSampler(pixels) else { return [] }
         var out: [Int] = []
         out.reserveCapacity(200 * 24 * 3)
         for yi in 0..<24 {

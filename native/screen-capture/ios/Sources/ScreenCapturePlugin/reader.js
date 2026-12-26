@@ -268,7 +268,15 @@ function createReader() {
     var first = found.filter(function (l) { return /evolve|your/i.test(l.t); })[0];
     var y = first ? mid(first) + 0.009 : mid(found[0]) - 0.0095;
     var x1 = Math.min(0.42, Math.min.apply(null, found.map(function (l) { return l.x; })) - 0.012);
-    return x1 < 0.25 ? null : [0.075, y - 0.016, x1, y + 0.016];
+    return x1 < 0.25 ? null : onScreen([0.075, y - 0.016, x1, y + 0.016]);
+  }
+
+  // A region [x0, y0, x1, y1] for the app to sample: cut to the screen, and null when nothing of it is left or a number is
+  // not one (a region found from text at the edge of the screen must never reach outside the picture).
+  function onScreen(region) {
+    if (!region.every(isFinite)) return null;
+    var r = region.map(function (v) { return Math.min(1, Math.max(0, v)); });
+    return r[2] > r[0] && r[3] > r[1] ? r : null;
   }
 
   // px: RGB of a 200 x 24 grid over the region, row by row. Columns of one circle's colour make a run as wide as a circle.
@@ -441,7 +449,8 @@ function createReader() {
     var near = function (from, list) { return (list || []).filter(function (l) { var gap = mid(l) - mid(from); return gap > 0.03 && gap < 0.055; })[0]; };
     var found = null;
     (at.attack || []).forEach(function (a) { var d = near(a, at.defense), h = d && near(d, at.hp); if (h) found = [a, d, h]; });
-    return found && found.map(function (l) { return [0.09, mid(l) + 0.0095, 0.5, mid(l) + 0.0277]; });
+    var regions = found && found.map(function (l) { return onScreen([0.09, mid(l) + 0.0095, 0.5, mid(l) + 0.0277]); });
+    return regions && regions.every(Boolean) ? regions : null;
   }
 
   // px: RGB of a 200 x 24 grid over one bar's region. -> {iv, sure}, or null when three segments are not there. The fill is
@@ -815,6 +824,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

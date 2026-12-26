@@ -42,5 +42,14 @@ let ten = buffer(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange)
 fill(ten, plane: 0, [0, 63]); fill(ten, plane: 1, [0, 102, 0, 240])
 check("420 10 bit", ten, (255, 0, 0))
 
+// Past the edges: the nearest pixel, never memory outside the buffer (reading there crashed the app).
+for (name, pixels, want) in [("BGRA", bgra, (230, 150, 50)), ("420 full range", full, (255, 0, 0)), ("420 10 bit", ten, (255, 0, 0))] {
+    for (x, y) in [(-100_000, 0), (0, -100_000), (100_000, 3), (3, 100_000), (Int.max, Int.min)] {
+        guard let sampler = PixelSampler(pixels) else { break }
+        let c = sampler.rgb(x: x, y: y)
+        if abs(Int(c.r) - want.0) > 4 || abs(Int(c.g) - want.1) > 4 || abs(Int(c.b) - want.2) > 4 { print("FAIL \(name) at \(x),\(y)"); failed += 1 }
+    }
+}
+
 print(failed == 0 ? "PixelSampler colours ok" : "\(failed) failed")
 exit(failed == 0 ? 0 : 1)
