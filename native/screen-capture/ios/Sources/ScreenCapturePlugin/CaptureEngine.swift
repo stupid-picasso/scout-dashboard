@@ -1,4 +1,5 @@
 #if canImport(ScreenCaptureKit)
+import AudioToolbox
 import Foundation
 import UIKit
 import CoreMedia
@@ -351,7 +352,11 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
-            if result["ding"] as? Bool == true { DispatchQueue.main.async { Ding.play() } }
+            if result["ding"] as? Bool == true {
+                // "NEXT" shows: also felt, as the game is in front. Whether iOS vibrates for an app in the background is for a phone to show.
+                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+                DispatchQueue.main.async { Ding.play() }
+            }
         }
         // Also without a new read: the window must keep getting pictures.
         show(textReader.panel(mode: mode))

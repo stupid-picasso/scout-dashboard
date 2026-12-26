@@ -18,7 +18,8 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "clearReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyLog", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)
     ]
 
     // A CaptureEngine on iOS 27 and later; typed loosely because the class does not exist before that.
@@ -45,6 +46,14 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         #endif
         CaptureLog.shared.add("start refused: screen capture needs iOS 27")
         call.reject("Screen capture needs iOS 27 or later")
+    }
+
+    /// The buzz after a save.
+    @objc func haptic(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            call.resolve()
+        }
     }
 
     @objc func stop(_ call: CAPPluginCall) {

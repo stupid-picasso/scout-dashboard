@@ -403,6 +403,8 @@ jobs:
         run: node scripts/test_speed_rebuild.js
       - name: Kept battle simulations equal a fresh compute
         run: node scripts/test_sim_cache.js
+      - name: Game-like motion, its off switch and Reduce Motion
+        run: node scripts/test_game_motion.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard

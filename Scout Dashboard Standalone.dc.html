@@ -1540,6 +1540,7 @@
     [role=main],[data-select-bar],.om-stagger,[data-swipe-row],.om-bar,[aria-label="Pokemon details"]{animation:none !important}
     [data-tilt],.hero-img,.hero-cast,.hero-shine,.om-tap:active,.om-press:active,.ui-btn-fill:active,.ui-btn-tint:active{transform:none !important;translate:none !important;scale:none !important}
   }
+  [data-motion=off] *,[data-motion=off] ::before,[data-motion=off] ::after{animation-duration:.001ms !important;animation-delay:0s !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;transition-delay:0s !important}
 </style>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}</script>
 <script>window.SCOUT_BUILD = '2026-08-11-xl-candy-fix';</script>
@@ -3791,7 +3792,7 @@
             <div style="font:400 13px var(--font-body);color:{{ detail.metaColor }}">{{ detail.metaLine }}</div>
           </sc-if>
           <sc-if value="{{ detail.verdict }}" hint-placeholder-val="{{ false }}">
-            <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:8px;padding:4px 12px;border-radius:var(--r-pill);background:{{ detail.verdict.bg }};border:1px solid {{ detail.verdict.border }}">
+            <div class="fx-verdict" style="display:inline-flex;align-self:flex-start;align-items:center;gap:8px;padding:4px 12px;border-radius:var(--r-pill);background:{{ detail.verdict.bg }};border:1px solid {{ detail.verdict.border }}">
               <span style="font:600 13px var(--font-display);color:{{ detail.verdict.color }};letter-spacing:.04em">{{ detail.verdict.verdict }}</span>
               <span style="font:600 13px var(--font-display);color:var(--ink-700)">{{ detail.verdict.number }}</span>
             </div>
@@ -8209,7 +8210,7 @@ class Component extends DCLogic {
 
   // ---- Motion helpers ----------------------------------------------------------------------
   reducedMotion() {
-    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+    try { return document.documentElement.dataset.motion === 'off' || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
 
   // Numbers that the user's own action changed (power-up, candy SET, a transfer) roll to their new value
@@ -14284,6 +14285,7 @@ class Component extends DCLogic {
   installPolish() {
     if (this._polishOn || typeof document === 'undefined') return;
     this._polishOn = true;
+    try { if (localStorage.getItem('scout-motion') === 'off') document.documentElement.dataset.motion = 'off'; } catch (e) {}
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest && e.target.closest('button,.om-press,.ui-btn-fill,.ui-btn-tint');
       if (!t || t.disabled) return;

@@ -7322,6 +7322,61 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (game-like motion: our own shapes only; 100/160/240/360/520 ms, transform and opacity)
+// Press bounce, a float of the picture, stars for a measured spread, the verdict's arrival, and the Settings off switch. Nothing
+// here moves under Reduce Motion or with Animations off (html[data-motion=off] in the page's own style), and none of it is on list rows.
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.head) (function () {
+  const css = document.createElement('style');
+  css.textContent = '@media (prefers-reduced-motion: no-preference){' +
+    '.om-tap,.om-press{transition-timing-function:cubic-bezier(.34,1.56,.64,1),ease,ease,ease,ease}' +
+    'html:not([data-motion=off]) [aria-label="Pokemon details"] [style*="heroFloat"]{animation:fxFloat .52s ease-in-out 6 alternate !important}' +
+    'html:not([data-motion=off]) .fx-verdict{animation:fxPop .36s cubic-bezier(.34,1.56,.64,1) .24s backwards}' +
+    'html:not([data-motion=off]) .fx-star{animation:fxPop .36s cubic-bezier(.34,1.56,.64,1) backwards}}' +
+    '@keyframes fxFloat{from{transform:translateY(0)}to{transform:translateY(-6px)}}' +
+    '@keyframes fxPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}';
+  document.head.appendChild(css);
+  const make = (tag, style, text) => { const e = document.createElement(tag); e.style.cssText = style; if (text) e.textContent = text; return e; };
+  const stars = make('div', 'display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:22px;line-height:1');
+  stars.setAttribute('role', 'img');
+  let shown = '';
+  // Under the three IV rings: the appraisal's stars for the spread (all three in red for 15/15/15).
+  const placeStars = () => {
+    const c = window.ScoutApp, p = c && c.state.detailPoke, ring = p && document.querySelector('[aria-label="Pokemon details"] circle.om-arc[r="23"]');
+    const ivs = ring && c.ivsOf(c.monWithOverrides(p.idx) || p);
+    if (!ivs) { stars.remove(); shown = ''; return; }
+    const sum = ivs[0] + ivs[1] + ivs[2], n = sum >= 37 ? 3 : sum >= 30 ? 2 : sum >= 23 ? 1 : 0;
+    const row = ring.closest('svg').parentNode.parentNode.parentNode, key = p.idx + '|' + sum;
+    if (row.nextSibling !== stars) row.parentNode.insertBefore(stars, row.nextSibling);
+    if (key === shown) return;
+    shown = key;
+    stars.setAttribute('aria-label', sum === 45 ? 'Perfect appraisal' : n + ' of 3 appraisal stars');
+    stars.replaceChildren(...[0, 1, 2].map(i => {
+      const s = make('span', 'display:inline-block;animation-delay:' + [100, 160, 240][i] + 'ms;color:' + (i >= n ? 'var(--line-300)' : sum === 45 ? 'var(--ios-red)' : 'var(--amber-text)'), '\u2605');
+      s.className = 'fx-star';
+      return s;
+    }));
+  };
+  const toggle = make('label', 'display:flex;align-items:center;gap:12px;min-height:44px;margin:0 4px 12px;font:15px var(--font-body);color:var(--ink-900)');
+  toggle.setAttribute('data-motion-toggle', '');
+  const box = make('input', 'width:24px;height:24px');
+  box.type = 'checkbox';
+  box.onchange = () => {
+    if (box.checked) delete document.documentElement.dataset.motion; else document.documentElement.dataset.motion = 'off';
+    try { localStorage.setItem('scout-motion', box.checked ? 'on' : 'off'); } catch (e) {}
+  };
+  toggle.append(box, document.createTextNode('Animations'));
+  const place = () => {
+    const line = document.querySelector('[data-open-line]');
+    if (line && line.nextSibling !== toggle) { box.checked = document.documentElement.dataset.motion !== 'off'; line.parentNode.insertBefore(toggle, line.nextSibling); }
+    placeStars();
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  place();
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
 // Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
@@ -7377,6 +7432,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
   let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '', ivs: [] };
+  const buzz = () => { if (plugin.haptic) plugin.haptic().catch(() => {}); };
   const act = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
   const who = r => r.name + ' CP ' + r.cp;
   const drawSave = () => {
@@ -7416,6 +7472,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       line.appendChild(pick); saving.appendChild(line);
     });
     saving.append(act(flag ? 'Tag as ' + flag : 'Save', () => {
+      buzz();
       result = flag ? live.tag(c, entries, choices) : live.save(c, entries, choices);
       said = flag ? result.tagged + ' tagged ' + flag + '.' : result.saved + ' saved' + (result.maybe ? ', ' + result.maybe + ' to confirm in Bulk update' : '') + '.';
       asked = null; drawSave();
@@ -7440,6 +7497,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       line.appendChild(pick); saving.appendChild(line);
     });
     saving.append(act('Apply', () => {
+      buzz();
       result = live.ivApply(c, entries, choices);
       said = result.applied + ' IVs applied' + (result.unsure ? ', ' + result.unsure + ' to pick below' : '') + (result.kept ? ', ' + result.kept + ' kept as they were' : '') +
         (result.unfit ? ', ' + result.unfit + ' do not fit' : '') + '.';
