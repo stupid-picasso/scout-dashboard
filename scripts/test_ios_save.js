@@ -180,6 +180,47 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await box.getByRole('button', { name: 'Undo last answer' }).click();
   await wait();
   t.eq('the answer can be undone', (await rows()).filter(p => p.maybe.length).map(p => p.idx), ['maybe']);
+
+  // The caught box's heading sets "How it was caught".
+  await run(() => window.ScoutApp.setState({ roster: [], addedPokemon: [], ivOverrides: {}, removedIds: [] }));
+  await wait();
+  const how = async extra => run(([r, feed]) => {
+    const c = window.ScoutApp, e = window.ScoutLive.plan(c, [r]);
+    return new Promise(done => c.setState({ feed }, () => {
+      const out = window.ScoutLive.save(c, window.ScoutLive.plan(c, [r]));
+      setTimeout(() => { const p = c.effectiveRosterForMatch().find(x => x.cp === r.cp); const got = p && p.caughtHow || ''; out.undo(); setTimeout(() => done(got), 100); }, 200);
+    }));
+  }, [R('h', 'Pidgey', 100, 40, extra), { events: [{ name: 'GO Battle Day: Test', start: '2026-12-10T10:00:00', end: '2026-12-10T22:00:00' }] }]);
+  const cases = [['CAUGHT AT A MAX BATTLE', 'maxBattle'], ['REMOTELY CAUGHT AT A MEGA RAID', 'floor10'], ['HATCHED', 'floor10'], ['CAUGHT ON A FIELD RESEARCH TASK', 'floor10'],
+    ['CAUGHT IN THE WILD', 'wild'], ['CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGUE EDITION', 'gblReward'], ['CAUGHT THROUGH A GO PASS', ''], ['RECEIVED', ''], ['SOMETHING NEW', '']];
+  for (const [caught, want] of cases) t.eq('how caught: ' + caught, await how({ caught, date: '12/22/2026' }), want);
+  t.eq('a GBL reward on a GO Battle Day has no floor', await how({ caught: 'CAUGHT IN THE GBL', date: '12/10/2026' }), '');
+  t.eq('a GBL reward with no date: unknown', await how({ caught: 'CAUGHT IN THE GBL' }), '');
+  t.eq('received in a trade: unknown', await how({ caught: 'HATCHED', traded: 'yes', date: '12/22/2026' }), '');
+
+  const floors = await run(() => {
+    const c = window.ScoutApp, f = o => c.originFloorOf(o), rec = { name: 'Pidgey', dex: 16 };
+    const item = { cp: 0, hp: 0, atkIV: 10, defIV: 10, staIV: 10, ivCandidateSets: [[10, 9, 11], [10, 9, 11], [10, 9, 11]] };
+    const solve = c.mechanics.solveIVs, base = c.baseStatCandidates(rec)[0].base, one = solve(base, c.mechanics.cpFor(base, [9, 10, 10], 20), c.mechanics.hpFor(base, 10, 20));
+    Object.assign(item, { cp: c.mechanics.cpFor(base, [9, 10, 10], 20), hp: c.mechanics.hpFor(base, 10, 20) });
+    return {
+      floors: [f({ caughtHow: 'maxBattle' }), f({ caughtHow: 'gblReward' }), f({ caughtHow: 'floor10', shadowPurified: '1' }), f({ caughtHow: 'floor10', shadowPurified: '2' }),
+        f({ caughtHow: 'maxBattle', shadowPurified: '0' }), f({ caughtHow: 'wild', shadowPurified: '2' }), f({ shadowPurified: '2' }), f({ shadowPurified: '1' })],
+      pruned: c.unsureSpreadChoices({ ...rec, caughtHow: 'floor10' }, item).map(x => x.spread[0]),
+      open: c.unsureSpreadChoices(rec, item).map(x => x.spread[0])
+    };
+  });
+  t.eq('floors: max battle, GBL, shadow raid 6, purified +2', floors.floors, [10, 10, 6, 8, 10, 2, 2, 0]);
+  t.ok('unsure picks respect the floor and are never pruned to nothing', floors.open.includes(9) && floors.pruned.length > 0 && (floors.pruned.every(a => a >= 10) || floors.pruned.length === floors.open.length), floors);
+
+  // A Shadow without IVs has no rank: the verdict does not say 0%. The "How it was caught" list has every choice.
+  await run(() => window.ScoutApp.setState({ roster: [], addedPokemon: [{ idx: 's', name: 'Tornadus', dex: 641, cp: 1845, hp: 120, shadowPurified: '1' }, { idx: 's2', name: 'Tornadus', dex: 641, cp: 1800, hp: 119 }] }));
+  await wait();
+  const chip = await run(() => { const c = window.ScoutApp, p = c.effectiveRosterForMatch().find(x => x.idx === 's'); c.openDetail(p); return c.verdictFor(p); });
+  t.ok('no IVs: no 0% rank', !/\b0(\.0)?% rank/.test(JSON.stringify(chip)), chip);
+  await wait();
+  t.eq('the choices are listed', await page.locator('select[aria-label="How it was caught"] option').allInnerTexts(),
+    ['How caught: unknown', 'Wild', 'Wild, weather boosted', 'Hatched, raid or research', 'Max Battle', 'GBL reward', 'Trade, Good Friends', 'Trade, Great Friends', 'Trade, Ultra Friends', 'Trade, Best Friends']);
   t.eq('no page errors', errs, []);
   await br.close(); srv.close();
   t.exit();

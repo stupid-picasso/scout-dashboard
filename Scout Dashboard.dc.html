@@ -2914,14 +2914,7 @@
           <button type="button" onClick="{{ detail.toggleTrade }}" aria-pressed="{{ detail.tradePressed }}" style="background:{{ detail.tradeBg }};color:{{ detail.tradeInk }};border-radius:10px;padding:8px 12px;font:600 13px var(--font-body)">For trade</button>
           <button type="button" onClick="{{ detail.toggleBuddy }}" aria-pressed="{{ detail.buddyPressed }}" title="Ranks this copy at level 51" style="background:{{ detail.buddyBg }};color:{{ detail.buddyInk }};border-radius:10px;min-height:44px;padding:8px 12px;font:600 13px var(--font-body)">Best Buddy</button>
           <select aria-label="How it was caught" onChange="{{ detail.onCaughtHow }}" value="{{ detail.caughtHow }}" style="background:var(--surface-muted);color:var(--ink-600);border:0;border-radius:10px;padding:8px 12px;font:600 13px var(--font-body);max-width:100%">
-            <option value="">How caught: unknown</option>
-            <option value="wild">Wild</option>
-            <option value="wildWeather">Wild, weather boosted</option>
-            <option value="floor10">Hatched, raid or research</option>
-            <option value="tradeGood">Trade, Good Friends</option>
-            <option value="tradeGreat">Trade, Great Friends</option>
-            <option value="tradeUltra">Trade, Ultra Friends</option>
-            <option value="tradeBest">Trade, Best Friends</option>
+            <sc-for list="{{ detail.howList }}" as="h"><option value="{{ h.v }}">{{ h.t }}</option></sc-for>
           </select>
           <sc-if value="{{ detail.floorWarn }}" hint-placeholder-val="{{ false }}"><div style="flex-basis:100%;font:13px var(--font-display);color:var(--type-electric)">{{ detail.floorWarn }}</div></sc-if>
           <sc-if value="{{ detail.flagChips }}" hint-placeholder-val="{{ false }}">
@@ -10723,7 +10716,7 @@ class Component extends DCLogic {
 
   // How a Pokemon was obtained (optional roster field caughtHow; unset = unknown, nothing is pruned) and the IV floor that implies.
   caughtHowOptions() {
-    return [['wild', 'Wild'], ['wildWeather', 'Wild, weather boosted'], ['floor10', 'Hatched, raid or research'], ['tradeGood', 'Trade, Good Friends'],
+    return [['wild', 'Wild'], ['wildWeather', 'Wild, weather boosted'], ['floor10', 'Hatched, raid or research'], ['maxBattle', 'Max Battle'], ['gblReward', 'GBL reward'], ['tradeGood', 'Trade, Good Friends'],
       ['tradeGreat', 'Trade, Great Friends'], ['tradeUltra', 'Trade, Ultra Friends'], ['tradeBest', 'Trade, Best Friends']];
   }
   // A known caughtHow value from any spelling (case, spaces, dashes ignored), else ''.
@@ -10735,7 +10728,7 @@ class Component extends DCLogic {
   // The lowest each IV can be for this row's known origin (lucky, purified, caughtHow); 0 = unknown or no floor.
   originFloorOf(p) {
     if (!p) return 0;
-    const o = { lucky: !!p.lucky, purified: typeof this.isPurified === 'function' ? this.isPurified(p) || p.purified === true : p.purified === true, caughtHow: this.caughtHowKey(p.caughtHow) };
+    const o = { lucky: !!p.lucky, shadow: typeof this.isShadow === 'function' && !!this.isShadow(p), purified: typeof this.isPurified === 'function' ? this.isPurified(p) || p.purified === true : p.purified === true, caughtHow: this.caughtHowKey(p.caughtHow) };
     const m = this.mechanics;
     if (m && typeof m.ivFloorForOrigin === 'function') return m.ivFloorForOrigin(o);
     return o.lucky ? 12 : o.purified ? 2 : 0;
@@ -17675,7 +17668,8 @@ class Component extends DCLogic {
         if (hit) { out.push({ spread: s, level: hit.level, pct: Math.round((s[0] + s[1] + s[2]) / 45 * 100) }); break; }
       }
     }
-    return out;
+    const f = this.originFloorOf?.(rec), ok = out.filter(o => o.spread.every(v => v >= f));
+    return ok.length ? ok : out;
   }
 
   // Expand the measurer's per-stat alternates into whole spreads to try, best
@@ -19160,7 +19154,7 @@ class Component extends DCLogic {
   whyLine(p, kind) {
     const iv = Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(0) + '%' : 'unknown';
     const rank = this.bestRank(p);
-    const r = Number.isFinite(rank) ? rank.toFixed(0) + '%' : 'unranked';
+    const r = rank > 0 ? rank.toFixed(0) + '%' : 'unranked';
     const R = this.keepRules();
     // No Great, Ultra or Little rank applies (a Master League species such as Metagross): say so rather than "rank 0%".
     const masterOnly = !(rank > 0) && typeof this.masterBestFor === 'function' && !!this.masterBestFor(p);
@@ -23996,7 +23990,7 @@ class Component extends DCLogic {
       return { verdict: 'KEEP', reason: 'Strong IV spread on a ' + tierWord + moveNote, number: pvp.rank.toFixed(0) + '% IV rank' };
     }
     if (this.isShadow(p)) {
-      return { verdict: 'KEEP', reason: 'Shadow Pokemon hit harder in raids', number: rank != null && Number.isFinite(rank) ? rank.toFixed(0) + '% rank' : 'shadow' };
+      return { verdict: 'KEEP', reason: 'Shadow Pokemon hit harder in raids', number: rank > 0 ? rank.toFixed(0) + '% rank' : 'shadow' };
     }
     if (this.sizeProtected(p)) {
       const t = this.sizeTagOf(p);
@@ -25612,7 +25606,7 @@ class Component extends DCLogic {
         spriteRef: this.makeSpriteRefByDex(p.dex, p.form),
         badgeColor: this.dsTypeColor(p),
         moveLine: this.formatMoveName(p.quickMove || '?') + ' / ' + this.formatMoveName(p.chargeMove || '?'),
-        rankLine: Number.isFinite(this.bestRank(p)) ? this.bestRank(p).toFixed(0) + '% rank' : '',
+        rankLine: this.bestRank(p) > 0 ? this.bestRank(p).toFixed(0) + '% rank' : '',
         why: this.whyLine(p, 'secondMove'),
         teach: (typeof this.secondMoveBeforeEvoNote === 'function' ? this.secondMoveBeforeEvoNote(p, this.evolvesToName(p)) : null) || '',
         onClick: () => this.openDetail(p),
@@ -26216,6 +26210,7 @@ class Component extends DCLogic {
         buddyPressed: !!p.bestBuddy, buddyBg: p.bestBuddy ? 'var(--type-electric)' : 'var(--surface-muted)', buddyInk: p.bestBuddy ? 'var(--surface-card)' : 'var(--ink-600)',
         caughtHow: typeof this.caughtHowKey === 'function' ? this.caughtHowKey(p.caughtHow) : '',
         onCaughtHow: (e) => this.setCaughtHow(p, e.target.value),
+        howList: [['', 'How caught: unknown'], ...this.caughtHowOptions()].map(([v, t]) => ({ v, t })),
         floorWarn: (typeof this.floorNote === 'function' ? this.floorNote(p, this.ivsOf(p)) : '').replace(/^ \u00b7 /, ''),
         tradePressed: !!p.forTrade,
         tradeBg: p.forTrade ? 'var(--type-electric)' : 'var(--surface-muted)',
@@ -26432,7 +26427,7 @@ class Component extends DCLogic {
             initial: (p.name || '?').charAt(0),
             sub: (p.cp != null ? p.cp + ' CP' : 'CP ?')
               + '  \u00b7  ' + (p.ivAvg != null ? Number(p.ivAvg).toFixed(0) + '% IV' : 'unmeasured')
-              + (Number.isFinite(rank) ? '  \u00b7  ' + rank.toFixed(0) + '% rank' : ''),
+              + (rank > 0 ? '  \u00b7  ' + rank.toFixed(0) + '% rank' : ''),
             warn,
             queueLabel: isQueued ? 'QUEUED' : 'TRANSFER',
             onQueue: () => (isQueued ? this.unqueueTransfer(p.idx) : this.queueTransfer(p.idx)),

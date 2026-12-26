@@ -1161,14 +1161,17 @@ function solveIVs(base, cp, hp, hint, levelFilter) {
 
 // The lowest each IV can be, by how the Pokemon was obtained. Values from Pokemon GO Hub / Bulbapedia: wild 0, weather-boosted wild 4,
 // hatched / raid / research / reward 10, trade by friendship Good 1, Great 2, Ultra 3, Best 5, lucky 12, purified = original + 2 (so at least 2).
-// Shadows have no floor. A purified copy's stored IVs are the post-purify ones.
-const CAUGHT_HOW_FLOORS = { wild: 0, wildWeather: 4, floor10: 10, tradeGood: 1, tradeGreat: 2, tradeUltra: 3, tradeBest: 5 };
-// origin = { lucky, purified, caughtHow }; -> the floor (0-15) every IV of that Pokemon must meet. Unknown origin gives 0, which prunes nothing.
+// A Shadow from a raid keeps 6 (sources say 6 or 10). A purified copy's stored IVs are the post-purify ones; a trade rolls new IVs,
+// so only a catch origin gets the + 2.
+const CAUGHT_HOW_FLOORS = { wild: 0, wildWeather: 4, floor10: 10, maxBattle: 10, gblReward: 10, tradeGood: 1, tradeGreat: 2, tradeUltra: 3, tradeBest: 5 };
+// origin = { lucky, shadow, purified, caughtHow }; -> the floor (0-15) every IV of that Pokemon must meet. Unknown origin gives 0, which prunes nothing.
 function ivFloorForOrigin(origin) {
   const o = origin || {};
   let f = 0;
-  if (typeof o.caughtHow === 'string' && Object.prototype.hasOwnProperty.call(CAUGHT_HOW_FLOORS, o.caughtHow)) f = CAUGHT_HOW_FLOORS[o.caughtHow];
-  if (o.purified) f = Math.max(f, 2);
+  const known = typeof o.caughtHow === 'string' && Object.prototype.hasOwnProperty.call(CAUGHT_HOW_FLOORS, o.caughtHow);
+  if (known) f = CAUGHT_HOW_FLOORS[o.caughtHow];
+  if ((o.shadow || o.purified) && f === 10) f = 6;
+  if (o.purified) f = known && !/^trade/.test(o.caughtHow) ? Math.min(15, f + 2) : Math.max(f, 2);
   if (o.lucky) f = Math.max(f, 12);
   return f;
 }
@@ -7065,6 +7068,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   const low = v => String(v || '').trim().toLowerCase(), form = p => low(p.matchedForm || p.form) || 'normal';
   const size = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
   const num = v => (v == null || v === '' ? null : Number(v));
+  // The caught box's heading says how it was obtained, or nothing when that does not settle the IV floor (a trade's friendship
+  // level is not shown, a Go Pass can be anything). A GO Battle League reward on a GO Battle Day or Week has no floor, so one
+  // is assumed only for a dated catch outside every such event in the events the app holds.
+  const howCaught = (c, r) => {
+    const h = String(r.caught || '').toUpperCase();
+    if (r.traded || /\b(RECEIVED|TRADED)\b/.test(h)) return '';
+    if (/\bGBL\b|BATTLE LEAGUE/.test(h)) {
+      const d = day(r.date), events = ((c.state.feed || {}).events) || [];
+      const boosted = events.some(e => /go battle (day|week)/i.test(e.name || '') && d >= String(e.start).slice(0, 10) && d <= String(e.end).slice(0, 10));
+      return d && events.length && !boosted ? 'gblReward' : '';
+    }
+    if (/\bMAX BATTLE\b/.test(h)) return 'maxBattle';
+    if (/\b(RAID|HATCHED|RESEARCH|EGG)\b/.test(h)) return 'floor10';
+    return /\bIN THE WILD\b/.test(h) ? 'wild' : '';
+  };
   const title = v => v.charAt(0) + v.slice(1).toLowerCase();
   const day = v => { const t = v ? new Date(v) : null; return t && !isNaN(t) ? t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') : null; };
 
@@ -7142,6 +7160,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if (day(r.date)) live.catchDate = day(r.date);
       if (r.place) live.catchPlace = r.place;
       if (r.traded) live.traded = true;
+      const how = howCaught(c, r);
+      if (how && !(row && row.caughtHow)) live.caughtHow = how;
       if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
       if (r.megaLevel) live.megaCircles = r.megaLevel;
       if (r.event) live.event = r.event;
