@@ -65,6 +65,9 @@ jobs:
           plist=App/Info.plist
           plutil -replace NSScreenCaptureUsageDescription -string "Professor reads your Pokemon GO screen to fill in your Pokemon." "$plist"
           plutil -replace UIBackgroundModes -json '["screen-capture","audio"]' "$plist"
+          # The backups in the app's Documents folder are visible in the Files app.
+          plutil -replace UIFileSharingEnabled -bool true "$plist"
+          plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$plist"
           plutil -extract UIApplicationSceneManifest xml1 -o - "$plist" >/dev/null
           plutil -p "$plist"
           grep -q ProfessorScreenCapture CapApp-SPM/Package.swift
@@ -82,6 +85,8 @@ jobs:
         run: |
           plutil -extract CFBundleIdentifier raw Info.plist | grep -qx com.stupidpicasso.professor
           plutil -extract UIBackgroundModes json -o - Info.plist | grep -q screen-capture
+          plutil -extract UIFileSharingEnabled raw Info.plist | grep -qx true
+          plutil -extract LSSupportsOpeningDocumentsInPlace raw Info.plist | grep -qx true
           plutil -extract DTSDKName raw Info.plist
           grep -aq ScreenCapturePlugin App
           find . -name reader.js -path '*ProfessorScreenCapture*' | grep -q reader.js

@@ -19,11 +19,23 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "copyReads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyLog", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearLog", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
+        // AppExtras.swift
+        CAPPluginMethod(name: "filesList", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fileWrite", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fileRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fileDelete", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderPick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderForget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remindersSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openGame", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "importPhotos", returnType: CAPPluginReturnPromise)
     ]
 
     // A CaptureEngine on iOS 27 and later; typed loosely because the class does not exist before that.
-    private var engine: AnyObject?
+    var engine: AnyObject?
+    // The delegate of the picker on screen, kept while it is open.
+    var pickerDelegate: AnyObject?
 
     override public func load() {
         CaptureLog.shared.add("app launched, iOS \(UIDevice.current.systemVersion)")

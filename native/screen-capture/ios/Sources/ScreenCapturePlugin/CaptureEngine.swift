@@ -187,6 +187,59 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         }
     }
 
+    /// Screenshots from Photos, one after the other, into the same list as the live reads. `done`: how many were read, or why not.
+    func readPictures(_ items: [NSItemProvider], data: String, done: @escaping (Int, String?) -> Void) {
+        if stream != nil { return done(0, "Stop the screen reading first") }
+        locked { mode = "details" }
+        ocrQueue.async {
+            self.readerData = data
+            self.store = "reads"
+            self.open(mode: "details")
+            var read = 0
+            // One picture in memory at a time: they are large.
+            for item in items {
+                let wait = DispatchSemaphore(value: 0)
+                var picture: UIImage?
+                if item.canLoadObject(ofClass: UIImage.self) {
+                    item.loadObject(ofClass: UIImage.self) { object, _ in
+                        picture = object as? UIImage
+                        wait.signal()
+                    }
+                    wait.wait()
+                }
+                autoreleasepool {
+                    guard let picture, let pixels = Self.pixels(picture) else { return }
+                    // A still picture counts as the three agreeing reads a live page gives.
+                    guard let result = self.textReader.read(pixels, times: 3) else { return }
+                    if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
+                    for line in result["debug"] as? [String] ?? [] { self.log.add(line) }
+                    read += 1
+                }
+            }
+            self.flush()
+            self.log.add("screenshots read: \(read) of \(items.count)")
+            done(read, nil)
+        }
+    }
+
+    /// A screenshot as the BGRA buffer the reader takes, upright.
+    private static func pixels(_ picture: UIImage) -> CVPixelBuffer? {
+        guard let image = picture.cgImage else { return nil }
+        var buffer: CVPixelBuffer?
+        let options = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
+        CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA, options, &buffer)
+        guard let buffer else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: image.width, height: image.height, bitsPerComponent: 8,
+                                      bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return buffer
+    }
+
     // On ocrQueue.
     private func flush() {
         let result = textReader.flush()

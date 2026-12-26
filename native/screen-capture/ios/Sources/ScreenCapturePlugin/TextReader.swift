@@ -39,7 +39,8 @@ final class TextReader {
     }
 
     /// Recognises the text of one frame and returns the reader's view of it.
-    func read(_ pixels: CVPixelBuffer) -> [String: Any]? {
+    /// `times`: how often the same picture counts (a screenshot; a live frame counts once).
+    func read(_ pixels: CVPixelBuffer, times: Int = 1) -> [String: Any]? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
@@ -85,7 +86,17 @@ final class TextReader {
         // The sky above the white card, for a shiny Pokemon's sparkles: only while the reader can still use it.
         if reader?.invokeMethod("wantsSky", withArguments: [lines])?.toBool() == true { screen["sky"] = Self.sky(pixels) }
         if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
-        return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
+        var out: [String: Any]?
+        var crop: Any?
+        var debug: [String] = []
+        for _ in 0..<max(1, times) {
+            out = reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
+            crop = out?["cropFor"] ?? crop
+            debug += out?["debug"] as? [String] ?? []
+        }
+        out?["cropFor"] = crop
+        out?["debug"] = debug
+        return out
     }
 
     /// Where our floating window is in the frame: the box around the pixels of its magenta border, as fractions. Empty when

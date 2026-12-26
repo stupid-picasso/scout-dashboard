@@ -7381,6 +7381,190 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && document
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (iOS app only: backup files, event reminders, opening the game)
+// Does nothing in the browser or the installed web app. Nothing here leaves the phone.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
+  const cap = window.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || window.ScoutNative) return;
+  const plugin = cap.Plugins && cap.Plugins.ScreenCapture;
+  if (!plugin || !plugin.filesList) return;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
+  const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
+
+  // ---- Backups: a few dated copies. An empty roster is never written, and a smaller one never replaces a bigger file. ----
+  const KEEP = 8;
+  // professor-auto-2026-12-26T18-05-09-1381.json: when, and how many Pokemon.
+  const parts = name => { const m = /^professor-auto-(\d{4}-\d\d-\d\d)T([\d-]{8})-(\d+)\.json$/.exec(name); return m && { name, day: m[1], at: m[1] + 'T' + m[2], count: +m[3] }; };
+  const listed = names => names.map(parts).filter(Boolean).sort((a, b) => (a.at < b.at ? 1 : -1));
+  const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/:/g, '-');
+  // Which old files a new one of `count` Pokemon makes unnecessary.
+  const stale = (names, fresh, count) => {
+    const old = listed(names).filter(f => f.name !== fresh), day = parts(fresh).day;
+    // Today's earlier copy goes, unless it holds more than the new one.
+    const gone = old.filter(f => f.day === day && f.count <= count);
+    const rest = old.filter(f => !gone.includes(f));
+    const biggest = rest.slice().sort((a, b) => b.count - a.count)[0];
+    return gone.concat(rest.slice(KEEP - 1).filter(f => f !== biggest)).map(f => f.name);
+  };
+  const info = () => read('scout-autobackup');   // { at, count, folder, error }
+  const backup = async () => {
+    const c = window.ScoutApp;
+    if (!c || !c.deviceBackupText) return false;
+    const count = (c.effectiveRosterForMatch() || []).length;
+    if (!count) return false;
+    const name = 'professor-auto-' + local(new Date()) + '-' + count + '.json', text = c.deviceBackupText();
+    const save = async place => {
+      await plugin.fileWrite({ place, name, text });
+      const res = await plugin.filesList({ place });
+      for (const n of stale(res.names, name, count)) await plugin.fileDelete({ place, name: n });
+      return res.folder || '';
+    };
+    try {
+      let folder = await save('documents'), error = '';
+      if (folder) await save('folder').catch(e => { error = (e && e.message) || String(e); });
+      write('scout-autobackup', { at: Date.now(), count, folder, error });
+    } catch (e) { write('scout-autobackup', { ...info(), error: (e && e.message) || String(e) }); }
+    draw();
+    return true;
+  };
+
+  // ---- Reminders: off until switched on. ----
+  const prefs = () => ({ on: false, lead: 60, day: true, hour: true, other: true, ...read('scout-reminders') });
+  const kindOf = e => (e.type === 'community-day' ? 'day' : e.type === 'raid-hour' || e.type === 'pokemon-spotlight-hour' ? 'hour' : e.type === 'season' ? null : 'other');
+  // The feed's times are local ones ("2026-12-29T18:00:00.000"), as the game runs them.
+  const reminders = (events, now, p) => (events || []).map(e => {
+    const k = kindOf(e), start = new Date(e.start).getTime();
+    if (!k || !p[k] || !e.name || !(start - p.lead * 60000 > now)) return null;
+    const d = new Date(start);
+    return { id: 'ev-' + start + '-' + String(e.name).replace(/[^A-Za-z0-9]+/g, '').slice(0, 40), title: e.name, at: start - p.lead * 60000,
+      body: 'Starts ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) };
+  }).filter(Boolean).sort((a, b) => a.at - b.at).slice(0, 60);
+  let remindNote = '', sent = '';
+  const remind = () => {
+    const c = window.ScoutApp, p = prefs(), feed = c && c.state.feed;
+    if (p.on && !(c && c.validFeed && c.validFeed(feed))) return Promise.resolve();
+    const list = p.on ? reminders(feed.events, Date.now(), p) : [], sign = JSON.stringify(list);
+    if (sign === sent) return Promise.resolve();
+    sent = sign;
+    return plugin.remindersSet({ list }).then(r => {
+      remindNote = !p.on ? '' : r.granted ? r.scheduled + ' reminder' + (r.scheduled === 1 ? '' : 's') + ' set' : 'iOS does not allow notifications for Professor: turn them on in Settings, Notifications.';
+      draw();
+    }, e => { sent = ''; remindNote = (e && e.message) || String(e); draw(); });
+  };
+
+  // ---- A copied search string opens the game (on unless switched off). ----
+  const SEARCH = /^(search|r.+|left\d|keep\d|bulk\d|tag(?!name).+|tsstr\d|grid.+|ivrecon|protect|negtest)$/;
+  const toast = text => {
+    const t = el('div', 'position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:200;padding:12px 16px;border-radius:14px;background:var(--surface-card);border:1px solid var(--line-300);color:var(--ink-900);font:15px var(--font-body)', text);
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  };
+  const hookCopy = () => {
+    const c = window.ScoutApp;
+    if (!c || !c.copyText || c.copyText.opensGame) return;
+    const copy = c.copyText.bind(c);
+    c.copyText = (text, key) => {
+      copy(text, key);
+      if (read('scout-opengame').off || !SEARCH.test(String(key)) || !text) return;
+      const failed = () => toast('Copied. Pokémon GO could not be opened from here: open it yourself and paste into the search.');
+      plugin.openGame({ text }).then(r => { if (!r.opened) failed(); }, failed);
+    };
+    c.copyText.opensGame = true;
+  };
+
+  // ---- The card in Settings. ----
+  const card = el('section', 'background:var(--surface-card);border:1px solid var(--line-300);border-radius:14px;padding:12px 16px;margin:0 4px 12px;color:var(--ink-900);font:15px var(--font-body)');
+  card.setAttribute('data-native-extras', '');
+  const head = t => el('div', 'font-weight:600;margin:8px 0', t);
+  const line = () => el('div', 'margin:4px 0;color:var(--ink-500)');
+  const button = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const check = (label, on, set) => {
+    const l = el('label', 'display:flex;align-items:center;gap:12px;min-height:44px'), box = el('input', 'width:24px;height:24px');
+    box.type = 'checkbox'; box.checked = on; box.onchange = () => set(box.checked);
+    l.append(box, label);
+    return l;
+  };
+  const last = line(), folder = line(), files = el('div'), note = line();
+  const fail = e => { folder.textContent = 'Error: ' + ((e && e.message) || e); };
+  const when = f => f.at.slice(0, 10) + ' ' + f.at.slice(11, 16).replace('-', ':');
+  const restore = (place, f) => plugin.fileRead({ place, name: f.name }).then(r => {
+    const c = window.ScoutApp;
+    c.onRestoreFile({ target: { files: [new File([r.text], f.name, { type: 'application/json' })], value: '' } });
+    const ask = tries => {
+      const p = c.state.restorePending;
+      // The app's own inline question is put away; this dialog asks, and Cancel changes nothing.
+      if (p) { c.cancelRestore(); c.askConfirm({ title: 'Restore this backup?', message: p.count + ' Pokemon from ' + when(f) + '. It replaces what is in the app now.',
+        actions: [{ label: 'Restore', run: () => { c.closeConfirm(); c.setState({ restorePending: p }, () => c.confirmRestore()); } }] }); }
+      else if (c.state.backupError) toast(c.state.backupError);
+      else if (tries) setTimeout(() => ask(tries - 1), 100);
+    };
+    ask(30);
+  }, fail);
+  const listBackups = async () => {
+    files.replaceChildren();
+    const rows = [];
+    for (const place of ['documents', 'folder']) {
+      const res = await plugin.filesList({ place }).catch(() => null);
+      if (res) listed(res.names).forEach(f => rows.push({ place, f }));
+    }
+    rows.sort((a, b) => (a.f.at < b.f.at ? 1 : -1));
+    if (!rows.length) files.appendChild(el('div', 'margin:4px 0', 'No backups yet.'));
+    rows.forEach(({ place, f }) => files.appendChild(button('Restore ' + when(f) + ' · ' + f.count + ' Pokemon' + (place === 'folder' ? ' · your folder' : ''), () => restore(place, f))));
+  };
+  const lead = el('select', 'min-height:44px');
+  [[15, '15 minutes before'], [60, '1 hour before'], [180, '3 hours before'], [1440, '1 day before']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; lead.appendChild(o); });
+  lead.setAttribute('aria-label', 'How long before an event');
+  const setPref = (k, v) => { write('scout-reminders', { ...prefs(), [k]: v }); draw(); remind(); };
+  lead.onchange = () => setPref('lead', +lead.value);
+  const kinds = el('div');
+  const draw = () => {
+    const i = info(), p = prefs();
+    last.textContent = i.at ? 'Last backup ' + new Date(i.at).toLocaleString() + ' · ' + i.count + ' Pokemon' : 'No backup yet: one is made when your roster changes.';
+    folder.textContent = i.error ? 'The last backup had a problem: ' + i.error : i.folder ? 'Also saved to your folder "' + i.folder + '".' : 'Files app, On My iPhone, Professor, Backups. These are deleted with the app: pick a folder (iCloud Drive) to keep a copy.';
+    note.textContent = remindNote;
+    lead.value = p.lead;
+    kinds.replaceChildren(...(p.on ? [lead, check('Community Days', p.day, v => setPref('day', v)), check('Raid Hours and Spotlight Hours', p.hour, v => setPref('hour', v)), check('Other events', p.other, v => setPref('other', v))] : []));
+    onBox.querySelector('input').checked = p.on;
+  };
+  const onBox = check('Remind me about events', prefs().on, v => setPref('on', v));
+  card.append(head('Backup'), last, folder,
+    button('Back up now', () => backup().then(ok => { if (!ok) fail('there are no Pokemon to back up'); else listBackups(); })),
+    button('Pick a folder', () => plugin.folderPick().then(r => { if (r.folder) return backup().then(draw); }, fail)),
+    button('Show backups', () => listBackups().catch(fail)), files,
+    head('Reminders'), onBox, kinds, note,
+    head('Pokémon GO'), check('Open it after copying a search string', !read('scout-opengame').off, v => write('scout-opengame', { off: !v })));
+
+  // ---- What to watch: the roster for a backup, the feed for the reminders. ----
+  let seen = null, due = 0;
+  const FIELDS = ['roster', 'addedPokemon', 'ivOverrides', 'removedIds'];
+  const tick = () => {
+    const c = window.ScoutApp;
+    if (!c) return;
+    hookCopy();
+    const now = FIELDS.map(k => c.state[k]);
+    if (seen && now.some((v, i) => v !== seen[i])) due = Date.now() + 8000;
+    else if (!seen && !info().at) due = Date.now() + 8000;
+    seen = now;
+    if (due && Date.now() >= due) { due = 0; backup(); }
+    remind();
+  };
+  setInterval(tick, 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && due) { due = 0; backup(); } });
+  const place = () => {
+    hookCopy();
+    const anchor = document.querySelector('[data-open-line]');
+    if (anchor && card.parentNode !== anchor.parentNode) { draw(); anchor.parentNode.appendChild(card); }
+  };
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.ScoutNative = { backup, stale, reminders, tick, remind };
+  place();
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
 // Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
@@ -7434,6 +7618,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Read IVs', () => start('ivs'));
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
+  if (plugin.importPhotos) button('Read screenshots', () => {
+    result = null; said = ''; asked = null;
+    plugin.importPhotos({ data: readerData() }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
+  });
   const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
   ding.type = 'checkbox'; ding.checked = true;
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
