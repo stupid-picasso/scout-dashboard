@@ -125,6 +125,57 @@ function createReader() {
     return best;
   }
 
+  // The CP's digits when something covers one of them for good: "CP2" + "67", or "CP2 67", is "2?67", never 267. '?' stands for
+  // the digits under the sprite, as many as the gap is wide. '' when nothing shows a gap.
+  function readCpParts(seen, rects) {
+    var top = seen.filter(function (l) { return mid(l) < 0.2; }), best = '';
+    top.forEach(function (l) {
+      var row = top.filter(function (o) { return Math.abs(mid(o) - mid(l)) < 0.015; }).sort(function (a, b) { return a.x - b.x; });
+      var s = '', prev = null;
+      row.forEach(function (o) {
+        var t = String(o.t).trim().replace(/(\d)[^\d]+(?=\d)/g, '$1?');
+        if (prev && /\d$/.test(s) && /^\d/.test(t)) {
+          var gap = o.x - prev.x - prev.w, one = prev.w / Math.max(1, String(prev.t).length);
+          if (gap > one * 0.5) s += new Array(Math.min(3, Math.max(1, Math.floor(gap / one))) + 1).join('?');
+        }
+        s += t; prev = o;
+      });
+      var m = s.replace(/\s+/g, '').match(/^[^A-Za-z0-9?]*c[^\d?]{0,2}(\d[\d?]*\d)[^A-Za-z0-9?]*$/i);
+      if (!m || m[1].indexOf('?') < 0) return;
+      var x0 = row[0].x, x1 = Math.max.apply(null, row.map(function (o) { return o.x + o.w; }));
+      if (rects.some(function (r) { return mid(l) >= r.y0 && mid(l) <= r.y1 && x1 > r.x0 - 0.02 && x0 < r.x1 + 0.02; })) return;
+      if (digits(m[1]).length > digits(best).length) best = m[1];
+    });
+    return best;
+  }
+  function digits(s) { return String(s || '').replace(/\D/g, ''); }
+
+  // The CPs that fit what the page shows (species and form, HP, Power Up stardust, flags, the digits seen, IVs when appraised):
+  // the app's own rule (PokemonMechanics.cpCandidatesFor). null when it cannot be asked.
+  function cpList(x, iv) {
+    var m = mechanics, key = speciesKey(x.name || ''), all = data.species[key];
+    if (!m || !m.cpCandidatesFor || !all || !x.hp) return null;
+    var alt = (data.alt || {})[key], byType = x.types && (data.forms[key] || {})[x.types.toLowerCase().split(' / ').sort().join('/')];
+    var bases = alt && x.form && alt.forms[x.form] ? [alt.forms[x.form]] : alt && byType === 'normal' ? [alt.base] : all;
+    var obs = { hp: Number(String(x.hp).split('/').pop()), lucky: x.lucky === 'yes', shadow: x.shadow === 'yes', purified: x.purified === 'yes' };
+    if (x.dust) obs.dust = Number(x.dust);
+    if (iv) obs.ivs = iv;
+    var seen = digits(x.cpSeen || x.badCp), pattern = x.cpSeen || '';
+    var out = pattern ? m.cpCandidatesFor(bases, Object.assign({ pattern: pattern }, obs)).cps : [];
+    // The width of the gap is a guess: else any CP that holds the digits seen, in their order.
+    if (!out.length) out = m.cpCandidatesFor(bases, obs).cps.filter(function (c) { return !seen || (String(c).length > seen.length && cutOff(c, seen)); });
+    return out;
+  }
+  // One candidate is filled in, marked as worked out; several are kept for the owner to pick. Never a guess as a fact.
+  function solve(x) {
+    var list = cpList(x);
+    if (!list || (!x.cpSeen && (list.length > 24 || !list.length))) return;
+    delete x.cpFrom; delete x.cpChoices;
+    if (list.length === 1) { x.cp = list[0]; x.cpFrom = 'solved'; }
+    else { x.cp = 0; x.cpChoices = list.length > 24 ? [] : list; }
+    delete x.cpDoubt;
+  }
+
   var MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?';
   // Four-digit years only: "12/21/20" is a date with its end covered.
   var DATE = new RegExp('(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2} ' + MONTH + ' \\d{4}|' + MONTH + ' \\d{1,2},? \\d{4})', 'i');
@@ -455,11 +506,13 @@ function createReader() {
     readCounts(seen, out);
     var dust = readDust(seen);
     if (dust) out.dust = dust;
-    var cp = readCp(seen, rects);
+    var hidden = readCpParts(seen, rects);
+    var cp = hidden ? 0 : readCp(seen, rects);
+    if (hidden && out.name && out.hp) out.cpSeen = hidden;
     // An impossible CP (cut off by a window, misread) is not a CP.
     if (cp && out.name && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === false) out.badCp = cp;
     else if (cp) out.cp = cp;
-    else if (out.name && (cp = readCp(seen, rects, true)) && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === true) out.cp = cp;
+    else if (!hidden && out.name && (cp = readCp(seen, rects, true)) && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === true) out.cp = cp;
     var moves = readMoves(seen.filter(function (l) { return !hpLine || mid(l) > mid(hpLine); }));
     if (moves.fast) out.fast = moves.fast;
     if (moves.charged.length) out.charged = moves.charged;
@@ -596,6 +649,7 @@ function createReader() {
       if (seenIv.name && seenIv.hp && seenIv.frames > 2 && !seenIv.id && (now.name !== seenIv.name || now.hp !== seenIv.hp)) missed = true;
       seenIv = { name: now.name, cp: now.cp, hp: now.hp, count: 0 };
     }
+    if (r.cpSeen && digits(r.cpSeen).length >= digits(seenIv.cpSeen).length) seenIv.cpSeen = r.cpSeen;
     seenIv.frames = (seenIv.frames || 0) + 1;
     if (weight) seenIv.weight = weight;
     // The speech bubble: "This X was caught on 12/23/2026 around West Haven, CT, United States. It is ..."
@@ -606,11 +660,19 @@ function createReader() {
     if (where) seenIv.place = where[1];
     var iv = bars && bars.every(Boolean) ? bars.map(function (b) { return b.iv; }) : null;
     seenIv.iv = iv;
-    if (!iv || !now.name || !now.cp || !now.hp) { seenIv.count = 0; return; }
+    if (!iv || !now.name || !(now.cp || seenIv.cpSeen) || !now.hp) { seenIv.count = 0; return; }
+    // A hidden CP: the IVs narrow it further. One CP left is used; several stay open for the app to settle.
+    var choices = null, cpFrom = '';
+    if (!now.cp) {
+      var page = signs[pageKey(now.name, 0, now.hp)] || {};
+      var list = cpList({ name: now.name, hp: now.hp, cpSeen: seenIv.cpSeen, dust: page.dust, lucky: page.lucky, shadow: page.shadow, purified: page.purified, form: page.form }, iv) || [];
+      if (list.length === 1) { now = { name: now.name, cp: list[0], hp: now.hp }; cpFrom = 'solved'; }
+      else choices = list.length > 24 ? [] : list;
+    }
     var sure = bars.every(function (b) { return b.sure; }), sig = iv.join('/') + (sure ? '' : '?');
     seenIv.count = sig === seenIv.sig ? seenIv.count + 1 : 1;
     seenIv.sig = sig;
-    seenIv.fits = fits(now.name, now.hp, now.cp, iv);
+    seenIv.fits = choices ? null : fits(now.name, now.hp, now.cp, iv);
     var had = (keepMode ? keeps : ivs).filter(function (o) {
       return o.name === now.name && o.cp === now.cp && o.hp === now.hp && compatible(o.weight, seenIv.weight) && compatible(o.date, seenIv.date);
     })[0];
@@ -622,6 +684,8 @@ function createReader() {
     var list = keepMode ? keeps : ivs;
     if (!had) { had = { id: 'iv-' + Date.now().toString(36) + '-' + list.length, name: now.name, cp: now.cp, hp: now.hp, weight: seenIv.weight || '', date: seenIv.date || '', place: seenIv.place || '' }; list.push(had); }
     had.iv = iv; had.sure = sure; seenIv.id = had.id;
+    if (choices) had.cpChoices = choices;
+    if (cpFrom) had.cpFrom = cpFrom;
     if (keepMode) judge(had);
     if (!had.weight) note('no weight for ' + now.name + ' ' + now.cp, lines, 0.5, 0.66);
     debug.push('iv: ' + [now.name, now.cp, now.hp, had.weight, had.date, iv.join('/'), sure ? 'sure' : 'unsure'].join(','));
@@ -639,11 +703,11 @@ function createReader() {
   // another weight under the same three is another Pokemon.
   function pageKey(name, cp, hp) { return [name, cp, hp].join('|'); }
   function ownPage(r, screen, rects) {
-    if (!r.name || !r.cp || !r.hp || (screen && screen.bars)) return;
-    var k = pageKey(r.name, r.cp, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
+    if (!r.name || !(r.cp || r.cpSeen) || !r.hp || (screen && screen.bars)) return;
+    var k = pageKey(r.name, r.cp || 0, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
     if (r.weight && s.weight && r.weight !== s.weight) s = {};
     signs[k] = s;
-    ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'dmax', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
+    ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'dmax', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd', 'dust'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
     (r.charged || []).forEach(function (m) { s.charged = s.charged || []; if (s.charged.indexOf(m) < 0 && s.charged.length < 2) s.charged.push(m); });
     if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects), r.name + ' ' + r.cp);
   }
@@ -699,6 +763,7 @@ function createReader() {
     if (k.special[own]) return ['KEEP', k.special[own]];
     if (shadow && k.raid[own]) return ['KEEP', 'shadow raid attacker'];
     if (!o.sure) return ['CHECK', 'the bars were not clear'];
+    if (!o.cp) return ['CHECK', 'the CP is hidden'];
     var fit = levelsFor(o);
     if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
     if (!shared || !mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
@@ -754,7 +819,7 @@ function createReader() {
   function ivCells() {
     var mark = function (ok) { return ok ? '✔ ' : '☐ '; }, iv = seenIv.iv;
     var ok = !!iv && seenIv.fits !== false;
-    return [mark(!!seenIv.cp) + 'CP', mark(!!seenIv.hp) + 'HP'].concat(['ATK', 'DEF', 'STA'].map(function (l, i) { return mark(ok) + l + (iv ? '|' + iv[i] : ''); }));
+    return [!seenIv.cp && seenIv.cpSeen ? '? CP|hidden' : mark(!!seenIv.cp) + 'CP', mark(!!seenIv.hp) + 'HP'].concat(['ATK', 'DEF', 'STA'].map(function (l, i) { return mark(ok) + l + (iv ? '|' + iv[i] : ''); }));
   }
 
   function compatible(a, b) { return !a || !b || a === b; }
@@ -786,7 +851,7 @@ function createReader() {
     if (r.name && r.cp && shown.name && r.name !== shown.name && mixed(shown)) return true;
     var not = function (f) { return r[f] && shown[f] && r[f] !== shown[f]; };
     if (['hp', 'weight', 'height'].some(not)) return true;
-    var atTop = r.cp || r.badCp;
+    var atTop = r.cp || r.badCp || r.cpSeen;
     if (atTop && r.name && shown.topName && r.name !== shown.name) return true;
     var other = false;
     if (r.cp && shown.cp && r.cp !== shown.cp && !cutOff(r.cp, shown.cp)) {
@@ -916,7 +981,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'sureSparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['cpSeen', 'weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'sureSparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
@@ -930,7 +995,7 @@ function createReader() {
 
   function csvRow(x) {
     var c = x.charged || [];
-    return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
+    return [x.name, x.cp || '', x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
       x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText,
       x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny || (x.maybeShiny ? 'maybe' : ''), x.background || (x.locationCard ? 'maybe' : ''), x.costume,
       x.types, x.form, x.size, x.record, x.favorite, x.traded, x.megaLevel, x.event].map(function (v) { return csvCell(v || ''); }).join(',');
@@ -958,7 +1023,7 @@ function createReader() {
     if (gridMode) { var tiles = gridRead(); return { tiles: tiles, count: tiles.length, done: false, reads: reads, ivs: ivs }; }
     var x = visit || shown, c = shown.charged || [];
     return {
-      name: shown.name || '', cp: shown.cp || 0, hp: shown.hp || '', weight: shown.weight || '', height: shown.height || '',
+      name: shown.name || '', cp: shown.cp || (visit && visit.cp) || 0, hp: shown.hp || '', weight: shown.weight || '', height: shown.height || '',
       moves: [shown.fast].concat(c).filter(Boolean).join(' / '), movesDone: movesDone(shown),
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
@@ -986,7 +1051,7 @@ function createReader() {
   // A row with no CP that holds another row's weight, or the CP that row has, is two pages caught mid-swipe: no row.
   function dropBlends(spare) {
     reads = reads.filter(function (o) {
-      return o === spare || o.cp || dinged[o.id] || !reads.some(function (p) { return p.cp && p.name !== o.name && ((o.weight && p.weight === o.weight) || (o.badCp && p.cp === o.badCp)); });
+      return o === spare || o.cp || o.cpSeen || dinged[o.id] || !reads.some(function (p) { return p.cp && p.name !== o.name && ((o.weight && p.weight === o.weight) || (o.badCp && p.cp === o.badCp)); });
     });
   }
 
@@ -996,12 +1061,12 @@ function createReader() {
     visit = reads.filter(function (o) {
       if (o.hp !== x.hp || !compatible(o.weight, x.weight) || !compatible(o.height, x.height)) return false;
       var body = !!(o.weight && o.weight === x.weight && o.height && o.height === x.height);
-      if (!o.cp || !x.cp) return body;   // one of them never showed its top: HP, weight and height say which it is
+      if (!o.cp || !x.cp || o.cpFrom) return body || (!!o.cpFrom && o.cp === x.cp && o.name === x.name);   // one of them never showed its top: HP, weight and height say which it is
       return o.name === x.name && (o.cp === x.cp || (body && cutOff(o.cp, x.cp)));
     })[0];
     var before = visit && csvRow(visit);
     if (visit) {
-      if (visit.cp && String(x.cp || '').length < String(visit.cp).length) x.cp = visit.cp;
+      if (visit.cp && !visit.cpFrom && String(x.cp || '').length < String(visit.cp).length) x.cp = visit.cp;
       if (visit.cp && !x.topName) { x.name = visit.name; x.topName = true; }
       fill(x, visit);
     } else {
@@ -1016,11 +1081,13 @@ function createReader() {
   }
 
   function keep(before) {
-    if (shown.cp) visit.cp = shown.cp;
+    if (shown.cp) { visit.cp = shown.cp; delete visit.cpFrom; delete visit.cpChoices; delete visit.cpSeen; }
     if (shown.topName) visit.name = shown.name;
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
     if (!visit.cp && shown.badCp) visit.badCp = shown.badCp;
+    if (shown.cp) delete visit.cpSeen;
+    else if (!visit.cp || visit.cpFrom) { if (visit.cpSeen || visit.badCp) solve(visit); }
     dropBlends(visit);
     judgeShiny(visit);
     if (visit.dmax) delete visit.noDmax;
@@ -1036,7 +1103,7 @@ function createReader() {
     if (visit || !shown.name || !shown.hp) return;
     if (mixed(shown)) { debug.push('not kept, two pages in one: ' + shown.name + ' ' + (shown.cp || 'no CP') + ' ' + shown.hp); return; }
     var body = shown.fast || shown.caught || shown.candy;
-    if (shown.cp ? hits >= min || body : body || shown.badCp) commit();
+    if (shown.cp ? hits >= min || body : body || shown.badCp || (shown.cpSeen && hits >= min)) commit();
     else debug.push('not kept: ' + shown.name + ' ' + (shown.cp || 'no CP') + ' ' + shown.hp + ' (' + hits + ' full reads)');
   }
 
@@ -1080,7 +1147,10 @@ function createReader() {
     if (!shown.hp && !(r.hp && (r.name || r.candyName))) return result();
     var before = visit && csvRow(visit);
     if (r.hp) shown.hp = r.hp;
-    if (r.name && (r.cp || r.badCp)) { shown.name = r.name; shown.topName = true; }
+    // Once a gap was seen, a number that does not hold the visible digits is that gap read over.
+    if (r.cpSeen && digits(r.cpSeen).length > digits(shown.cpSeen).length) shown.cpSeen = r.cpSeen;
+    if (r.cp && shown.cpSeen && !cutOff(r.cp, digits(shown.cpSeen))) delete r.cp;
+    if (r.name && (r.cp || r.badCp || r.cpSeen)) { shown.name = r.name; shown.topName = true; }
     else if (!shown.topName && r.name && (!shown.name || (known(r.name) && !known(shown.name)))) shown.name = r.name;
     if (r.badCp) shown.badCp = r.badCp;
     if (r.cp) {
@@ -1100,7 +1170,7 @@ function createReader() {
     if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sureSparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked), r.name + ' ' + r.cp);
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
-    if (r.name && r.cp && r.hp) {
+    if (r.name && (r.cp || r.cpSeen) && r.hp) {
       var k = r.name + '|' + r.hp;
       if (k !== key) { key = k; hits = 0; }
       hits++;
@@ -1112,7 +1182,7 @@ function createReader() {
       keep(before);
       // A picture of the CP, model and background, from a top view that our window does not cover.
       var id = visit.id;
-      if (!tagPass && r.name && r.hp && r.cp && cropped[id] !== 'clean') {
+      if (!tagPass && r.name && r.hp && (r.cp || r.cpSeen) && cropped[id] !== 'clean') {
         var covered = masked.some(function (m) { return m.x0 < MODEL.x1 && m.x1 > MODEL.x0 && m.y0 < MODEL.y1 && m.y1 > MODEL.y0; });
         if (!covered) { cropped[id] = 'clean'; cropFor = id; }
       }
@@ -1198,7 +1268,8 @@ function createReader() {
     var mark = function (ok) { return ok === null ? '– ' : ok ? '✔ ' : '☐ '; };
     var doubt = x === shown ? !confirmed() : x.cpDoubt;
     // No CP and no top view yet: only scrolling up can give it.
-    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), mark(!!x.cp && !doubt) + 'CP' + (!x.cp && x.hp && !x.topName ? '|scroll to top' : ''), mark(!!x.hp) + 'HP'];
+    var cpCell = x.cpFrom ? '✔ CP|worked out' : x.cpChoices ? '? CP|hidden' : mark(!!x.cp && !doubt) + 'CP' + (!x.cp && x.hp && !x.topName ? '|scroll to top' : '');
+    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), cpCell, mark(!!x.hp) + 'HP'];
     if (tagPass) return [top];
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
     var shadow = x.shadow ? 'YES' : x.shadowSeen === 1 ? '' : x.powerUp && x.fast ? 'NO' : '';
@@ -1214,7 +1285,7 @@ function createReader() {
 
   // Pokemon read this session, to compare with the game: the rows Save to roster (IVs: Apply) would keep. A revisit is one row.
   function count(mode) {
-    return (mode === 'ivs' ? ivs : mode === 'keep' ? keeps : reads).filter(function (x) { return x.name && x.cp && x.hp; }).length;
+    return (mode === 'ivs' ? ivs : mode === 'keep' ? keeps : reads).filter(function (x) { return x.name && (x.cp || x.cpChoices) && x.hp; }).length;
   }
 
   function panel(mode) {
@@ -1224,15 +1295,16 @@ function createReader() {
       var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
       return ivDone() && had ? [had.word, had.name + ' \u00b7 ' + had.why] : [ivCells().join('\t')];
     }
-    return complete() ? ['✓ NEXT'] : cells(visit || shown).map(function (row) { return row.join('\t'); });
+    if (!complete()) return cells(visit || shown).map(function (row) { return row.join('\t'); });
+    return visit.cpFrom ? ['✓ NEXT', 'CP was hidden: worked out'] : visit.cpChoices ? ['✓ NEXT', 'CP was hidden: pick it in the app'] : ['✓ NEXT'];
   }
 
   function text() {
     if (keepMode) return ['verdict,why,name,cp,hp,atk,def,sta,sure'].concat(keeps.map(function (x) {
-      return [x.word, x.why, x.name, x.cp, x.hp, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
+      return [x.word, x.why, x.name, x.cp || '', x.hp, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
     })).join('\n');
     return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).concat(ivs.length ? ['', 'name,cp,hp,weight,date,place,atk,def,sta,sure'].concat(ivs.map(function (x) {
-      return [x.name, x.cp, x.hp, x.weight, x.date, x.place, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
+      return [x.name, x.cp || '', x.hp, x.weight, x.date, x.place, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
     })) : []).join('\n');
   }
 

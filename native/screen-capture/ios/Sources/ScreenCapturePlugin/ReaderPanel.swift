@@ -139,10 +139,12 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             inner.size.width -= 160
             write(String(last.dropFirst()), CGRect(x: inner.maxX, y: inner.midY - 60, width: 160, height: 120), 96, .white)
         }
-        if lines == ["✓ NEXT"] {
+        if lines.first == "✓ NEXT" {
             context.setFillColor(UIColor.systemGreen.cgColor)
             context.fill(inner)
-            return write("✓ NEXT", inner.insetBy(dx: 0, dy: 30), 100, .black)
+            if lines.count < 2 { return write("✓ NEXT", inner.insetBy(dx: 0, dy: 30), 100, .black) }
+            write("✓ NEXT", CGRect(x: inner.minX, y: inner.minY + 4, width: inner.width, height: 130), 100, .black)
+            return write(lines[1], CGRect(x: inner.minX, y: inner.maxY - 46, width: inner.width, height: 40), 32, .black)
         }
         let verdicts: [String: UIColor] = ["KEEP": .systemGreen, "TRANSFER": .systemRed, "CHECK": .systemYellow]
         if let word = lines.first, let colour = verdicts[word] {

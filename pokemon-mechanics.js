@@ -7063,7 +7063,9 @@ if (typeof window !== 'undefined') window.ScoutPowerUp = function (c, pool) {
 // LAZY-CODE-BEGIN (live reads to the roster: save, tag pass, and the "maybe" flags waiting in Bulk update. c = the page's logic.)
 // A "maybe" is kept in p.maybe and never sets the flag itself; keepFull holds such a Pokemon back from transfer strings and cut lists.
 if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutLive = (function () {
-  const FLAGS = { shiny: 'shiny', purified: 'purified', background: 'special background', costume: 'costume', lucky: 'lucky', shadow: 'shadow', read: 'doubtful read' };
+  const FLAGS = { shiny: 'shiny', purified: 'purified', background: 'special background', costume: 'costume', lucky: 'lucky', shadow: 'shadow', read: 'doubtful read', cp: 'CP' };
+  // A CP the sprite hid and nothing has settled yet: its candidates, or none to offer.
+  const CLEAR_CP = { cpCheck: false, cpCandidates: null, cpNote: '' };
   const KEYS = ['roster', 'addedPokemon', 'ivOverrides', 'removedIds', 'candyInventory', 'typeTable', 'lastImport', 'recentChanged'];
   const low = v => String(v || '').trim().toLowerCase(), form = p => low(p.matchedForm || p.form) || 'normal';
   const size = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : null; };
@@ -7106,7 +7108,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   const item = (c, r) => {
     const charged = r.charged || [], yn = v => (v === 'yes' ? true : v === 'no' ? false : undefined);
     return {
-      name: r.name, dex: c.mechanics.resolveDexByName(r.name), cp: r.cp, hp: Number(String(r.hp).split('/').pop()) || null,
+      name: r.name, dex: c.mechanics.resolveDexByName(r.name), cp: r.cp || null, hp: Number(String(r.hp).split('/').pop()) || null,
+      ...(r.cpFrom || r.cpChoices ? { cpCheck: true, cpCovered: true, cpVisible: r.cpSeen || null, cpFrom: r.cpFrom || 'hidden', cpCandidates: r.cpChoices || null,
+        cpNote: r.cpFrom ? 'The CP was hidden behind the Pokemon: worked out from its HP, Power Up cost and the digits seen.' : 'The CP was hidden behind the Pokemon: pick it.' } : {}),
       weight: r.weight || null, height: r.height || null, sizeClass: r.size || null, matchedForm: r.form || null,
       type: r.types ? r.types.split('/').map(x => title(x.trim())).join(' / ') : null,
       fastMove: r.fast || null, chargeMove1: move(c, r, charged[0]), chargeMove2: move(c, r, charged[1]),
@@ -7121,8 +7125,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   const rowsFor = (it, rows) => {
     const sizes = (p, strict) => ['weight', 'height'].every(k => { const a = size(p[k]), b = size(it[k]); return a && b ? a === b : !strict; });
     const same = p => low(p.name) === low(it.name) && (!it.type || form(p) === form(it));
-    const at = rows.filter(p => same(p) && p.cp === it.cp && (it.hp == null || p.hp == null || +p.hp === it.hp) && sizes(p));
-    return at.length ? at : rows.filter(p => same(p) && p.cp < it.cp && sizes(p, true));
+    const hp = p => it.hp == null || p.hp == null || +p.hp === it.hp;
+    // A hidden CP: the row with that HP, weight and height whose CP is one of the choices, or still open itself.
+    if (it.cp == null) return rows.filter(p => same(p) && hp(p) && sizes(p, true) && (p.cp == null || (it.cpCandidates || []).includes(p.cp)));
+    const at = rows.filter(p => same(p) && (p.cp === it.cp || (p.cp == null && (p.cpCandidates || []).includes(it.cp))) && hp(p) && sizes(p));
+    return at.length ? at : rows.filter(p => same(p) && p.cp != null && p.cp < it.cp && sizes(p, true));
   };
 
   // What saving would do, nothing written yet: [{ read, item, status: 'new' | 'update' | 'ask' | 'skip', row, rows, maybe, why }]
@@ -7130,7 +7137,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     const rows = c.effectiveRosterForMatch(), removed = new Set(c.state.removedIds || []), claimed = new Set();
     const dead = [...(c.state.roster || []), ...(c.state.addedPokemon || [])].filter(p => removed.has(p.idx)).map(p => ({ ...p, ...(c.state.ivOverrides || {})[p.idx] }));
     return reads.map(r => {
-      if (!r.name || !r.cp || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
+      if (!r.name || !(r.cp || r.cpChoices) || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
       const it = item(c, r), found = rowsFor(it, rows).filter(p => !claimed.has(p.idx)), e = { read: r, item: it, rows: found, maybe: [] };
       if (!found.length && dead.some(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp))) return { ...e, status: 'skip', why: 'you deleted or transferred it' };
       // A Pokemon new to the roster that was never read completely is a "maybe" too.
@@ -7139,6 +7146,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if (r.maybeShiny === 'yes' && !r.shiny) e.maybe.push('shiny');
       e.status = found.length > 1 ? 'ask' : found.length ? 'update' : 'new';
       if (found.length === 1) { e.row = found[0]; claimed.add(found[0].idx); }
+      // A row that has its CP keeps it: a hidden read never blanks or replaces it.
+      if (e.row && e.row.cp != null && (it.cp == null || it.cpFrom === 'solved') && (it.cp == null || it.cp === e.row.cp)) { it.cp = e.row.cp; delete it.cpCheck; delete it.cpFrom; delete it.cpCandidates; delete it.cpNote; delete it.cpCovered; }
+      if (it.cp == null) e.maybe.push('cp');
       return e;
     });
   };
@@ -7170,6 +7180,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       // cannot, unless the roster has proof that it can.
       const noMax = r.noDmax === 'yes' || (!r.partial && !!(r.candy && r.fast && r.caught));
       if (noMax && !r.dmax && !r.maxAttack && !(row && (row.gigantamax || row.maxAttackLevel != null))) live.dynamax = false;
+      if (e.item.cpCheck) Object.assign(live, { cp: e.item.cp, cpCheck: true, cpCandidates: e.item.cpCandidates || null, cpNote: e.item.cpNote });
+      else if (row && row.cpCheck && r.cp && !r.cpFrom) Object.assign(live, CLEAR_CP);
       const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
       if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
       if (maybe.length) waiting++;
@@ -7209,8 +7221,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     const rows = c.effectiveRosterForMatch(), claimed = new Set();
     return ivs.map(x => {
       const name = low(x.name);
-      let found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === name && p.cp === x.cp && (p.hp == null || +p.hp === x.hp) &&
-        !(size(p.weight) && size(x.weight) && size(p.weight) !== size(x.weight)));
+      // The CPs this appraisal allows for a row: its own read; a hidden one is narrowed by the row's HP, IVs and choices.
+      const cpsFor = p => {
+        const open = p.cp == null ? p.cpCandidates || [] : [p.cp];
+        if (x.cp) return open.includes(x.cp) ? [x.cp] : [];
+        const fit = c.mechanics.cpCandidatesFor(c.baseStatCandidates(p).map(b => b.base), { hp: x.hp, ivs: x.iv, lucky: !!p.lucky, shadow: !!c.isShadow(p), purified: !!c.isPurified(p) }).cps;
+        return fit.filter(cp => (!open.length || open.includes(cp)) && (!x.cpChoices || !x.cpChoices.length || x.cpChoices.includes(cp)));
+      };
+      let found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === name && (p.hp == null || +p.hp === x.hp) &&
+        cpsFor(p).length && !(size(p.weight) && size(x.weight) && size(p.weight) !== size(x.weight)));
       const dated = found.filter(p => x.date && p.catchDate === day(x.date));
       if (dated.length) found = dated;
       // An unsure read offers the values one step around it: the app's pick list keeps those that give this CP and HP.
@@ -7219,6 +7238,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
         ...(x.sure ? {} : { ivCandidateSets: x.iv.map(v => [v, v - 1, v + 1].filter(n => n >= 0 && n <= 15)) }) };
       const e = { read: x, item, rows: found, status: found.length > 1 ? 'ask' : found.length ? 'match' : 'none' };
       if (e.status === 'match') { e.row = found[0]; claimed.add(found[0].idx); }
+      // Level and IVs settle a hidden CP when only one is left.
+      if (e.row) {
+        const cps = cpsFor(e.row);
+        if (cps.length === 1) { item.cp = cps[0]; if (e.row.cp == null || e.row.cpCheck) e.settle = cps[0]; }
+        else Object.assign(e, { status: 'skip', why: 'its hidden CP is not settled: pick it first' });
+      }
       // The POWER UP cost read with the details bounds the level: IVs that only fit another level are not applied.
       const p = e.row, m = c.mechanics;
       if (p && x.sure && Number.isFinite(p.ivDust) && p.ivDustCp === p.cp) {
@@ -7237,11 +7262,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     entries.forEach((e, i) => {
       const row = e.row || (e.status === 'ask' && e.rows.find(p => String(p.idx) === String((choices || {})[i])));
       if (e.status === 'skip' || !row) return;
-      if (!e.read.sure) { doubtful.push(e.item); return; }
-      const res = c.applyMeasuredIv(row, e.item, overrides, { keepTyped: true });
+      if (!e.read.sure) { if (e.item.cp) doubtful.push(e.item); return; }
+      const cp = e.settle || e.item.cp || row.cp;
+      if (cp == null) return;
+      if (e.settle) { overrides[row.idx] = { ...overrides[row.idx], cp, ...CLEAR_CP, maybe: (row.maybe || []).filter(f => f !== 'cp') }; out.settled = (out.settled || 0) + 1; }
+      const res = c.applyMeasuredIv(e.settle ? { ...row, cp } : row, { ...e.item, cp }, overrides, { keepTyped: true });
       out[res.contradiction ? 'unfit' : res.kept ? 'kept' : 'applied']++;
     });
-    if (out.applied) c.commitBaked(overrides);
+    if (out.applied || out.settled) c.commitBaked(overrides);
     if (doubtful.length) {
       // After the sure ones have been stored.
       c.setState({}, () => {
@@ -7254,7 +7282,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   };
 
   // The owner's yes or no in Bulk update. No to a doubtful read removes that Pokemon.
-  const waiting = c => c.effectiveRosterForMatch().filter(p => (p.maybe || []).length);
+  // A CP picked on the detail sheet is answered too.
+  const waiting = c => c.effectiveRosterForMatch().map(p => (p.cp != null && !p.cpCheck && (p.maybe || []).includes('cp') ? { ...p, maybe: p.maybe.filter(f => f !== 'cp') } : p)).filter(p => (p.maybe || []).length);
+  const pickCp = (c, p, cp) => {
+    const before = snapshot(c, ['ivOverrides']);
+    c.patchMons({ [p.idx]: { cp, ...CLEAR_CP, maybe: (p.maybe || []).filter(f => f !== 'cp') } }, { push: 'now' });
+    return { undo: () => restore(c, before) };
+  };
   const answer = (c, rows, flag, yes) => {
     const before = snapshot(c, ['ivOverrides', 'removedIds']), patches = {};
     rows.forEach(p => { patches[p.idx] = { ...(yes ? patch(flag) : flag === 'background' || flag === 'costume' ? { [flag + 'Suspected']: false } : {}), maybe: (p.maybe || []).filter(f => f !== flag) }; });
@@ -7290,6 +7324,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     Object.keys(FLAGS).forEach(flag => {
       const list = rows.filter(p => p.maybe.includes(flag));
       if (!list.length) return;
+      if (flag === 'cp') {   // one Pokemon at a time: its picture, the CPs that fit, or type it
+        const group = el('div', 'margin-bottom:12px');
+        group.appendChild(el('div', 'font-weight:600;margin-bottom:4px', 'CP hidden behind the Pokemon (' + list.length + ')'));
+        list.slice(0, 40).forEach(p => {
+          const line = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0');
+          const set = cp => { undo = pickCp(c, p, cp).undo; told = p.name + ' saved with CP ' + cp; c.setState({}, place); };
+          line.append(picture(p.liveRead), el('div', 'flex:1 1 100%', p.name + ' · HP ' + p.hp));
+          (p.cpCandidates || []).forEach(n => { const b = button('CP ' + n, () => set(n)); b.style.margin = '0'; line.appendChild(b); });
+          const typed = el('input', 'min-height:44px;width:120px');
+          typed.type = 'number'; typed.inputMode = 'numeric'; typed.placeholder = 'Type CP'; typed.setAttribute('aria-label', 'Type the CP of ' + p.name);
+          typed.onchange = () => { const n = Math.round(Number(typed.value)); if (n >= 10 && n <= 6000) set(n); };
+          line.appendChild(typed);
+          group.appendChild(line);
+        });
+        box.appendChild(group);
+        return;
+      }
       const id = p => flag + '|' + p.idx, chosen = () => list.filter(p => picked.has(id(p)));
       // The page itself does not change with an answer, so the list is drawn again from here.
       const act = yes => () => {
@@ -7893,7 +7944,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     }), act('Cancel', () => { asked = null; drawSave(); }));
   };
   // The same steps for the appraisals: what matches, then the owner's tap.
-  const ivText = x => [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.iv.join('/') + (x.sure ? '' : ' (unsure)'), x.weight, x.date].filter(Boolean).join(' · ');
+  const ivText = x => [x.name, x.cp ? 'CP ' + x.cp : 'CP hidden', 'HP ' + x.hp, x.iv.join('/') + (x.sure ? '' : ' (unsure)'), x.weight, x.date].filter(Boolean).join(' · ');
   const drawIvs = (c, live) => {
     const { entries, choices } = asked, n = f => entries.filter(f).length;
     saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', n(e => e.status === 'match' && e.read.sure) + ' matched · ' + n(e => e.status === 'match' && !e.read.sure) + ' to check · ' +
@@ -7943,7 +7994,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     line.appendChild(el('span', guessed ? 'font-weight:700' : '', x[flag] ? label + ': ' + x[flag] : guessed ? 'maybe ' + label : label));
     for (const [text, value] of [['Yes', 'yes'], ['No', 'no']]) {
       const b = el('button', 'min-height:44px;min-width:56px' + (x[flag] === value ? ';outline:2px solid currentColor' : ''), text);
-      b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.setAttribute('aria-label', label + ' ' + text + ' for ' + x.name + ' CP ' + x.cp);
+      b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.setAttribute('aria-label', label + ' ' + text + ' for ' + x.name + ' CP ' + (x.cp || '?'));
       b.setAttribute('aria-pressed', String(x[flag] === value));
       // A second tap on the chosen answer takes it back.
       b.onclick = () => plugin.setFlag({ id, flag, value: x[flag] === value ? '' : value }).then(refresh, fail);
@@ -7962,7 +8013,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const readItem = x => {
     const i = x.id;
     const item = el('li', 'margin-bottom:12px');
-    item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.dust && 'power up ' + x.dust, x.partial && 'partly read', x.traded && 'traded',
+    item.appendChild(el('div', '', [x.name, x.cpFrom ? 'CP ' + x.cp + ' (worked out)' : x.cp ? 'CP ' + x.cp : 'CP hidden', 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.dust && 'power up ' + x.dust, x.partial && 'partly read', x.traded && 'traded',
       x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
     item.appendChild(picture(i));
     const guess = { background: x.locationCard === 'yes', shiny: x.maybeShiny === 'yes' };
@@ -7990,7 +8041,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     if (s.state === 'capturing') pictures.clear();
     last = { reads, mode: s.mode || '', ivs };
     drawSave();
-    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + x.cp + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
   };
   let busy = false;
   function refresh() {
@@ -8322,17 +8373,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   const SYSTEM = 'You are a Pokemon GO coach. Pick exactly 5 actions for this week for the given focus and play time. Use ONLY ids from "candidates"; never invent a Pokemon, an id or a number, and state no game rule that is not in the data. ' +
     'Prefer skippedLastWeek when still sensible. Answer with a JSON array only, 5 objects: {"id","action","pokemon","why","cost","payoff"}. "pokemon" is copied exactly from the candidate. "action" and "why" are one short plain sentence each. Never suggest a transfer unless that candidate\'s kind is "transfer".';
 
-  const appState = c => Object.assign({}, c.state, { week: weekOf(c.todayKey()) });
+  // The goal stays on this device with the plans: a new synced setting would also need the database rules changed.
+  const goal = () => read().goal || {};
+  const appState = c => Object.assign({}, c.state, { week: weekOf(c.todayKey()), coachFocus: goal().focus, coachMinutes: goal().minutes });
   const current = c => read().weeks.find(w => w.week === weekOf(c.todayKey())) || null;
   const save = plan => { const v = read(); v.weeks = [plan, ...v.weeks.filter(w => w.week !== plan.week)].sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, WEEKS); write(v); };
 
   // The week's plan from the app's rules, keeping the ticks of an earlier one for the same ids.
   function rebuild(c) {
     const roster = rosterOf(c);
-    if (!roster.length || !c.state.coachFocus) return null;
+    const { focus, minutes } = goal();
+    if (!roster.length || !focus) return null;
     const snap = snapshot(c, roster, appState(c)), old = current(c), done = new Map(((old && old.items) || []).filter(x => x.done).map(x => [x.id, x]));
     const kept = [...done.values()].slice(0, 5);
-    const plan = { week: snap.week, focus: c.state.coachFocus, minutes: c.state.coachMinutes || null, items: [...kept, ...pick(snap, c.state.coachFocus, 5 - kept.length, kept)],
+    const plan = { week: snap.week, focus, minutes: minutes || null, items: [...kept, ...pick(snap, focus, 5 - kept.length, kept)],
       ai: false, aiTried: !!(old && old.aiTried), dropped: 0, base: { ids: roster.map(p => String(p.idx)), dust: Number(c.state.stardustBalance) || 0 } };
     save(plan);
     return plan;
@@ -8352,7 +8406,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       const fresh = res.items.filter(x => !done.some(d => d.id === x.id || String(d.idx) === String(x.idx))).slice(0, 5 - done.length);
       if (!fresh.length) throw new Error('no usable answer');
       const items = [...done, ...fresh];
-      items.push(...pick(snap, c.state.coachFocus, 5 - items.length, items));
+      items.push(...pick(snap, goal().focus, 5 - items.length, items));
       save(Object.assign(now, { items, ai: true, dropped: res.dropped }));
       if (res.dropped) console.debug('coach: dropped ' + res.dropped + ' AI item(s)');
     } catch (e) { note = 'The AI did not answer usefully, so this list comes from the app rules.'; }
@@ -8381,7 +8435,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   let editing = false, form = null, drawn = '';
 
   function goals(c) {
-    form = form || { focus: c.state.coachFocus || 'mix', minutes: c.state.coachMinutes || 120 };
+    form = form || { focus: goal().focus || 'mix', minutes: goal().minutes || 120 };
     const chips = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
     Object.keys(FOCUS).forEach(k => { const b = button(FOCUS[k], () => { form.focus = k; drawn = ''; draw(); }, form.focus === k ? 'ui-btn-fill' : 'ui-btn-tint'); b.setAttribute('aria-pressed', String(form.focus === k)); chips.appendChild(b); });
     const label = el('label', 'display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px', 'Play time a week');
@@ -8391,7 +8445,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     label.appendChild(select);
     const saveBtn = button('Make my week', () => {
       const f = form; form = null; editing = false;
-      c.setState({ coachFocus: f.focus, coachMinutes: f.minutes }, () => { rebuild(c); drawn = ''; draw(); if (c.state.geminiKey) askCoach(c); });
+      write(Object.assign(read(), { goal: f }));
+      rebuild(c); drawn = ''; draw(); if (c.state.geminiKey) askCoach(c);
     }, 'ui-btn-fill');
     card.append(el('div', 'font:600 17px var(--font-display)', 'This week'), el('div', SMALL, 'What is your focus?'), chips, label, saveBtn);
   }
@@ -8406,13 +8461,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   function draw() {
     const c = window.ScoutApp;
     if (!c || !card.parentNode) return;
-    const plan = c.state.coachFocus && !editing ? (current(c) || rebuild(c)) : null;
+    const plan = goal().focus && !editing ? (current(c) || rebuild(c)) : null;
     const items = plan ? shown(c, plan) : [];
-    const sig = JSON.stringify([editing, form, c.state.coachFocus, c.state.coachMinutes, plan, items.length, busy, note, !!c.state.geminiKey, rosterOf(c).length]);
+    const sig = JSON.stringify([editing, form, goal(), plan, items.length, busy, note, !!c.state.geminiKey, rosterOf(c).length]);
     if (sig === drawn) return;
     drawn = sig;
     card.replaceChildren();
-    if (!c.state.coachFocus || editing) return goals(c);
+    if (!goal().focus || editing) return goals(c);
     if (!plan) return card.append(el('div', 'font:600 17px var(--font-display)', 'This week'), el('div', SMALL, 'Import your Pokemon to get a plan.'));
     const done = items.filter(x => x.done).length;
     card.append(el('div', 'font:600 17px var(--font-display)', 'This week'),
@@ -8447,7 +8502,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     if (card.parentNode !== slot) { slot.appendChild(card); drawn = ''; }
     draw();
     // Once a week, by itself: ask the AI for this week's order, if there is a key.
-    const plan = c.state.coachFocus && current(c);
+    const plan = goal().focus && current(c);
     if (plan && !plan.aiTried && plan.items.length && c.state.geminiKey && !busy) askCoach(c);
   };
   let queued = false;

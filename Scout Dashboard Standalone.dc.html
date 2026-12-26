@@ -6441,7 +6441,7 @@ class Component extends DCLogic {
       R('resources', { rareCandy: null, rareCandyXL: null, fastTM: null, chargedTM: null, eliteFastTM: null, eliteChargedTM: null }, P),
       R('evolutionItems', { sunStone: null, kingsRock: null, metalCoat: null, dragonScale: null, upgrade: null, sinnohStone: null, unovaStone: null, gimmighoulCoins: null, sweetApple: null, tartApple: null, syrupyApple: null }, P),
       R('megaEnergyInventory', {}, { ...P, norm: ce('megaEnergyInventory') }), R('megaEvolvedHistory', {}, P), R('triageKeep', {}, P), R('transferQueue', [], P),
-      R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }), R('coachFocus', '', { keep: true }), R('coachMinutes', null, { kind: 'num', keep: true }),
+      R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }),
       R('chatMessages', [], { ...P, kind: 'array', cap: 60, norm: ce('chatMessages') }),
       R('bagCapacity', null, { kind: 'num', norm: (v, c) => typeof c.cleanBagCapacity === 'function' ? c.cleanBagCapacity(v) : v }), R('eliteTmDone', []), R('cutTarget', 300, { kind: 'num', norm: (v, c) => typeof c.cleanCutTarget === 'function' ? c.cleanCutTarget(v) : v }),
       R('pvpMaxLevel', 50, { norm: v => [40, 50, 51].includes(v) ? v : 50 }),
@@ -17691,7 +17691,7 @@ class Component extends DCLogic {
   confirmCp(p, value) {
     if (!p || p.idx == null) return;
     const cp = value == null || value === '' ? null : Math.round(Number(value));
-    const patch = { cpCheck: false, cpCandidates: null, cpNote: '' };
+    const patch = { cpCheck: false, cpCandidates: null, cpNote: '', ...((p.maybe || []).length ? { maybe: p.maybe.filter(f => f !== 'cp') } : {}) };
     if (cp != null && Number.isFinite(cp) && cp >= 10 && cp <= 6000) patch.cp = cp;
     else if (value != null && value !== '') return;
     this.haptic('light');

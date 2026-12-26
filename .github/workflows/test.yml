@@ -507,6 +507,8 @@ jobs:
         run: node scripts/test_ios_reader_bugs.js
       - name: Weekly coach on Today (rules pick, AI chooses among their ids)
         run: node scripts/test_coach.js
+      - name: Live read - a CP hidden behind the sprite is worked out or asked
+        run: node scripts/test_ios_cp_hidden.js
 
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster
