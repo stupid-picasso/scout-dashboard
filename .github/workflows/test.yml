@@ -507,6 +507,8 @@ jobs:
         run: node scripts/test_ios_reader_bugs.js
       - name: Reader - Aura Wheel, no rows made of two pages
         run: node scripts/test_ios_reader_blends.js
+      - name: iOS - Clear roster also clears scan reads, caught needs a date, Aura Wheel
+        run: node scripts/test_ios_scan_clear.js
       - name: Weekly coach on Today (rules pick, AI chooses among their ids)
         run: node scripts/test_coach.js
       - name: Live read - a CP hidden behind the sprite is worked out or asked

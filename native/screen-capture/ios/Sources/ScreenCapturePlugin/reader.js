@@ -869,7 +869,8 @@ function createReader() {
 
   function compatible(a, b) { return !a || !b || a === b; }
   function movesDone(x) { return !!x.fast && !!x.charged && (x.charged.length === 2 || !!x.attackEnd); }
-  function caughtDone(x) { return !!x.caught && !!(x.date || x.place); }
+  // All three: a covered date must show as missing, so the owner can scroll to it again.
+  function caughtDone(x) { return !!x.caught && !!x.date && !!x.place; }
   function maxDone(x) { return !x.dmax || (!!x.maxAttackLevel && !!x.guardLevel && !!x.spiritLevel); }
 
   // A CP with digits lost ("180" for 1802, "44" for 448).

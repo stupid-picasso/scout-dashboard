@@ -5277,6 +5277,8 @@ const AUTHORITATIVE_MOVES = {
   "zen headbutt": { type: "Psychic", power: 11, energy: 9, durationMs: 1000, kind: "fast" },
 };
 // END GENERATED BLOCK: AUTHORITATIVE_MOVES
+// The game writes plain "Aura Wheel". Outside battle Morpeko is Full Belly, where it is Electric.
+AUTHORITATIVE_MOVES["aura wheel"] = AUTHORITATIVE_MOVES["aura wheel electric"];
 // Hidden Power takes the type of the Pokemon's own IV-less roll in game, which the app cannot know, so the record's Normal type is a
 // placeholder: it must never earn the same-type bonus (it gave Regigigas and the Porygon line a false +20%).
 if (AUTHORITATIVE_MOVES["hidden power"]) AUTHORITATIVE_MOVES["hidden power"].noStab = true;
@@ -7983,10 +7985,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const clear = button('Clear log', () => plugin.clearLog().then(refresh, fail));
   const copyReads = button('Copy reads', () => plugin.copyReads().then(() => { copyReads.textContent = 'Copied'; setTimeout(() => { copyReads.textContent = 'Copy reads'; }, 1500); }, fail));
   // Pictures of saved Pokemon that still wait for a yes or no are kept.
+  const forget = keep => plugin.clearReads({ keep }).then(() => { pictures.clear(); open.clear(); result = null; asked = null; said = ''; return refresh(); }, fail);
   const clearReads = button('Clear reads', () => {
-    const c = window.ScoutApp, keep = c && window.ScoutLive ? window.ScoutLive.waiting(c).map(p => p.liveRead).filter(Boolean) : [];
-    return plugin.clearReads({ keep }).then(() => { pictures.clear(); open.clear(); result = null; asked = null; said = ''; return refresh(); }, fail);
+    const c = window.ScoutApp;
+    return forget(c && window.ScoutLive ? window.ScoutLive.waiting(c).map(p => p.liveRead).filter(Boolean) : []);
   });
+  // CLEAR ROSTER can forget the saved reads too; with the roster gone no picture waits for an answer.
+  window.ScoutReads = {
+    count: () => plugin.status().then(s => { const r = (s && s.read) || {}; return (r.reads || []).length + (r.ivs || []).length; }),
+    clear: () => forget([])
+  };
   tools.append(copyReads, clearReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
     el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Read IVs reads the appraisal: swipe through your Pokemon with the appraisal open. The reads are kept until you clear them, and nothing is added to your Pokemon until you tap Save or Apply.'),

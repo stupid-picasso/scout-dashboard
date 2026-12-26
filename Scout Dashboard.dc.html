@@ -1747,6 +1747,9 @@
       <div style="border-top:1px solid var(--surface-muted);margin-top:2px;padding-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         <sc-if value="{{ clearArmed }}" hint-placeholder-val="{{ false }}">
           <div style="font:13px var(--font-display);color:var(--type-fighting)">{{ clearWarning }}</div>
+          <sc-if value="{{ clearReadsShown }}" hint-placeholder-val="{{ false }}">
+            <label style="display:flex;align-items:center;gap:8px;min-height:44px;font:13px var(--font-body)"><input type="checkbox" checked="{{ clearReadsToo }}" onChange="{{ toggleClearReads }}">{{ clearReadsLabel }}</label>
+          </sc-if>
           <div onClick="{{ confirmClearRoster }}" style="cursor:pointer;padding:8px 16px;border-radius:var(--r-pill);background:var(--bad-fill);color:white;font:600 13px var(--font-display)">YES, DELETE ALL</div>
           <div onClick="{{ cancelClearRoster }}" style="cursor:pointer;padding:8px 12px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-700);font:600 13px var(--font-display)">CANCEL</div>
         </sc-if>
@@ -2531,7 +2534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.630 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.631 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -8963,7 +8966,9 @@ class Component extends DCLogic {
   // fresh video import starts clean; the confirmation text says so. Stardust, bag items, TM counts and settings stay.
   // Two-step because it also clears the synced copy.
   armClearRoster() {
-    this.setState({ clearArmed: true });
+    this.setState({ clearArmed: true, clearReadsToo: true, clearReadsN: null });
+    const reads = typeof window !== 'undefined' && window.ScoutReads;
+    if (reads) reads.count().then(n => this.setState({ clearReadsN: n }), () => {});
     clearTimeout(this._clearArmTimer);
     this._clearArmTimer = setTimeout(() => this.setState({ clearArmed: false }), 12000);
   }
@@ -8977,6 +8982,8 @@ class Component extends DCLogic {
     clearTimeout(this._clearArmTimer);
     if (typeof this.allowErase === 'function') this.allowErase();   // the one deliberate way to empty the cloud roster
     this.autoSnapshot('before CLEAR ROSTER', { force: true });
+    const reads = typeof window !== 'undefined' && window.ScoutReads;
+    if (reads && this.state.clearReadsToo !== false) reads.clear();
     this.setState({
       roster: [],
       ivOverrides: {},
@@ -19448,7 +19455,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['recalcBusy', 'recalcSummary', 'serverImportBusy', 'serverImportError', 'serverImportSummary', 'ivServerBusy', 'ivServerError', 'ivServerSummary', 'copiedKey', 'candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['clearReadsToo', 'clearReadsN', 'recalcBusy', 'recalcSummary', 'serverImportBusy', 'serverImportError', 'serverImportSummary', 'ivServerBusy', 'ivServerError', 'ivServerSummary', 'copiedKey', 'candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -26782,6 +26789,10 @@ class Component extends DCLogic {
       clearNotArmed: !this.state.clearArmed,
       clearWarning: 'Delete all ' + (this.effectiveRosterForMatch().length) + ' Pokemon, plus every candy and XL candy count?'
         + (this.state.cloudUser ? ' This also clears your synced copy.' : ''),
+      clearReadsShown: typeof window !== 'undefined' && !!window.ScoutReads,
+      clearReadsToo: this.state.clearReadsToo !== false,
+      clearReadsLabel: 'Also delete saved scan reads' + (this.state.clearReadsN != null ? ' (' + this.state.clearReadsN + ')' : ''),
+      toggleClearReads: e => this.setState({ clearReadsToo: !!e.target.checked }),
       armClearRoster: () => this.armClearRoster(),
       cancelClearRoster: () => this.cancelClearRoster(),
       confirmClearRoster: () => this.confirmClearRoster(),
