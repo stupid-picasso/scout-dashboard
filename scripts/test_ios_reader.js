@@ -604,4 +604,48 @@ for (const [what, frames] of [['one frame', [[...eggGot, ...eggOut]]], ['RECEIVE
   t.eq('egg received then hatched (' + what + '): hatched, not traded', [x.caught, x.place, x.date, x.traded || ''], ['HATCHED', 'Naugatuck, CT, United States', '10/6/2026', '']);
 }
 
+// Shiny from the sparkles around the model. The sky grid is the whiteness of the frame from 7% to 33% of its height, drawn
+// here: four-pointed sparkles at any angle, six-armed snowflakes, embers (short streaks), the CP arc and a round dot.
+const SW = 592, SH = 335;
+function sky(shapes) {
+  const v = new Array(SW * SH).fill(70);
+  // An arm tapers from the centre to its tip, with soft edges.
+  const arm = (cx, cy, len, ang, bright) => {
+    for (let y = Math.max(0, cy - len - 3); y < Math.min(SH, cy + len + 3); y++) for (let x = Math.max(0, cx - len - 3); x < Math.min(SW, cx + len + 3); x++) {
+      const d = (x - cx) * Math.cos(ang) + (y - cy) * Math.sin(ang), off = Math.abs((y - cy) * Math.cos(ang) - (x - cx) * Math.sin(ang));
+      if (d < 0 || d > len) continue;
+      const cover = Math.max(0, Math.min(1, 0.6 + 2 * (1 - d / len) - off)), c = 70 + cover * (bright - 70 - 40 * d / len);
+      v[y * SW + x] = Math.max(v[y * SW + x], c);
+    } };
+  for (const s of shapes) {
+    const n = { star: 4, flake: 6, ember: 2, dot: 0 }[s[0]], [, x, y, len, turn = 0] = s;
+    for (let k = 0; k < n; k++) arm(x, y, len, turn + k * 2 * Math.PI / n, s[0] === 'ember' ? 180 : 250);
+    if (s[0] === 'dot') for (let dy = -len; dy <= len; dy++) for (let dx = -len; dx <= len; dx++) if (dx * dx + dy * dy <= len * len) v[(y + dy) * SW + x + dx] = 250;
+  }
+  for (let a = Math.PI; a < 2 * Math.PI; a += 0.002) for (let k = -2; k <= 2; k++)   // the CP arc
+    { const x = Math.round(296 + Math.cos(a) * (240 + k)), y = Math.round(270 + Math.sin(a) * (200 + k)); if (y >= 0 && y < SH) v[y * SW + x] = 240; }
+  return { w: SW, h: SH, v };
+}
+const star = (x, y, turn) => ['star', x, y, 16, turn];
+const found = shapes => createReader().sparkles(sky(shapes)).length;
+t.eq('a sparkle is found at any angle', [0, 0.4, Math.PI / 4, 1.2].map(a => found([star(120, 120, a)])), [1, 1, 1, 1]);
+t.eq('snowflakes, embers, dots and the arc are not sparkles', found([['flake', 120, 120, 18], ['flake', 450, 90, 14, 0.3], ['flake', 80, 250, 22, 0.7],
+  ['ember', 160, 200, 16, 1], ['ember', 500, 250, 12], ['dot', 200, 80, 5]]), 0);
+t.eq('the favourite star, the CP and the model are left out', found([star(540, 40, 0), star(296, 25, 0), star(296, 250, 0)]), 0);
+t.eq('a sparkle under our window is left out', createReader().sparkles(sky([star(120, 120, 0)]), [{ x0: 0.1, x1: 0.4, y0: 0.1, y1: 0.25 }]).length, 0);
+const shinyPage = [...status, line('CP177', 0.5, 0.1), line('Vulpix', 0.5, 0.44, 0.4, 0.035), line('45 / 45 HP', 0.5, 0.47, 0.3), line('10.33kg', 0.18, 0.56), line('0.58m', 0.82, 0.56)];
+const shinyAfter = (skies, extra = []) => { const x = createReader(); skies.forEach(sh => x.feed(shinyPage, W, H, { sky: sky(sh) })); if (extra.length) feed(x, [...shinyPage, ...extra], 2); x.flush();
+  return x.view().reads[0].shiny || ''; };
+const moving = [[star(120, 120, 0)], [star(450, 180, 0.8)], [star(150, 280, 0.3)]];
+t.eq('three reads with sparkles at different places: shiny', shinyAfter(moving), 'yes');
+t.eq('two reads are not enough', shinyAfter(moving.slice(0, 2).concat([[]])), '');
+t.eq('one fixed bright shape is not enough', shinyAfter(Array(6).fill([star(120, 120, 0)])), '');
+t.eq('snow only: unknown, not "no"', shinyAfter(Array(6).fill([['flake', 120, 120, 18]])), '');
+t.eq('a location card (its background may sparkle): unknown', shinyAfter(moving, [line('LOCATION', 0.5, 0.9)]), '');
+r = createReader(); moving.forEach(sh => r.feed(shinyPage, W, H, { sky: sky(sh) })); r.flush();
+const chip = r.view().reads[0];
+t.eq('the sky is asked for at the top of a page only', [r.wantsSky(shinyPage), r.wantsSky(shinyPage.filter(l => !/HP/.test(l.t)))], [true, false]);
+r.setFlag(chip.id, 'shiny', 'no'); moving.forEach(sh => r.feed(shinyPage, W, H, { sky: sky(sh) }));
+t.eq("the owner's no stays", r.view().reads[0].shiny, 'no');
+
 t.exit();

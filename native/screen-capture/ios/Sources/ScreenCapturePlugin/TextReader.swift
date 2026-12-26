@@ -82,6 +82,8 @@ final class TextReader {
         if let regions = reader?.invokeMethod("barRegions", withArguments: [lines])?.toArray() as? [[Double]], regions.count == 3 {
             screen["bars"] = regions.map { Self.grid(pixels, $0) }
         }
+        // The sky above the white card, for a shiny Pokemon's sparkles: only while the reader can still use it.
+        if reader?.invokeMethod("wantsSky", withArguments: [lines])?.toBool() == true { screen["sky"] = Self.sky(pixels) }
         if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
         return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
     }
@@ -127,6 +129,28 @@ final class TextReader {
             }
         }
         return out
+    }
+
+    /// Whiteness (the smallest of r, g, b) of the frame from 7% to 33% of its height, 592 cells wide, each the mean of
+    /// four pixels, row by row (reader.js SKY).
+    private static func sky(_ pixels: CVPixelBuffer) -> [String: Any] {
+        guard let sampler = PixelSampler(pixels) else { return [:] }
+        let width = 592
+        let height = Int((0.26 * Double(sampler.height) * Double(width) / Double(sampler.width)).rounded())
+        let cell = Double(sampler.width) / Double(width)
+        let top = 0.07 * Double(sampler.height)
+        var out = [Int](repeating: 0, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                var sum = 0
+                for (dx, dy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
+                    let c = sampler.rgb(x: Int((Double(x) + dx) * cell), y: Int(top + (Double(y) + dy) * cell))
+                    sum += Int(min(c.r, c.g, c.b))
+                }
+                out[y * width + x] = sum / 4
+            }
+        }
+        return ["w": width, "h": height, "v": out]
     }
 
     /// The share of gold pixels where the favourite star sits (reader.js STAR) and in the band around it.

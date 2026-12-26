@@ -627,9 +627,88 @@ function createReader() {
   // "1/4" -> 1; a circle seen red is never taken back by a frame that missed it.
   function levelOf(v) { return v ? Number(String(v).split('/')[0]) : -1; }
 
+  // A shiny Pokemon's page has white four-pointed sparkles around the model, turned every which way. The sky grid
+  // (TextReader.swift) is the whiteness (the smallest of r, g, b) of the area above the white card. A sparkle is a bright
+  // point whose circle of neighbours has exactly four peaks: snowflakes have six, embers, lines and the CP arc two, the
+  // favourite star five. Not seeing one says nothing: the answer stays unknown, never "not shiny".
+  var SKY = { y0: 0.07, y1: 0.33 };   // fractions of the frame the grid covers
+  var RING = 32, COS = [], SIN = [];
+  for (var a = 0; a < RING; a++) { COS.push(Math.cos(2 * Math.PI * a / RING)); SIN.push(Math.sin(2 * Math.PI * a / RING)); }
+  // Parts that are not sky: the CP, the favourite star and camera, the model (its highlights sparkle on any Pokemon).
+  var NOT_SKY = [{ x0: 0.3, x1: 0.7, y0: 0, y1: 0.11 }, { x0: 0.82, x1: 1, y0: 0, y1: 0.17 }, { x0: 0.38, x1: 0.62, y0: 0.17, y1: 1 }];
+  function sparkles(sky, hidden) {
+    var w = sky && sky.w, h = sky && sky.h, v = sky && sky.v, out = [], ring = [];
+    if (!v || v.length !== w * h) return out;
+    var off = NOT_SKY.concat(hidden || []).map(function (r) {
+      return [r.x0 * w, r.x1 * w, (r.y0 - SKY.y0) / (SKY.y1 - SKY.y0) * h, (r.y1 - SKY.y0) / (SKY.y1 - SKY.y0) * h];
+    });
+    var at = function (x, y) {
+      var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, p = y0 * w + x0;
+      return (v[p] * (1 - fx) + v[p + 1] * fx) * (1 - fy) + (v[p + w] * (1 - fx) + v[p + w + 1] * fx) * fy;
+    };
+    var radii = [4, 5, 7, 10, 14];
+    for (var y = 6; y < h - 7; y++) for (var x = 6; x < w - 7; x++) {
+      var p = y * w + x, c = v[p];
+      if (c < 145 || c < v[p - 1] || c < v[p + 1] || c < v[p - w] || c < v[p + w] ||
+        c < v[p - w - 1] || c < v[p + w + 1] || c < v[p - w + 1] || c < v[p + w - 1]) continue;
+      if (off.some(function (r) { return x >= r[0] && x <= r[1] && y >= r[2] && y <= r[3]; })) continue;
+      // A flat white patch has no background around it: skip it before the costly part.
+      if (c - Math.min(v[p - 4], v[p + 4], v[p - 4 * w], v[p + 4 * w], v[p - 3 * w - 3], v[p + 3 * w + 3]) < 50) continue;
+      for (var k = 0; k < radii.length; k++) {
+        var r = radii[k];
+        if (x - r < 1 || y - r < 1 || x + r > w - 3 || y + r > h - 3) continue;
+        var i, m;
+        for (i = 0; i < RING; i++) ring[i] = at(x + r * COS[i], y + r * SIN[i]);
+        var bg = ring.slice().sort(function (a, b) { return a - b; })[RING >> 2];
+        if (c - bg < 50) continue;
+        var amp = [], phase = 0;
+        for (m = 1; m <= 6; m++) {
+          var re = 0, im = 0;
+          for (i = 0; i < RING; i++) { var j = (i * m) % RING; re += ring[i] * COS[j]; im += ring[i] * SIN[j]; }
+          amp[m] = 2 * Math.sqrt(re * re + im * im) / RING;
+          if (m === 4) phase = Math.atan2(im, re) / 4;
+        }
+        if (amp[4] < 15 || amp[4] < 1.5 * Math.max(amp[1], amp[2], amp[3], amp[5], amp[6])) continue;
+        // All four arms, unbroken from the centre, with background between each pair.
+        var low = 1e9, high = -1e9;
+        for (m = 0; m < 4; m++) {
+          var t = phase + m * Math.PI / 2, u = t + Math.PI / 4;
+          low = Math.min(low, at(x + r * Math.cos(t), y + r * Math.sin(t)), at(x + r / 2 * Math.cos(t), y + r / 2 * Math.sin(t)));
+          high = Math.max(high, at(x + r * Math.cos(u), y + r * Math.sin(u)));
+        }
+        if (low - bg < 22 || high - bg > (low - bg) * 0.4) continue;
+        var here = [x / w, SKY.y0 + y / h * (SKY.y1 - SKY.y0)];
+        if (out.every(function (q) { return Math.abs(q[0] - here[0]) + Math.abs(q[1] - here[1]) > 0.02; })) out.push(here);
+        break;
+      }
+    }
+    return out;
+  }
+  // Sparkles twinkle and move: three reads with one, at two places or more, so a fixed bright shape never counts.
+  function twinkle(x, found) {
+    if (!found.length) return;
+    var s = x.spark = x.spark || { n: 0, at: [] };
+    s.n++;
+    found.forEach(function (p) {
+      if (s.at.length < 8 && s.at.every(function (q) { return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 0.05; })) s.at.push(p);
+    });
+    if (s.n >= 3 && s.at.length >= 2) x.sparkle = 'yes';
+  }
+  // Sparkles tick shiny, except where the background itself may sparkle (a location card, lucky): then it stays unknown.
+  function judgeShiny(x) {
+    if (x.sparkle && !x.locationCard && x.background !== 'yes' && x.lucky !== 'yes') {
+      if (!x.shiny) { x.shiny = 'yes'; x.bySparkle = true; }
+    } else if (x.bySparkle) { delete x.shiny; delete x.bySparkle; }
+  }
+  // The top of a page, where the card is at its place.
+  function atTop(lines) { return lines.some(function (l) { return /\d\s*\/\s*\d+\s*HP\b/i.test(latin(l.t)) && mid(l) > 0.43 && mid(l) < 0.54; }); }
+  // Whether TextReader.swift should send the sky grid: it is large, so only for the top of a page. A Pokemon already
+  // ticked keeps its tick, so nothing more is needed for it (the next page has another HP, weight or name).
+  function wantsSky(lines) { return !ivMode && !gridMode && !tagPass && atTop(lines); }
+
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
@@ -720,6 +799,7 @@ function createReader() {
     if (shown.topName) visit.name = shown.name;
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
+    judgeShiny(visit);
     // The mega level belongs to the species: what one of them showed holds for all of them.
     var same = reads.filter(function (o) { return o.name === visit.name; });
     same.forEach(function (o) { same.forEach(function (p) { if (levelOf(p.megaLevel) > levelOf(o.megaLevel)) o.megaLevel = p.megaLevel; }); });
@@ -786,6 +866,7 @@ function createReader() {
     if (r.shadow) { shown.shadowSeen = (shown.shadowSeen || 0) + 1; if (shown.shadowSeen < 2) delete r.shadow; }
     else if (r.powerUp && r.fast && shown.shadowSeen < 2) shown.shadowSeen = 0;
     fill(shown, r);
+    if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked));
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
     if (r.name && r.cp && r.hp) {
@@ -824,6 +905,9 @@ function createReader() {
     if (!x || OWNER_FLAGS.indexOf(flag) < 0) return false;
     if (value === 'yes' || value === 'no') x[flag] = value;
     else delete x[flag];
+    // The owner's word on shiny is final: the sparkles are not asked again.
+    if (flag === 'shiny') { delete x.sparkle; delete x.bySparkle; delete x.spark; if (x === visit) { delete shown.sparkle; delete shown.spark; } }
+    else judgeShiny(x);
     if (flag === 'lucky' || flag === 'purified') { if (x === visit) { if (x[flag]) shown[flag] = x[flag]; else delete shown[flag]; } }
     return true;
   }
@@ -886,7 +970,7 @@ function createReader() {
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
     var shadow = x.shadow ? 'YES' : x.shadowSeen === 1 ? '' : x.powerUp && x.fast ? 'NO' : '';
     var n = (x.charged || []).length;
-    top.push('? SHINY', mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
+    top.push((visit && visit.shiny === 'yes' ? '✔ ' : '? ') + 'SHINY', mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
     var low = [mark(!!x.fast) + 'M1', mark(n > 0) + 'M2', mark(n > 1 ? true : movesDone(x) ? null : false) + 'M3',
       mark(caughtDone(x)) + 'CATCH', mark(!!x.candy) + 'CANDY'];
     if (x.dmax) low.push(mark(maxDone(x)) + 'MAX');
@@ -907,6 +991,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;
