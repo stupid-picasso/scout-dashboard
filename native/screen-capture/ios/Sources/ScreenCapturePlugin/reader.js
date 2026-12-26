@@ -614,7 +614,7 @@ function createReader() {
     var k = pageKey(r.name, r.cp, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
     if (r.weight && s.weight && r.weight !== s.weight) s = {};
     signs[k] = s;
-    ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
+    ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'dmax', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
     (r.charged || []).forEach(function (m) { s.charged = s.charged || []; if (s.charged.indexOf(m) < 0 && s.charged.length < 2) s.charged.push(m); });
     if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects), r.name + ' ' + r.cp);
   }
@@ -698,6 +698,7 @@ function createReader() {
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
     if (!s) return ['CHECK', 'open its page first: shiny, size, moves'];
+    if (s.dmax) return ['CHECK', 'Dynamax or Gigantamax: the app keeps the best ones'];
     if (k.holds[own]) return ['CHECK', k.holds[own]];
     if (k.sizes !== 'off' && !size) return ['CHECK', 'size not read'];
     var allMoves = !!s.fast && !!s.charged && (s.charged.length > 1 || !!s.attackEnd);

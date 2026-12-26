@@ -112,6 +112,7 @@ t.eq('the Elite TM move seen', moved(['Bite', 'Sludge Bomb']), ['KEEP', 'Elite T
 t.eq('all moves read, none of them Elite', moved(['Bite', 'Swift']), ['TRANSFER', '44% IV']);
 t.eq('a second charged move', moved(['Bite', 'Swift', 'Air Cutter']), ['KEEP', 'second charged move']);
 t.eq('a species the app holds (raid, event, rising, collector)', why({ holds: { Zubat: 'event evolve coming' } }, low, 20), ['CHECK', 'event evolve coming']);
+t.eq('a Dynamax one', why({}, low, 20, { extra: [line('DYNAMAX', 0.5, 0.62)] }), ['CHECK', 'Dynamax or Gigantamax: the app keeps the best ones']);
 t.eq('level 30 or more', why({}, low, 31), ['CHECK', 'level 30 or higher']);
 t.eq('can Mega Evolve with 80% or better', why({ mega: { Zubat: true } }, [15, 15, 7], 20)[0] === 'TRANSFER', false);
 const fav = reader(), fs2 = at('Zubat', low, 20);
