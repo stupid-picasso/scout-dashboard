@@ -133,6 +133,7 @@ def verify_syntax():
 LAZY_MARK = re.compile(r'^// LAZY-BLOCKS:(.*)$', re.M)
 
 
+COACH_JS = os.path.join(REPO, 'pokemon-coach.js')
 LAZY_CODE = re.compile(r'^// LAZY-CODE-BEGIN.*?^// LAZY-CODE-END\n\n?', re.M | re.S)
 
 
@@ -146,7 +147,7 @@ def split_lazy(mech):
 
     Code between `// LAZY-CODE-BEGIN` and `// LAZY-CODE-END` moves the same way: cut from the embedded copy, appended to pokemon-lazy.js."""
     full = mech
-    code = ''.join(LAZY_CODE.findall(mech))
+    code = ''.join(LAZY_CODE.findall(mech)) + ''.join(LAZY_CODE.findall(read(COACH_JS) + '\n\n'))   # the coach's own source file
     mech = LAZY_CODE.sub('', mech)
     m = LAZY_MARK.search(mech)
     names = m.group(1).split() if m else []
