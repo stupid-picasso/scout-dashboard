@@ -635,9 +635,9 @@ t.eq('the favourite star, the CP and the model are left out', found([star(540, 4
 t.eq('a sparkle under our window is left out', createReader().sparkles(sky([star(120, 120, 0)]), [{ x0: 0.1, x1: 0.4, y0: 0.1, y1: 0.25 }]).length, 0);
 const shinyPage = [...status, line('CP177', 0.5, 0.1), line('Vulpix', 0.5, 0.44, 0.4, 0.035), line('45 / 45 HP', 0.5, 0.47, 0.3), line('10.33kg', 0.18, 0.56), line('0.58m', 0.82, 0.56)];
 const shinyAfter = (skies, extra = []) => { const x = createReader(); skies.forEach(sh => x.feed(shinyPage, W, H, { sky: sky(sh) })); if (extra.length) feed(x, [...shinyPage, ...extra], 2); x.flush();
-  return x.view().reads[0].shiny || ''; };
+  const o = x.view().reads[0]; return o.shiny || (o.maybeShiny ? 'maybe' : ''); };
 const moving = [[star(120, 120, 0)], [star(450, 180, 0.8)], [star(150, 280, 0.3)]];
-t.eq('three reads with sparkles at different places: shiny', shinyAfter(moving), 'yes');
+t.eq('three reads with sparkles at different places: a maybe for the owner, never a tick', shinyAfter(moving), 'maybe');
 t.eq('two reads are not enough', shinyAfter(moving.slice(0, 2).concat([[]])), '');
 t.eq('one fixed bright shape is not enough', shinyAfter(Array(6).fill([star(120, 120, 0)])), '');
 t.eq('snow only: unknown, not "no"', shinyAfter(Array(6).fill([['flake', 120, 120, 18]])), '');
@@ -672,5 +672,18 @@ const card = (candyY, extra = []) => [line('90 / 90 HP', 0.5, 0.2), line('8.64kg
 const noBadge = lines => createReader().parse(lines, W, H).noDmax;
 t.eq('no badge is proven only when the space for it is not there', [noBadge(card(0.575)), noBadge(card(0.63)), noBadge(card(0.575).filter(l => !/kg/.test(l.t))), noBadge(card(0.63, [line('Dynamax', 0.5, 0.52)]))],
   ['yes', undefined, undefined, undefined]);
+
+// Snorunt, not shiny, among snowflakes (the owner's phone ticked it): whatever the sky does, nothing is ticked.
+const snowPage = shinyPage.map(l => (l.t === 'Vulpix' ? { ...l, t: 'Snorunt' } : l));
+r = createReader(); [0, 0.3, 0.7, 1.1].forEach((a, i) => r.feed(snowPage, W, H, { sky: sky([['flake', 120 + i * 90, 120, 18, a], ['flake', 450, 90 + i * 40, 14, a]]) })); r.flush();
+t.eq('turning snowflakes: nothing, not even a maybe', [r.view().reads[0].shiny || '', r.view().reads[0].maybeShiny || ''], ['', '']);
+// A mega label cut off at the edge is not a third form.
+const megaTile = (name, n, x) => [line(n, x, 0.7, 0.1), line(name + ' MEGA', x, 0.72, 0.2), line('ENERGY', x, 0.74, 0.12)];
+r = createReader(); feed(r, [...shinyPage, ...megaTile('FROSLASS', '20', 0.3), ...megaTile('GLALIE', '50', 0.7)], 2); feed(r, [...shinyPage, ...megaTile('LALIE', '50', 0.7)], 2); r.flush();
+t.eq('a cut-off GLALIE is not a species', r.view().reads[0].megaEnergy, 'FROSLASS 20; GLALIE 50');
+// The date of a box seen after its heading went under the window.
+const hatchPage = [...shinyPage, line('HATCHED', 0.5, 0.8, 0.3), line('Naugatuck, CT. United States', 0.5, 0.83, 0.6)];
+r = createReader(); feed(r, hatchPage, 3); feed(r, [...shinyPage, line('Naugatuck, CT. United', 0.5, 0.92, 0.6), line('10/6/2026', 0.3, 0.945, 0.2)], 2); r.flush();
+t.eq('the date is kept, the period is a comma', [r.view().reads[0].date, r.view().reads[0].place], ['10/6/2026', 'Naugatuck, CT, United States']);
 
 t.exit();

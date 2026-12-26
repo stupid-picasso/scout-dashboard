@@ -7136,6 +7136,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       // A Pokemon new to the roster that was never read completely is a "maybe" too.
       if (c.importCheck(it).length || (r.partial && !found.length)) e.maybe.push('read');
       if (r.locationCard === 'yes' && !r.background) e.maybe.push('background');
+      if (r.maybeShiny === 'yes' && !r.shiny) e.maybe.push('shiny');
       e.status = found.length > 1 ? 'ask' : found.length ? 'update' : 'new';
       if (found.length === 1) { e.row = found[0]; claimed.add(found[0].idx); }
       return e;
@@ -7165,8 +7166,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
       if (r.megaLevel) live.megaCircles = r.megaLevel;
       if (r.event) live.event = r.event;
-      // The page showed no Dynamax badge where it would be: this one cannot, unless the roster has proof that it can.
-      if (r.noDmax === 'yes' && !r.dmax && !(row && (row.gigantamax || row.maxAttackLevel != null))) live.dynamax = false;
+      // No Dynamax badge where it would be, or the page read down to where it was caught with nothing about Max: this one
+      // cannot, unless the roster has proof that it can.
+      const noMax = r.noDmax === 'yes' || (!r.partial && !!(r.candy && r.fast && r.caught));
+      if (noMax && !r.dmax && !r.maxAttack && !(row && (row.gigantamax || row.maxAttackLevel != null))) live.dynamax = false;
       const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
       if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
       if (maybe.length) waiting++;
@@ -7750,7 +7753,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     item.appendChild(el('div', '', [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.weight, x.height, x.fast, ...(x.charged || []), x.caught, x.place, x.date, x.candy && 'candy ' + x.candy, x.candyXL && 'XL ' + x.candyXL, x.megaEnergy && 'mega energy ' + x.megaEnergy, x.megaLevel && 'mega level ' + x.megaLevel, x.event, x.dust && 'power up ' + x.dust, x.partial && 'partly read', x.traded && 'traded',
       x.dmax && x.dmax + ': ' + [x.maxAttack, x.maxAttackLevel, 'guard ' + (x.guardLevel || '?'), 'spirit ' + (x.spiritLevel || '?')].filter(Boolean).join(' '), x.shadow && 'shadow'].filter(Boolean).join(' · ')));
     item.appendChild(picture(i));
-    const guess = { background: x.locationCard === 'yes' };
+    const guess = { background: x.locationCard === 'yes', shiny: x.maybeShiny === 'yes' };
     const more = el('details');
     more.open = open.has(i);
     more.ontoggle = () => { if (more.open) open.add(i); else open.delete(i); };

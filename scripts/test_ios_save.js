@@ -252,6 +252,9 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await run(() => { const c = window.ScoutApp; window.ScoutLive.save(c, window.ScoutLive.plan(c, [{ name: 'Sableye', cp: 829, hp: '90 / 90', noDmax: 'yes' }])); });
   await wait();
   t.eq('no badge read: no Dynamax chip', await tagOf(), '');
+  await run(() => { const c = window.ScoutApp; window.ScoutLive.save(c, window.ScoutLive.plan(c, [{ name: 'Sableye', cp: 700, hp: '80 / 80', candy: '156', fast: 'Shadow Claw', caught: 'HATCHED', maybeShiny: 'yes' }])); });
+  await wait();
+  t.eq('a page read to the end with nothing about Max: no chip either; sparkles make a maybe-shiny', await run(() => { const c = window.ScoutApp, p = c.effectiveRosterForMatch().find(q => q.name === 'Sableye' && q.cp === 700); return [c.maxTagFor(p), !!p.shiny, p.maybe]; }), ['', false, ['shiny']]);
   t.eq('no page errors', errs, []);
   await br.close(); srv.close();
   t.exit();

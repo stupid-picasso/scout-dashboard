@@ -135,7 +135,7 @@ function createReader() {
       });
       if (!out.date && heads.length === 1 && !other) out.date = above;
       // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
-      out.place = out.place.replace(/(, [A-Z]{2}, United)( St?a?t?e?)?$/, '$1 States');
+      out.place = out.place.replace(/(, [A-Z]{2})\. /, '$1, ').replace(/(, [A-Z]{2}, United)( St?a?t?e?)?$/, '$1 States');
       return out;
     });
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
@@ -158,9 +158,13 @@ function createReader() {
   // RECEIVED and HATCHED are often seen in different frames: once HATCHED is known, the RECEIVED seen earlier was the egg.
   function fillBox(to, from) {
     takeBox(to, from);
+    if (to.tail && !to.date && to.place && town(to.tail.place) === town(to.place)) to.date = to.tail.date;
     if (hatched(to.caught)) delete to.traded;
   }
+  // The town is enough to say it is the same place: the end of the line is often under a button.
+  function town(place) { return String(place || '').split(/[,.]/)[0].trim().toLowerCase(); }
   function takeBox(to, from) {
+    if (from.tail) to.tail = from.tail;
     if (from.traded) to.traded = from.traded;
     if (!from.caught) return;
     // A heading read without its place and date (half on screen) gives way to a box that has them.
@@ -380,10 +384,13 @@ function createReader() {
   function fillMega(to, from) {
     (from.mega || []).forEach(function (e) {
       to.mega = to.mega || [];
-      var had = to.mega.filter(function (o) { return o.name === e.name; })[0];
+      // A label cut off at an edge ("LALIE") is part of the whole one, not a third form: the longer name stands.
+      var had = to.mega.filter(function (o) { return o.name.indexOf(e.name) >= 0 || e.name.indexOf(o.name) >= 0; })[0];
       if (!had) to.mega.push({ name: e.name, n: e.n });
-      else if (e.n.length > had.n.length) had.n = e.n;
+      else if (e.name.length > had.name.length) { had.name = e.name; had.n = e.n || had.n; }
+      else if (e.name === had.name && e.n.length > had.n.length) had.n = e.n;
     });
+    if (to.mega) to.mega.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     if (to.mega) to.megaEnergy = megaText(to.mega);
   }
 
@@ -460,7 +467,12 @@ function createReader() {
     }
     if (max.maxAttack || max.guardLevel || max.spiritLevel) out.attackEnd = true;   // the tiles are below the moves
     var caught = readCaught(seen);
-    if (caught) {
+    if (!caught) {
+      // The end of a box whose heading is hidden: its place with its date right under it. Kept for the box with that place.
+      var placeLine = seen.filter(function (l) { return /[A-Za-z]{2},/.test(l.t) && !DATE.test(l.t); })[0];
+      var dateLine = placeLine && seen.filter(function (l) { var gap = mid(l) - mid(placeLine); return gap > 0 && gap < 0.04 && DATE.test(l.t); })[0];
+      if (dateLine) out.tail = { place: placeLine.t, date: dateLine.t.match(DATE)[1] };
+    } else {
       out.attackEnd = true;   // the box is below the moves
       Object.keys(caught).forEach(function (f) { if (caught[f]) out[f] = caught[f]; });
     }
@@ -715,11 +727,11 @@ function createReader() {
     });
     if (s.n >= 3 && s.at.length >= 2) x.sparkle = 'yes';
   }
-  // Sparkles tick shiny, except where the background itself may sparkle (a location card, lucky): then it stays unknown.
+  // Sparkles never tick shiny: on the phone, snow behind a plain Snorunt passed for them. They make it a "maybe" for the
+  // owner to confirm, and not where the background itself may sparkle (a location card, lucky).
   function judgeShiny(x) {
-    if (x.sparkle && !x.locationCard && x.background !== 'yes' && x.lucky !== 'yes') {
-      if (!x.shiny) { x.shiny = 'yes'; x.bySparkle = true; }
-    } else if (x.bySparkle) { delete x.shiny; delete x.bySparkle; }
+    if (x.sparkle && !x.shiny && !x.locationCard && x.background !== 'yes' && x.lucky !== 'yes') x.maybeShiny = 'yes';
+    else delete x.maybeShiny;
   }
   // The top of a page, where the card is at its place.
   function atTop(lines) { return lines.some(function (l) { return /\d\s*\/\s*\d+\s*HP\b/i.test(latin(l.t)) && mid(l) > 0.43 && mid(l) < 0.54; }); }
@@ -745,7 +757,7 @@ function createReader() {
     var c = x.charged || [];
     return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
       x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText,
-      x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny, x.background || (x.locationCard ? 'maybe' : ''), x.costume,
+      x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny || (x.maybeShiny ? 'maybe' : ''), x.background || (x.locationCard ? 'maybe' : ''), x.costume,
       x.types, x.form, x.size, x.record, x.favorite, x.traded, x.megaLevel, x.event].map(function (v) { return csvCell(v || ''); }).join(',');
   }
   function csvCell(v) {
@@ -764,7 +776,7 @@ function createReader() {
   function tags(x) {
     return [x.shadow && 'shadow', x.purified === 'yes' && 'purified', x.lucky === 'yes' && 'lucky', x.traded && 'traded',
       x.background === 'yes' ? 'background' : x.locationCard && x.background !== 'no' ? 'background maybe' : '',
-      x.costume === 'yes' && 'costume', x.favorite && 'favorite', x.event && 'event'].filter(Boolean).join(', ');
+      x.maybeShiny && 'shiny maybe', x.costume === 'yes' && 'costume', x.favorite && 'favorite', x.event && 'event'].filter(Boolean).join(', ');
   }
 
   function view() {
@@ -930,7 +942,7 @@ function createReader() {
     if (value === 'yes' || value === 'no') x[flag] = value;
     else delete x[flag];
     // The owner's word on shiny is final: the sparkles are not asked again.
-    if (flag === 'shiny') { delete x.sparkle; delete x.bySparkle; delete x.spark; if (x === visit) { delete shown.sparkle; delete shown.spark; } }
+    if (flag === 'shiny') { delete x.sparkle; delete x.maybeShiny; delete x.spark; if (x === visit) { delete shown.sparkle; delete shown.spark; } }
     else judgeShiny(x);
     if (flag === 'lucky' || flag === 'purified') { if (x === visit) { if (x[flag]) shown[flag] = x[flag]; else delete shown[flag]; } }
     return true;
@@ -994,7 +1006,7 @@ function createReader() {
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
     var shadow = x.shadow ? 'YES' : x.shadowSeen === 1 ? '' : x.powerUp && x.fast ? 'NO' : '';
     var n = (x.charged || []).length;
-    top.push((visit && visit.shiny === 'yes' ? '✔ ' : '? ') + 'SHINY', mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
+    top.push((visit && visit.shiny === 'yes' ? '✔ ' : '? ') + 'SHINY' + (visit && visit.maybeShiny ? '|MAYBE' : ''), mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
     var low = [mark(!!x.fast) + 'M1', mark(n > 0) + 'M2', mark(n > 1 ? true : movesDone(x) ? null : false) + 'M3',
       mark(caughtDone(x)) + 'CATCH', mark(!!x.candy) + 'CANDY'];
     if (x.dmax) low.push(mark(maxDone(x)) + 'MAX');
