@@ -8,14 +8,29 @@ enum Ding {
         get { UserDefaults.standard.object(forKey: "readerDing") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "readerDing") }
     }
+    /// Keep or transfer: the phone says the verdict instead of the notes.
+    static var speaks: Bool {
+        get { UserDefaults.standard.object(forKey: "readerSpeak") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "readerSpeak") }
+    }
     private static var player: AVAudioPlayer?
+    private static let voice = AVSpeechSynthesizer()
 
     /// `missed`: the Pokemon was left with something missing. Two falling notes; the "read" sound rises.
     static func play(missed: Bool = false, verdict: String? = nil) {
-        guard on else { return }
+        let spoken = speaks ? verdict.flatMap { verdicts[$0] != nil ? $0.lowercased() : nil } : nil
+        guard on || spoken != nil else { return }
         do {
+            // The same session as the floating window: speech mixes with the game's sound and does not stop it or the capture.
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
+            if let spoken {
+                voice.stopSpeaking(at: .immediate)   // only the Pokemon on screen matters
+                let utterance = AVSpeechUtterance(string: spoken)
+                utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+                voice.speak(utterance)
+                return
+            }
             player = try AVAudioPlayer(data: verdict.flatMap { verdicts[$0] } ?? (missed ? low : wav))
             if player?.play() != true { CaptureLog.shared.add("ding did not play") }
         } catch {

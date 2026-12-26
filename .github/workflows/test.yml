@@ -511,6 +511,8 @@ jobs:
         run: node scripts/test_ios_cp_hidden.js
       - name: Coach tools (event, battle, raid, search, why, trade, dust, space)
         run: node scripts/test_coach_tools.js
+      - name: Box tools (scan health, gone, history and undo, storage, album, moves, team card, level arc)
+        run: node scripts/test_box_tools.js
 
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster

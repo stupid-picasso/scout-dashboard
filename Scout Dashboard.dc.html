@@ -2732,30 +2732,30 @@
   <div onClick="{{ closeDetail }}" style="animation:scrimIn 0.24s ease both;position:fixed;inset:0;background:rgba(10,12,18,.72);display:flex;align-items:{{ sheetAlign }};justify-content:center;z-index:50;font-family:var(--font-body)">
     <div onClick="{{ stopProp }}" ref="{{ sheetRef }}" class="om-scroll" role="dialog" aria-modal="true" aria-label="Pokemon details" tabindex="-1" style="position:relative;touch-action:pan-y;background:var(--surface-page);border-radius:{{ sheetRadius }};width:400px;max-width:{{ sheetMaxW }};max-height:{{ sheetMaxH }};overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:none;padding-bottom:env(safe-area-inset-bottom);animation:{{ sheetAnim }};box-shadow:var(--shadow-pop)"><div aria-hidden="true" data-grabber="1" style="position:absolute;top:6px;left:50%;margin-left:-18px;width:36px;height:5px;border-radius:6px;background:rgba(255,255,255,.5);z-index:2"></div>
 
-      <div style="position:relative;min-height:250px;background:{{ detail.headerGradient }};overflow-x:clip;overflow-y:visible;display:flex;flex-direction:column">
+      <div style="position:relative;color:#fff;background:{{ detail.headerGradient }};overflow-x:clip;overflow-y:visible;display:flex;flex-direction:column">
         <div style="position:relative;display:flex;justify-content:space-between;align-items:center;padding:8px 12px 0">
-          <button type="button" onClick="{{ closeDetail }}" aria-label="Close details" class="om-press" style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:transparent;color:var(--text);font:600 17px var(--font-body)">&#8249;</button>
+          <button type="button" onClick="{{ closeDetail }}" aria-label="Close details" class="om-press" style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:transparent;color:#fff;font:600 17px var(--font-body)">&#8249;</button>
           <sc-if value="{{ detail.navPositionLabel }}" hint-placeholder-val="{{ false }}">
             <div style="display:flex;align-items:center;gap:2px;min-width:0">
-              <button type="button" onClick="{{ detail.goPrev }}" aria-label="{{ detail.prevAria }}" style="font:600 13px var(--font-body);color:var(--text);padding:8px 8px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:{{ detail.prevOpacity }}">&lsaquo; {{ detail.prevName }}</button>
-              <div style="font:600 13px var(--font-display);color:var(--text);letter-spacing:.04em;white-space:nowrap">{{ detail.navPositionLabel }}</div>
-              <button type="button" onClick="{{ detail.goNext }}" aria-label="{{ detail.nextAria }}" style="font:600 13px var(--font-body);color:var(--text);padding:8px 8px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:{{ detail.nextOpacity }}">{{ detail.nextName }} &rsaquo;</button>
+              <button type="button" onClick="{{ detail.goPrev }}" aria-label="{{ detail.prevAria }}" style="font:600 13px var(--font-body);color:#fff;padding:8px 8px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:{{ detail.prevOpacity }}">&lsaquo; {{ detail.prevName }}</button>
+              <div style="font:600 13px var(--font-display);color:#fff;letter-spacing:.04em;white-space:nowrap">{{ detail.navPositionLabel }}</div>
+              <button type="button" onClick="{{ detail.goNext }}" aria-label="{{ detail.nextAria }}" style="font:600 13px var(--font-body);color:#fff;padding:8px 8px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:{{ detail.nextOpacity }}">{{ detail.nextName }} &rsaquo;</button>
             </div>
           </sc-if>
           <button type="button" onClick="{{ detail.toggleFav }}" aria-label="{{ detail.favAria }}" aria-pressed="{{ detail.favPressed }}" style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-pill);background:transparent;color:{{ detail.favoriteFilled }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="{{ detail.favFill }}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9-9.3C2 8 4 5 7.2 5c1.9 0 3.5 1 4.8 2.8C13.300 6 14.900 5 16.800 5 20 5 22 8 21 11.200c-1.500 4.700-9 9.300-9 9.300z"/></svg></button>
         </div>
         
-        <div style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding-top:2px;padding-bottom:8px">
-          <div style="position:relative;width:180px;height:180px">
-            <svg width="180" height="180" viewBox="0 0 148 148" style="position:absolute;inset:0">
-              <path d="M 27 121 A 66 66 0 1 1 121 121" fill="none" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"></path>
-              <path d="M 27 121 A 66 66 0 1 1 121 121" fill="none" stroke="{{ detail.badgeColor }}" stroke-width="5" stroke-linecap="round" class="om-arc" stroke-dasharray="{{ detail.overallRing.dasharray }}" stroke-dashoffset="{{ detail.overallRing.dashoffset }}" style="transition:stroke-dashoffset 0.52s ease"></path>
+        <div style="text-align:center;line-height:1.1;text-shadow:0 1px 4px rgba(0,0,0,.45)"><span style="font:600 15px var(--font-display)">CP</span> <span style="font:600 28px var(--font-display);font-variant-numeric:tabular-nums">{{ detail.cpText }}</span></div>
+        <div style="position:relative;width:280px;max-width:100%;height:176px;margin:4px auto 0">
+            <svg data-level-arc="1" role="img" aria-label="{{ detail.levelArc.aria }}" width="280" height="150" viewBox="0 0 280 150" style="position:absolute;left:0;top:8px;max-width:100%">
+              <path d="M 20 140 A 120 120 0 0 1 260 140" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".85"></path>
+              <sc-if value="{{ detail.levelArc.dot }}" hint-placeholder-val="{{ false }}"><circle data-level-dot="1" cx="{{ detail.levelArc.x }}" cy="{{ detail.levelArc.y }}" r="7" fill="#fff"></circle></sc-if>
             </svg>
-            <div ref="{{ detail.heroTiltRef }}" style="position:absolute;inset:0 -70px -6px;touch-action:pan-y">
+            <div ref="{{ detail.heroTiltRef }}" style="position:absolute;inset:0 0 -34px;z-index:2;touch-action:pan-y">
               <div aria-hidden="true" style="position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-98px 0 0 -95px;border-radius:50%;background:radial-gradient(circle, {{ detail.auraColor }} 0%, transparent 68%);opacity:.8"></div>
               <div aria-hidden="true" class="hero-shine"></div>
-              <div aria-hidden="true" class="hero-cast" style="position:absolute;bottom:36px;left:50%;width:128px;height:18px;border-radius:50%;background:radial-gradient(ellipse, rgba(0,0,0,.5), transparent 70%);transform:translateX(-50%);animation:heroShadow 0.52s var(--ease-out) 1"></div>
-              <div style="position:absolute;bottom:22px;left:50%;margin-left:-86px;width:172px;height:172px">
+              <div aria-hidden="true" class="hero-cast" style="position:absolute;bottom:14px;left:50%;width:128px;height:18px;border-radius:50%;background:radial-gradient(ellipse, rgba(0,0,0,.5), transparent 70%);transform:translateX(-50%);animation:heroShadow 0.52s var(--ease-out) 1"></div>
+              <div style="position:absolute;bottom:0;left:50%;margin-left:-86px;width:172px;height:172px">
                 <div style="width:100%;height:100%;animation:heroPop 0.52s cubic-bezier(.2,.9,.3,1.15) 0.1s backwards">
                   <div style="width:100%;height:100%;animation:heroFloat 0.52s var(--ease-out) 1">
                     <div class="hero-img" style="width:100%;height:100%"><img ref="{{ detail.spriteRef }}" alt="{{ detail.displayName }}" draggable="false" style="width:100%;height:100%;object-fit:contain;filter:{{ detail.heroFilter }};-webkit-user-drag:none;user-select:none" /></div>
@@ -2770,22 +2770,38 @@
                 </sc-if>
               </div>
             </div>
-          </div>
         </div>
       </div>
 
-      <div class="go-body" style="padding:20px 20px 16px;display:flex;flex-direction:column;gap:8px">
+      <div class="go-body" style="padding:44px 20px 16px;display:flex;flex-direction:column;gap:8px">
 
         <div class="su3">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
             <div class="go-name" style="font-family:var(--font-display);font-size:22px;font-weight:700;letter-spacing:-.3px;color:var(--ink-900)">{{ detail.displayName }}</div>
             <span style="display:inline-flex;align-items:center;padding:4px 12px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-600);font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1;white-space:nowrap">#{{ detail.dex }}</span>
           </div>
-          <div class="su27">
-            <sc-for list="{{ detail.dsTypeBadges }}" as="tb" hint-placeholder-count="2">
+          <div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+            <span style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">HP</span>
+            <span data-countup="1" style="font:600 13px var(--font-display);color:var(--ink-600)">{{ detail.hp }} / {{ detail.hp }}</span>
+          </div>
+          <div style="height:9px;background:var(--line-200);border-radius:6px;overflow:hidden">
+            <div class="om-bar" style="height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg, var(--grass-700), var(--grass-700))"></div>
+          </div>
+          </div>
+          <div data-wth="1" style="display:flex;align-items:center;gap:8px;text-align:center">
+            <div style="flex:1;min-width:0"><div style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.weightText }}</div><div style="font:400 13px var(--font-body);color:var(--ink-400)">WEIGHT</div></div>
+            <div style="flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px"><sc-for list="{{ detail.dsTypeBadges }}" as="tb" hint-placeholder-count="2">
               <span style="display:inline-flex;align-items:center;gap:8px;background:{{ tb.fill }};color:{{ tb.ink }};border-radius:var(--r-pill);padding:4px 12px;font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1">{{ tb.name }}</span>
-            </sc-for>
-            <span style="display:inline-flex;align-items:center;padding:4px 12px;border-radius:var(--r-pill);background:var(--surface-muted);color:var(--ink-600);font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1"><span data-countup="1">{{ detail.cp }}</span>&nbsp;CP</span>
+            </sc-for></div>
+            <div style="flex:1;min-width:0"><div style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.heightText }}</div><div style="font:400 13px var(--font-body);color:var(--ink-400)">HEIGHT</div></div>
+          </div>
+          <div style="display:flex;justify-content:space-around;text-align:center">
+            <sc-if value="{{ detail.hasStardust }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.stardust }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">STARDUST</div></div></sc-if>
+            <sc-if value="{{ detail.resources.hasXl }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.xl }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">XL CANDY</div></div></sc-if>
+            <sc-if value="{{ detail.resources.hasCandy }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.candy }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">CANDY</div></div></sc-if>
+          </div>
+          <div class="su27">
             <sc-if value="{{ detail.sizeChip }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;padding:4px 12px;border-radius:var(--r-pill);background:{{ detail.sizeChip.bg }};color:{{ detail.sizeChip.fg }};font-family:var(--font-display);font-weight:700;font-size:12px;line-height:1" aria-label="Size {{ detail.sizeChip.label }}">{{ detail.sizeChip.label }}</span></sc-if>
           </div>
           <sc-if value="{{ detail.metaLine }}" hint-placeholder-val="{{ false }}">
@@ -2832,11 +2848,6 @@
 
         <div class="om-rise" style="--i:0">
         <div style="background:var(--surface-card);border-radius:14px;padding:16px;margin-bottom:16px">
-          <div style="display:flex;justify-content:space-around;text-align:center">
-            <sc-if value="{{ detail.hasStardust }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.stardust }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">STARDUST</div></div></sc-if>
-            <sc-if value="{{ detail.resources.hasXl }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.xl }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">XL CANDY</div></div></sc-if>
-            <sc-if value="{{ detail.resources.hasCandy }}" hint-placeholder-val="{{ false }}"><div><div data-countup="1" style="font:600 15px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums">{{ detail.resources.candy }}</div><div class="go-label" style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em;margin-top:2px">CANDY</div></div></sc-if>
-          </div>
           <sc-if value="{{ detail.levelBar }}" hint-placeholder-val="{{ false }}">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 4px">
               <span style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.06em">LEVEL</span>
@@ -2847,15 +2858,7 @@
             </div>
           </sc-if>
         
-<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-200)">          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-            <span style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">HP</span>
-            <span data-countup="1" style="font:600 13px var(--font-display);color:var(--ink-600)">{{ detail.hp }} / {{ detail.hp }}</span>
-          </div>
-          <div style="height:9px;background:var(--line-200);border-radius:6px;overflow:hidden">
-            <div class="om-bar" style="height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg, var(--grass-700), var(--grass-700))"></div>
-          </div>
-
-          <div style="display:flex;justify-content:space-around;margin-top:10px">
+<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-200)">          <div style="display:flex;justify-content:space-around">
             <sc-for list="{{ detail.statRings }}" as="r" hint-placeholder-count="3">
               <div style="text-align:center">
                 <div style="width:46px;height:46px;position:relative">
@@ -25722,9 +25725,15 @@ class Component extends DCLogic {
         auraColor: this.typeLook(p).glow,
         accentColor: this.typeLook(p).accent,
         accentInk: this.dsBadge(this.primaryTypeOf(p)).ink,
-        headerGradient: `radial-gradient(ellipse 140% 95% at 50% 40%, ${this.rgbaHex(this.typeLook(p).accent, .5)} 0%, ${this.rgbaHex(this.typeLook(p).accent, .16)} 45%, var(--surface-sunken) 78%), var(--surface-sunken)`,
+        headerGradient: `linear-gradient(180deg, color-mix(in oklab, ${this.typeLook(p).accent} 45%, #101418), color-mix(in oklab, ${this.typeLook(p).accent} 70%, #3a4450))`,
         typeChips: this.typeLook(p).chips,
-        overallRing: this.threeQuarterRingGeom(p.ivAvg, 66),
+        cpText: p.cp != null ? p.cp : '?', weightText: p.weight ? String(p.weight).replace(/\s*kg$/i, '') + ' kg' : '—', heightText: p.height ? String(p.height).replace(/\s*m$/i, '') + ' m' : '—',
+        levelArc: (() => {   // the dot sits where the level is between 1 and the app's max level; no dot when the level is unknown
+          const lv = this.evalLevelOf(p), max = (this.mechanics && this.mechanics.getPvpMaxLevel && this.mechanics.getPvpMaxLevel()) || 50;
+          if (lv.level == null) return { dot: false, aria: 'Level unknown' };
+          const t = Math.PI * (1 - Math.max(0, Math.min(1, (lv.level - 1) / (max - 1))));
+          return { dot: true, x: (140 + 120 * Math.cos(t)).toFixed(1), y: (140 - 120 * Math.sin(t)).toFixed(1), aria: 'Level ' + (lv.exact ? '' : 'about ') + lv.level + ' of ' + max };
+        })(),
         spriteRef: this.makeHeroSpriteRef(p),
         heroTiltRef: el => this.heroTiltRef(el),
         heroShiny: !!p.shiny,
@@ -26048,8 +26057,8 @@ class Component extends DCLogic {
         }),
         weaknesses: this.weaknessesFor(p),
         evoChain: this.evolutionChainFor(p),
-        favoriteFilled: p.favorite ? 'var(--bad)' : 'var(--text-2)',
-        favFill: p.favorite ? 'var(--bad)' : 'none',
+        favoriteFilled: p.favorite ? '#ff6b6b' : '#fff',
+        favFill: p.favorite ? '#ff6b6b' : 'none',
         navPositionLabel: (this.state.detailNavList && this.state.detailNavList.length > 1)
           ? (this.state.detailNavIndex + 1) + ' of ' + this.state.detailNavList.length : '',
         ...(() => {

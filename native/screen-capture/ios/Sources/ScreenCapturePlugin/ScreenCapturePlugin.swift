@@ -13,6 +13,7 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showWindow", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setDing", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSpeak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setFlag", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "crop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearReads", returnType: CAPPluginReturnPromise),
@@ -92,6 +93,7 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
                 result = engine.snapshot()
                 result["available"] = true
                 result["ding"] = Ding.on
+                result["speak"] = Ding.speaks
             }
             #endif
             result["log"] = String(CaptureLog.shared.read().suffix(6000))
@@ -116,6 +118,14 @@ public class ScreenCapturePlugin: CAPPlugin, CAPBridgedPlugin {
         let on = call.getBool("on") ?? true
         #if canImport(ScreenCaptureKit)
         Ding.on = on
+        #endif
+        call.resolve()
+    }
+
+    @objc func setSpeak(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? true
+        #if canImport(ScreenCaptureKit)
+        Ding.speaks = on
         #endif
         call.resolve()
     }

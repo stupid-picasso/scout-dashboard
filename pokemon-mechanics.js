@@ -7863,6 +7863,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
+  const speakLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), speak = el('input');
+  speak.type = 'checkbox'; speak.checked = true;
+  speak.onchange = () => plugin.setSpeak({ on: speak.checked }).then(refresh, fail);
+  speakLabel.append(speak, 'Say “keep”, “transfer” or “check” out loud');
+  if (plugin.setSpeak) row.appendChild(speakLabel);
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. A shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // The new keep rules: off until the owner has seen what they change on this roster and applies them. There is a way back.
@@ -8050,6 +8055,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     return plugin.status().then(s => {
       busy = false;
       ding.checked = s.ding !== false;
+      speak.checked = s.speak !== false;
       note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : s.mode === 'keep' ? 'keep or transfer' : s.mode === 'grid' ? 'list' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
         ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
@@ -8838,7 +8844,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   function cardFor(c, t) {
     let d = made.get(t.key);
     if (d) return d;
-    d = el('details', 'background:var(--surface-card);border-radius:14px;padding:4px 16px;color:var(--text);font:400 15px var(--font-body)');
+    d = el('details', 'background:var(--surface-card);border-radius:14px;padding:4px 16px;margin:8px 0;flex-shrink:0;border:1px solid var(--line-200);color:var(--text);font:400 15px var(--font-body)');
     d.setAttribute('data-tool', t.key);
     d.appendChild(el('summary', 'min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 17px var(--font-display)', t.title));
     const body = el('div', 'display:flex;flex-direction:column;gap:8px;padding-bottom:12px');
@@ -8846,7 +8852,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     d.ontoggle = () => {
       body.replaceChildren();
       if (!d.open) return;
-      if (!roster(window.ScoutApp).length) return body.appendChild(el('div', SMALL, 'Import your Pokemon first.'));
+      if (!t.empty && !roster(window.ScoutApp).length) return body.appendChild(el('div', SMALL, 'Import your Pokemon first.'));
       try { t.build(window.ScoutApp, body); } catch (e) { console.error(e); body.appendChild(el('div', SMALL, 'This could not be worked out.')); }
     };
     made.set(t.key, d);
@@ -8856,11 +8862,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   function place() {
     const c = window.ScoutApp;
     if (!c || !C()) return;
+    watchers.forEach(w => w(c));
     const tab = c.state.tab === 'home' || !c.state.tab ? '' : c.state.tab;
     const slot = document.querySelector('[data-coach-slot]');
     const main = [...document.querySelectorAll('[role=main]')].find(m => m.offsetParent !== null || m.getClientRects().length);
     TOOLS.forEach(t => {
-      const here = t.tab === 'today' ? !!slot : tab === t.tab && !!main;
+      const here = t.tab === 'today' ? !!slot : (t.tabs || [t.tab]).includes(tab) && !!main;
       const d = made.get(t.key);
       if (!here) { if (d) d.remove(); return; }
       const card = cardFor(c, t);
@@ -8884,7 +8891,316 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
   later();
 
-  return { eventLists, dustList, teamReview, raidList, cleanFilter, wordsFilter, applyFilter, search, tradeList, freeList, textOk, reasons, place };
+  const watchers = [];
+  const add = (more, watch) => { TOOLS.push(...more); if (watch) watchers.push(watch); later(); };
+
+  return { add, ui: { el, SMALL, button, field, row, tag, nameOf }, eventLists, dustList, teamReview, raidList, cleanFilter, wordsFilter, applyFilter, search, tradeList, freeList, textOk, reasons, place };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (box tools: scan health, gone Pokemon, import history, storage meter, collection album, move spend order,
+// team card. Everything stays on this device; nothing is removed without a tap, and every removal can be undone.)
+if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutBox = (function () {
+  const T = () => window.ScoutTools.ui;
+  const HIST = 'scout.history.v1', RESCAN = 'scout.rescan.v1', LIMIT = 'scout.storageLimit';
+  const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const roster = c => window.ScoutCoach.rosterOf(c);
+  const push = c => { try { c.queueCloudPush ? c.queueCloudPush() : c.pushNow(); } catch (e) {} };
+
+  // ---- what each import added and changed (the newest first) ----
+  const history = () => get(HIST, []);
+  const snap = x => JSON.stringify(x || null);
+  function record(patch) {
+    const li = patch.lastImport;
+    if (!li || !li.rows || !li.rows.length) return;
+    const addedBy = new Map((patch.addedPokemon || []).map(p => [p.idx, p]));
+    const items = li.rows.map(r => {
+      const prev = (li.revert || {})[r.idx];
+      return { idx: r.idx, kind: r.kind, name: r.name, cp: r.cp, prev: prev && prev.kind === 'update' ? prev.prev : null,
+        after: snap([(patch.ivOverrides || {})[r.idx], r.kind === 'new' ? addedBy.get(r.idx) : null]) };
+    });
+    const list = [{ id: 'h' + li.at, at: li.at, items }, ...history()].slice(0, 20);
+    while (list.length > 1 && !put(HIST, list)) list.pop();   // a full store drops the oldest
+    if (list.length === 1) put(HIST, list);
+    const r = get(RESCAN, null);
+    if (r) { r.seen = [...new Set([...r.seen, ...li.rows.map(x => x.idx)])]; put(RESCAN, r); }
+  }
+  // Undo only what nothing has touched since: a later import or an edit of yours wins.
+  function undoPlan(c, id) {
+    const list = history(), i = list.findIndex(h => h.id === id);
+    if (i < 0) return null;
+    const later = new Set([].concat(...list.slice(0, i).filter(h => !h.undone).map(h => h.items.map(x => x.idx))));
+    const added = new Map((c.state.addedPokemon || []).map(p => [p.idx, p]));
+    const ok = [], kept = [];
+    list[i].items.forEach(x => {
+      const now = snap([(c.state.ivOverrides || {})[x.idx], x.kind === 'new' ? added.get(x.idx) : null]);
+      (!later.has(x.idx) && now === x.after ? ok : kept).push(x);
+    });
+    return { list, i, ok, kept };
+  }
+  function undo(c, id) {
+    const p = undoPlan(c, id);
+    if (!p || p.list[p.i].undone) return null;
+    const overrides = { ...(c.state.ivOverrides || {}) };
+    const drop = new Set(p.ok.filter(x => x.kind === 'new').map(x => x.idx));
+    p.ok.forEach(x => { if (x.kind === 'new' || !x.prev) delete overrides[x.idx]; else overrides[x.idx] = x.prev; });
+    c.setState({ addedPokemon: (c.state.addedPokemon || []).filter(x => !drop.has(x.idx)), ivOverrides: overrides, lastImport: null, importSheetOpen: false }, () => push(c));
+    p.list[p.i].undone = true;
+    put(HIST, p.list);
+    return { undone: p.ok.length, kept: p.kept.length };
+  }
+  function historyTool(c, box) {
+    const list = history();
+    if (!list.length) return box.appendChild(T().el('div', T().SMALL, 'No scans or screenshot imports recorded on this device yet.'));
+    box.appendChild(T().el('div', T().SMALL, 'Undo puts back only what nothing has changed since. Candy counts are not changed back.'));
+    list.forEach(h => {
+      const n = h.items.filter(x => x.kind === 'new').length;
+      const line = T().el('div', 'border-top:1px solid var(--line-200);padding:8px 0;display:flex;flex-direction:column;gap:4px');
+      line.setAttribute('data-history', h.id);
+      line.appendChild(T().el('div', 'font:600 15px var(--font-body)', new Date(h.at).toLocaleString() + (h.undone ? ' · undone' : '')));
+      line.appendChild(T().el('div', T().SMALL, n + ' added, ' + (h.items.length - n) + ' updated: ' + h.items.slice(0, 6).map(x => x.name + (x.cp ? ' CP ' + x.cp : '')).join(', ') + (h.items.length > 6 ? '…' : '')));
+      if (!h.undone) line.appendChild(T().button('Undo this import', () => {
+        const r = undo(c, h.id);
+        if (r) { box.replaceChildren(); historyTool(c, box); box.prepend(T().el('div', 'font:600 13px var(--font-body)', 'Undone: ' + r.undone + (r.kept ? '. Left alone because changed since: ' + r.kept : ''))); }
+      }));
+      box.appendChild(line);
+    });
+  }
+
+  // ---- rows with something missing ----
+  function health(c) {
+    return roster(c).map(p => {
+      const missing = [];
+      if (p.cp == null || p.cpCheck) missing.push('CP');
+      if (!p.quickMove || !p.chargeMove) missing.push('moves');
+      if (!p.catchDate) missing.push('date');
+      if (c.needsAppraisal(p)) missing.push('IV');
+      return { p, missing };
+    }).filter(x => x.missing.length);
+  }
+  function healthTool(c, box) {
+    const list = health(c);
+    if (!list.length) return box.appendChild(T().el('div', T().SMALL, 'Every Pokemon has CP, moves, a catch date and IVs.'));
+    const count = k => list.filter(x => x.missing.includes(k)).length;
+    box.appendChild(T().el('div', T().SMALL, list.length + ' to rescan. Missing CP ' + count('CP') + ' · moves ' + count('moves') + ' · date ' + count('date') + ' · IV ' + count('IV')));
+    let filter = null;
+    const out = T().el('div'), chips = T().el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+    const draw = () => {
+      const rows = list.filter(x => !filter || x.missing.includes(filter));
+      out.replaceChildren(...rows.slice(0, 50).map(x => T().row(c, { idx: x.p.idx, do: T().tag(x.p), why: 'Missing: ' + x.missing.join(', ') })));
+      if (rows.length > 50) out.appendChild(T().el('div', T().SMALL, 'and ' + (rows.length - 50) + ' more'));
+    };
+    [['All', null], ['CP', 'CP'], ['Moves', 'moves'], ['Date', 'date'], ['IV', 'IV']].forEach(([label, k]) => chips.appendChild(T().button(label, () => { filter = k; draw(); })));
+    draw();
+    box.append(chips, out);
+  }
+
+  // ---- gone Pokemon: only after a full rescan the owner declares ----
+  const rescan = () => get(RESCAN, null);
+  function unseen(c) {
+    const r = rescan();
+    if (!r) return [];
+    const seen = new Set(r.seen.map(String)), before = new Set(r.before.map(String));
+    return roster(c).filter(p => before.has(String(p.idx)) && !seen.has(String(p.idx)));
+  }
+  function goneTool(c, box) {
+    const redraw = () => { box.replaceChildren(); goneTool(c, box); };
+    const last = get('scout.gone.last', null);
+    if (last) box.appendChild(T().button('Undo: bring back ' + last.length, () => {
+      const back = new Set(last);
+      c.setState({ removedIds: (c.state.removedIds || []).filter(i => !back.has(i)) }, () => push(c));
+      localStorage.removeItem('scout.gone.last'); setTimeout(redraw, 300);
+    }));
+    const r = rescan();
+    if (!r) {
+      box.appendChild(T().el('div', T().SMALL, 'Start this, then scan or import your whole storage. Afterwards you see the Pokemon that were not read, and you pick which to remove.'));
+      return box.appendChild(T().button('Start a full rescan', () => { put(RESCAN, { at: Date.now(), before: roster(c).map(p => p.idx), seen: [] }); redraw(); }, 'ui-btn-fill'));
+    }
+    const list = unseen(c), read = r.seen.length;
+    box.appendChild(T().el('div', 'font:600 15px var(--font-body)', 'Rescan since ' + new Date(r.at).toLocaleString() + ': ' + read + ' read, ' + list.length + ' not seen'));
+    box.appendChild(T().button('Stop this rescan', () => { localStorage.removeItem(RESCAN); redraw(); }));
+    if (!read) return box.appendChild(T().el('div', T().SMALL, 'Nothing read yet. Scan or import, then come back.'));
+    const whole = T().el('label', 'display:flex;gap:8px;align-items:center;min-height:44px'), sure = T().el('input');
+    sure.type = 'checkbox';
+    whole.append(sure, 'This was my whole storage');
+    box.appendChild(whole);
+    const out = T().el('div'); box.appendChild(out);
+    sure.onchange = () => {
+      out.replaceChildren();
+      if (!sure.checked) return;
+      if ((c.state.importHold || []).length) out.appendChild(T().el('div', T().SMALL, 'Some reads are waiting in Confirm maybes. Settle them first, or they may show here as not seen.'));
+      out.appendChild(T().el('div', T().SMALL, 'Identical copies can be read as one, and a CP you powered up can read as a new Pokemon. Check each before you pick it.'));
+      const picked = new Set();
+      const remove = T().button('Remove 0 picked', () => {
+        if (!picked.size) return;
+        const ids = [...picked];
+        put('scout.gone.last', ids); localStorage.removeItem(RESCAN);
+        c.setState({ removedIds: [...new Set([...(c.state.removedIds || []), ...ids])] }, () => push(c));
+        setTimeout(redraw, 300);
+      }, 'ui-btn-fill');
+      list.slice(0, 200).forEach(p => {
+        const line = T().el('label', 'display:flex;gap:8px;align-items:center;min-height:44px;border-top:1px solid var(--line-200)'), tick = T().el('input');
+        tick.type = 'checkbox';
+        tick.onchange = () => { if (tick.checked) picked.add(p.idx); else picked.delete(p.idx); remove.textContent = 'Remove ' + picked.size + ' picked'; };
+        line.append(tick, T().el('span', '', T().tag(p) + (p.favorite ? ' · favourite' : '')));
+        out.appendChild(line);
+      });
+      if (list.length) out.appendChild(remove); else out.appendChild(T().el('div', T().SMALL, 'Every Pokemon you had was read.'));
+    };
+  }
+
+  // ---- how full the storage is ----
+  const storage = c => { const limit = Number(get(LIMIT, 0)) || 0, used = roster(c).length; return { limit, used, free: limit ? limit - used : null }; };
+  function storageTool(c, box) {
+    const line = T().el('div', 'display:flex;gap:8px'), input = T().field('number', 'Your storage limit in the game', String(storage(c).limit || '')), out = T().el('div');
+    input.inputMode = 'numeric';
+    const draw = () => {
+      const s = storage(c);
+      out.replaceChildren();
+      if (!s.limit) return out.appendChild(T().el('div', T().SMALL, 'Type your storage limit (the game shows it over your Pokemon list).'));
+      out.appendChild(T().el('div', 'font:600 17px var(--font-body)', s.used + ' of ' + s.limit + ' · ' + Math.round(s.used * 100 / s.limit) + '% full'));
+      const bar = T().el('div', 'height:8px;border-radius:6px;background:var(--line-200);overflow:hidden');
+      bar.appendChild(T().el('div', 'height:100%;background:var(--accent-fill);width:' + Math.min(100, s.used * 100 / s.limit) + '%'));
+      out.append(bar, T().el('div', T().SMALL, s.free >= 0 ? s.free + ' free, counting the Pokemon this app has read.' : 'The app holds more than the limit: some rows may be gone from the game (see Gone Pokemon).'));
+      const e = c.feedEvents().find(x => (x.species || []).length);
+      if (e) out.appendChild(T().el('div', T().SMALL, 'Next event: ' + e.title + ' · ' + e.when));
+      const safe = window.ScoutCoach.safeTransfers(c, roster(c)).length;
+      out.appendChild(T().el('div', T().SMALL, safe + ' are safe to transfer by the app rules.'));
+      if (safe) out.appendChild(T().button('Show what to clear', () => { c.setState({ tab: 'recommend' }); }));
+    };
+    const save = () => { put(LIMIT, Math.max(0, Math.round(Number(input.value) || 0))); draw(); };
+    input.onkeydown = e => { if (e.key === 'Enter') save(); };
+    line.append(input, T().button('Save', save, 'ui-btn-fill'));
+    box.append(line, out); draw();
+  }
+
+  // ---- collection album ----
+  function album(c) {
+    const list = roster(c), of = f => list.filter(f);
+    const owned = new Set(list.map(p => Number(p.dex)));
+    return {
+      groups: [['Shiny', of(p => p.shiny && p.shinyState !== 'suspected')], ['Costume', of(p => p.costume)], ['Special background', of(p => p.background)], ['Lucky', of(p => p.lucky)]],
+      owned: c.bestIvList().filter(x => owned.has(x.dex)).length,
+      missing: c.bestIvList().filter(x => !owned.has(x.dex))
+    };
+  }
+  function albumTool(c, box) {
+    const a = album(c);
+    const section = (title, items, make) => {
+      const d = T().el('details'), body = T().el('div');
+      d.appendChild(T().el('summary', 'min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 15px var(--font-body)', title + ' · ' + items.length));
+      d.appendChild(body);
+      d.ontoggle = () => { body.replaceChildren(); if (d.open) make(body, items); };
+      box.appendChild(d);
+    };
+    a.groups.forEach(([title, items]) => section(title, items, (body, l) => { l.slice(0, 100).forEach(p => body.appendChild(T().row(c, { idx: p.idx, do: T().tag(p) }))); if (!l.length) body.appendChild(T().el('div', T().SMALL, 'None read yet.')); }));
+    box.appendChild(T().el('div', T().SMALL, a.owned + ' species in your box, ' + a.missing.length + ' not, from the app\'s species list (it includes species not released yet).'));
+    section('Species missing', a.missing, (body, l) => body.appendChild(T().el('div', T().SMALL, l.map(x => '#' + x.dex + ' ' + x.name).join(', '))));
+  }
+
+  // ---- where an Elite TM or a second move helps most ----
+  function moveOrder(c) {
+    const m = c.mechanics, rule = 80, out = [];
+    roster(c).forEach(p => {
+      const best = c.pvpBest(p);
+      if (!best || !(best.rank >= rule) || !best.tier || best.tier === 'C') return;
+      const lk = String(best.league || best.key || 'great').toLowerCase().replace(/\s.*$/, '');
+      const set = m.pvpMovesetFor(p.name, c.isShadow(p), lk, p.form), pool = m.movepoolFor(p.name, p.form);
+      const has = [p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).map(x => String(x).toLowerCase());
+      if (set && pool && p.quickMove && p.chargeMove) {
+        const legacy = [...(pool.fastLegacy || []), ...(pool.chargeLegacy || [])].map(x => x.toLowerCase());
+        const need = [set.fast, ...set.charged].filter(x => legacy.includes(String(x).toLowerCase()) && !has.includes(String(x).toLowerCase()));
+        if (need.length) out.push({ kind: 'Elite TM', p, best, lk, move: need[0] });
+      }
+      if (p.chargeMove && !p.chargeMove2) out.push({ kind: 'Second move', p, best, lk });
+    });
+    const order = x => [(m.TIER_RANK || {})[x.best.tier] || 0, -x.best.rank];
+    return out.sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
+  }
+  const title = w => String(w).replace(/\b[a-z]/g, x => x.toUpperCase());
+  function moveTool(c, box) {
+    const list = moveOrder(c);
+    if (!list.length) return box.appendChild(T().el('div', T().SMALL, 'No ranked copy needs an Elite TM move or a second move by the app\'s tables.'));
+    [['Elite TM', 'Spend Elite TMs here first'], ['Second move', 'Unlock a second move here first']].forEach(([kind, head]) => {
+      const rows = list.filter(x => x.kind === kind).slice(0, 8);
+      if (!rows.length) return;
+      box.appendChild(T().el('div', 'font:600 13px var(--font-body);padding-top:8px', head));
+      rows.forEach(x => box.appendChild(T().row(c, { idx: x.p.idx, do: T().tag(x.p) + (x.move ? ': ' + title(x.move) : ''), why: title(x.lk) + ' League ' + x.best.tier + ' tier, IV rank ' + Math.round(x.best.rank) + '%' })));
+    });
+  }
+
+  // ---- a team as a picture, with nothing about you on it ----
+  function teamRows(c, t) { const list = roster(c); return (t.members || []).map(x => c.teamMemberRows(x, list)[0] || { name: x.name, cp: x.cp }); }
+  const picture = dex => new Promise(done => {
+    if (!dex) return done(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/' + dex + '.png';
+    setTimeout(() => done(null), 4000);
+  });
+  async function teamCard(c, t) {
+    const rows = teamRows(c, t), canvas = document.createElement('canvas');
+    canvas.width = 1080; canvas.height = 1350;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#141a24'; g.fillRect(0, 0, 1080, 1350);
+    g.fillStyle = '#fff'; g.textAlign = 'center';
+    const lg = c.mechanics.leagueOf(t.league);
+    g.font = '600 56px -apple-system, system-ui, sans-serif';
+    g.fillText(t.cup || (lg ? lg.name + (/league/i.test(lg.name) ? '' : ' League') : 'Team'), 540, 110);
+    const art = await Promise.all(rows.map(p => picture(p.dex)));
+    rows.slice(0, 3).forEach((p, i) => {
+      const y = 170 + i * 380;
+      g.fillStyle = '#212a38'; g.fillRect(60, y, 960, 350);
+      if (art[i]) g.drawImage(art[i], 90, y + 20, 310, 310);
+      g.fillStyle = '#fff'; g.textAlign = 'left';
+      g.font = '600 60px -apple-system, system-ui, sans-serif'; g.fillText(T().nameOf(p), 430, y + 120, 560);
+      g.font = '400 44px -apple-system, system-ui, sans-serif'; g.fillStyle = '#c3ccda';
+      if (p.cp) g.fillText('CP ' + p.cp, 430, y + 190);
+      g.fillText([p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).join(' · '), 430, y + 260, 560);
+    });
+    return new Promise(done => canvas.toBlob(done, 'image/png'));
+  }
+  async function share(c, t, box) {
+    const out = box.querySelector('[data-team-picture]') || box.appendChild(T().el('div'));
+    out.setAttribute('data-team-picture', '');
+    out.replaceChildren(T().el('div', T().SMALL, 'Drawing…'));
+    const blob = await teamCard(c, t), file = new File([blob], 'team.png', { type: 'image/png' });
+    const img = T().el('img', 'width:100%;border-radius:10px');
+    img.alt = 'Team card'; img.src = URL.createObjectURL(blob);
+    out.replaceChildren(img);
+    if (navigator.canShare && navigator.canShare({ files: [file] })) out.appendChild(T().button('Share picture', () => { navigator.share({ files: [file] }).catch(() => {}); }, 'ui-btn-fill'));
+    else out.appendChild(T().el('div', T().SMALL, 'Press and hold the picture to save or share it.'));
+  }
+  function shareTool(c, box) {
+    const teams = (c.state.savedTeams || []).filter(t => (t.members || []).length);
+    if (!teams.length) return box.appendChild(T().el('div', T().SMALL, 'Save a team first (Battle, Teams).'));
+    teams.forEach(t => box.appendChild(T().button(t.name, () => share(c, t, box))));
+  }
+
+  // Every import that goes through the app is written down here.
+  function watch(c) {
+    if (c.__boxWatch) return;
+    c.__boxWatch = true;
+    const commit = c.commitImport;
+    c.commitImport = function (patch, dust) { try { record(patch); } catch (e) { console.error(e); } return commit.call(this, patch, dust); };
+    const csv = c.applyCsvImport;   // a CSV renumbers every row: an old history and rescan no longer point at the same Pokemon
+    c.applyCsvImport = function () { localStorage.removeItem(HIST); localStorage.removeItem(RESCAN); localStorage.removeItem('scout.gone.last'); return csv.apply(this, arguments); };
+  }
+
+  window.ScoutTools.add([
+    { key: 'health', tabs: ['scan', 'media', 'bulk'], end: true, title: 'Scan health', build: healthTool },
+    { key: 'gone', tabs: ['scan', 'media', 'files'], end: true, title: 'Gone Pokemon', build: goneTool, empty: true },
+    { key: 'history', tabs: ['media', 'files'], end: true, title: 'Import history', build: historyTool, empty: true },
+    { key: 'storage', tabs: ['recommend', 'scan'], end: true, title: 'Storage meter', build: storageTool },
+    { key: 'album', tabs: ['roster'], end: true, title: 'Collection album', build: albumTool },
+    { key: 'moves', tabs: ['tools', 'keepreview'], end: true, title: 'Elite TM and second moves', build: moveTool },
+    { key: 'share', tabs: ['pvp'], end: true, title: 'Share a team card', build: shareTool }
+  ], watch);
+
+  return { history, undo, undoPlan, record, health, unseen, rescan, storage, album, moveOrder, teamCard, watch };
 })();
 // LAZY-CODE-END
 
