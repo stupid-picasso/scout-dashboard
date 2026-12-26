@@ -275,9 +275,9 @@ t.eq('a height without a decimal', r.parse([line('2m', 0.82, 0.54)], W, H).heigh
 const received = [line('RECEIVED', 0.5, 0.3, 0.3), line('West Haven, CT, United States', 0.5, 0.34, 0.6), line('12/13/2026', 0.5, 0.37)];
 const hatched = [line('HATCHED', 0.5, 0.42, 0.3), line('Naugatuck, CT, United States', 0.5, 0.46, 0.6), line('12/23/2026', 0.5, 0.49)];
 let p2 = r.parse([...received, ...hatched], W, H);
-t.eq('two boxes: label, place and date from the same one, RECEIVED is traded', [p2.caught, p2.place, p2.date, p2.traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
+t.eq('two boxes: label, place and date from the HATCHED one; RECEIVED was the egg', [p2.caught, p2.place, p2.date, p2.traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', undefined]);
 r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3); r.feed(received, W, H); r.feed(received, W, H); v = r.feed(hatched, W, H);
-t.eq('the boxes scrolled into view one after the other', [v.caught, v.place, v.date, v.reads[0].traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
+t.eq('the boxes scrolled into view one after the other', [v.caught, v.place, v.date, v.reads[0].traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', undefined]);
 r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3);
 r.feed([line('CAUGHT DURIN', 0.5, 0.4), line('West Haven, States', 0.5, 0.44), line('12/24/20', 0.5, 0.47)], W, H);
 v = r.feed([line('CAUGHT DURING TIMED RESEARCH', 0.5, 0.4, 0.7), line('West Haven, CT, United States', 0.5, 0.44, 0.6), line('12/24/2026', 0.5, 0.47)], W, H);
@@ -326,8 +326,8 @@ t.eq('Garchomp 0 of 3, Sableye 1 of 4', [level([0.166, 0.236, 0.305], 0), level(
 t.eq('no circles, or the window over them: unknown', [level([], 0), level([0.166, 0.236, 0.305], 1, { panel: [0.05, 0.42, 0.45, 0.6] })], [undefined, undefined]);
 t.eq('not on screen: nothing to look at', r.megaRegion(detail()), null);
 r = createReader(); r.setData({ cpm: data.cpm });
-const sab = [line('CP818', 0.47, 0.072), line('Sableye', 0.5, 0.424, 0.23), line('87 / 87 HP', 0.5, 0.47, 0.14)];
-feed(r, sab, 3);
+const eggTop = [line('CP818', 0.47, 0.072), line('Sableye', 0.5, 0.424, 0.23), line('87 / 87 HP', 0.5, 0.47, 0.14)];
+feed(r, eggTop, 3);
 r.feed(megaText, W, H, { circles: circles([0.131, 0.2, 0.27, 0.34], 1) });
 t.eq('mega level read and in the copied list', [r.view().megaLevel, r.text().split('\n')[1].split(',').slice(-2)], ['1/4', ['1/4', '']]);
 
@@ -470,7 +470,7 @@ half.feed(boxOf('HATCHED', 0.8), W, H);
 half.feed(boxOf('RECEIVED', 0.8), W, H);
 t.eq('RECEIVED read once, then HATCHED: not traded', tradedNow(), '');
 half.feed(boxOf('RECEIVED', 0.8), W, H);
-t.eq('two frames in a row: traded', tradedNow(), 'yes');
+t.eq('once HATCHED was seen, RECEIVED is the egg', tradedNow(), '');
 
 // A kill in the middle of a Pokemon: what was on screen is in the saved text and comes back as a read.
 const killed = createReader();
@@ -592,5 +592,16 @@ for (const [what, frames] of [
 r = mixedReader();
 feed(r, pg('Tornadus', 1802, 119, '82.15kg', '0.65m', 'FLYING', '6', '6'), 3); feed(r, t1802, 3); r.flush();
 t.eq('same CP, HP and weight: the later page replaces the half read', r.view().reads.map(x => x.height), ['1.59m']);
+
+// The owner's Sableye 829 box: RECEIVED (the egg, West Haven, 10/5/2026) above HATCHED (Naugatuck, 10/6/2026). Not a trade.
+const eggGot = [line('RECEIVED', 0.27, 0.589, 0.15), line('West Haven, CT, United', 0.42, 0.615, 0.46), line('States', 0.25, 0.638, 0.12), line('10/5/2026', 0.27, 0.663, 0.16)];
+const eggOut = [line('HATCHED', 0.27, 0.702, 0.15), line('Naugatuck, CT, United States', 0.43, 0.721, 0.47), line('10/6/2026', 0.27, 0.746, 0.16)];
+const eggPage = [...status, line('CP829', 0.5, 0.1), line('Sableye', 0.5, 0.44, 0.4, 0.035), line('90 / 90 HP', 0.5, 0.495, 0.3), line('15.99kg', 0.18, 0.56), line('0.62m', 0.82, 0.56)];
+for (const [what, frames] of [['one frame', [[...eggGot, ...eggOut]]], ['RECEIVED alone first', [eggGot, eggGot, eggGot, [...eggGot, ...eggOut]]],
+  ['HATCHED first, then RECEIVED alone', [eggOut, eggGot, eggGot, eggGot]]]) {
+  r = createReader(); feed(r, eggPage, 3); frames.forEach(f => feed(r, [...status, line('90 / 90 HP', 0.5, 0.2, 0.3), ...f]));
+  const x = r.view().reads[0];
+  t.eq('egg received then hatched (' + what + '): hatched, not traded', [x.caught, x.place, x.date, x.traded || ''], ['HATCHED', 'Naugatuck, CT, United States', '10/6/2026', '']);
+}
 
 t.exit();

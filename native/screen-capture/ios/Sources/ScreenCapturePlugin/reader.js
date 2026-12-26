@@ -108,7 +108,8 @@ function createReader() {
   var HEAD = /\b(CAUGHT|HATCHED|TRADED|RECEIVED|RAID|RESEARCH|EGG)\b/;
 
   // The caught boxes: a heading in capitals ("CAUGHT IN THE ...", hatched, received ...), a place and a date. A traded Pokemon
-  // has two ("RECEIVED" and where it first came from); the first origin box is reported, and RECEIVED or TRADED marks it traded.
+  // has two ("RECEIVED" and where it first came from); the first origin box is reported, and RECEIVED marks it traded - unless
+  // the other says HATCHED: then RECEIVED was the egg (the owner's Sableye), and nothing was traded.
   function readCaught(seen) {
     var sorted = seen.slice().sort(function (a, b) { return a.y - b.y; });
     var location = sorted.filter(function (l) { return /^\W*LOCATION\W*$/.test(l.t.trim()); })[0];
@@ -140,7 +141,7 @@ function createReader() {
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
     var box = boxes.filter(function (b) { return !traded(b); })[0] || boxes[0];
     box.rank = traded(box) ? 1 : 2;
-    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); })) box.traded = 'yes';
+    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); }) && !hatched(box.caught)) box.traded = 'yes';
     return box;
   }
 
@@ -153,7 +154,13 @@ function createReader() {
     return b.length > a.length ? b : a;
   }
   function sameBox(a, b) { var x = String(a.caught || ''), y = String(b.caught || ''); return x.indexOf(y.slice(-12)) >= 0 || y.indexOf(x.slice(-12)) >= 0; }
+  function hatched(heading) { return /\bHATCHED\b/.test(String(heading || '')); }
+  // RECEIVED and HATCHED are often seen in different frames: once HATCHED is known, the RECEIVED seen earlier was the egg.
   function fillBox(to, from) {
+    takeBox(to, from);
+    if (hatched(to.caught)) delete to.traded;
+  }
+  function takeBox(to, from) {
     if (from.traded) to.traded = from.traded;
     if (!from.caught) return;
     // A heading read without its place and date (half on screen) gives way to a box that has them.
