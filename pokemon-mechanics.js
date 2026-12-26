@@ -8830,8 +8830,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     { key: 'team', tab: 'pvp', title: 'Battle log and team check', build: teamTool },
     { key: 'raid', tab: 'raid', title: 'Raid prep: what to build', build: raidTool },
     { key: 'search', tab: 'roster', title: 'Search in plain words', build: searchTool },
-    { key: 'trade', tab: 'keepreview', title: 'Spare copies to trade', build: tradeTool },
-    { key: 'free', tab: 'recommend', title: 'Free storage space', build: freeTool }
+    { key: 'trade', tab: 'keepreview', end: true, title: 'Spare copies to trade', build: tradeTool },
+    { key: 'free', tab: 'recommend', end: true, title: 'Free storage space', build: freeTool }
   ];
   const made = new Map();
   // A closed card computes nothing; opening it computes from the box as it is now.
@@ -8865,7 +8865,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if (!here) { if (d) d.remove(); return; }
       const card = cardFor(c, t);
       if (t.tab === 'today') { if (card.parentNode !== slot) { slot.style.cssText = 'display:flex;flex-direction:column;gap:16px'; slot.appendChild(card); } }
-      else if (card.parentNode !== main) main.insertBefore(card, main.children[1] || null);
+      // Under the screen's own list where it has its own controls (they stay first).
+      else if (card.parentNode !== main) main.insertBefore(card, t.end ? null : main.children[1] || null);
     });
     // The verdict on the detail sheet.
     const badge = c.state.detailPoke && document.querySelector('[role=dialog][aria-label="Pokemon details"] .fx-verdict');
