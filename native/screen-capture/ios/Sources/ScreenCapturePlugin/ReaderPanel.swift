@@ -137,6 +137,13 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             context.fill(inner)
             return write("✓ NEXT", inner.insetBy(dx: 0, dy: 30), 100, .black)
         }
+        let verdicts: [String: UIColor] = ["KEEP": .systemGreen, "TRANSFER": .systemRed, "CHECK": .systemYellow]
+        if let word = lines.first, let colour = verdicts[word] {
+            context.setFillColor(colour.cgColor)
+            context.fill(inner)
+            write(word, CGRect(x: inner.minX, y: inner.minY + 4, width: inner.width, height: 130), 104, .black)
+            return write(lines.count > 1 ? lines[1] : "", CGRect(x: inner.minX, y: inner.maxY - 46, width: inner.width, height: 40), 32, .black)
+        }
         let marks: [Character] = ["✔", "☐", "–", "?"]
         guard let first = lines.first?.first, marks.contains(first) else {
             return write(lines.first ?? "", inner.insetBy(dx: 0, dy: 65), 40, .white)

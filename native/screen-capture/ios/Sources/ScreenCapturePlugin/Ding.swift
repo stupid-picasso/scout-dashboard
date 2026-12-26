@@ -11,18 +11,24 @@ enum Ding {
     private static var player: AVAudioPlayer?
 
     /// `missed`: the Pokemon was left with something missing. Two falling notes; the "read" sound rises.
-    static func play(missed: Bool = false) {
+    static func play(missed: Bool = false, verdict: String? = nil) {
         guard on else { return }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
-            player = try AVAudioPlayer(data: missed ? low : wav)
+            player = try AVAudioPlayer(data: verdict.flatMap { verdicts[$0] } ?? (missed ? low : wav))
             if player?.play() != true { CaptureLog.shared.add("ding did not play") }
         } catch {
             CaptureLog.shared.add("ding failed: \(error.localizedDescription)")
         }
     }
 
+    /// Keep or transfer: three rising notes; one long low note; the same middle note twice.
+    private static let verdicts: [String: Data] = [
+        "KEEP": tones([(660, 0.1), (880, 0.1), (1320, 0.25)]),
+        "TRANSFER": tones([(196, 0.6)]),
+        "CHECK": tones([(587, 0.12), (0, 0.08), (587, 0.12)]),
+    ]
     private static let wav = tones([(880, 0.1), (1320, 0.15)])
     private static let low = tones([(440, 0.15), (294, 0.3)])
 

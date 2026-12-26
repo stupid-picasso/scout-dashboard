@@ -407,6 +407,8 @@ jobs:
         run: node scripts/test_game_motion.js
       - name: iOS app only - backup files, reminders, opening the game, screenshots
         run: node scripts/test_ios_native.js
+      - name: iOS keep or transfer verdicts
+        run: node scripts/test_ios_keep.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard

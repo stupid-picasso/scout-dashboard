@@ -7591,7 +7591,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   // What the native reader checks its text against: base stats per name (all forms), CP multipliers, move names.
   const readerData = () => {
     const m = window.PokemonMechanics || {}, species = {}, fast = new Set(), charged = new Set(['frustration', 'return']);
-    const add = (dex, stats) => { const n = (m.DEX_NAMES || {})[dex]; if (n && stats) (species[n] = species[n] || []).push(stats); };
+    // The game shows "Tornadus", the table says "Tornadus-incarnate": the form word is dropped.
+    const shown = n => String(n || '').replace(/-(land|normal|incarnate|standard|altered|average|red-striped|aria|ordinary|shield|disguised|plant|male|baile|midday|solo|amped|ice|full-belly|single-strike|family-of-four|green-plumage|zero|curly|two-segment)$/i, '');
+    const add = (dex, stats) => { const n = shown((m.DEX_NAMES || {})[dex]); if (n && stats) (species[n] = species[n] || []).push(stats); };
     Object.keys(m.BASE_STATS || {}).forEach(d => add(d, m.BASE_STATS[d]));
     Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => add(parseInt(k, 10), m.BASE_STATS_BY_FORM[k]));
     [...Object.values(m.MOVEPOOL_TABLE || {}), ...Object.values(m.AUTHORITATIVE_MOVES || {})].forEach(p => {
@@ -7614,22 +7616,53 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       const info = m.speciesInfo && m.speciesInfo(n, f);
       (info ? info.types : []).forEach(t => { if (!(types[n] = types[n] || []).includes(t.toLowerCase())) types[n].push(t.toLowerCase()); });
     }));
-    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types });
+    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types };
   };
-  const start = mode => { result = null; said = ''; asked = null; return plugin.start({ mode, data: readerData() }).then(refresh, fail); };
+  // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
+  const keepData = names => {
+    const c = window.ScoutApp, m = window.PokemonMechanics, evolves = {}, best = {}, unrated = {}, special = {};
+    names.forEach(n => {
+      const dex = m.resolveDexByName(n), to = new Set();
+      ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(form => c.evoChainNames({ name: n, dex, form }).slice(1).forEach(x => to.add(x)));
+      if (to.size) evolves[n] = [...to];
+      const cls = dex && m.speciesClassFor(dex);
+      if (cls) special[n] = { L: 'legendary', M: 'mythical' }[cls] || 'ultra beast';
+    });
+    c.effectiveRosterForMatch().forEach(p => {
+      if (!c.needsAppraisal(p) && Number.isFinite(p.atkIV)) best[p.name] = Math.max(best[p.name] || 0, p.atkIV + p.defIV + p.staIV);
+      else unrated[p.name] = true;
+    });
+    let careful = true;
+    try { careful = localStorage.getItem('scout-keep-careful') !== 'off'; } catch (e) {}
+    return { iv: c.keepRules().keepIv, maxLevel: m.getPvpMaxLevel(), careful, evolves, best, unrated, special };
+  };
+  const start = mode => {
+    result = null; said = ''; asked = null;
+    const data = readerData();
+    if (mode === 'keep') data.keep = keepData(Object.keys(data.species));
+    return plugin.start({ mode, data: JSON.stringify(data) }).then(refresh, fail);
+  };
   button('Read details', () => start('details'));
   button('Read IVs', () => start('ivs'));
+  button('Keep or transfer', () => start('keep'));
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
   if (plugin.importPhotos) button('Read screenshots', () => {
     result = null; said = ''; asked = null;
-    plugin.importPhotos({ data: readerData() }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
+    plugin.importPhotos({ data: JSON.stringify(readerData()) }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
   });
   const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
   ding.type = 'checkbox'; ding.checked = true;
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
+  const carefulLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), careful = el('input');
+  careful.type = 'checkbox';
+  try { careful.checked = localStorage.getItem('scout-keep-careful') !== 'off'; } catch (e) { careful.checked = true; }
+  careful.onchange = () => { try { localStorage.setItem('scout-keep-careful', careful.checked ? 'on' : 'off'); } catch (e) {} };
+  carefulLabel.append(careful, 'Keep or transfer: say TRANSFER only after I also opened its page');
+  row.appendChild(carefulLabel);
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, then Appraise. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
@@ -7767,17 +7800,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   };
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
-    now.textContent = s.state === 'capturing' && s.mode === 'grid' ? 'Tiles read: ' + (r.count || 0) : s.state === 'capturing' && s.mode === 'ivs' ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
+    now.textContent = s.state === 'capturing' && s.mode === 'grid' ? 'Tiles read: ' + (r.count || 0) : s.state === 'capturing' && (s.mode === 'ivs' || s.mode === 'keep') ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
     const partial = new Set(r.partial || []);
     const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x));
-    const ivs = s.state === 'capturing' ? [] : r.ivs || [], key = JSON.stringify([reads, ivs]);
-    list.style.display = reads.length || ivs.length ? 'block' : 'none';
+    const keeps = s.state !== 'capturing' && s.mode === 'keep' ? r.keeps || [] : [];
+    const ivs = s.state === 'capturing' || s.mode === 'keep' ? [] : r.ivs || [], key = JSON.stringify([reads, ivs, keeps]);
+    list.style.display = reads.length || ivs.length || keeps.length ? 'block' : 'none';
     if (s.state === 'capturing') pictures.clear();
     last = { reads, mode: s.mode || '', ivs };
     drawSave();
-    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(readItem), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + x.cp + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
   };
   let busy = false;
   function refresh() {
@@ -7786,7 +7820,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     return plugin.status().then(s => {
       busy = false;
       ding.checked = s.ding !== false;
-      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : s.mode === 'grid' ? 'list' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
+      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : s.mode === 'keep' ? 'keep or transfer' : s.mode === 'grid' ? 'list' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
         ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
       showRead(s);
@@ -7813,7 +7847,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   gridStart.onclick = () => {
     const c = window.ScoutApp;
     twins.replaceChildren(); c.setState({ costumePending: null, costumeError: '' });
-    plugin.start({ mode: 'grid', data: readerData() }).then(() => { gridNote.textContent = 'Open Pokemon GO, search `' + flagNow() + '`, scroll the list slowly to the end, come back and tap Stop and match.'; }, fail);
+    plugin.start({ mode: 'grid', data: JSON.stringify(readerData()) }).then(() => { gridNote.textContent = 'Open Pokemon GO, search `' + flagNow() + '`, scroll the list slowly to the end, come back and tap Stop and match.'; }, fail);
   };
   gridStop.onclick = () => plugin.stop().then(() => plugin.status()).then(s => {
     const tiles = (s.read && s.read.tiles) || [];

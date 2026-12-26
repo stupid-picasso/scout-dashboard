@@ -25,6 +25,13 @@ final class TextReader {
     init(data: String = "", store: String = "reads") {
         self.store = store
         context?.exceptionHandler = { _, value in CaptureLog.shared.add("reader.js error: \(value?.toString() ?? "?")") }
+        // Keep or transfer ranks with the web app's own pokemon-mechanics.js, so that it works with the web view asleep.
+        if data.contains("\"keep\":"), let url = Bundle.main.url(forResource: "pokemon-mechanics", withExtension: "js", subdirectory: "public"),
+           let source = try? String(contentsOf: url, encoding: .utf8) {
+            context?.evaluateScript("var window = this; function Event() {} window.dispatchEvent = function () {};")
+            context?.evaluateScript(source)
+            if context?.evaluateScript("typeof PokemonMechanics")?.toString() != "object" { log.add("pokemon-mechanics.js did not load") }
+        }
         if let url = Bundle.module.url(forResource: "reader", withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) {
             context?.evaluateScript(source)
             reader = context?.evaluateScript("createReader()")

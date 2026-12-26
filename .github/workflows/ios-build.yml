@@ -72,6 +72,8 @@ jobs:
           plutil -p "$plist"
           grep -q ProfessorScreenCapture CapApp-SPM/Package.swift
           grep -q ScreenCapturePlugin App/capacitor.config.json
+          # "Keep or transfer" loads this file into the native reader.
+          test -f App/public/pokemon-mechanics.js
 
       - name: Build unsigned app
         working-directory: ios-shell/ios/App

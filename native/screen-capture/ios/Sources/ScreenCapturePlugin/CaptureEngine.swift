@@ -145,7 +145,10 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         let fresh = stream == nil
         ocrQueue.async {
             self.readerData = data
-            self.store = newMode.hasPrefix("tag") ? "tag" : "reads"
+            self.store = newMode.hasPrefix("tag") ? "tag" : newMode == "keep" ? "keep" : "reads"
+            // A day's verdicts: an older list is dropped, so it does not count as today's best copies.
+            if self.store == "keep", let at = try? FileManager.default.attributesOfItem(atPath: TextReader.file("keep").path)[.modificationDate] as? Date,
+               -at.timeIntervalSinceNow > 20 * 3600 { try? FileManager.default.removeItem(at: TextReader.file("keep")) }
             if fresh && self.store == "tag" { try? FileManager.default.removeItem(at: TextReader.file("tag")) }
             self.open(mode: newMode)
         }
@@ -179,7 +182,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     /// Forgets the reads, and their pictures except those of `keep`.
     func clearReads(keep: [String], done: @escaping () -> Void) {
         ocrQueue.async {
-            for name in ["reads", "tag"] { try? FileManager.default.removeItem(at: TextReader.file(name)) }
+            for name in ["reads", "tag", "keep"] { try? FileManager.default.removeItem(at: TextReader.file(name)) }
             CropStore.clear(keep: keep)
             self.textReader = TextReader()
             self.open(mode: self.locked { self.mode })
@@ -405,7 +408,10 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
-            if result["ding"] as? Bool == true {
+            if let word = result["verdict"] as? String {
+                if word != "TRANSFER" { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+                DispatchQueue.main.async { Ding.play(verdict: word) }
+            } else if result["ding"] as? Bool == true {
                 // "NEXT" shows: also felt, as the game is in front. Whether iOS vibrates for an app in the background is for a phone to show.
                 AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
                 DispatchQueue.main.async { Ding.play() }

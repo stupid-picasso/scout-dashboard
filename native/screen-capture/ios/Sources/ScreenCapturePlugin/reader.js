@@ -13,6 +13,9 @@ function createReader() {
   var megaSeen = '';
   // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
   var ivs = [], seenIv = {}, ivMode = false, missed = false;
+  // "Keep or transfer": a verdict for each appraisal, and what the Pokemon's own page showed before it.
+  var keeps = [], signs = {}, keepMode = false, told = {}, say = '';
+  var mechanics = typeof PokemonMechanics !== 'undefined' ? PokemonMechanics : null;
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
   // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
@@ -29,7 +32,8 @@ function createReader() {
     Object.keys(d.types || {}).forEach(function (n) { types[speciesKey(n)] = d.types[n]; });
     var charged = set(d.charged);
     Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast) /); if (base) charged[base[1]] = true; });
-    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types };
+    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep) };
+    if (d.keep && mechanics && mechanics.setPvpMaxLevel && d.keep.maxLevel) mechanics.setPvpMaxLevel(d.keep.maxLevel);
   }
 
   function speciesKey(n) { return String(n).toLowerCase().replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, ''); }
@@ -58,7 +62,7 @@ function createReader() {
 
   // What our window writes. Dropped even when the window itself was not found.
   var LABEL = /^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$/i;
-  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
+  var OWN = /^\s*[✔☐✓✗]|^\s*(KEEP|TRANSFER|CHECK)\s*$|^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
 
   // Our own floating window is in the captured frames: TextReader.swift finds its coloured border (screen.panel = [x0, y0, x1, y1]).
   // A line inside it is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
@@ -534,6 +538,7 @@ function createReader() {
   // the formulas allow it.
   function feedIv(lines, width, height, screen) {
     var r = parse(lines, width, height, screen), rects = masked;
+    if (keepMode) ownPage(r, screen, rects);
     var regions = screen && screen.bars && barRegions(lines);
     var bars = regions && regions.map(function (g, i) {
       // Only what covers the bar itself: the region reaches below it, and the mask around our window is generous (the
@@ -571,22 +576,108 @@ function createReader() {
     seenIv.count = sig === seenIv.sig ? seenIv.count + 1 : 1;
     seenIv.sig = sig;
     seenIv.fits = fits(now.name, now.hp, now.cp, iv);
-    var had = ivs.filter(function (o) {
+    var had = (keepMode ? keeps : ivs).filter(function (o) {
       return o.name === now.name && o.cp === now.cp && o.hp === now.hp && compatible(o.weight, seenIv.weight) && compatible(o.date, seenIv.date);
     })[0];
     if (had) { had.weight = had.weight || seenIv.weight || ''; had.date = had.date || seenIv.date || ''; had.place = had.place || seenIv.place || ''; seenIv.id = had.id; }
     if (seenIv.count < 2) return;
     // Impossible IVs are never applied; bars in doubt go to the app's pick list.
-    if (seenIv.fits === false && sure) { debug.push('appraisal does not fit: ' + now.name + ' CP ' + now.cp + ' HP ' + now.hp + ' ' + iv.join('/')); return; }
-    if (had && had.sure && (!sure || had.iv.join() === iv.join())) return;
-    if (!had) { had = { id: 'iv-' + Date.now().toString(36) + '-' + ivs.length, name: now.name, cp: now.cp, hp: now.hp, weight: seenIv.weight || '', date: seenIv.date || '', place: seenIv.place || '' }; ivs.push(had); }
+    if (seenIv.fits === false && sure && !keepMode) { debug.push('appraisal does not fit: ' + now.name + ' CP ' + now.cp + ' HP ' + now.hp + ' ' + iv.join('/')); return; }
+    if (had && had.sure && (!sure || had.iv.join() === iv.join())) { if (keepMode) judge(had); return; }
+    var list = keepMode ? keeps : ivs;
+    if (!had) { had = { id: 'iv-' + Date.now().toString(36) + '-' + list.length, name: now.name, cp: now.cp, hp: now.hp, weight: seenIv.weight || '', date: seenIv.date || '', place: seenIv.place || '' }; list.push(had); }
     had.iv = iv; had.sure = sure; seenIv.id = had.id;
+    if (keepMode) judge(had);
     if (!had.weight) note('no weight for ' + now.name + ' ' + now.cp, lines, 0.5, 0.66);
     debug.push('iv: ' + [now.name, now.cp, now.hp, had.weight, had.date, iv.join('/'), sure ? 'sure' : 'unsure'].join(','));
   }
+  // ---- Keep or transfer ----
+  // The verdict is made here, while the app is in the background. The IV bar, the species that can be reached and the
+  // roster's best copies come from the web app (setData); the ranks come from the app's own pokemon-mechanics.js.
+  function keepData(k) {
+    k = k || {};
+    var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
+    return { iv: k.iv || 90, careful: k.careful !== false, evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special) };
+  }
+  // What the Pokemon's own page shows that its appraisal does not: lucky, shadow, a location card, shiny sparkles.
+  function ownPage(r, screen, rects) {
+    if (!r.name || !r.cp || !r.hp || (screen && screen.bars)) return;
+    var k = [r.name, r.cp, Number(String(r.hp).split('/').pop())].join('|'), s = signs[k] = signs[k] || {};
+    ['lucky', 'shadow', 'locationCard', 'event'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
+    if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects));
+  }
+  // The stats and level that give exactly this CP and HP with these IVs.
+  function levelsFor(o) {
+    var out = [];
+    (data.species[speciesKey(o.name)] || []).forEach(function (f) {
+      data.cpm.forEach(function (m) {
+        if (Math.max(10, Math.floor((f[2] + o.iv[2]) * m)) === o.hp && cpWith(f, o.iv, m) === o.cp) out.push({ base: f, cpm: m });
+      });
+    });
+    return out;
+  }
+  function cpWith(f, iv, m) { return Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)); }
+  // "Great as Azumarill", or ''. Top 5% of the 4096 spreads (rank 205 or better) in Great or Ultra, for this species or one
+  // it evolves into that is still under the cap at this level; Master: the app's own gate on a species Master plays.
+  function pvpKeep(o, fit) {
+    var M = mechanics, own = speciesKey(o.name), names = [o.name].concat(data.keep.evolves[own] || []), found = '';
+    names.some(function (name, at) {
+      return fit.some(function (x) {
+        return (at ? data.species[speciesKey(name)] || [] : [x.base]).some(function (base) {
+          return ['great', 'ultra'].some(function (lk) {
+            if (cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return false;
+            var st = M.spreadStanding(base, o.iv, lk, false);
+            if (st && Math.round(st.topPct * 40.96) <= 205) found = M.leagueOf(lk).label + ' as ' + name;
+            return !!found;
+          }) || (function () {
+            var t = M.pvpTierFor(name, false, 'master');
+            if (t && M.TIER_RANK[t.tier] <= 2 && M.masterSpreadOk(base, o.iv, false)) found = 'Master as ' + name;
+            return !!found;
+          })();
+        });
+      });
+    });
+    return found;
+  }
+  // -> [word, why]. KEEP on any reason to keep; CHECK on any doubt; TRANSFER only when every test was made and failed.
+  function verdictOf(o) {
+    var k = data.keep, own = speciesKey(o.name), s = signs[[o.name, o.cp, o.hp].join('|')];
+    var sum = o.iv[0] + o.iv[1] + o.iv[2];
+    if (s && s.shadow) return ['KEEP', 'shadow'];
+    if (s && s.lucky === 'yes') return ['KEEP', 'lucky'];
+    if (k.special[own]) return ['KEEP', k.special[own]];
+    if (!o.sure) return ['CHECK', 'the bars were not clear'];
+    var fit = levelsFor(o);
+    if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
+    if (sum * 100 / 45 >= k.iv) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
+    // The best copy of this species: in the roster, or appraised earlier today.
+    var best = k.best[own];
+    keeps.slice(0, keeps.indexOf(o)).forEach(function (e) {
+      if (speciesKey(e.name) === own && e.sure) best = Math.max(best === undefined ? -1 : best, e.iv[0] + e.iv[1] + e.iv[2]);
+    });
+    if (best === undefined && !k.unrated[own]) return ['KEEP', 'first of its species'];
+    if (best !== undefined && !k.unrated[own] && sum > best) return ['KEEP', 'your best ' + o.name];
+    if (!mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
+    var pvp = pvpKeep(o, fit);
+    if (pvp) return ['KEEP', 'PvP ' + pvp];
+    if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
+    if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
+    if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
+    if (k.careful && !s) return ['CHECK', 'open its page first: shiny not seen'];
+    return ['TRANSFER', Math.round(sum * 100 / 45) + '% IV'];
+  }
+  function judge(o) {
+    var v = verdictOf(o);
+    o.word = v[0]; o.why = v[1];
+    if (told[o.id] !== o.word) {
+      told[o.id] = say = o.word;
+      debug.push('verdict: ' + [o.word, o.name, o.cp, o.iv.join('/'), o.why].join(','));
+    }
+  }
+
   // The appraisal on screen is taken: nothing is left to read for it.
   function ivDone() {
-    var had = ivs.filter(function (o) { return o.id === seenIv.id; })[0];
+    var had = (keepMode ? keeps : ivs).filter(function (o) { return o.id === seenIv.id; })[0];
     return !!had && !!seenIv.iv && seenIv.iv.join() === had.iv.join();
   }
   function ivCells() {
@@ -737,7 +828,7 @@ function createReader() {
   function atTop(lines) { return lines.some(function (l) { return /\d\s*\/\s*\d+\s*HP\b/i.test(latin(l.t)) && mid(l) > 0.43 && mid(l) < 0.54; }); }
   // Whether TextReader.swift should send the sky grid: it is large, so only for the top of a page. A Pokemon already
   // ticked keeps its tick, so nothing more is needed for it (the next page has another HP, weight or name).
-  function wantsSky(lines) { return !ivMode && !gridMode && !tagPass && atTop(lines); }
+  function wantsSky(lines) { return (!ivMode || keepMode) && !gridMode && !tagPass && atTop(lines); }
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
@@ -788,7 +879,7 @@ function createReader() {
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
       candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
-      done: ivMode ? ivDone() : complete(), count: ivMode ? ivs.length : reads.length, reads: reads, ivs: ivs,
+      done: ivMode ? ivDone() : complete(), count: keepMode ? keeps.length : ivMode ? ivs.length : reads.length, reads: reads, ivs: ivs, keeps: keeps,
       // Listed but never complete (swiped or stopped early): the app saves these as "maybe".
       partial: reads.filter(function (o) { return !dinged[o.id]; }).map(function (o) { return o.id; })
     };
@@ -932,6 +1023,7 @@ function createReader() {
     var id = v.done && (ivMode ? seenIv.id : visit.id);
     if (id && !dinged[id]) v.ding = dinged[id] = true;
     if (missed) { v.miss = true; missed = false; }
+    if (say) { v.verdict = say; say = ''; delete v.ding; }
     return v;
   }
 
@@ -980,16 +1072,16 @@ function createReader() {
   function gridRead() { return Object.keys(grid).filter(function (k) { return grid[k].frames > 1; }).map(function (k) { return grid[k]; }); }
 
   // 'tag:shiny' and so on: a tag pass only needs name, CP and HP.
-  function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs'; gridMode = mode === 'grid'; if (gridMode) grid = {}; seenIv = {}; }
+  function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs' || mode === 'keep'; keepMode = mode === 'keep'; gridMode = mode === 'grid'; if (gridMode) grid = {}; seenIv = {}; }
 
   // The reads as text, to keep them over an app restart.
   // The Pokemon on screen that is not in the list yet is kept too: the app can be killed at any time.
-  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs, grid: grid, pending: !visit && shown.name && shown.hp ? { shown: shown, hits: hits } : undefined }); }
+  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs, grid: grid, keeps: keeps, signs: signs, told: told, pending: !visit && shown.name && shown.hp ? { shown: shown, hits: hits } : undefined }); }
   function load(json) {
     var d;
     try { d = JSON.parse(json); } catch (e) { return false; }
     if (!d || !Array.isArray(d.reads)) return false;
-    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; grid = d.grid || {}; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
+    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; grid = d.grid || {}; keeps = d.keeps || []; signs = d.signs || {}; told = d.told || {}; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
     if (d.pending) { shown = d.pending.shown; hits = d.pending.hits; leave(1); shown = {}; hits = 0; visit = null; }
     return true;
   }
@@ -1018,15 +1110,22 @@ function createReader() {
   function panel(mode) {
     if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
+    if (mode === 'keep') {
+      var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
+      return ivDone() && had ? [had.word, had.name + ' \u00b7 ' + had.why] : [ivCells().join('\t')];
+    }
     return complete() ? ['✓ NEXT'] : cells(visit || shown).map(function (row) { return row.join('\t'); });
   }
 
   function text() {
+    if (keepMode) return ['verdict,why,name,cp,hp,atk,def,sta,sure'].concat(keeps.map(function (x) {
+      return [x.word, x.why, x.name, x.cp, x.hp, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
+    })).join('\n');
     return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).concat(ivs.length ? ['', 'name,cp,hp,weight,date,place,atk,def,sta,sure'].concat(ivs.map(function (x) {
       return [x.name, x.cp, x.hp, x.weight, x.date, x.place, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
     })) : []).join('\n');
   }
 
-  return { sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { useMechanics: function (m) { mechanics = m; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;
