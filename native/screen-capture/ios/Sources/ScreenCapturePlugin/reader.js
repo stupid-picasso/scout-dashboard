@@ -19,16 +19,17 @@ function createReader() {
   var MODEL = { x0: 0.12, x1: 0.88, y0: 0.12, y1: 0.36 };
 
   // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names],
-  //  forms: {name: {"ground/poison": "paldea", ...}}}, sent by the web app.
+  //  forms: {name: {"ground/poison": "paldea", ...}}, types: {name: [types of all its forms]}}, sent by the web app.
   function setData(json) {
     var d = typeof json === 'string' ? JSON.parse(json) : json;
     var species = {}, set = function (list) { var o = {}; (list || []).forEach(function (m) { o[String(m).toLowerCase()] = true; }); return o; };
     Object.keys(d.species || {}).forEach(function (n) { species[speciesKey(n)] = d.species[n]; });
-    var forms = {};
+    var forms = {}, types = {};
     Object.keys(d.forms || {}).forEach(function (n) { forms[speciesKey(n)] = d.forms[n]; });
+    Object.keys(d.types || {}).forEach(function (n) { types[speciesKey(n)] = d.types[n]; });
     var charged = set(d.charged);
     Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast) /); if (base) charged[base[1]] = true; });
-    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms };
+    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types };
   }
 
   function speciesKey(n) { return String(n).toLowerCase().replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, ''); }
@@ -572,7 +573,15 @@ function createReader() {
   // 'cp': the same body with another CP, seen a second time. 'wait': the first time, which may be a misread.
   // HP, weight and height say which Pokemon it is. The candy label, the move and the Max badge are each one line that can be
   // misread: one of them alone starts a new Pokemon only when two frames in a row say the same ('skip': read nothing from the first).
+  // In the middle of a swipe one frame holds parts of two pages: a name with a CP it cannot have, or with another species' types.
+  function mixed(x) {
+    var own = data.types && data.types[speciesKey(x.name || '')];
+    if (own && x.types && !x.types.toLowerCase().split(' / ').some(function (t) { return own.indexOf(t) >= 0; })) return true;
+    return !!x.cp && possibleCp(x.name, Number(String(x.hp).split('/').pop()), x.cp) === false;
+  }
+
   function differs(r) {
+    if (r.name && r.cp && shown.name && r.name !== shown.name && mixed(shown)) return true;
     var not = function (f) { return r[f] && shown[f] && r[f] !== shown[f]; };
     if (['hp', 'weight', 'height'].some(not)) return true;
     var atTop = r.cp || r.badCp;
@@ -691,6 +700,8 @@ function createReader() {
     } else {
       visit = { id: Date.now().toString(36) + '-' + reads.length, name: x.name, cp: x.cp || 0, hp: x.hp };
       if (x.cp && !confirmed()) visit.cpDoubt = true;
+      // A half read with this CP, HP and weight under another name or height was this page, seen while it slid in.
+      reads = reads.filter(function (o) { return dinged[o.id] || !x.topName || o.cp !== x.cp || o.hp !== x.hp || !o.weight || o.weight !== x.weight; });
       reads.push(visit);
       note('top of ' + x.name + ' ' + x.cp, lastLines, 0, 0.22);
     }
@@ -712,6 +723,7 @@ function createReader() {
   // top was never seen is kept without a CP.
   function leave(min) {
     if (visit || !shown.name || !shown.hp) return;
+    if (mixed(shown)) { debug.push('not kept, two pages in one: ' + shown.name + ' ' + (shown.cp || 'no CP') + ' ' + shown.hp); return; }
     var body = shown.fast || shown.caught || shown.candy;
     if (shown.cp ? hits >= min || body : body || shown.badCp) commit();
     else debug.push('not kept: ' + shown.name + ' ' + (shown.cp || 'no CP') + ' ' + shown.hp + ' (' + hits + ' full reads)');
@@ -773,10 +785,10 @@ function createReader() {
       var k = r.name + '|' + r.hp;
       if (k !== key) { key = k; hits = 0; }
       hits++;
-      if (hits >= STABLE && !visit) { commit(); before = csvRow(visit); }
+      if (hits >= STABLE && !visit && !mixed(shown)) { commit(); before = csvRow(visit); }
     }
     // Nothing missing already: it goes into the list without waiting for more reads.
-    if (!visit && !tagPass && shown.name && confirmed() && whole(shown)) { commit(); before = csvRow(visit); }
+    if (!visit && !tagPass && shown.name && confirmed() && whole(shown) && !mixed(shown)) { commit(); before = csvRow(visit); }
     if (visit) {
       keep(before);
       // A picture of the model, from a top view; taken again while our window covers it.

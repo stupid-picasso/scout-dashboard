@@ -7417,7 +7417,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
         if (types && m.formForTypes(n, types, dex) === (form || 'normal')) (forms[n] = forms[n] || {})[types] = form || 'normal';
       });
     });
-    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms });
+    // The types of all forms of a name: a read with none of them is two pages mixed.
+    const types = {};
+    Object.keys(species).forEach(n => ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(f => {
+      const info = m.speciesInfo && m.speciesInfo(n, f);
+      (info ? info.types : []).forEach(t => { if (!(types[n] = types[n] || []).includes(t.toLowerCase())) types[n].push(t.toLowerCase()); });
+    }));
+    return JSON.stringify({ species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types });
   };
   const start = mode => { result = null; said = ''; asked = null; return plugin.start({ mode, data: readerData() }).then(refresh, fail); };
   button('Read details', () => start('details'));

@@ -567,4 +567,30 @@ const dynamaxPanel = ['✓ NEXT', '✔ CP', '– M3', 'CATCH', 'NEXT', 'SHINY ?'
 r = reader(); feed(r, detail(), 3);
 const own = [...r.panel('details'), ...r.panel('ivs'), ...dynamaxPanel].map((text, i) => line(text, 0.4, 0.2 + i * 0.03, 0.4));
 t.eq('the window wording parses to nothing', reader().parse(own, W, H), {});
+
+// A swipe from Snorunt 370 to Tornadus 1802 (the owner's run): frames with the old name, height and XL candy on the new page's
+// CP, HP, weight, candy and type made an eighth Pokemon.
+const mixedReader = () => { const x = createReader(); x.setData({ species: { Snorunt: [[95, 95, 137]], Tornadus: [[266, 164, 188]] }, cpm: data.cpm,
+  types: { Snorunt: ['ice'], Tornadus: ['flying'] } }); return x; };
+const pg = (name, cp, hp, kg, ht, type, candy, xl) => [...(cp ? [line('CP' + cp, 0.5, 0.1)] : []), ...(name ? [line(name, 0.5, 0.44, 0.4, 0.035)] : []),
+  line(hp + ' / ' + hp + ' HP', 0.5, 0.495, 0.3), line(kg, 0.18, 0.56), line(ht, 0.82, 0.56), line(type, 0.5, 0.585), line(candy, 0.5, 0.65),
+  line(xl, 0.8, 0.65), line('SNORUNT CANDY', 0.5, 0.68)];
+const s370 = pg('Snorunt', 370, 77, '12.82kg', '0.65m', 'ICE', '180', '23');
+const t1802 = pg('Tornadus', 1802, 119, '82.15kg', '1.59m', 'FLYING', '6', '6');
+const two = r => r.reads.map(x => x.name + ' ' + x.cp);
+for (const [what, frames] of [
+  ['one frame with everything', [pg('Snorunt', 1802, 119, '82.15kg', '0.65m', 'FLYING', '6', '23')]],
+  ['several such frames', Array(4).fill(pg('Snorunt', 1802, 119, '82.15kg', '0.65m', 'FLYING', '6', '23'))],
+  ['name first, CP in the next frame', [pg('Snorunt', 0, 119, '82.15kg', '0.65m', 'FLYING', '6', '23'), pg('', 1802, 119, '82.15kg', '0.65m', 'FLYING', '6', '23')]],
+  ['no types line: the CP alone is impossible', [pg('Snorunt', 0, 119, '82.15kg', '0.65m', '', '6', '23'), pg('', 1802, 119, '82.15kg', '0.65m', '', '6', '23'),
+    pg('', 1802, 119, '82.15kg', '0.65m', '', '6', '23')]]]) {
+  r = mixedReader(); feed(r, s370, 3); frames.forEach(f => feed(r, f));
+  feed(r, t1802, 3); r.flush();
+  t.eq('mixed swipe (' + what + '): no extra Pokemon', two(r.view()), ['Snorunt 370', 'Tornadus 1802']);
+}
+// A half read that does not contradict itself (two of one species) gives way to the whole one with its CP, HP and weight.
+r = mixedReader();
+feed(r, pg('Tornadus', 1802, 119, '82.15kg', '0.65m', 'FLYING', '6', '6'), 3); feed(r, t1802, 3); r.flush();
+t.eq('same CP, HP and weight: the later page replaces the half read', r.view().reads.map(x => x.height), ['1.59m']);
+
 t.exit();
