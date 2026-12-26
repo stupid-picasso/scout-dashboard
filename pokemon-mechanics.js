@@ -7762,7 +7762,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     const add = (dex, stats) => { const n = shown((m.DEX_NAMES || {})[dex]); if (n && stats) (species[n] = species[n] || []).push(stats); };
     Object.keys(m.BASE_STATS || {}).forEach(d => add(d, m.BASE_STATS[d]));
     Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => add(parseInt(k, 10), m.BASE_STATS_BY_FORM[k]));
-    [...Object.values(m.MOVEPOOL_TABLE || {}), ...Object.values(m.AUTHORITATIVE_MOVES || {})].forEach(p => {
+    // The move table is keyed by name: Aura Wheel and others are in no species' list.
+    Object.entries(m.AUTHORITATIVE_MOVES || {}).forEach(([n, move]) => (move.kind === 'fast' ? fast : charged).add(n));
+    Object.values(m.MOVEPOOL_TABLE || {}).forEach(p => {
       [...(p.fast || []), ...(p.fastLegacy || [])].forEach(x => fast.add(String(x).toLowerCase()));
       [...(p.charge || []), ...(p.chargeLegacy || []), ...(p.charged || [])].forEach(x => charged.add(String(x).toLowerCase()));
     });

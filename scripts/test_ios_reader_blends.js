@@ -4,7 +4,7 @@
  * two pages caught mid-swipe (Passimian, Buneary, Lotad) were kept.
  */
 const path = require('path');
-const { checker, REPO } = require('./lib/testkit');
+const { checker, REPO, loadMechanics } = require('./lib/testkit');
 const createReader = require(path.join(REPO, 'native/screen-capture/ios/Sources/ScreenCapturePlugin/reader.js'));
 const t = checker();
 const W = 1206, H = 2622;
@@ -57,4 +57,22 @@ const placed = (...ps) => scan(...ps.map(p => Object.assign({ caught: true }, p)
 const full = 'West Haven, CT, United States';
 t.eq('a cut place is the whole one of that town', placed(wooper(100, full), wooper(101, 'West Haven, C'), wooper(102, 'West Haven, States')), [full, full, full]);
 t.eq('another state is left alone', placed(wooper(100, full), wooper(101, 'West Haven, V'))[1], 'West Haven, V');
+
+// With the move lists the web app really sends (a made-up list hid that Aura Wheel was in none of them).
+const fs = require('fs'), m = loadMechanics();
+const src = fs.readFileSync(path.join(REPO, 'pokemon-mechanics.js'), 'utf8');
+const body = src.slice(src.indexOf('  const readerData = () => {'), src.indexOf('  // Keep or transfer: what the reader cannot work out'));
+const sent = new Function('window', body + 'return readerData();')({ PokemonMechanics: m });
+const real = lines => { const r = createReader(); r.setData(sent); return r.parse([...status, ...lines.map(([text, x, y]) => ({ t: text, x, y, w: 0.25, h: 0.022 }))], W, H); };
+const moves = real([['Thunder Shock', 0.12, 0.6], ['Aura Wheel', 0.14, 0.65]]);
+t.eq('Aura Wheel with the real app data', [moves.fast, moves.charged], ['Thunder Shock', ['Aura Wheel']]);
+t.eq('a move read with a small first letter', real([['water Gun', 0.12, 0.6]]).fast, 'Water Gun');
+
+// Max tiles: "LEVEL n" or "LOCKED" sits above the name. Our window's "MAX" below them is no level.
+const max = real([['LEVEL 1', 0.14, 0.72], ['Max', 0.2, 0.76], ['Flare', 0.2, 0.78], ['LOCKED', 0.44, 0.72], ['Max Guard', 0.4, 0.76], ['Max Spirit', 0.67, 0.76], ['MAX', 0.68, 0.84]]);
+t.eq('the window\'s MAX is not a spirit level', [max.maxAttackLevel, max.guardLevel, max.spiritLevel], ['1', '0', undefined]);
+
+const sudo = { name: 'Sudowoodo', cp: 913, hp: 96, kg: '28.32', m: '1.04', moves: ['Rock Smash'], caught: true };
+t.eq('a weight with its first digit covered is no second Pokemon', rows(scan(Object.assign({}, sudo, { kg: '8.32', moves: [], caught: false, candy: true }), sudo)),
+  ['Sudowoodo,913,96 / 96,28.32kg,1.04m']);
 t.exit();

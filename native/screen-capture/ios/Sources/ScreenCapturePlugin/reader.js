@@ -45,7 +45,7 @@ function createReader() {
   function loose(set) { var o = {}; Object.keys(set).forEach(function (m) { o[letters(m)] = m; }); return o; }
   // The name to save: as on screen when the table spells it so, else the table's spelling. '' when it is no move.
   function moveName(set, index, name) {
-    if (set[name.toLowerCase()]) return name;
+    if (set[name.toLowerCase()]) return name.replace(/(^|\s)([a-z])/g, function (m, gap, c) { return gap + c.toUpperCase(); });
     var own = index && index[letters(name)];
     return own ? own.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) : '';
   }
@@ -245,7 +245,8 @@ function createReader() {
         if ((m = t.match(DATE))) {
           // A date that starts to the right of the box's other lines has its first digit covered.
           var shifted = above2 && t === m[1] && Math.abs(above2.x - head.x) < 0.006 && l.x > head.x + 0.012 && l.x < head.x + 0.06;
-          if (!out.date && !shifted && realDate(m[1]) && mid(l) - mid(above2 || head) < (above2 ? 0.045 : 0.09)) out.date = m[1];
+          var clipped = masked.some(function (r) { return l.x < r.x1 && l.x + l.w > r.x0 && l.y < r.y1 + 0.008 && l.y + l.h > r.y0 - 0.008; });
+          if (!out.date && !shifted && !clipped && realDate(m[1]) && mid(l) - mid(above2 || head) < (above2 ? 0.045 : 0.09)) out.date = m[1];
           t = t.replace(m[1], '').trim();
         }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
@@ -352,7 +353,8 @@ function createReader() {
       var end = name[name.length - 1].t, cx = centre, best = null;
       levels.forEach(function (v) {
         var dx = Math.abs(v.cx - cx), dy = Math.abs(v.y - w.y);
-        if (dx < 0.14 && dy < 0.13 && (!best || dx + dy < best.d)) best = { v: v.t, d: dx + dy };
+        // The level is written above its tile: what is under the name is our own window's "MAX".
+        if (v.y < w.y && dx < 0.14 && dy < 0.13 && (!best || dx + dy < best.d)) best = { v: v.t, d: dx + dy };
       });
       // A tile name may be cut short ("Max Sp" is Max Spirit): it is still not the attack. A plain "Max" name is taken as the
       // attack only when it is one of the game's.
@@ -1027,6 +1029,7 @@ function createReader() {
     ['cpSeen', 'weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'sureSparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
+    if (from.maxAttack && from.maxAttack.length > String(to.maxAttack || '').length) to.maxAttack = from.maxAttack;
     fillBox(to, from);
     fillMega(to, from);
     if (from.canEvolve && to.canEvolve !== 'yes') to.canEvolve = from.canEvolve;
@@ -1105,6 +1108,8 @@ function createReader() {
   function borrowed(o) {
     if (o.fast || (o.charged && o.charged.length) || o.caught) return false;
     var any = function (test) { return reads.some(function (p) { return p !== o && test(p); }); };
+    // "8.32kg" beside the same Pokemon's "28.32kg": its first digit was covered.
+    if (o.cp && o.weight && any(function (p) { return p.name === o.name && p.cp === o.cp && p.hp === o.hp && p.height === o.height && p.weight && cutDate(o.weight, p.weight) && (p.fast || p.caught); })) return true;
     if (o.cp) return !!o.weight && any(function (p) { return p.name === o.name && p.cp === o.cp && p.hp === o.hp && p.height === o.height && p.weight && p.weight !== o.weight && (p.fast || p.caught); }) &&
       any(function (p) { return p.name !== o.name && p.weight === o.weight; });
     return !o.cpSeen && !!o.weight && !!o.height && any(function (p) { return p.name === o.name && p.weight === o.weight && p.hp !== o.hp; }) &&
