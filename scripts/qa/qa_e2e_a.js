@@ -95,7 +95,7 @@ module.exports = async function suiteA() {
   for (const [key, label, check] of sortTests) {
     await T('ROS-S-' + key, 'Roster', 'Sort: ' + label + ' is correctly ordered', async () => {
       const i = opts.findIndex(o => key === 'cp' ? /CP$/.test(o) : key === 'name' ? /Name/.test(o) : key === 'iv' ? /IV%/.test(o) : /Dex/.test(o));
-      expect(i >= 0, 'option missing'); await sortSel.selectOption({ index: i }); await s.page.waitForTimeout(500); expect(await check(), 'order wrong');
+      expect(i >= 0, 'option missing'); await sortSel.selectOption({ index: i }); await s.page.waitForTimeout(500); expect(await check(), 'order wrong: ' + (await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => e.innerText.split('\n').filter(x => x.trim().length > 2)[0] || '').join('|'))));
     });
   }
   await sortSel.selectOption({ index: 0 }); await s.page.waitForTimeout(300);

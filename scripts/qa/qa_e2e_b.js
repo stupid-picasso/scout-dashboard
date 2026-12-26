@@ -2084,7 +2084,7 @@ module.exports = async function suiteB() {
     expect(/shared pool of 62 candy/.test(note) && /funds 2 of 3/.test(note) && /12 left after/.test(note) && /Pidgey 310 CP, 8 candy short/.test(note), note);
     // smart filters
     await s.set({ tab: 'roster', rosterFilter: 'formCheck', search: '' }); await s.page.waitForTimeout(500);
-    expect(/Vulpix/.test(await s.page.evaluate(() => document.body.innerText)), 'form-to-check filter should list the Vulpix'); await s.set({ rosterFilter: 'all' });
+    expect(/Vulpix/.test(await s.page.evaluate(() => document.body.innerText)), 'form-to-check filter should list the Vulpix: ' + (await s.page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 200)); await s.set({ rosterFilter: 'all' });
     await s.set({ addedPokemon: [], candyInventory: {}, ivOverrides: {}, lastImport: null });
   }, 'high');
   await T('IMP-PU-01', 'Import', 'A powered-up Pokemon in a re-import is offered as a pair in the receipt; Merge retires the old record and carries the owner data; Undo restores', async () => {
