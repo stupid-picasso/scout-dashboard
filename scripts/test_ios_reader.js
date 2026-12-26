@@ -231,7 +231,7 @@ t.eq('only the owner flags of an existing read can be set', [r.setFlag(id, 'cp',
 r = sx();
 const under = win(0.05, 0.14, 0.3);
 out = [r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H, under), r.feed(swab, W, H), r.feed(swab, W, H)];
-t.eq('a picture under our window is taken again when clear', out.map(x => !!x.cropFor), [false, false, true, false, true, false]);
+t.eq('no picture while our window covers it, one once it is clear', out.map(x => !!x.cropFor), [false, false, false, false, true, false]);
 
 // Reads outlive the app: saved, loaded into a new reader, and read again without a double.
 const later = sx();
@@ -685,5 +685,20 @@ t.eq('a cut-off GLALIE is not a species', r.view().reads[0].megaEnergy, 'FROSLAS
 const hatchPage = [...shinyPage, line('HATCHED', 0.5, 0.8, 0.3), line('Naugatuck, CT. United States', 0.5, 0.83, 0.6)];
 r = createReader(); feed(r, hatchPage, 3); feed(r, [...shinyPage, line('Naugatuck, CT. United', 0.5, 0.92, 0.6), line('10/6/2026', 0.3, 0.945, 0.2)], 2); r.flush();
 t.eq('the date is kept, the period is a comma', [r.view().reads[0].date, r.view().reads[0].place], ['10/6/2026', 'Naugatuck, CT, United States']);
+
+// A clear case ticks by itself: stars turning up at new places, read after read, for 1.5 s or more.
+const clock = Date.now; let ms = 0; Date.now = () => ms;
+const timed = (skies, step = 600, extra = []) => { const x = createReader(); let said = []; ms = 0;
+  skies.forEach(sh => { ms += step; said = said.concat(x.feed(shinyPage, W, H, { sky: sky(sh) }).debug); }); if (extra.length) feed(x, [...shinyPage, ...extra], 2); x.flush();
+  const o = x.view().reads[0]; return [o.shiny || (o.maybeShiny ? 'maybe' : ''), said]; };
+const many = [[star(120, 120, 0)], [star(450, 180, 0.8)], [star(150, 280, 0.3)], [star(500, 90, 1.1)], [star(90, 200, 0.5)]];
+let out2 = timed(many);
+t.eq('stars at new places over 1.5 s: shiny', out2[0], 'yes');
+t.ok('each sighting and the tick are in the log', out2[1].filter(l => /^sparkle: Vulpix 177, sighting/.test(l)).length === 4 && out2[1].some(l => /-> shiny \(\d+ reads with a new place/.test(l)), out2[1]);
+t.eq('the same, all within a second: only a maybe', timed(many, 200)[0], 'maybe');
+t.eq('the same stars staying put, however long: only a maybe', timed(Array(8).fill([star(120, 120, 0), star(450, 180, 0.8), star(150, 280, 0.3)]))[0], 'maybe');
+t.eq('a location card seen later takes the tick back', timed(many, 600, [line('LOCATION', 0.5, 0.9)])[0], '');
+t.eq('snowflakes for as long: nothing', timed([0, 1, 2, 3, 4, 5].map(i => [['flake', 100 + i * 80, 120, 18, i * 0.3]]))[0], '');
+Date.now = clock;
 
 t.exit();

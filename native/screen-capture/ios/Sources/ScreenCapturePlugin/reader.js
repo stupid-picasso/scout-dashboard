@@ -18,8 +18,8 @@ function createReader() {
   var mechanics = typeof PokemonMechanics !== 'undefined' ? PokemonMechanics : null;
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
-  // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
-  var MODEL = { x0: 0.12, x1: 0.88, y0: 0.12, y1: 0.36 };
+  // The picture kept to confirm by: the whole width from under the status bar (CP above the model) down to the white card.
+  var MODEL = { x0: 0, x1: 1, y0: 0.058, y1: 0.36 };
 
   // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names],
   //  forms: {name: {"ground/poison": "paldea", ...}}, types: {name: [types of all its forms]}}, sent by the web app.
@@ -604,7 +604,7 @@ function createReader() {
     if (!r.name || !r.cp || !r.hp || (screen && screen.bars)) return;
     var k = [r.name, r.cp, Number(String(r.hp).split('/').pop())].join('|'), s = signs[k] = signs[k] || {};
     ['lucky', 'shadow', 'locationCard', 'event'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
-    if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects));
+    if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects), r.name + ' ' + r.cp);
   }
   // The stats and level that give exactly this CP and HP with these IVs.
   function levelsFor(o) {
@@ -808,20 +808,33 @@ function createReader() {
     }
     return out;
   }
-  // Sparkles twinkle and move: three reads with one, at two places or more, so a fixed bright shape never counts.
-  function twinkle(x, found) {
+  // Sparkles twinkle and move. Seen in three reads at two places or more: a "maybe". Seen in four or more, over 1.5 s, with
+  // new places turning up in three of them: shiny. A still picture read again and again, or bright shapes that stay put,
+  // never get past "maybe"; snow has six arms and is not found at all.
+  function twinkle(x, found, who) {
     if (!found.length) return;
-    var s = x.spark = x.spark || { n: 0, at: [] };
+    var now = Date.now(), s = x.spark = x.spark || { n: 0, fresh: 0, at: [], first: now }, added = false;
     s.n++;
     found.forEach(function (p) {
-      if (s.at.length < 8 && s.at.every(function (q) { return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 0.05; })) s.at.push(p);
+      if (s.at.length < 8 && s.at.every(function (q) { return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 0.05; })) { s.at.push(p); added = true; }
     });
+    if (added) s.fresh++;
+    var was = x.sureSparkle ? 'shiny' : x.sparkle ? 'maybe' : '';
     if (s.n >= 3 && s.at.length >= 2) x.sparkle = 'yes';
+    if (s.n >= 4 && s.fresh >= 3 && s.at.length >= 3 && now - s.first >= 1500) x.sureSparkle = 'yes';
+    var is = x.sureSparkle ? 'shiny' : x.sparkle ? 'maybe' : '';
+    // For the event log: a wrong tick can then be traced to what was seen.
+    if (s.n <= 12 || is !== was) {
+      debug.push('sparkle: ' + who + ', sighting ' + s.n + ' at ' + (now - s.first) + ' ms, stars ' + found.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(3); }).join(' ') +
+        (is !== was ? ' -> ' + is + ' (' + s.fresh + ' reads with a new place, ' + s.at.length + ' places)' : ''));
+    }
   }
-  // Sparkles never tick shiny: on the phone, snow behind a plain Snorunt passed for them. They make it a "maybe" for the
-  // owner to confirm, and not where the background itself may sparkle (a location card, lucky).
+  // Not where the background itself may sparkle (a location card, lucky): then nothing is said.
   function judgeShiny(x) {
-    if (x.sparkle && !x.shiny && !x.locationCard && x.background !== 'yes' && x.lucky !== 'yes') x.maybeShiny = 'yes';
+    var open = x.sparkle && !x.locationCard && x.background !== 'yes' && x.lucky !== 'yes';
+    if (open && x.sureSparkle && !x.shiny) { x.shiny = 'yes'; x.bySparkle = true; }
+    else if (x.bySparkle && !open) { delete x.shiny; delete x.bySparkle; }
+    if (open && !x.shiny) x.maybeShiny = 'yes';
     else delete x.maybeShiny;
   }
   // The top of a page, where the card is at its place.
@@ -832,7 +845,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'sureSparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
@@ -992,7 +1005,7 @@ function createReader() {
     if (r.shadow) { shown.shadowSeen = (shown.shadowSeen || 0) + 1; if (shown.shadowSeen < 2) delete r.shadow; }
     else if (r.powerUp && r.fast && shown.shadowSeen < 2) shown.shadowSeen = 0;
     fill(shown, r);
-    if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked));
+    if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sureSparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked), r.name + ' ' + r.cp);
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
     if (r.name && r.cp && r.hp) {
@@ -1005,11 +1018,11 @@ function createReader() {
     if (!visit && !tagPass && shown.name && confirmed() && whole(shown) && !mixed(shown)) { commit(); before = csvRow(visit); }
     if (visit) {
       keep(before);
-      // A picture of the model, from a top view; taken again while our window covers it.
+      // A picture of the CP, model and background, from a top view that our window does not cover.
       var id = visit.id;
       if (!tagPass && r.name && r.hp && r.cp && cropped[id] !== 'clean') {
         var covered = masked.some(function (m) { return m.x0 < MODEL.x1 && m.x1 > MODEL.x0 && m.y0 < MODEL.y1 && m.y1 > MODEL.y0; });
-        if (!covered || !cropped[id]) { cropped[id] = covered ? 'covered' : 'clean'; cropFor = id; }
+        if (!covered) { cropped[id] = 'clean'; cropFor = id; }
       }
     }
     return result();
@@ -1034,7 +1047,7 @@ function createReader() {
     if (value === 'yes' || value === 'no') x[flag] = value;
     else delete x[flag];
     // The owner's word on shiny is final: the sparkles are not asked again.
-    if (flag === 'shiny') { delete x.sparkle; delete x.maybeShiny; delete x.spark; if (x === visit) { delete shown.sparkle; delete shown.spark; } }
+    if (flag === 'shiny') { delete x.sparkle; delete x.sureSparkle; delete x.bySparkle; delete x.maybeShiny; delete x.spark; if (x === visit) { delete shown.sparkle; delete shown.sureSparkle; delete shown.spark; } }
     else judgeShiny(x);
     if (flag === 'lucky' || flag === 'purified') { if (x === visit) { if (x[flag]) shown[flag] = x[flag]; else delete shown[flag]; } }
     return true;

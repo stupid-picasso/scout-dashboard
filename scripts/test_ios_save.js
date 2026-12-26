@@ -168,18 +168,26 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await box.waitFor();
   await wait();
   t.ok('bulk update lists the maybes with a picture', (await box.innerText()).includes('Maybe shiny (2)') && (await box.locator('img:visible').count()) === 1, await box.innerText());
+  await box.getByRole('button', { name: 'Yes, shiny' }).click();
+  await wait();
+  t.ok('nothing ticked: it says so', (await box.innerText()).includes('Nothing is ticked'), await box.innerText());
   await box.locator('label').filter({ hasText: 'CP 100' }).locator('input').check();
   await box.getByRole('button', { name: 'Yes, shiny' }).click();
   await wait();
+  let after = await box.innerText();
+  t.ok('the answered one leaves the list at once, and it says what was done', after.includes('Maybe shiny (1)') && !after.includes('CP 100') && after.includes('1 confirmed shiny'), after);
   now = await rows();
   t.eq('yes: the flag is set on the ticked one only', now.filter(p => p.name === 'Pidgey').map(p => [p.idx, p.shiny, p.maybe.length]), [['good', false, 0], ['plain', true, 0], ['maybe', false, 1], ['noiv', false, 0]]);
   await box.getByRole('button', { name: 'Select all' }).click();
   await box.getByRole('button', { name: 'No', exact: true }).click();
   await wait();
   t.eq('no: not shiny, nothing waiting', (await rows()).filter(p => p.shiny || p.maybe.length).map(p => p.idx), ['plain']);
+  after = await box.innerText();
+  t.ok('nothing left in the list, the undo stays', !after.includes('Maybe shiny (') && after.includes('1 marked not shiny') && after.includes('Undo last answer'), after);
   await box.getByRole('button', { name: 'Undo last answer' }).click();
   await wait();
   t.eq('the answer can be undone', (await rows()).filter(p => p.maybe.length).map(p => p.idx), ['maybe']);
+  t.ok('and the list shows it again', (await box.innerText()).includes('Maybe shiny (1)'), await box.innerText());
 
   // The caught box's heading sets "How it was caught".
   await run(() => window.ScoutApp.setState({ roster: [], addedPokemon: [], ivOverrides: {}, removedIds: [] }));

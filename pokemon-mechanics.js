@@ -7269,18 +7269,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   const box = el('section', 'margin-bottom:24px;color:var(--ink-900);font:15px var(--font-body)');
   box.setAttribute('data-live-maybe', '');
   const picked = new Set(), pictures = new Map();
-  let shown = '', undo = null;
+  let shown = '', undo = null, told = '';
   const picture = id => {
     const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenCapture;
-    const img = el('img', 'display:none;width:96px;border-radius:6px');
+    const img = el('img', 'display:none;width:160px;border-radius:6px');
     img.alt = 'The Pokemon as captured';
+    let big = false;   // tap to enlarge; not a tick of the row's box
+    img.onclick = e => { e.preventDefault(); big = !big; img.style.width = big ? '100%' : '160px'; };
     const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
     if (pictures.has(id)) show(pictures.get(id));
     else if (plugin && id) plugin.crop({ id }).then(r => { if (r && r.data) { pictures.set(id, r.data); show(r.data); } }, () => {});
     return img;
   };
   const draw = (c, rows) => {
-    const key = JSON.stringify([rows.map(p => [p.idx, p.maybe]), [...picked], !!undo]);
+    const key = JSON.stringify([rows.map(p => [p.idx, p.maybe]), [...picked], !!undo, told]);
     if (key === shown) return;
     shown = key;
     box.replaceChildren(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Confirm from the screen reads'),
@@ -7289,11 +7291,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       const list = rows.filter(p => p.maybe.includes(flag));
       if (!list.length) return;
       const id = p => flag + '|' + p.idx, chosen = () => list.filter(p => picked.has(id(p)));
-      const act = yes => () => { const some = chosen(); if (!some.length) return; some.forEach(p => picked.delete(id(p))); undo = answer(c, some, flag, yes).undo; };
+      // The page itself does not change with an answer, so the list is drawn again from here.
+      const act = yes => () => {
+        const some = chosen();
+        if (!some.length) { told = 'Nothing is ticked. Tick a Pokemon, or Select all.'; draw(c, rows); return; }
+        some.forEach(p => picked.delete(id(p)));
+        undo = answer(c, some, flag, yes).undo;
+        told = some.length + (flag === 'read' ? (yes ? ' kept' : ' removed') : yes ? ' confirmed ' + FLAGS[flag] : ' marked not ' + FLAGS[flag]);
+        c.setState({}, place);
+      };
       const group = el('div', 'margin-bottom:12px');
       group.appendChild(el('div', 'font-weight:600;margin-bottom:4px', 'Maybe ' + FLAGS[flag] + ' (' + list.length + ')'));
       list.slice(0, 40).forEach(p => {
-        const line = el('label', 'display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0');
+        const line = el('label', 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px;padding:4px 0');
         const tick = el('input', 'width:24px;height:24px');
         tick.type = 'checkbox'; tick.checked = picked.has(id(p));
         tick.onchange = () => { if (tick.checked) picked.add(id(p)); else picked.delete(id(p)); };
@@ -7304,13 +7314,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
         button(flag === 'read' ? 'Read is right' : 'Yes, ' + FLAGS[flag], act(true)), button(flag === 'read' ? 'Remove' : 'No', act(false)));
       box.appendChild(group);
     });
-    if (undo) box.appendChild(button('Undo last answer', () => { const u = undo; undo = null; u(); }));
+    if (told) { const line = el('div', 'margin:4px 0;font-weight:600', told); line.setAttribute('role', 'status'); box.appendChild(line); }
+    if (undo) box.appendChild(button('Undo last answer', () => { const u = undo; undo = null; told = 'Undone'; u(); window.ScoutApp.setState({}, place); }));
   };
   const place = () => {
     const c = window.ScoutApp, head = c && [...document.querySelectorAll('[role=main].flatpage > div:first-child')].find(d => d.textContent.trim().toUpperCase().startsWith('BULK UPDATE'));
-    if (!head) { undo = null; return; }
+    if (!head) { undo = null; told = ''; return; }
     const rows = waiting(c);
-    if (!rows.length && !undo) { box.remove(); shown = ''; return; }
+    if (!rows.length && !undo && !told) { box.remove(); shown = ''; return; }
     if (head.nextSibling !== box) head.parentNode.insertBefore(box, head.nextSibling);
     draw(c, rows);
   };
@@ -7773,7 +7784,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     return line;
   };
   const picture = id => {
-    const img = el('img', 'display:none;width:160px;border-radius:6px;margin:4px 0');
+    const img = el('img', 'display:none;width:100%;max-width:360px;border-radius:6px;margin:4px 0');
     img.alt = 'The Pokemon as captured';
     const show = data => { if (data) { img.src = 'data:image/jpeg;base64,' + data; img.style.display = 'block'; } };
     if (pictures.has(id)) show(pictures.get(id));

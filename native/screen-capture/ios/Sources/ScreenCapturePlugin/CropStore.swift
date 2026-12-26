@@ -19,7 +19,7 @@ enum CropStore {
         // reader.js MODEL is the same rectangle.
         let count = (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count ?? 0
         guard count < limit,
-              let image = PixelSampler(pixels)?.thumbnail(width: 240, part: CGRect(x: 0.12, y: 0.12, width: 0.76, height: 0.24)),
+              let image = PixelSampler(pixels)?.thumbnail(width: 480, part: CGRect(x: 0, y: 0.058, width: 1, height: 0.302)),
               let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.7)
         else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
