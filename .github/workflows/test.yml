@@ -505,6 +505,8 @@ jobs:
         run: node scripts/test_ios_count.js
       - name: Reader - hyphenated moves, covered CP, Armored Mewtwo
         run: node scripts/test_ios_reader_bugs.js
+      - name: Weekly coach on Today (rules pick, AI chooses among their ids)
+        run: node scripts/test_coach.js
 
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster

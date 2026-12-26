@@ -8177,6 +8177,288 @@ if (typeof window !== 'undefined') {
 }
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (weekly coach: the app's own rules pick and count; the AI only chooses among their ids, orders and explains)
+if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutCoach = (function () {
+  const KEY = 'scout.coach.v1', WEEKS = 8;
+  const FOCUS = { great: 'Great League', ultra: 'Ultra League', raids: 'Raids', collection: 'Collection', mix: 'A mix' };
+  const MINUTES = [30, 60, 120, 300, 600];
+  // Which kinds of action come first for each focus.
+  const ORDER = {
+    great: ['pwGreat', 'move', 'evolve', 'pwUltra', 'transfer', 'mega', 'buddy', 'raidpower', 'gap'],
+    ultra: ['pwUltra', 'move', 'evolve', 'pwGreat', 'transfer', 'mega', 'buddy', 'raidpower', 'gap'],
+    raids: ['raidpower', 'gap', 'mega', 'evolve', 'transfer', 'move', 'pwUltra', 'pwGreat', 'buddy'],
+    collection: ['evolve', 'buddy', 'transfer', 'move', 'pwGreat', 'pwUltra', 'mega', 'raidpower', 'gap'],
+    mix: ['pwGreat', 'raidpower', 'evolve', 'move', 'transfer', 'mega', 'pwUltra', 'gap', 'buddy']
+  };
+  const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && Array.isArray(v.weeks) ? v : { weeks: [] }; } catch (e) { return { weeks: [] }; } };
+  const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+  // ISO week, "2026-W52".
+  const weekOf = day => {
+    const d = new Date(day + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+    const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return d.getUTCFullYear() + '-W' + String(Math.ceil(((d - first) / 864e5 + 1) / 7)).padStart(2, '0');
+  };
+  const nameOf = p => p.name + (p.form && !/^normal$/i.test(p.form) ? ' (' + p.form + ')' : '');
+  const tag = p => nameOf(p) + (p.cp ? ' CP ' + p.cp : '');
+  const num = n => Number(n || 0).toLocaleString('en-US');
+  const price = (dust, candy, xl) => num(dust) + ' stardust, ' + (candy || 0) + ' candy' + (xl ? ', ' + xl + ' XL candy' : '');
+  const rosterOf = c => (c.effectiveRosterForMatch() || []).filter(p => p && !(c.state.completedIds || []).includes(p.idx));
+
+  // The copies the app itself would let go, under the keep rule in force (keepFull, through keepReasons). Only these may ever be
+  // named for transfer.
+  function safeTransfers(c, roster) {
+    const ctx = c.keepContext(roster);
+    return c.buildOptimizePlan(roster).transferSafe.filter(p => !(p.maybe || []).length && !c.needsAppraisal(p) && !c.keepReasons(p, ctx).length && c.boxVerdict(p, ctx) === 'Transfer');
+  }
+
+  // Raid types with fewer than a team of six attackers: the best one you have of each is the one to build.
+  function raidGaps(c, roster) {
+    const m = c.mechanics, by = {};
+    if (!m || !m.powerUpCostBetween) return [];
+    roster.forEach(p => {
+      const type = c.primaryTypeLabel(p), prof = type && c.raidProfile(p);
+      if (!type || !prof || !prof.ceil) return;
+      (by[type] = by[type] || []).push({ p, rating: prof.ceil.rating });
+    });
+    const out = [];
+    Object.keys(by).sort((a, b) => by[a].length - by[b].length || a.localeCompare(b)).forEach(type => {
+      if (by[type].length >= 6) return;
+      for (const x of by[type].sort((a, b) => b.rating - a.rating)) {
+        const lv = c.evalLevelOf(x.p), ceiling = c.levelCeiling();
+        if (lv.level == null || lv.level >= ceiling || !c.keepReasons(x.p, c.keepContext(roster)).length) continue;
+        const cost = m.powerUpCostBetween(lv.level, ceiling, { lucky: !!x.p.lucky, shadow: c.isShadow(x.p), purified: c.isPurified(x.p) });
+        if (cost && cost.steps) { out.push({ p: x.p, type, count: by[type].length, level: ceiling, cost }); break; }
+      }
+    });
+    return out;
+  }
+
+  // Everything the coach may talk about, with a stable id per candidate. Reads only; changes nothing.
+  function snapshot(c, roster, state) {
+    const plan = c.buildOptimizePlan(roster), alloc = c.dustAllocator(), list = [], seen = new Set();
+    const add = (kind, p, data) => {
+      const id = data.id || kind + ':' + p.idx;
+      if (!p || seen.has(id) || !roster.some(x => x.idx === p.idx)) return;
+      seen.add(id);
+      list.push(Object.assign({ id, kind, idx: p.idx, pokemon: nameOf(p), cp: p.cp || null }, data));
+    };
+    (alloc.pvp.rows || []).slice(0, 8).forEach(r => {
+      const lg = c.mechanics.leagueOf(r.lk).name;
+      add(r.lk === 'ultra' ? 'pwUltra' : 'pwGreat', r.p, { do: 'Power up ' + tag(r.p) + ' to level ' + r.target, why: 'Your ' + lg + ' build: IV rank ' + Math.floor(r.a.rank) + '%.',
+        cost: price(r.cost.dust, r.cost.candy, r.cost.xlCandy), payoff: 'Ready for ' + lg, src: 'Dust plan, PvP builds', dust: r.cost.dust });
+    });
+    (alloc.raid.rows || []).slice(0, 5).forEach(r => add('raidpower', r.p, { do: 'Power up ' + tag(r.p) + ' to level ' + r.ceiling, why: 'Best raid value for the stardust left' + (r.evolveTo ? '; evolve to ' + r.evolveTo + ' first' : '') + '.',
+      cost: price(r.now.dust, r.now.candy, r.now.xlCandy), payoff: 'A stronger raid attacker', src: 'Dust plan, raid attackers', dust: r.now.dust }));
+    plan.evolveSoon.forEach(p => {
+      const e = c.evoInfoFor(p) || {}, to = e.to || c.evolvesToName(p);
+      if (to) add('evolve', p, { do: 'Evolve ' + tag(p) + ' into ' + to, why: 'The evolve list picks this copy.', cost: e.need != null ? e.need + ' candy' + (e.have != null ? ' (you have ' + e.have + ')' : ' (yours not scanned)') : 'Candy: shown in the game', payoff: to, src: 'Evolve list' });
+    });
+    plan.needsSecondMove.forEach(p => add('move', p, { do: 'Unlock a second charge move for ' + tag(p), why: 'Ranks ' + Math.floor(c.bestRank(p)) + '% and has one charge move.', cost: 'Stardust and candy: shown in the game', payoff: 'Two attacks in battle', src: 'Keep check and league rank' }));
+    safeTransfers(c, roster).slice(0, 5).forEach(p => add('transfer', p, { do: 'Transfer ' + tag(p), why: (c.queueVerdict(p).reason || 'No league, raid or rarity value') + '.', cost: 'Cannot be undone in the game', payoff: 'Frees a storage slot, plus 1 candy', src: 'Safe transfer list' }));
+    (c.megaWorth(5) || []).filter(x => x.ready).slice(0, 2).forEach(x => add('mega', x.p, { do: 'Mega evolve ' + tag(x.p), why: 'Your best Mega by raid strength.', cost: x.cost != null ? x.cost + ' Mega Energy' : 'Mega Energy: shown in the game', payoff: '+' + Math.round(x.gain * 100) + '% raid rating', src: 'Megas worth evolving' }));
+    c.buddyPlan().slice(0, 2).forEach(x => add('buddy', x.p, { do: 'Walk ' + tag(x.p) + ' as buddy', why: x.reasons.join('; ') + '.', cost: Math.round(x.km) + ' km', payoff: x.short + ' candy', src: 'Buddy plan' }));
+    raidGaps(c, roster).slice(0, 3).forEach(g => add('gap', g.p, { id: 'gap:' + g.type, do: 'Build ' + tag(g.p) + ' for ' + g.type + ' raids', why: 'You have ' + g.count + ' ' + g.type + ' attacker' + (g.count === 1 ? '' : 's') + '; a raid team is 6.',
+      cost: price(g.cost.dust, g.cost.candy, g.cost.xlCandy), payoff: 'Fills a ' + g.type + ' gap', src: 'Raid attackers you own', dust: g.cost.dust }));
+    const res = state.resources || {};
+    const events = c.feedEvents().slice(0, 5).map(e => ({ name: e.title, when: e.when, bonus: e.bonus || '', species: (e.species || []).map(s => s.name + ': ' + s.verdict) }));
+    const prev = previous(state.week || weekOf(c.todayKey())), now = roster.map(p => String(p.idx));
+    const changes = prev && prev.base ? { added: now.filter(i => !prev.base.ids.includes(i)).length, removed: prev.base.ids.filter(i => !now.includes(i)).length,
+      dust: (Number(state.stardustBalance) || 0) - (prev.base.dust || 0) } : null;
+    return { week: state.week || weekOf(c.todayKey()), focus: FOCUS[state.coachFocus] || FOCUS.mix, minutesPerWeek: state.coachMinutes || null,
+      dust: { balance: state.stardustBalance, reserve: state.dustReserve, budget: alloc.budget }, candy: { rare: res.rareCandy, rareXL: res.rareCandyXL }, events, candidates: list, changes };
+  }
+  const previous = week => read().weeks.filter(w => w.week < week).sort((a, b) => (a.week < b.week ? 1 : -1))[0];
+
+  const item = c => ({ id: c.id, kind: c.kind, idx: c.idx, pokemon: c.pokemon, action: c.do, why: c.why, cost: c.cost, payoff: c.payoff, src: c.src });
+  // The list with no AI: round the kinds in the focus's order, one action per Pokemon, never more dust than the budget.
+  function pick(snap, focus, n, taken) {
+    const out = [], used = new Set((taken || []).map(x => String(x.idx)));
+    let dust = 0;
+    const order = ORDER[focus] || ORDER.mix, queues = order.map(k => snap.candidates.filter(x => x.kind === k));
+    for (let round = 0; out.length < n && round < 8; round++) {
+      queues.forEach(q => {
+        if (out.length >= n) return;
+        const x = q.find(y => !used.has(String(y.idx)) && !(y.dust && snap.dust.budget > 0 && dust + y.dust > snap.dust.budget));
+        if (!x) return;
+        used.add(String(x.idx)); dust += x.dust || 0; out.push(item(x));
+      });
+    }
+    return out;
+  }
+
+  const numbers = s => (String(s).match(/\d+(?:[.,]\d+)*/g) || []).map(x => x.replace(/,/g, ''));
+  // The model's answer, checked. An item is kept only whole: a made-up id or Pokemon, a number that is not in the facts, another
+  // Pokemon's name, or release talk about anything but a safe transfer drops it. Nothing is repaired.
+  // ctx: { safe: Set of idx strings, names: every species name in the roster }.
+  function validate(answer, snap, roster, ctx) {
+    const byId = new Map(snap.candidates.map(x => [x.id, x])), live = new Set(roster.map(p => String(p.idx)));
+    const facts = new Set(numbers(JSON.stringify(snap))), ids = new Set(), idxs = new Set(), ok = [];
+    const list = Array.isArray(answer) ? answer : [];
+    let dropped = 0;
+    list.forEach(a => {
+      const c = a && byId.get(a.id);
+      const text = a ? [a.action, a.why].filter(x => typeof x === 'string').join(' ') : '';
+      const own = c ? JSON.stringify(c).toLowerCase() : '';
+      const bad = !c || String(a.pokemon || '').toLowerCase() !== c.pokemon.toLowerCase() || !live.has(String(c.idx)) || ids.has(c.id) || idxs.has(String(c.idx)) ||
+        typeof a.action !== 'string' || typeof a.why !== 'string' || !a.action.trim() || a.action.length > 160 || a.why.length > 300 ||
+        (c.kind === 'transfer' ? !ctx.safe.has(String(c.idx)) : /\b(transfer|release|delete|get rid|dump)/i.test(text)) ||
+        numbers(text).some(x => !facts.has(x)) ||
+        ctx.names.some(n => own.indexOf(n) < 0 && new RegExp('(^|[^a-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z])', 'i').test(text));
+      if (bad || ok.length >= 5) { dropped++; return; }
+      ids.add(c.id); idxs.add(String(c.idx));
+      ok.push(Object.assign(item(c), { action: a.action.trim(), why: a.why.trim(), ai: true }));
+    });
+    return { items: ok, dropped };
+  }
+  const namesOf = roster => [...new Set(roster.map(p => String(p.name || '').toLowerCase()).filter(n => n.length > 2))];
+
+  // One request through the app's own Gemini code and keys. -> the parsed JSON, or a throw.
+  async function ask(c, system, payload, max) {
+    const text = await c.completeWithRetry({ max_tokens: max || 900, system, messages: [{ role: 'user', content: JSON.stringify(payload) }] });
+    const s = String(text || ''), a = s.search(/[[{]/), b = Math.max(s.lastIndexOf(']'), s.lastIndexOf('}'));
+    return JSON.parse(s.slice(a, b + 1));
+  }
+  const SYSTEM = 'You are a Pokemon GO coach. Pick exactly 5 actions for this week for the given focus and play time. Use ONLY ids from "candidates"; never invent a Pokemon, an id or a number, and state no game rule that is not in the data. ' +
+    'Prefer skippedLastWeek when still sensible. Answer with a JSON array only, 5 objects: {"id","action","pokemon","why","cost","payoff"}. "pokemon" is copied exactly from the candidate. "action" and "why" are one short plain sentence each. Never suggest a transfer unless that candidate\'s kind is "transfer".';
+
+  const appState = c => Object.assign({}, c.state, { week: weekOf(c.todayKey()) });
+  const current = c => read().weeks.find(w => w.week === weekOf(c.todayKey())) || null;
+  const save = plan => { const v = read(); v.weeks = [plan, ...v.weeks.filter(w => w.week !== plan.week)].sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, WEEKS); write(v); };
+
+  // The week's plan from the app's rules, keeping the ticks of an earlier one for the same ids.
+  function rebuild(c) {
+    const roster = rosterOf(c);
+    if (!roster.length || !c.state.coachFocus) return null;
+    const snap = snapshot(c, roster, appState(c)), old = current(c), done = new Map(((old && old.items) || []).filter(x => x.done).map(x => [x.id, x]));
+    const kept = [...done.values()].slice(0, 5);
+    const plan = { week: snap.week, focus: c.state.coachFocus, minutes: c.state.coachMinutes || null, items: [...kept, ...pick(snap, c.state.coachFocus, 5 - kept.length, kept)],
+      ai: false, aiTried: !!(old && old.aiTried), dropped: 0, base: { ids: roster.map(p => String(p.idx)), dust: Number(c.state.stardustBalance) || 0 } };
+    save(plan);
+    return plan;
+  }
+
+  let busy = false, note = '';
+  async function askCoach(c) {
+    const plan = current(c) || rebuild(c);
+    if (!plan || busy || !c.state.geminiKey) return plan;
+    busy = true; note = ''; plan.aiTried = true; save(plan); draw();
+    try {
+      const roster = rosterOf(c), snap = snapshot(c, roster, appState(c)), prev = previous(snap.week);
+      const skipped = ((prev && prev.items) || []).filter(x => !x.done).map(x => x.action);
+      const answer = await ask(c, SYSTEM, Object.assign({ skippedLastWeek: skipped }, snap));
+      const res = validate(answer, snap, roster, { safe: new Set(safeTransfers(c, roster).map(p => String(p.idx))), names: namesOf(roster) });
+      const now = current(c) || plan, done = (now.items || []).filter(x => x.done).slice(0, 5);
+      const fresh = res.items.filter(x => !done.some(d => d.id === x.id || String(d.idx) === String(x.idx))).slice(0, 5 - done.length);
+      if (!fresh.length) throw new Error('no usable answer');
+      const items = [...done, ...fresh];
+      items.push(...pick(snap, c.state.coachFocus, 5 - items.length, items));
+      save(Object.assign(now, { items, ai: true, dropped: res.dropped }));
+      if (res.dropped) console.debug('coach: dropped ' + res.dropped + ' AI item(s)');
+    } catch (e) { note = 'The AI did not answer usefully, so this list comes from the app rules.'; }
+    busy = false; draw();
+    return current(c);
+  }
+
+  // For the chat: the same facts the plan is built from.
+  function chatLine(c) {
+    try {
+      const roster = rosterOf(c);
+      if (!roster.length) return '';
+      const snap = snapshot(c, roster, appState(c)), plan = current(c);
+      return 'THIS WEEK (computed by the app; answer "why not X" from these facts): ' + JSON.stringify({ focus: snap.focus, dust: snap.dust, events: snap.events,
+        plan: ((plan && plan.items) || []).map(x => ({ action: x.action, done: !!x.done })), candidates: snap.candidates.map(x => [x.pokemon, x.do, x.why, x.cost]) });
+    } catch (e) { return ''; }
+  }
+
+  // ---- The card on Today ----
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
+  const SMALL = 'font:400 13px var(--font-body);color:var(--text-2)';
+  const button = (label, onTap, cls) => { const b = el('button', 'min-height:44px', label); b.type = 'button'; b.className = 'om-press ' + (cls || 'ui-btn-tint'); b.onclick = onTap; return b; };
+  const card = el('section', 'background:var(--surface-card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;color:var(--text);font:400 15px var(--font-body)');
+  card.setAttribute('aria-label', 'This week');
+  card.setAttribute('data-coach', '');
+  let editing = false, form = null, drawn = '';
+
+  function goals(c) {
+    form = form || { focus: c.state.coachFocus || 'mix', minutes: c.state.coachMinutes || 120 };
+    const chips = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+    Object.keys(FOCUS).forEach(k => { const b = button(FOCUS[k], () => { form.focus = k; drawn = ''; draw(); }, form.focus === k ? 'ui-btn-fill' : 'ui-btn-tint'); b.setAttribute('aria-pressed', String(form.focus === k)); chips.appendChild(b); });
+    const label = el('label', 'display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px', 'Play time a week');
+    const select = el('select', 'min-height:44px');
+    MINUTES.forEach(n => { const o = el('option', '', n < 60 ? n + ' minutes' : n / 60 + (n === 60 ? ' hour' : ' hours')); o.value = n; o.selected = n === form.minutes; select.appendChild(o); });
+    select.onchange = () => { form.minutes = Number(select.value); };
+    label.appendChild(select);
+    const saveBtn = button('Make my week', () => {
+      const f = form; form = null; editing = false;
+      c.setState({ coachFocus: f.focus, coachMinutes: f.minutes }, () => { rebuild(c); drawn = ''; draw(); if (c.state.geminiKey) askCoach(c); });
+    }, 'ui-btn-fill');
+    card.append(el('div', 'font:600 17px var(--font-display)', 'This week'), el('div', SMALL, 'What is your focus?'), chips, label, saveBtn);
+  }
+
+  // A stored transfer is shown only while it is still safe today.
+  function shown(c, plan) {
+    const roster = rosterOf(c), live = new Set(roster.map(p => String(p.idx)));
+    const safe = plan.items.some(x => x.kind === 'transfer' && !x.done) ? new Set(safeTransfers(c, roster).map(p => String(p.idx))) : new Set();
+    return plan.items.filter(x => x.done || (live.has(String(x.idx)) && (x.kind !== 'transfer' || safe.has(String(x.idx)))));
+  }
+
+  function draw() {
+    const c = window.ScoutApp;
+    if (!c || !card.parentNode) return;
+    const plan = c.state.coachFocus && !editing ? (current(c) || rebuild(c)) : null;
+    const items = plan ? shown(c, plan) : [];
+    const sig = JSON.stringify([editing, form, c.state.coachFocus, c.state.coachMinutes, plan, items.length, busy, note, !!c.state.geminiKey, rosterOf(c).length]);
+    if (sig === drawn) return;
+    drawn = sig;
+    card.replaceChildren();
+    if (!c.state.coachFocus || editing) return goals(c);
+    if (!plan) return card.append(el('div', 'font:600 17px var(--font-display)', 'This week'), el('div', SMALL, 'Import your Pokemon to get a plan.'));
+    const done = items.filter(x => x.done).length;
+    card.append(el('div', 'font:600 17px var(--font-display)', 'This week'),
+      el('div', SMALL, FOCUS[plan.focus] + ' · ' + (plan.minutes || '?') + ' minutes a week · ' + done + ' of ' + items.length + ' done · ' + (plan.ai ? 'ordered and explained by AI' : 'from the app rules')));
+    items.forEach(x => {
+      const row = el('div', 'display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line-200);padding-top:8px');
+      row.setAttribute('data-coach-item', x.id);
+      const tickBox = el('label', 'display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px');
+      const tick = el('input', 'width:24px;height:24px'); tick.type = 'checkbox'; tick.checked = !!x.done; tick.setAttribute('aria-label', 'Done: ' + x.action);
+      tick.onchange = () => { const p = current(c); if (!p) return; p.items.forEach(y => { if (y.id === x.id) y.done = tick.checked; }); save(p); drawn = ''; draw(); };
+      tickBox.appendChild(tick);
+      const open = el('button', 'flex:1;min-width:0;min-height:44px;text-align:left;display:flex;flex-direction:column;gap:4px;color:var(--text)' + (x.done ? ';opacity:.6' : ''));
+      open.type = 'button'; open.className = 'om-press';
+      open.onclick = () => { const p = c.effectiveRosterForMatch().find(y => String(y.idx) === String(x.idx)); if (p) c.openDetail(p); };
+      open.append(el('span', 'font:600 15px var(--font-body)', x.action), el('span', SMALL, x.why), el('span', SMALL, 'Cost: ' + x.cost), el('span', SMALL, 'Gain: ' + x.payoff), el('span', SMALL, 'From: ' + x.src));
+      row.append(tickBox, open);
+      card.appendChild(row);
+    });
+    if (!items.length) card.appendChild(el('div', SMALL, 'Nothing to do right now: no action passes the app rules.'));
+    if (note) card.appendChild(el('div', SMALL, note));
+    if (plan.dropped && (() => { try { return localStorage.getItem('scout.debug') === '1'; } catch (e) { return false; } })()) card.appendChild(el('div', SMALL, 'Debug: ' + plan.dropped + ' AI items dropped'));
+    const bar = el('div', 'display:flex;flex-wrap:wrap;gap:8px');
+    const fresh = button(busy ? 'Thinking…' : 'Refresh', () => { note = ''; rebuild(c); drawn = ''; draw(); if (c.state.geminiKey) askCoach(c); });
+    fresh.disabled = busy;
+    bar.append(fresh, button('Change goal', () => { editing = true; form = null; drawn = ''; draw(); }));
+    card.appendChild(bar);
+  }
+
+  const place = () => {
+    const slot = document.querySelector('[data-coach-slot]'), c = window.ScoutApp;
+    if (!slot || !c) { card.remove(); return; }
+    if (card.parentNode !== slot) { slot.appendChild(card); drawn = ''; }
+    draw();
+    // Once a week, by itself: ask the AI for this week's order, if there is a key.
+    const plan = c.state.coachFocus && current(c);
+    if (plan && !plan.aiTried && plan.items.length && c.state.geminiKey && !busy) askCoach(c);
+  };
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; try { place(); } catch (e) { console.error(e); } }, 150); } };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
+  later();
+
+  return { snapshot, validate, pick, rebuild, ask, askCoach, chatLine, safeTransfers, raidGaps, current, weekOf, rosterOf, namesOf, draw };
+})();
+// LAZY-CODE-END
+
 if (typeof window !== 'undefined') {
   window.PokemonMechanics = { loadLazy, CPM, LEVELS, LEAGUES, LEAGUE_CAPS, leagueOf, leagueKeyForCp, TIER_RANK, UNRANKED_TIER_RANK, tierWeight, MAX_LEVEL_SEARCH, cpAt, hpAt, BASE_STATS, BASE_STATS_BY_FORM, DEX_NAMES, NAME_TO_DEX, resolveDexByName, cpFor, hpFor, statProductFor, solveIVs, ivFloorForOrigin, pruneByIvFloor, CAUGHT_HOW_FLOORS, filterByAppraisal, STAR_BANDS, bestStatProductUnderCap, ownBestStatProductUnderCap, rankPctForLeague, masterSpreadOk, MASTER_SPREAD_GATE, formBaseKey, formLabelCheck, rankFields, spreadFields, candidateRange, levelsForPowerUpDust, cpCandidatesFor, shadowAdjustedBase, SHADOW_ATK_MULTIPLIER, SHADOW_DEF_MULTIPLIER,
     MAX_POKEMON_LEVEL, powerUpStepCost, powerUpCostBetween, maxLevelUnderCap, attackerScore,

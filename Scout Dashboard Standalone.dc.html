@@ -1947,23 +1947,7 @@
     <sc-if value="{{ dataStale }}" hint-placeholder-val="{{ false }}">
       <div data-stale-banner style="display:flex;border-radius:14px;background:var(--surface-card);font:600 13px var(--font-body)"><button type="button" onClick="{{ dataStale.onOpen }}" style="flex:1;min-height:44px;padding-left:14px;text-align:left"><span style="color:{{ dataStale.color }}">●</span> {{ dataStale.text }}</button><button onClick="{{ dataStale.onDismiss }}" aria-label="Dismiss" style="width:44px;height:44px;font-size:17px">&times;</button></div>
     </sc-if>
-    <sc-if value="{{ briefingCanAsk }}" hint-placeholder-val="{{ false }}">
-      <section aria-label="Morning briefing" style="background:linear-gradient(135deg,color-mix(in oklab, var(--ios-blue) 22%, var(--surface-card)),var(--surface-card));border-radius:14px;padding:16px 16px;display:flex;flex-direction:column;gap:8px">
-        <div class="su20">
-          <div><div style="font:600 17px var(--font-display)">Professor&rsquo;s briefing</div><div class="su12">{{ briefingWhen }}</div></div>
-          <button type="button" onClick="{{ briefingRefresh }}" class="om-press" style="padding:12px 16px;border-radius:var(--r-pill);background:var(--surface-card);color:var(--accent-text);font:600 13px var(--font-display)">{{ briefingLabel }}</button>
-        </div>
-        <sc-if value="{{ briefingHas }}" hint-placeholder-val="{{ false }}">
-          <div class="su3">
-            <sc-for list="{{ briefingBullets }}" as="bl" hint-placeholder-count="5"><div style="font:15px/1.45 var(--font-body);display:flex;gap:8px"><span style="color:var(--accent-text)">&bull;</span><span style="flex:1">{{ bl.t }}</span></div></sc-for>
-          </div>
-          <div class="su9">Suggestions only. Nothing changes until you confirm it.</div>
-          <button type="button" onClick="{{ refreshAllShortcut }}" class="om-press" style="align-self:flex-start;padding:8px 2px;color:var(--accent-text);font:600 13px var(--font-body)">Refresh everything (ranks, moves, keep lists) &rsaquo;</button>
-        </sc-if>
-        <sc-if value="{{ briefingError }}" hint-placeholder-val="{{ false }}"><div class="su12">{{ briefingError }}</div></sc-if>
-        <label style="display:flex;gap:8px;align-items:center;font:13px var(--font-body);color:var(--ink-500)"><input type="checkbox" checked="{{ briefingSearchOn }}" onChange="{{ briefingSearchToggle }}" style="width:20px;height:20px"> Also check the live meta with Google Search (uses a little extra quota)</label>
-      </section>
-    </sc-if>
+    <div data-coach-slot></div>
     <sc-if value="{{ installHint }}" hint-placeholder-val="{{ false }}">
       <section aria-label="Install on iPhone" style="background:var(--surface-card);border-radius:14px;padding:16px 16px">
         <div class="su11">
@@ -3379,7 +3363,7 @@
 
     <section aria-label="Refresh everything" style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px 16px;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div style="flex:1 1 220px;min-width:0"><div style="font:600 17px var(--font-display)">Refresh everything</div><div style="font:13px/1.4 var(--font-body);color:var(--ink-500)">Re-checks ranks, moves, keep and transfer lists, squads and the briefing. Nothing is deleted.</div></div>
+        <div style="flex:1 1 220px;min-width:0"><div style="font:600 17px var(--font-display)">Refresh everything</div><div style="font:13px/1.4 var(--font-body);color:var(--ink-500)">Re-checks ranks, moves, keep and transfer lists, squads and this week's plan. Nothing is deleted.</div></div>
         <button type="button" onClick="{{ refreshStart }}" class="om-press" style="flex-shrink:0;padding:12px 16px;border-radius:var(--r-pill);background:var(--ios-blue-fill);color:#fff;font:600 13px var(--font-display)">{{ refreshLabel }}</button>
       </div>
       <sc-if value="{{ refreshRun }}" hint-placeholder-val="{{ false }}">
@@ -6042,9 +6026,6 @@ class Component extends DCLogic {
     tagNames: {},
     leagueSel: null,
     refreshRun: null,
-    briefing: null,
-    briefingBusy: false,
-    briefingSearch: false,
     showcaseVisible: 25,
     renameTpl: '{form}{iv}G{g}U{u}',
     renameQuery: '',
@@ -6241,8 +6222,6 @@ class Component extends DCLogic {
     try { const ts = JSON.parse(localStorage.getItem('scout.tags.v1') || 'null'); if (ts && typeof ts === 'object') this.setState({ tagSnap: ts }); } catch (e) {}
     try { const tn = JSON.parse(localStorage.getItem('scout.tagnames.v1') || 'null'); if (tn && typeof tn === 'object') this.setState({ tagNames: tn }); } catch (e) {}
     try { const pr = JSON.parse(localStorage.getItem('scout.protect.v1') || 'null'); if (pr) this.setState({ appFavRefs: pr.appFavRefs && typeof pr.appFavRefs === 'object' ? pr.appFavRefs : {}, appFavourited: Array.isArray(pr.appFavourited) ? pr.appFavourited : [], selfProtect: !!pr.selfProtect, negationOk: !!pr.negationOk }); } catch (e) {}
-    try { const b = JSON.parse(localStorage.getItem('scout.briefing.v1') || 'null'); if (b && b.date && Array.isArray(b.bullets)) this.setState({ briefing: b }); } catch (e) {}
-    try { if (localStorage.getItem('scout.briefingSearch') === '1') this.setState({ briefingSearch: true }); } catch (e) {}
     try { const ps = localStorage.getItem('scout.protectSizes'); if (ps === 'extreme' || ps === 'all' || ps === 'off') this.setState({ protectSizes: ps }); } catch (e) {}
     this.loadLocalSecrets();
     try { if (localStorage.getItem('scout.shell') === 'app') document.documentElement.classList.add('shell'); } catch (e) {}
@@ -6256,9 +6235,8 @@ class Component extends DCLogic {
     setTimeout(() => this.maybeSwipeHint(), 3500);
     setTimeout(() => { try { this.maybeOpenFirstRun(); } catch (e) {} }, 900);
     try { if (localStorage.getItem('scout.remind.v1') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted') this.setState({ remindersOn: true }); } catch (e) {}
-    this._remindTimer = setInterval(() => { this.checkReminders(); this.maybeBriefing(); this.pushSyncMega(); }, 60000);
+    this._remindTimer = setInterval(() => { this.checkReminders(); this.pushSyncMega(); }, 60000);
     setTimeout(() => this.pushInit(), 5000);
-    setTimeout(() => this.maybeBriefing(), 9000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.checkReminders(); this.dailyLogSnapshot(); } });
     // A pending device save is written when the page goes away (the 1.5 s wait would otherwise lose a quick import-and-reload).
     this._onHideFlush = () => { if (document.hidden || document.visibilityState === 'hidden') this.flushLocalSaveNow(); };
@@ -6463,7 +6441,7 @@ class Component extends DCLogic {
       R('resources', { rareCandy: null, rareCandyXL: null, fastTM: null, chargedTM: null, eliteFastTM: null, eliteChargedTM: null }, P),
       R('evolutionItems', { sunStone: null, kingsRock: null, metalCoat: null, dragonScale: null, upgrade: null, sinnohStone: null, unovaStone: null, gimmighoulCoins: null, sweetApple: null, tartApple: null, syrupyApple: null }, P),
       R('megaEnergyInventory', {}, { ...P, norm: ce('megaEnergyInventory') }), R('megaEvolvedHistory', {}, P), R('triageKeep', {}, P), R('transferQueue', [], P),
-      R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }),
+      R('trainerLevel', 36, { kind: 'num', keep: true }), R('dustReserve', 100000, { kind: 'num', keep: true }), R('coachFocus', '', { keep: true }), R('coachMinutes', null, { kind: 'num', keep: true }),
       R('chatMessages', [], { ...P, kind: 'array', cap: 60, norm: ce('chatMessages') }),
       R('bagCapacity', null, { kind: 'num', norm: (v, c) => typeof c.cleanBagCapacity === 'function' ? c.cleanBagCapacity(v) : v }), R('eliteTmDone', []), R('cutTarget', 300, { kind: 'num', norm: (v, c) => typeof c.cleanCutTarget === 'function' ? c.cleanCutTarget(v) : v }),
       R('pvpMaxLevel', 50, { norm: v => [40, 50, 51].includes(v) ? v : 50 }),
@@ -13296,7 +13274,7 @@ class Component extends DCLogic {
 
   // ---- Refresh everything -----------------------------------------------------------------------
   // What the trainer would otherwise have to do by hand: check for a newer build, reload the feed, fill
-  // data gaps, recalculate every rank, rebuild the keep check, lists and squads, refresh the briefing. It
+  // data gaps, recalculate every rank, rebuild the keep check, lists and squads, rebuild this week's plan. It
   // notes every Pokemon's state first and reports what moved, flagging any Pokemon that just lost its
   // protection, so a change that would expose a good Pokemon to a transfer list is seen, not discovered.
   refreshSnapshot() {
@@ -13452,7 +13430,7 @@ class Component extends DCLogic {
     this.setState({ transferHold: [] });   // Pokemon left out of the transfer strings "for now" are judged again
     const defs = [['snapshot', 'Note where everything stands'], ['update', 'Check for a newer app version'], ['feed', 'Reload events and GBL feed'],
       ['maxdata', 'Reload Max Battle data'], ['evo', 'Fill in missing evolution data'], ['moves', 'Fill in missing move data'], ['ranks', 'Recalculate every league rank'],
-      ['keep', 'Re-run the keep check and transfer lists'], ['squads', 'Rebuild PvP squads'], ['brief', 'Update today\u2019s briefing']];
+      ['keep', 'Re-run the keep check and transfer lists'], ['squads', 'Rebuild PvP squads'], ['coach', 'Rebuild this week\u2019s plan']];
     const run = { running: true, steps: defs.map(([k, label]) => ({ k, label, status: 'wait', note: '' })), summary: null, undone: false };
     const push = () => this.setState({ refreshRun: { ...run, steps: run.steps.map(x => ({ ...x })) } });
     const step = (k, status, note) => { const x = run.steps.find(y => y.k === k); x.status = status; if (note != null) x.note = note; push(); };
@@ -13509,9 +13487,8 @@ class Component extends DCLogic {
       ['great', 'ultra'].forEach(lg => { if ((before.squads[lg] || '') !== (after.squads[lg] || '')) squadNotes.push(this.mechanics.leagueOf(lg).name + ' squad: ' + (after.squads[lg] || 'none') + ' (was ' + (before.squads[lg] || 'none') + ')'); });
       step('squads', 'done', squadNotes.length ? squadNotes.length + ' changed' : 'No change');
 
-      step('brief', 'run');
-      try { const b = await this.generateBriefing(false); step('brief', b ? 'done' : 'skip', b ? 'Updated' : 'Needs an AI key or today\u2019s quota'); }
-      catch (e) { step('brief', 'skip', 'AI unavailable right now'); }
+      step('coach', 'run'); await wait(60);
+      step('coach', typeof ScoutCoach === 'object' && ScoutCoach && ScoutCoach.rebuild(this) ? 'done' : 'skip', null);
 
       // What moved, with the dangerous direction (a Pokemon that just lost protection) called out.
       const moved = ids.filter(i => before.rows[i] && ['great', 'ultra', 'little'].some(k => before.rows[i][k] != null && after.rows[i][k] != null && Math.abs(before.rows[i][k] - after.rows[i][k]) >= 1));
@@ -13554,126 +13531,6 @@ class Component extends DCLogic {
       refreshError: r && r.error ? r.error : '',
       refreshUndone: !!(r && r.undone),
       refreshUndo: () => this.undoRefresh()
-    };
-  }
-
-  // ---- Morning briefing -------------------------------------------------------------------------
-  // One Gemini call a day, built only from this roster's own computed facts and the live feed. The AI
-  // advises; the keep check decides what may ever be called a transfer, and nothing here acts on its own.
-  briefingContext() {
-    const roster = this.effectiveRosterForMatch();
-    const plan = this.buildOptimizePlan(roster);
-    const nm = p => this.promptSafe(p.name) + (p.form ? ' (' + this.promptSafe(p.form, 20) + ')' : '') + ' ' + (Number.isFinite(p.ivAvg) ? p.ivAvg.toFixed(0) + '% IV' : 'IV unknown') + ' CP ' + (p.cp || '?');
-    const lines = [];
-    // One action per Pokemon, and evolving comes first: a Pokemon that can still evolve is not powered up or
-    // given moves in the same breath, which is contradictory advice.
-    const taken = new Set();
-    const evolve = plan.evolveSoon.filter(p => { taken.add(p.idx); return true; });
-    const power = plan.powerUp.filter(p => !taken.has(p.idx) && !this.evolvesToName(p)).slice(0, 4);
-    power.forEach(p => taken.add(p.idx));
-    const second = plan.needsSecondMove.filter(p => !taken.has(p.idx) && !this.evolvesToName(p)).slice(0, 4);
-    lines.push('Date: ' + new Date().toDateString() + '. Roster size: ' + roster.length + '.');
-    lines.push('Power up first (fully evolved only): ' + (power.map(nm).join('; ') || 'none') + '.');
-    lines.push('Evolve soon: ' + (evolve.map(nm).join('; ') || 'none') + '.');
-    lines.push('Needs a second charge move (fully evolved only): ' + (second.map(nm).join('; ') || 'none') + '.');
-    lines.push('Transfer candidates that PASSED the keep check (the only ones you may mention as transfers): ' + (plan.transferSafe.slice(0, 6).map(nm).join('; ') || 'none') + '.');
-    const events = this.feedEvents ? this.feedEvents().slice(0, 5).map(e => this.promptSafe(e.title, 80) + ' (' + this.promptSafe(e.when, 40) + ')' + (e.bonus ? ' bonus: ' + this.promptSafe(e.bonus, 80) : '')) : [];
-    lines.push('Events: ' + (events.join('; ') || 'none known') + '.');
-    const weeks = this.gblWeeks ? this.gblWeeks() : [];
-    if (weeks[0]) lines.push('GBL this week: ' + weeks[0].leagues.map(l => l.name + ' (' + l.cap + ')' + (l.hasTop ? ' top: ' + l.top.slice(0, 3).map(t => t.name).join(', ') : '')).join('; ') + '.');
-    try { ['great', 'ultra'].forEach(lg => { const t = this.pvpTeamFor(lg); if (t) lines.push(lg + ' league squad from the roster: ' + t.members.map(c => c.p.name).join(', ') + '.'); }); } catch (e) {}
-    return lines.join('\n');
-  }
-
-  // Milliseconds until the soonest Gemini key/model is usable again (0 when one is usable now).
-  aiCooldownMs() {
-    const now = Date.now();
-    const keys = this.state.geminiKeys || [];
-    const keyWaits = keys.map(k => this.keyCoolUntil(k) - now);
-    if (keyWaits.some(ms => ms <= 0)) {
-      // a key is open; only its models can still be parked
-      const parked = Object.keys(this._gemCool || {}).filter(k => !/\|\*$/.test(k)).map(k => this._gemCool[k].until - now).filter(ms => ms > 0);
-      return parked.length ? Math.min.apply(null, parked) : 0;
-    }
-    const pos = keyWaits.filter(ms => ms > 0);
-    return pos.length ? Math.min.apply(null, pos) : 0;
-  }
-
-  async generateBriefing(force) {
-    const today = this.todayKey();
-    const cur = this.state.briefing;
-    if (!force && cur && cur.date === today) return cur;
-    if (!this.state.geminiKey) return null;
-    if (this.state.briefingBusy) return null;
-    const roster = this.effectiveRosterForMatch();
-    if (!roster.length) return null;
-    this.setState({ briefingBusy: true, briefingError: '' });
-    try {
-      const search = !!this.state.briefingSearch;
-      // No model is pinned: the shared rotation picks whichever Gemini models are alive. If every key is only
-      // cooling down for a minute, wait that minute out once and ask again, rather than showing an error.
-      const askOnce = () => this.completeWithRetry({
-        search,
-        max_tokens: 700,
-        system: 'You are Professor, a concise Pokemon GO coach writing this trainer\u2019s morning briefing. Use ONLY the facts below for anything about their roster; never invent Pokemon, stats or moves. Write 4 to 6 bullets, each starting with "- ", each one short and specific (name real Pokemon from the data). Cover: what to power up, what to evolve, anything to hunt or trade given the events, the GBL focus, and' + (search ? ' one line on any recent meta or balance change you can confirm with search (say nothing if unsure)' : ' nothing about the wider meta') + '. Give each Pokemon at most one action in the whole briefing, and never advise powering up or teaching moves to a Pokemon you are also telling them to evolve. Only mention a transfer for a Pokemon listed as having PASSED the keep check; otherwise say nothing about transfers. These are suggestions for the trainer to confirm, never instructions.',
-        messages: [{ role: 'user', content: this.briefingContext() }]
-      });
-      let text;
-      try { text = await askOnce(); }
-      catch (e1) {
-        const wait = this.aiCooldownMs();
-        if (!/rate-limited|rate limit|cooling|429/i.test((e1 && e1.message) || '') || !(wait > 0 && wait <= 90000)) throw e1;
-        this.setState({ briefingWaiting: true });
-        await new Promise(r => setTimeout(r, wait + 1500));
-        this.setState({ briefingWaiting: false });
-        text = await askOnce();
-      }
-      const okTransfer = new Set(this.buildOptimizePlan(roster).transferSafe.map(p => String(p.name || '').toLowerCase()));
-      const transferWord = /\b(transfer|release|trade away|get rid|cut|dump)\b/i;
-      const bullets = String(text || '').split('\n').map(l => l.replace(/^[\s*\u2022-]+/, '').trim()).filter(l => l.length > 3)
-        // A bullet about getting rid of something survives only if it names a Pokemon the keep check cleared.
-        .filter(l => !transferWord.test(l) || [...okTransfer].some(n => n && l.toLowerCase().indexOf(n) >= 0)).slice(0, 7);
-      if (!bullets.length) throw new Error('empty briefing');
-      const b = { date: today, bullets, at: Date.now(), search };
-      this.setState({ briefing: b, briefingBusy: false, briefingError: '' });
-      try { localStorage.setItem('scout.briefing.v1', JSON.stringify(b)); } catch (e) {}
-      return b;
-    } catch (e) {
-      this.setState({ briefingBusy: false, briefingError: ((e && e.message) || 'failed').slice(0, 140) });
-      throw e;
-    }
-  }
-
-  // Once per morning, the first time the Today tab is showing with a roster and a key.
-  maybeBriefing() {
-    try {
-      const today = this.todayKey();
-      if (this.state.tab !== 'today' || this._briefTriedDay === today) return;
-      const cur = this.state.briefing;
-      if (cur && cur.date === today) { this._briefTriedDay = today; return; }
-      if (!this.state.geminiKey || this.state.briefingBusy || !((this.state.roster || []).length + (this.state.addedPokemon || []).length)) return;
-      this._briefTriedDay = today;
-      this.generateBriefing(false).catch(() => {});
-    } catch (e) {}
-  }
-
-  briefingVals() {
-    const b = this.state.briefing;
-    const today = this.todayKey();
-    const fresh = !!(b && b.date === today);
-    return {
-      briefingHas: !!(b && b.bullets && b.bullets.length),
-      briefingBullets: b && b.bullets ? b.bullets.map(t => ({ t })) : [],
-      briefingStale: !!b && !fresh,
-      briefingWhen: b ? (fresh ? 'Today' : new Date(b.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })) + (b.search ? ' \u00b7 with live search' : '') : '',
-      briefingBusy: this.state.briefingBusy,
-      briefingCanAsk: !!this.state.geminiKey,
-      briefingRefresh: () => this.generateBriefing(true).catch(() => {}),
-      briefingError: this.state.briefingError ? (fresh ? 'The last update did not go through (' + this.state.briefingError + '), so this is the earlier briefing from today.' : 'Could not brief you just now: ' + this.state.briefingError) : '',
-      refreshAllShortcut: () => { this.goToTab('home'); setTimeout(() => this.refreshEverything(), 350); },
-      briefingSearchOn: !!this.state.briefingSearch,
-      briefingSearchToggle: () => { const v = !this.state.briefingSearch; this.setState({ briefingSearch: v }); try { localStorage.setItem('scout.briefingSearch', v ? '1' : '0'); } catch (e) {} },
-      briefingLabel: this.state.briefingWaiting ? 'Waiting for the AI\u2026' : this.state.briefingBusy ? 'Thinking\u2026' : (b ? 'Update briefing' : 'Brief me')
     };
   }
 
@@ -25181,6 +25038,7 @@ class Component extends DCLogic {
     const plan = this.buildOptimizePlan(roster);
     const contextLines = [
       this.chatScreenLine(),
+      typeof ScoutCoach === 'object' && ScoutCoach ? ScoutCoach.chatLine(this) : '',
       this.chatCandyLine(roster),
       `Roster size: ${roster.length}. Average IV: ${avgIV}%. Lucky: ${roster.filter(p => p.lucky).length}. Shadow: ${roster.filter(p => p.shadowPurified === '1' || p.shadowPurified === 1).length}.`,
       `Top power-up candidates: ${plan.powerUp.map(p => `${this.promptSafe(p.name)} (${this.bestRank(p) > 0 ? this.bestRank(p).toFixed(0) + '% rank' : 'Master League pick'}, ${p.cp} CP)`).join(', ') || 'none'}.`,
@@ -27986,7 +27844,6 @@ class Component extends DCLogic {
       driveWorkflowAppraisalSummary: this.state.driveWorkflowAppraisalSummary || '',
       recalculateAllRanks: () => this.recalculateAllRanks(),
       ...this.refreshVals(),
-      ...this.briefingVals(),
       recalcLabel: this.state.recalcBusy ? 'RECALCULATING\u2026' : 'RECALCULATE ALL RANKS',
       recalcSummary: this.state.recalcSummary || '',
       aiUsageRows: (() => {
