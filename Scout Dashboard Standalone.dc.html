@@ -13376,24 +13376,16 @@ class Component extends DCLogic {
     return live ? { ...dp, ...live } : dp;
   }
 
-  // The installed app carries its own copy of data/, as old as its build: there the published file comes first.
-  dataUrls(file) {
-    const urls = ['data/' + file + '?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + file + '?t=' + Date.now()];
-    return window.Capacitor?.isNativePlatform?.() ? urls.reverse() : urls;
-  }
-
-  // Events fetched earlier are never replaced by older ones.
-  olderFeed(f) { return Date.parse(f.fetchedAt) < Date.parse((this.state.feed || {}).fetchedAt); }
-
   async reloadFeedNow() {
-    const urls = this.dataUrls('feed.json');
+    const urls = ['data/feed.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
+    if (globalThis.Capacitor?.isNativePlatform?.()) urls.reverse();   // the app's own copy of data/ is as old as its build
     for (const u of urls) {
       try {
         const res = await fetch(u);
         if (!res.ok) continue;
         const f0 = await res.json();
         const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-        if (!this.validFeed(f) || this.olderFeed(f)) continue;
+        if (!this.validFeed(f) || Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt)) continue;
         this.setState({ feed: f });
         try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         return true;
@@ -13408,7 +13400,8 @@ class Component extends DCLogic {
   async reloadMaxDataNow() {
     const m = this.mechanics;
     if (!m || !m.applyMaxData || !m.validMaxData) return null;
-    const urls = this.dataUrls('max_data.json');
+    const urls = ['data/max_data.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/max_data.json?t=' + Date.now()];
+    if (globalThis.Capacitor?.isNativePlatform?.()) urls.reverse();   // the app's own copy of data/ is as old as its build
     for (const u of urls) {
       try {
         const res = await fetch(u);
@@ -24038,14 +24031,16 @@ class Component extends DCLogic {
       const c0 = raw ? JSON.parse(raw) : null, cached = typeof this.cleanFeed === 'function' ? this.cleanFeed(c0) : c0;
       if (this.validFeed(cached)) this.setState({ feed: cached });
     } catch (e) {}
-    const urls = this.dataUrls('feed.json');
+    const urls = ['data/feed.json?t=' + Date.now(),
+      'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
+    if (globalThis.Capacitor?.isNativePlatform?.()) urls.reverse();   // the app's own copy of data/ is as old as its build
     const attempt = (i) => {
       if (i >= urls.length) { if (!this.validFeed(this.state.feed)) this.setState({ feedFailed: true }); return; }
       fetch(urls[i])
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(f0 => {
           const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-          if (!this.validFeed(f) || this.olderFeed(f)) throw new Error('bad feed');
+          if (!this.validFeed(f) || Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt)) throw new Error('bad feed');
           this.setState({ feed: f, feedFailed: false });
           try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         })

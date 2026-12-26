@@ -6910,7 +6910,7 @@ if (typeof window !== 'undefined') window.ScoutOtherHeight = /^(483_origin|484_o
 // key, under a stamp that is a hash of this file (window.PokemonLazyStamp, scripts/build_bundles.py): a new version or new game
 // data drops everything, and a changed Pokemon or setting (IVs, moves, level cap) is simply another key. In doubt, simulate again:
 // an entry of the wrong shape is ignored, and the first one used each launch in a league is recomputed and compared.
-if (typeof window !== 'undefined') (function () {
+if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
   const MAX = 4000, mem = new Map(), checked = new Set();
   let timer = null, db = null;
   const stamp = () => window.PokemonLazyStamp;
