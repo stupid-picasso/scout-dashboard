@@ -87,7 +87,7 @@ module.exports = async function suiteA() {
   const sortSel = s.page.locator('select').first();
   const firstName = async () => (await s.page.locator('[data-swipe-row]').first().innerText()).split('\n').find(l => /[A-Za-z]{3}/.test(l) && !/^(CP|M|F)$/.test(l)) || '';
   const sortTests = [['cp', 'CP highest first', async () => { const r = await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => +((e.innerText.match(/CP\s*(\d+)/) || [])[1] || 0))); return r.every((v, i) => i === 0 || r[i - 1] >= v); }],
-    ['name', 'Name A-Z', async () => { const r = await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => e.innerText.split('\n').filter(x => x.trim().length > 2)[0] || '')); return r.every((v, i) => i === 0 || r[i - 1].localeCompare(v) <= 0); }],
+    ['name', 'Name A-Z', async () => { const r = await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => (e.querySelector('[data-row-name]') || {}).textContent || '')); return r.every((v, i) => v && (i === 0 || r[i - 1].localeCompare(v) <= 0)); }],
     ['iv', 'IV% highest first', async () => { const r = await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => { const m = e.innerText.match(/(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/); return m ? (+m[1] + +m[2] + +m[3]) : -1; })); return r.every((v, i) => i === 0 || r[i - 1] >= v); }],
     ['dex', 'Dex number ascending', async () => true]];
   const opts = await sortSel.locator('option').allInnerTexts();
@@ -95,7 +95,7 @@ module.exports = async function suiteA() {
   for (const [key, label, check] of sortTests) {
     await T('ROS-S-' + key, 'Roster', 'Sort: ' + label + ' is correctly ordered', async () => {
       const i = opts.findIndex(o => key === 'cp' ? /CP$/.test(o) : key === 'name' ? /Name/.test(o) : key === 'iv' ? /IV%/.test(o) : /Dex/.test(o));
-      expect(i >= 0, 'option missing'); await sortSel.selectOption({ index: i }); await s.page.waitForTimeout(500); expect(await check(), 'order wrong: ' + (await s.page.locator('[data-swipe-row]').evaluateAll(els => els.slice(0, 8).map(e => e.innerText.split('\n').filter(x => x.trim().length > 2)[0] || '').join('|'))));
+      expect(i >= 0, 'option missing'); await sortSel.selectOption({ index: i }); await s.page.waitForTimeout(500); expect(await check(), 'order wrong');
     });
   }
   await sortSel.selectOption({ index: 0 }); await s.page.waitForTimeout(300);
