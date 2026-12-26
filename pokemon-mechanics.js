@@ -6905,6 +6905,69 @@ if (typeof window !== 'undefined') window.ScoutLucky = function (c, list) {
 if (typeof window !== 'undefined') window.ScoutOtherHeight = /^(483_origin|484_origin|487_origin|492_sky|555_galar|64[125]_therian|646_(black|white)|718_(10|ten|complete)|720_unbound|745_midnight|746_school|800_(dusk|dawn|ultra)|898_(ice|shadow)|964_hero|982_three)/;
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (speed: battle simulations are kept on the device across launches; the app's open time)
+// A simulation depends only on the two fighters and the simulator's code and tables. So it is kept under the whole fighter as its
+// key, under a stamp that is a hash of this file (window.PokemonLazyStamp, scripts/build_bundles.py): a new version or new game
+// data drops everything, and a changed Pokemon or setting (IVs, moves, level cap) is simply another key. In doubt, simulate again:
+// an entry of the wrong shape is ignored, and the first one used each launch in a league is recomputed and compared.
+if (typeof window !== 'undefined') (function () {
+  const MAX = 4000, mem = new Map(), checked = new Set();
+  let timer = null, db = null;
+  const stamp = () => window.PokemonLazyStamp;
+  const open = () => db || (db = new Promise((ok, no) => {
+    const q = window.indexedDB.open('scout-sims', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('c');
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+  }));
+  const store = mode => open().then(d => d.transaction('c', mode).objectStore('c'));
+  const save = () => {
+    timer = null;
+    store('readwrite').then(s => s.put({ stamp: stamp(), rows: [...mem] }, 'sims')).catch(() => {});
+  };
+  const later = () => { if (!timer) timer = setTimeout(save, 2000); };
+  const load = () => store('readonly').then(s => new Promise((ok, no) => { const q = s.get('sims'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }))
+    .then(kept => { if (kept && stamp() && kept.stamp === stamp() && Array.isArray(kept.rows)) kept.rows.forEach(([k, v]) => { if (!mem.has(k)) mem.set(k, v); }); })
+    .catch(() => {});
+  // The app waits for this before it fills the simulator pool; never longer than 400 ms.
+  window.ScoutSimsReady = Promise.race([Promise.resolve().then(load), new Promise(ok => setTimeout(ok, 400))]);
+  window.ScoutSimsClear = () => { mem.clear(); checked.clear(); clearTimeout(timer); timer = null; store('readwrite').then(s => s.delete('sims')).catch(() => {}); };
+  // The fighter against each of the pool, 1 shield each: [{ rating, winner }], from the device when known.
+  window.ScoutSims = function (m, leagueKey, f, pool) {
+    // Who is fought is part of the key, so that a different list of opponents is never answered from an earlier one.
+    let who = 0;
+    for (const o of pool) for (let i = 0; i < String(o.id).length; i++) who = (who * 31 + String(o.id).charCodeAt(i)) | 0;
+    const key = leagueKey + who + JSON.stringify(f), kept = mem.get(key);
+    const usable = Array.isArray(kept) && kept.length === pool.length * 2 && kept.every(Number.isFinite);
+    const from = a => pool.map((o, i) => ({ rating: a[2 * i], winner: a[2 * i + 1] }));
+    if (usable && checked.has(leagueKey)) return from(kept);
+    const out = pool.map(o => { const r = m.pvpSimulate(f, o, 1, 1); return { rating: r.rating, winner: r.winner }; });
+    const flat = [].concat(...out.map(r => [r.rating, r.winner]));
+    if (usable) {
+      checked.add(leagueKey);
+      if (flat.join() !== kept.join()) { mem.clear(); later(); }
+    }
+    if (!usable || !mem.has(key)) {
+      mem.delete(key); mem.set(key, flat);
+      while (mem.size > MAX) mem.delete(mem.keys().next().value);
+      later();
+    }
+    return out;
+  };
+  // "Opened in X s": from the start of the page to the first screen with the roster and its tables, measured once per launch.
+  window.ScoutOpened = function (c) {
+    if (c._openMs !== undefined || !c.state.lazyMech || !(c.state.roster || []).length) return;
+    c._openMs = 0;
+    setTimeout(() => { c._openMs = performance.now(); }, 0);
+  };
+  window.ScoutOpenText = function (c) {
+    const day = v => (Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+    const feed = day((c.state.feed || {}).fetchedAt), max = day((c.state.maxData || {}).generatedAt);
+    return [c._openMs ? 'Opened in ' + (c._openMs / 1000).toFixed(1) + ' s.' : '',
+      'Kept for use with no signal: ' + (feed ? 'events of ' + feed : 'no events yet') + ', ' + (max ? 'Max data of ' + max : 'the built-in Max data') + '.'].filter(Boolean).join(' ');
+  };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (speed: a new minute or an edit redoes only what changed. c = the page's logic.)
 if (typeof window !== 'undefined') (function () {
   // The time part of memoDeps: the local hour, the UTC day, and how many of the feed's, event moves' and Mega times have passed.

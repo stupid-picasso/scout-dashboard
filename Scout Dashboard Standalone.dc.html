@@ -3341,6 +3341,7 @@
 
     <div onClick="{{ openFirstRun }}" role="button" class="om-press ui-row-link" style="padding:0 16px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;margin-bottom:12px"><span>Welcome tour</span><span aria-hidden="true" class="ui-chev">&rsaquo;</span></div>
     <div data-fresh-line style="font:13px var(--font-body);color:var(--ink-500);margin:0 4px 12px">{{ dataFreshLine }}</div>
+    <div data-open-line style="font:13px var(--font-body);color:var(--ink-500);margin:0 4px 12px">{{ openLine }}</div>
     <sc-if value="{{ loopReportText }}" hint-placeholder-val="{{ false }}"><div data-loop-report style="font:13px var(--font-body);color:var(--ink-500);margin:0 4px 12px;overflow-wrap:anywhere">{{ loopReportText }}</div></sc-if>
 
     <div data-push-alerts style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:12px">
@@ -6503,6 +6504,7 @@ class Component extends DCLogic {
   SYNC_KEYS() { return this.dataFields().map(f => f.key); }
 
   componentDidUpdate(prevProps, prevState) {
+    globalThis.ScoutOpened?.(this);
     // The just-changed highlight plays once when the roster shows it, then is forgotten.
     try {
       const rc = this.state.recentChanged;
@@ -7007,7 +7009,7 @@ class Component extends DCLogic {
     this._lastSyncSig = undefined; this._lastSyncRefs = null;
     this._remoteCount = 0; this._lastRemoteRaw = null; this._allowEraseUntil = 0; this._shrinkSnapFor = null; this._shrinkSnap = null;
     try { this.setState({ saveBlock: null, loadWarn: null }); } catch (e) {}
-    try { if (prev && prev.uid) { localStorage.removeItem(this.localCopyKey(prev.uid)); localStorage.removeItem(this.syncMetaKey(prev.uid)); } } catch (e) {}
+    try { if (prev && prev.uid) { localStorage.removeItem(this.localCopyKey(prev.uid)); localStorage.removeItem(this.syncMetaKey(prev.uid)); globalThis.ScoutSimsClear?.(); } } catch (e) {}
   }
 
   onAuthChange(user) {
@@ -12071,8 +12073,9 @@ class Component extends DCLogic {
       }
       if (f) {
         const counters = [], matchups = [], rows = [];
-        m.pvpSimPool(leagueKey).slice(0, 60).forEach(o => {
-          const r = m.pvpSimulate(f, o, 1, 1);
+        const pool = m.pvpSimPool(leagueKey).slice(0, 60), out = globalThis.ScoutSims?.(m, leagueKey, f, pool) || pool.map(o => m.pvpSimulate(f, o, 1, 1));
+        pool.forEach((o, i) => {
+          const r = out[i];
           rows.push(r.rating);
           if (r.winner === 2) counters.push({ id: o.id, rating: r.rating }); else if (r.winner === 1) matchups.push({ id: o.id, rating: r.rating });
         });
@@ -13373,15 +13376,24 @@ class Component extends DCLogic {
     return live ? { ...dp, ...live } : dp;
   }
 
+  // The installed app carries its own copy of data/, as old as its build: there the published file comes first.
+  dataUrls(file) {
+    const urls = ['data/' + file + '?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/' + file + '?t=' + Date.now()];
+    return window.Capacitor?.isNativePlatform?.() ? urls.reverse() : urls;
+  }
+
+  // Events fetched earlier are never replaced by older ones.
+  olderFeed(f) { return Date.parse(f.fetchedAt) < Date.parse((this.state.feed || {}).fetchedAt); }
+
   async reloadFeedNow() {
-    const urls = ['data/feed.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
+    const urls = this.dataUrls('feed.json');
     for (const u of urls) {
       try {
         const res = await fetch(u);
         if (!res.ok) continue;
         const f0 = await res.json();
         const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-        if (!this.validFeed(f)) continue;
+        if (!this.validFeed(f) || this.olderFeed(f)) continue;
         this.setState({ feed: f });
         try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         return true;
@@ -13396,13 +13408,13 @@ class Component extends DCLogic {
   async reloadMaxDataNow() {
     const m = this.mechanics;
     if (!m || !m.applyMaxData || !m.validMaxData) return null;
-    const urls = ['data/max_data.json?t=' + Date.now(), 'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/max_data.json?t=' + Date.now()];
+    const urls = this.dataUrls('max_data.json');
     for (const u of urls) {
       try {
         const res = await fetch(u);
         if (!res.ok) continue;
         const d = await res.json();
-        if (!m.validMaxData(d)) continue;
+        if (!m.validMaxData(d) || Date.parse(d.generatedAt) < Date.parse((this.state.maxData || {}).generatedAt)) continue;
         const diff = m.maxDataDiff(m.maxDataSnapshot(), d);
         if (!m.applyMaxData(d)) continue;
         this.setState({ maxData: { generatedAt: d.generatedAt || null } });
@@ -13440,7 +13452,7 @@ class Component extends DCLogic {
     this._lazyMechBusy = true;
     const done = ok => {
       this._lazyMechBusy = false;
-      if (ok) { const n = m.loadLazy(window.PokemonLazy); this.setState({ lazyMech: n || 1 }); return; }
+      if (ok) { Promise.resolve(window.ScoutSimsReady).then(() => { const n = m.loadLazy(window.PokemonLazy); this.setState({ lazyMech: n || 1 }); }); return; }
       if (!this._lazyMechRetry && window.addEventListener) { this._lazyMechRetry = true; window.addEventListener('online', () => this.loadLazyMech(), { once: true }); }
     };
     const go = () => {
@@ -24026,15 +24038,14 @@ class Component extends DCLogic {
       const c0 = raw ? JSON.parse(raw) : null, cached = typeof this.cleanFeed === 'function' ? this.cleanFeed(c0) : c0;
       if (this.validFeed(cached)) this.setState({ feed: cached });
     } catch (e) {}
-    const urls = ['data/feed.json?t=' + Date.now(),
-      'https://raw.githubusercontent.com/stupid-picasso/scout-dashboard/main/data/feed.json?t=' + Date.now()];
+    const urls = this.dataUrls('feed.json');
     const attempt = (i) => {
       if (i >= urls.length) { if (!this.validFeed(this.state.feed)) this.setState({ feedFailed: true }); return; }
       fetch(urls[i])
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(f0 => {
           const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-          if (!this.validFeed(f)) throw new Error('bad feed');
+          if (!this.validFeed(f) || this.olderFeed(f)) throw new Error('bad feed');
           this.setState({ feed: f, feedFailed: false });
           try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         })
@@ -28769,6 +28780,7 @@ class Component extends DCLogic {
       carryBackup: () => this.carryBackup(),
       syncStatusLabel: this.state.syncStatus || 'idle',
       loopReportText: this.loopReportText(),
+      openLine: globalThis.ScoutOpenText?.(this) || '',
       dataFreshLine: this.dataFreshList().map(x => x.text).join(', '),
       measuredIvLine: (() => {
         let measured = 0, solved = 0;
