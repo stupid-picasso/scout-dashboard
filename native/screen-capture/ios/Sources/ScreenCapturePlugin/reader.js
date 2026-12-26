@@ -193,7 +193,10 @@ function createReader() {
     [/^CAUGHT THR[A-Z]* (?:[A-Z] )?G?O PASS$/, 'CAUGHT THROUGH A GO PASS'],
     [/^CAUGHT AFTER (?:[A-Z]* )?[A-Z]*ING GRUNT$/, 'CAUGHT AFTER DEFEATING GRUNT'],
     [/^CAUGHT DURING F[A-Z]* ?RESEARCH$/, 'CAUGHT DURING FIELD RESEARCH'],
-    [/^A MEGA RAID REMOTELY CAUG[A-Z ]*$/, 'REMOTELY CAUGHT AT A MEGA RAID']
+    [/^A MEGA RAID REMOTELY CAUG[A-Z ]*$/, 'REMOTELY CAUGHT AT A MEGA RAID'],
+    [/^CAUGHT THROUG[A-Z]?$/, 'CAUGHT THROUGH A GO PASS'],
+    // "TIMED" or "FIELD" lost: still a research catch.
+    [/^CAUGHT DURIN[A-Z]* (?:D )?RESEARCH$/, 'CAUGHT DURING RESEARCH']
   ];
   function heading(t) { var known = HEADINGS.filter(function (h) { return h[0].test(t); })[0]; return known ? known[1] : t; }
   // A date the game could show: from 2016 on, with a day and a month that exist.
@@ -231,6 +234,13 @@ function createReader() {
   // the other says HATCHED: then RECEIVED was the egg (the owner's Sableye), and nothing was traded.
   function readCaught(seen) {
     var sorted = seen.slice().sort(function (a, b) { return a.y - b.y; });
+    // A heading Vision returned in two pieces on one row is read left to right.
+    for (var i = 0; i + 1 < sorted.length; i++) {
+      var p = sorted[i], q = sorted[i + 1];
+      if (Math.abs(mid(p) - mid(q)) >= 0.008 || !upper(p.t) || !upper(q.t) || !/CAUGHT|HATCHED|RECEIVED/.test(p.t + ' ' + q.t)) continue;
+      var l = p.x < q.x ? p : q, r = l === p ? q : p;
+      if (r.x - (l.x + l.w) < 0.2) sorted.splice(i--, 2, { t: l.t + ' ' + r.t, x: l.x, y: l.y, w: r.x + r.w - l.x, h: l.h });
+    }
     var location = sorted.filter(function (l) { return /^\W*LOCATION\W*$/.test(l.t.trim()); })[0];
     var heads = [];
     sorted.forEach(function (l) {
@@ -301,7 +311,9 @@ function createReader() {
     if (!from.caught) return;
     // A heading read without its place and date (half on screen) gives way to a box that has them.
     var bare = !to.place && !to.date && (from.place || from.date) && (from.rank || 0) >= (to.rank || 0);
-    if (!to.caught || bare || (from.rank || 0) > (to.rank || 0)) { to.caught = from.caught; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
+    // The same heading cut short does not replace the whole one seen before.
+    var whole = bare && to.caught && to.caught.length > from.caught.length && to.caught.slice(0, 12) === from.caught.slice(0, 12) ? to.caught : from.caught;
+    if (!to.caught || bare || (from.rank || 0) > (to.rank || 0)) { to.caught = whole; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
     if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {
       to.caught = fuller(to.caught, from.caught);
       to.place = fuller(to.place, from.place);
@@ -314,13 +326,16 @@ function createReader() {
     var out = { fast: '', charged: [] };
     seen.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (l) {
       if (l.x > 0.6 || !/[a-z]/.test(l.t) || /\b(G-)?Max\b/i.test(l.t)) return;   // "Max ..." names are Max Moves
+      // Apex moves end in "+" or "++", which the tables spell "plus".
+      var apex = (l.t.match(/[A-Za-z](\+{1,2})[\s\d.]*$/) || [])[1];
       var words = l.t.replace(/weather\s*bonus/i, '').replace(/[\s\d+.]+$/, '').replace(/^[^A-Za-z]+/, '').split(/\s+/);
       for (var i = 0; i < Math.min(2, words.length); i++) {   // the type icon may be read as a short first "word"
         if (i && words[0].length > 2) break;
         var name = words.slice(i).join(' ');
         var fast = !out.fast && moveName(data.fast, data.fastLoose, name);
         if (fast) { out.fast = fast; break; }
-        var charged = moveName(data.charged, data.chargedLoose, name);
+        var long = apex && name + (apex === '++' ? ' plus plus' : ' plus');
+        var charged = moveName(data.charged, data.chargedLoose, long && data.charged[long.toLowerCase()] ? long : name);
         if (charged) { if (out.charged.indexOf(charged) < 0 && out.charged.length < 2) out.charged.push(charged); break; }
       }
     });

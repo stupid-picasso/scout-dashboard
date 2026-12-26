@@ -3560,7 +3560,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.633 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.634 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -18431,6 +18431,18 @@ class Component extends DCLogic {
       ? { ...p, dex: mech.resolveDexByName(p.name) } : p;
     let withOverrides = p => this.withEvoRanks(withDex(overrides[p.idx] ? { ...p, ...overrides[p.idx] } : p));
     withOverrides = globalThis.ScoutEff?.(this, overrides, withOverrides) || withOverrides;
+    // A plain "Weather Ball" or "Techno Blast", from any import, gets the species' own type here.
+    if (mech && typeof mech.variantMove === 'function') {
+      const before = withOverrides;
+      withOverrides = p => {
+        const q = before(p), fix = {};
+        ['quickMove', 'chargeMove', 'chargeMove2'].forEach(f => {
+          const v = q[f] && mech.variantMove(q[f], q.name, q.form || q.matchedForm || '', q.type);
+          if (v && v !== q[f]) fix[f] = v;
+        });
+        return Object.keys(fix).length ? { ...q, ...fix } : q;
+      };
+    }
     const baseRoster = (this.state.roster || []).map(withOverrides);
     return [...baseRoster, ...(this.state.addedPokemon || []).map(withOverrides)].filter(p => !this.isRemoved(p, removedSet));
   }

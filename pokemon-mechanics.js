@@ -4182,6 +4182,21 @@ const MOVEPOOL_TABLE = {
 // The movepool table is fixed, and the app asks for the same species/form many times per render (Elite-TM checks per move per Pokemon),
 // so a lookup is remembered; building the name variants was the biggest cost left in a render of a 2,000-Pokemon roster.
 const _movepoolCache = new Map();
+// The game writes "Weather Ball" and "Techno Blast" with no type. The species (its form, else its own type) says which one it is;
+// when more than one still fits, the name stays as written.
+function variantMove(name, species, form, type) {
+  const n = String(name || '').trim().toLowerCase();
+  if (n !== 'weather ball' && n !== 'techno blast') return name;
+  const variants = pool => [...((pool || {}).charge || []), ...((pool || {}).chargeLegacy || [])].filter(x => x.startsWith(n + ' '));
+  let own = variants(movepoolFor(species, form));
+  if (!own.length) {
+    const base = String(species || '').toLowerCase().trim();
+    own = [...new Set(Object.keys(MOVEPOOL_TABLE).filter(k => k === base || k.startsWith(base + '|')).flatMap(k => variants(MOVEPOOL_TABLE[k])))];
+    const typed = own.filter(x => String(type || '').toLowerCase() === x.slice(n.length + 1));
+    if (typed.length === 1) own = typed;
+  }
+  return own.length === 1 ? own[0].replace(/\b\w/g, c => c.toUpperCase()) : name;
+}
 function movepoolFor(name, form) {
   const ck = (name == null ? '' : name) + '\u0000' + (form == null ? '' : form);
   if (_movepoolCache.has(ck)) return _movepoolCache.get(ck);
@@ -7095,12 +7110,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   }[flag] || {});
 
   // The screen writes "Weather Ball" and "Techno Blast" without the type: the species' own variant.
-  const move = (c, r, name) => {
-    if (!name || !/^(weather ball|techno blast)$/i.test(name) || !c.mechanics.movepoolFor) return name || null;
-    const pool = c.mechanics.movepoolFor(r.name, r.form || '') || {};
-    const own = [...(pool.charge || []), ...(pool.chargeLegacy || [])].find(m => m.startsWith(name.toLowerCase() + ' '));
-    return own ? own.replace(/\b\w/g, x => x.toUpperCase()) : name;
-  };
+  const move = (c, r, name) => (name && c.mechanics.variantMove ? c.mechanics.variantMove(name, r.name, r.form || '', r.types) : name || null);
   // Mega energy read with one label only; with two (two Mega forms) no single number is the Pokemon's.
   const mega = r => ((r.mega || []).length === 1 ? num(r.mega[0].n || null) : null);
 
@@ -8250,7 +8260,7 @@ if (typeof window !== 'undefined') {
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
-    MOVEPOOL_TABLE, movepoolFor,
+    MOVEPOOL_TABLE, movepoolFor, variantMove,
     PURIFY_COST_TABLE, purifyCostFor, purifyApexCostFor,
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,
