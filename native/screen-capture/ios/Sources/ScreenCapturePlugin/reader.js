@@ -127,7 +127,8 @@ function createReader() {
     });
     if (!heads.length) return null;
     var boxes = heads.map(function (head, i) {
-      var next = heads[i + 1], out = { caught: head.t.trim(), place: '', date: '' }, last = head, above = '', above2 = null, other = false;
+      // A Shadow's icon beside the heading is read as a letter ("R CAUGHT AFTER DEFEATING GRUNT").
+      var next = heads[i + 1], out = { caught: head.t.trim().replace(/^\S\s+(?=CAUGHT\b)/, ''), place: '', date: '' }, last = head, above = '', above2 = null, other = false;
       sorted.forEach(function (l) {
         var gap = mid(l) - mid(head), t = l.t.trim(), m;
         if (l === head || gap < -0.1 || gap > 0.2 || (location && mid(l) >= mid(location)) || (next && mid(l) >= mid(next))) return;
@@ -141,7 +142,7 @@ function createReader() {
       });
       if (!out.date && heads.length === 1 && !other) out.date = above;
       // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
-      out.place = out.place.replace(/(, [A-Z]{2})\. /, '$1, ').replace(/(, [A-Z]{2}, United)( St?a?t?e?)?$/, '$1 States');
+      out.place = out.place.replace(/(, [A-Z]{2})\. /, '$1, ').replace(/(, [A-Z]{2}, United)( St[a-z]{0,4})?$/, '$1 States');
       return out;
     });
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
@@ -946,6 +947,19 @@ function createReader() {
       .map(function (l) { return '"' + l.t + '"@' + [l.x, l.y, l.w].map(function (n) { return n.toFixed(2); }).join(','); }).join(' | '));
   }
 
+  // Same HP, nothing else that differs, and something that agrees: the page of the Pokemon shown.
+  function samePage(r) {
+    var same = ['cp', 'weight', 'height'];
+    return r.hp === shown.hp && !same.some(function (f) { return r[f] && shown[f] && r[f] !== shown[f]; }) &&
+      (!shown.cp || same.some(function (f) { return r[f] && r[f] === shown[f]; }));
+  }
+  // A row with no CP that holds another row's weight, or the CP that row has, is two pages caught mid-swipe: no row.
+  function dropBlends(spare) {
+    reads = reads.filter(function (o) {
+      return o === spare || o.cp || dinged[o.id] || !reads.some(function (p) { return p.cp && p.name !== o.name && ((o.weight && p.weight === o.weight) || (o.badCp && p.cp === o.badCp)); });
+    });
+  }
+
   // Puts the Pokemon shown into the list, or finds it there.
   function commit() {
     var x = shown;
@@ -976,6 +990,8 @@ function createReader() {
     if (shown.topName) visit.name = shown.name;
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
+    if (!visit.cp && shown.badCp) visit.badCp = shown.badCp;
+    dropBlends(visit);
     judgeShiny(visit);
     if (visit.dmax) delete visit.noDmax;
     // The mega level belongs to the species: what one of them showed holds for all of them.
@@ -998,6 +1014,7 @@ function createReader() {
     debug = [];
     cropFor = null;
     leave(1);
+    dropBlends();
     return result();
   }
 
@@ -1015,6 +1032,11 @@ function createReader() {
     if (r.name && r.hp && !r.cp) note('no CP for ' + r.name + ' ' + r.hp + (r.badCp ? ' (read ' + r.badCp + ', impossible)' : ''), lines, 0, 0.22);
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
     if (!Object.keys(r).length) return result();   // a transition or another screen: keep what is shown
+    // A name that is no species (the name read upside down) does not replace the species on the same page; a species read later takes over.
+    if (r.name && r.hp && shown.name && r.name !== shown.name && samePage(r)) {
+      if (known(shown.name) && !known(r.name)) r.name = shown.name;
+      else if (known(r.name) && !known(shown.name)) { shown.name = r.name; if (visit) visit.name = r.name; }
+    }
     var other = differs(r);
     if (other === true && !tagPass && shown.name && hits >= STABLE - 1 && !(visit && dinged[visit.id])) missed = true;
     if (other === 'skip') return result();

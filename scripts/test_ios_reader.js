@@ -717,4 +717,29 @@ t.eq('a location card seen later takes the tick back', timed(many, 600, [line('L
 t.eq('snowflakes for as long: nothing', timed([0, 1, 2, 3, 4, 5].map(i => [['flake', 100 + i * 80, 120, 18, i * 0.3]]))[0], '');
 Date.now = clock;
 
+// The owner's run: "Sudowoodo" read turned upside down ("opooMopns"), with the same CP, HP and weight.
+const nameData = { cpm: data.cpm,   // Litwick CP 689 at HP 100; no Delibird of 72 HP has that CP
+   species: { Sudowoodo: [[167, 176, 172]], Delibird: [[128, 90, 128]], Litwick: [[108, 98, 137]] } };
+const nr = () => { const x = createReader(); x.setData(nameData); return x; };
+const pageOf = (name, cp, hp, kg, m) => [...status, ...(cp ? [line('CP' + cp, 0.5, 0.1)] : []), line(name, 0.5, 0.43, 0.3, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.47, 0.3), line(kg, 0.18, 0.56), line(m, 0.82, 0.56)];
+const sudo = n => pageOf(n, 913, 96, '38.0kg', '1.2m'), names = x => x.flush().reads.map(o => o.name + ' ' + o.cp);
+for (const [what, order] of [['after the name', ['Sudowoodo', 'Sudowoodo', 'opooMopns', 'opooMopns', 'opooMopns']], ['before it', ['opooMopns', 'opooMopns', 'Sudowoodo', 'Sudowoodo', 'Sudowoodo']], ['with no CP first', ['', 'opooMopns', 'opooMopns', 'opooMopns']]]) {
+  const x = nr(); order.forEach(n => x.feed(n ? sudo(n) : pageOf('Sudowoodo', 0, 96, '38.0kg', '1.2m'), W, H));
+  t.eq('a name that is no species does not replace the species on the same page (' + what + ')', names(x), ['Sudowoodo 913']);
+}
+const nick = nr(); feed(nick, sudo('Rocky'), 4);
+t.eq('a nickname is kept', names(nick), ['Rocky 913']);
+feed(nick, pageOf('Delibird', 454, 72, '16.0kg', '0.9m'), 4);
+t.eq('and the next Pokemon is its own', names(nick), ['Rocky 913', 'Delibird 454']);
+// Two junk rows from the owner's run: one page's name and HP with the CP and weight of the page swiped to.
+const blend = (order) => { const x = nr(), delibird = pageOf('Delibird', 0, 72, '2.55kg', '0.79m');
+  const frames = { junk: [[...delibird, line('CP689', 0.5, 0.1), line('CAUGHT DURING FIELD RESEARCH', 0.5, 0.86, 0.6)], 3], litwick: [pageOf('Litwick', 689, 100, '2.55kg', '0.35m'), 4] };
+  order.forEach(k => feed(x, frames[k][0], frames[k][1])); return names(x); };
+t.eq('a page with another page\'s impossible CP and weight is no row (blend first)', blend(['junk', 'litwick']), ['Litwick 689']);
+t.eq('the same, blend last', blend(['litwick', 'junk']), ['Litwick 689']);
+const topless = nr(); feed(topless, [...pageOf('Delibird', 0, 72, '16.0kg', '0.9m'), line('CAUGHT IN THE WILD', 0.5, 0.86, 0.6)], 4);
+t.eq('a page whose top was never seen is still kept', names(topless), ['Delibird 0']);
+t.eq('the shadow icon read before the heading, and a misread "States"', (() => { const c = createReader().parse([line('R CAUGHT AFTER DEFEATING GRUNT', 0.5, 0.86, 0.6), line('West Haven, CT, United Statos', 0.45, 0.885, 0.6)], W, H); return [c.caught, c.place]; })(),
+  ['CAUGHT AFTER DEFEATING GRUNT', 'West Haven, CT, United States']);
+
 t.exit();
