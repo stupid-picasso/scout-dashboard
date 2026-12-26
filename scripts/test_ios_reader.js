@@ -402,6 +402,51 @@ t.eq('a pale red circle is still red', r.parse(megaText, W, H, { circles: faded 
 const strip = [line('NAME', 0.3, 0.466, 0.08, 0.008), line('SHINY', 0.62, 0.466, 0.08, 0.008), line('vuipıx', 0.5, 0.475, 0.14, 0.008), line('МЗ', 0.4, 0.466, 0.05, 0.008)];
 t.eq('a garbled name echoed in our strip is not read', sr().parse([...sTop('Sableye', 818, 89), ...strip], W, H).name, 'Sableye');
 
+// "Read IVs": the appraisal screens of the owner's screenshots. Bars as the phone draws them: 15 steps in three segments,
+// orange (red when full) over a grey groove on the white card, rounded ends.
+const appraisal = (name, cp, hp, kg, when, where) => [...status, line('CP' + cp, 0.47, 0.072), line(name, 0.5, 0.424, 0.26, 0.03), line(hp + ' HP', 0.5, 0.47, 0.16),
+  line(kg, 0.235, 0.583, kg.length * 0.022), line('Attack', 0.167, 0.731, 0.098), line('Defense', 0.178, 0.774, 0.12), line('HP', 0.14, 0.816, 0.045),
+  line('This ' + name + ' was caught on ' + when, 0.47, 0.906, 0.8), line('around ' + where + '. It is', 0.5, 0.926, 0.85), line('below average in size.', 0.34, 0.946, 0.55)];
+const bar = v => {
+  const out = [];
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 200; x++) {
+    const fx = 0.09 + 0.41 * (x + 0.5) / 200, seg = (0.347 - 0.01) / 3, i = Math.floor((fx - 0.118) / (seg + 0.005)), at = (fx - 0.118 - i * (seg + 0.005)) / seg;
+    const on = y >= 6 && y < 18 && i >= 0 && i < 3 && at >= 0 && at <= 1;
+    out.push(...(!on ? [255, 255, 255] : i * 5 + at * 5 < v ? (v === 15 ? [201, 132, 134] : [225, 171, 103]) : [224, 224, 224]));
+  }
+  return out;
+};
+const ivData = { cpm: data.cpm, species: { Snorunt: [[95, 95, 137]], Vulpix: [[96, 109, 116]], Hydreigon: [[256, 188, 211]] } };
+const ir = () => { const x = createReader(); x.setData(ivData); x.setMode('ivs'); return x; };
+const see = (x, lines, iv) => x.feed(lines, W, H, { bars: iv.map(bar) });
+const sno = appraisal('Snorunt', 370, '77 / 77', '12.82kg', '12/23/2026', 'West Haven, CT, United States');
+r = ir();
+t.eq('the bar pixels, 0 to 15', Array.from({ length: 16 }, (_, v) => r.measureBar(bar(v))).map(b => b && b.sure && b.iv), Array.from({ length: 16 }, (_, v) => v));
+t.eq('a red bar that is not full is in doubt', r.measureBar(bar(15).map((c, i, a) => (i % 3 === 0 && c === 201 && Math.floor(i / 3) % 200 > 130 ? 224 : i % 3 && a[i - (i % 3)] === 201 && Math.floor(i / 3) % 200 > 130 ? 224 : c))).sure, false);
+v = see(r, sno, [15, 6, 4]);
+t.ok('one frame is not enough (the bars are filling)', !v.done && !v.ding && v.ivs.length === 0, v);
+see(r, sno, [15, 11, 12]);
+v = see(r, sno, [15, 11, 12]);
+t.ok('two agreeing frames: taken, one ding', v.done && v.ding && r.panel('ivs')[0] === '✓ NEXT', v);
+t.eq('the appraisal', v.ivs.map(noId), [{ name: 'Snorunt', cp: 370, hp: 77, weight: '12.82kg', date: '12/23/2026', place: 'West Haven, CT, United States', iv: [15, 11, 12], sure: true }]);
+t.eq('seen again: nothing added, no second ding', [see(r, sno, [15, 11, 12]).ivs.length, see(r, sno, [15, 11, 12]).ding], [1, undefined]);
+const vul = appraisal('Vulpix', 253, '60 / 60', '5.7kg', '12/12/2026', 'Orange, CT, United States');
+see(r, vul, [3, 1, 14]); v = see(r, vul, [3, 1, 14]);
+t.eq('Vulpix (Alola) 3/1/14', v.ivs[1].iv, [3, 1, 14]);
+// Hydreigon is hurt (158 / 183) and the badge covers the start of its weight.
+const hyd = appraisal('Hydreigon', 3811, '158 / 183', '7kg', '11/15/2026', 'West Haven, CT, United States').map(l => (l.t === '7kg' ? { ...l, x: 0.23 } : l));
+r = ir(); see(r, hyd, [15, 15, 15]); v = see(r, hyd, [15, 15, 15]);
+t.eq('max HP, a hundo, and no half-covered weight', v.ivs.map(x => [x.hp, x.weight, x.iv]), [[183, '', [15, 15, 15]]]);
+t.ok('the copied list has the appraisals', r.text().includes('name,cp,hp,weight,date,place,atk,def,sta,sure\nHydreigon,3811,183,,11/15/2026,"West Haven, CT, United States",15,15,15,yes'), r.text());
+r = ir(); see(r, sno, [2, 2, 2]); v = see(r, sno, [2, 2, 2]);
+t.ok('IVs that cannot give that CP and HP are not taken, and the strip says so', v.ivs.length === 0 && !v.done && r.panel('ivs')[0].includes('☐ ATK|2'), r.panel('ivs'));
+t.eq('the strip before the bars are read', ir().panel('ivs'), ['☐ CP\t☐ HP\t☐ ATK\t☐ DEF\t☐ STA']);
+const kept = ir(); kept.load(r.save()); r = ir(); see(r, sno, [15, 11, 12]); see(r, sno, [15, 11, 12]); kept.load(r.save());
+t.eq('appraisals are kept over a restart', kept.view().ivs.length, 1);
+
+// The details read of a hurt Pokemon uses its max HP too.
+t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
+
 // Even unmasked, the window's own wording is not read as a Pokemon.
 r = reader(); feed(r, detail(), 3); feed(r, [...moves('Peck', 'Hydro Pump'), newAttack]); feed(r, caughtBox);
 t.eq('the window is a checklist', r.panel('details'), ['✔ NAME|Cramorant\t✔ CP\t✔ HP\t? SHINY\t☐ SHADOW', '✔ M1\t✔ M2\t– M3\t✔ CATCH\t☐ CANDY']);

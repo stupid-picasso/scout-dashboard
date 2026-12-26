@@ -304,7 +304,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     // On ocrQueue.
     private func readLatest() {
         let mode = locked { self.mode }
-        if mode != "ivs", let pixels = locked({ latest }), let result = textReader.read(pixels) {
+        if let pixels = locked({ latest }), let result = textReader.read(pixels) {
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }

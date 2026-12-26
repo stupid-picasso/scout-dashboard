@@ -530,6 +530,56 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     return { tagged: Object.keys(patches).length, undo: () => restore(c, before) };
   };
 
+  // IVs from the appraisal screen go to the row with the same name, CP and max HP (not height: the appraisal character covers
+  // it). Weight and catch date tell twins apart. [{ read, item, rows, status: 'match' | 'ask' | 'none' | 'skip', row, why }]
+  const ivPlan = (c, ivs) => {
+    const rows = c.effectiveRosterForMatch(), claimed = new Set();
+    return ivs.map(x => {
+      const name = low(x.name);
+      let found = rows.filter(p => !claimed.has(p.idx) && low(p.name) === name && p.cp === x.cp && (p.hp == null || +p.hp === x.hp) &&
+        !(size(p.weight) && size(x.weight) && size(p.weight) !== size(x.weight)));
+      const dated = found.filter(p => x.date && p.catchDate === day(x.date));
+      if (dated.length) found = dated;
+      // An unsure read offers the values one step around it: the app's pick list keeps those that give this CP and HP.
+      const item = { name: x.name, dex: c.mechanics.resolveDexByName(x.name), cp: x.cp, hp: x.hp, atkIV: x.iv[0], defIV: x.iv[1], staIV: x.iv[2],
+        ivSource: 'bar-measure', barConfidence: x.sure ? 'high' : 'low',
+        ...(x.sure ? {} : { ivCandidateSets: x.iv.map(v => [v, v - 1, v + 1].filter(n => n >= 0 && n <= 15)) }) };
+      const e = { read: x, item, rows: found, status: found.length > 1 ? 'ask' : found.length ? 'match' : 'none' };
+      if (e.status === 'match') { e.row = found[0]; claimed.add(found[0].idx); }
+      // The POWER UP cost read with the details bounds the level: IVs that only fit another level are not applied.
+      const p = e.row, m = c.mechanics;
+      if (p && x.sure && Number.isFinite(p.ivDust) && p.ivDustCp === p.cp) {
+        const levels = m.levelsForPowerUpDust(p.ivDust, { lucky: !!p.lucky, shadow: !!c.isShadow(p), purified: !!c.isPurified(p) });
+        const hits = c.baseStatCandidates(p).flatMap(b => m.solveIVs(b.base, x.cp, x.hp)).filter(h => h.atkIV === x.iv[0] && h.defIV === x.iv[1] && h.staIV === x.iv[2]);
+        if (levels.length && hits.length && !hits.some(h => levels.includes(h.level))) Object.assign(e, { status: 'skip', why: 'the IVs do not fit its POWER UP cost' });
+      }
+      return e;
+    });
+  };
+  // Writes them: a sure read through the app's appraisal rule (the IVs must give that CP and HP; typed or earlier IVs are
+  // kept), an unsure one through the appraisal import's pick list. -> { applied, kept, unfit, unsure, undo }
+  const ivApply = (c, entries, choices) => {
+    const before = snapshot(c, ['roster', 'addedPokemon', 'ivOverrides', 'removedIds', 'videoImport']), overrides = { ...c.state.ivOverrides };
+    const out = { applied: 0, kept: 0, unfit: 0, unsure: 0, undo: () => restore(c, before) }, doubtful = [];
+    entries.forEach((e, i) => {
+      const row = e.row || (e.status === 'ask' && e.rows.find(p => String(p.idx) === String((choices || {})[i])));
+      if (e.status === 'skip' || !row) return;
+      if (!e.read.sure) { doubtful.push(e.item); return; }
+      const res = c.applyMeasuredIv(row, e.item, overrides, { keepTyped: true });
+      out[res.contradiction ? 'unfit' : res.kept ? 'kept' : 'applied']++;
+    });
+    if (out.applied) c.commitBaked(overrides);
+    if (doubtful.length) {
+      // After the sure ones have been stored.
+      c.setState({}, () => {
+        const summary = c.mergeAppraisalImport(doubtful);
+        c.setState({ videoImport: { stage: 'done', mode: 'appraisal', review: summary._review, summary } });
+      });
+      out.unsure = doubtful.length;
+    }
+    return out;
+  };
+
   // The owner's yes or no in Bulk update. No to a doubtful read removes that Pokemon.
   const waiting = c => c.effectiveRosterForMatch().filter(p => (p.maybe || []).length);
   const answer = (c, rows, flag, yes) => {
@@ -594,7 +644,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   let queued = false;
   new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
     .observe(document.documentElement, { childList: true, subtree: true });
-  return { item, plan, counts, save, tagPlan, tag, answer, waiting, place, FLAGS };
+  return { item, plan, counts, save, ivPlan, ivApply, tagPlan, tag, answer, waiting, place, FLAGS };
 })();
 // LAZY-CODE-END
 
@@ -658,7 +708,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   row.appendChild(dingLabel);
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
-  let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '' };
+  let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '', ivs: [] };
   const act = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
   const who = r => r.name + ' CP ' + r.cp;
   const drawSave = () => {
@@ -669,13 +719,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     saving.replaceChildren();
     if (said) saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', said));
     if (result) saving.appendChild(act('Undo', () => { result.undo(); result = null; said = 'Undone.'; drawSave(); }));
-    if (!c || !live || !last.reads.length) return;
+    if (!c || !live || !(last.reads.length || last.ivs.length)) return;
     if (!asked) {
-      saving.appendChild(act(flag ? 'Check the tag pass' : 'Save to roster', () => {
+      if (last.reads.length) saving.appendChild(act(flag ? 'Check the tag pass' : 'Save to roster', () => {
         asked = { entries: flag ? live.tagPlan(c, last.reads, flag) : live.plan(c, last.reads), choices: {}, flag }; said = ''; drawSave();
+      }));
+      if (last.ivs.length) saving.appendChild(act('Apply IVs', () => {
+        asked = { iv: true, entries: live.ivPlan(c, last.ivs), choices: {} }; said = ''; drawSave();
       }));
       return;
     }
+    if (asked.iv) return drawIvs(c, live);
     const { entries, choices } = asked, n = flag ? null : live.counts(entries);
     saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', flag
       ? entries.filter(e => e.status === 'match').length + ' matched · ' + entries.filter(e => e.status === 'ask').length + ' to choose · ' + entries.filter(e => e.status === 'none').length + ' not found'
@@ -699,6 +753,31 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       asked = null; drawSave();
     }), act('Cancel', () => { asked = null; drawSave(); }));
   };
+  // The same steps for the appraisals: what matches, then the owner's tap.
+  const ivText = x => [x.name, 'CP ' + x.cp, 'HP ' + x.hp, x.iv.join('/') + (x.sure ? '' : ' (unsure)'), x.weight, x.date].filter(Boolean).join(' · ');
+  const drawIvs = (c, live) => {
+    const { entries, choices } = asked, n = f => entries.filter(f).length;
+    saving.appendChild(el('div', 'font-weight:600;margin-bottom:8px', n(e => e.status === 'match' && e.read.sure) + ' matched · ' + n(e => e.status === 'match' && !e.read.sure) + ' to check · ' +
+      n(e => e.status === 'ask') + ' to choose · ' + n(e => e.status === 'none') + ' not found' + (n(e => e.status === 'skip') ? ' · ' + n(e => e.status === 'skip') + ' skipped' : '')));
+    entries.forEach((e, i) => {
+      if (e.status === 'none' || e.status === 'skip') saving.appendChild(el('div', 'margin-bottom:4px', ivText(e.read) + ': ' + (e.why || 'not in your roster')));
+      if (e.status !== 'ask') return;
+      const line = el('label', 'display:block;margin-bottom:8px', 'Which one is ' + ivText(e.read) + '? ');
+      const pick = el('select', 'min-height:44px;max-width:100%');
+      const opt = (v, text) => { const o = el('option', '', text); o.value = v; pick.appendChild(o); };
+      opt('', 'Leave it out');
+      e.rows.forEach(p => opt(String(p.idx), [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.catchDate, p.quickMove].filter(Boolean).join(' · ')));
+      pick.value = choices[i] || '';
+      pick.onchange = () => { choices[i] = pick.value; };
+      line.appendChild(pick); saving.appendChild(line);
+    });
+    saving.append(act('Apply', () => {
+      result = live.ivApply(c, entries, choices);
+      said = result.applied + ' IVs applied' + (result.unsure ? ', ' + result.unsure + ' to pick below' : '') + (result.kept ? ', ' + result.kept + ' kept as they were' : '') +
+        (result.unfit ? ', ' + result.unfit + ' do not fit' : '') + '.';
+      asked = null; drawSave();
+    }), act('Cancel', () => { asked = null; drawSave(); }));
+  };
   const now = el('div', 'white-space:pre-line;margin-bottom:8px');
   const list = el('ol', 'max-height:420px;overflow:auto;margin:8px 0;padding-left:28px;user-select:text;-webkit-user-select:text');
   const tools = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px');
@@ -712,7 +791,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   });
   tools.append(copyReads, clearReads, copy, clear);
   card.append(el('div', 'font:600 17px var(--font-display);margin-bottom:4px', 'Start reading'),
-    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. The reads are kept until you clear them, and nothing is added to your Pokemon until you tap Save. IV reading is not built yet.'),
+    el('div', 'margin-bottom:8px', 'Read details reads each Pokemon while you scroll down its page and swipe to the next: name, CP, HP, weight, height, moves and where it was caught. Read IVs reads the appraisal: swipe through your Pokemon with the appraisal open. The reads are kept until you clear them, and nothing is added to your Pokemon until you tap Save or Apply.'),
     row, note, now, thumb, saving, list, tools, log);
   let listed = '';
   // After Stop each read can be checked against the picture of the model: a guess is asked about, any flag can be set by hand.
@@ -760,16 +839,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   };
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
-    now.textContent = s.state === 'capturing' && s.mode !== 'ivs' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
+    now.textContent = s.state === 'capturing' && s.mode === 'ivs' ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
     const partial = new Set(r.partial || []);
-    const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x)), key = JSON.stringify(reads);
-    list.style.display = reads.length ? 'block' : 'none';
+    const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x));
+    const ivs = s.state === 'capturing' ? [] : r.ivs || [], key = JSON.stringify([reads, ivs]);
+    list.style.display = reads.length || ivs.length ? 'block' : 'none';
     if (s.state === 'capturing') pictures.clear();
-    last = { reads, mode: s.mode || '' };
+    last = { reads, mode: s.mode || '', ivs };
     drawSave();
-    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(readItem)); }
+    if (key !== listed) { listed = key; list.replaceChildren(...reads.map(readItem), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
   };
   let busy = false;
   function refresh() {

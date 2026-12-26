@@ -10,6 +10,8 @@ function createReader() {
   var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
   var debug = [], seenDebug = {}, cropped = {}, cropFor = null, masked = [], tagPass = false;
   var dinged = {};   // reads already announced as complete
+  // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
+  var ivs = [], seenIv = {}, ivMode = false;
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
   // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
@@ -53,8 +55,8 @@ function createReader() {
   function latin(t) { return String(t).replace(/[\u0131\u0370-\u04FF]/g, function (c) { return LOOKALIKE[c] || c; }); }
 
   // What our window writes. Dropped even when the window itself was not found.
-  var LABEL = /^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$/i;
-  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
+  var LABEL = /^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$/i;
+  var OWN = /^\s*[✔☐✓✗]|^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
 
   // Our own floating window is in the captured frames: TextReader.swift finds its coloured border (screen.panel = [x0, y0, x1, y1]).
   // A line inside it is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
@@ -357,7 +359,8 @@ function createReader() {
     var seen = mask(lines, screen && screen.panel, rects).filter(function (l) { return mid(l) >= TOP; });
     seen.forEach(function (l) {
       var t = String(l.t).trim();
-      if (!out.hp && (m = t.match(/(\d{1,3})\s*\/\s*(\d{1,3})\s*HP\b/i))) { out.hp = m[1] + ' / ' + m[2]; hpLine = l; }
+      // A hurt Pokemon shows "158 / 183 HP": it is told by its max HP.
+      if (!out.hp && (m = t.match(/(\d{1,3})\s*\/\s*(\d{1,3})\s*HP\b/i))) { out.hp = m[2] + ' / ' + m[2]; hpLine = l; }
       if (!out.weight && (m = t.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i))) out.weight = m[1].replace(',', '.') + 'kg';
       if (!out.height && (m = t.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*m\b/i))) out.height = m[1].replace(',', '.') + 'm';
       if (!out.candyName && (m = t.match(/([A-Za-z][A-Za-z.'♀♂-]+)\s+CANDY\b/i))) out.candyName = m[1].toUpperCase();
@@ -416,6 +419,107 @@ function createReader() {
       Object.keys(caught).forEach(function (f) { if (caught[f]) out[f] = caught[f]; });
     }
     return out;
+  }
+
+  // The appraisal: three bars (Attack, Defense, HP) below their names at the left, each 15 steps in three segments of 5.
+  // Where their pixels are, found from those names; TextReader.swift sends them back as screen.bars. null when not on screen.
+  function barRegions(lines) {
+    var at = {};
+    lines.forEach(function (l) {
+      var m = latin(l.t).match(/^\W{0,2}(attack|defense|hp)\W{0,2}$/i);
+      if (m && l.x < 0.25) (at[m[1].toLowerCase()] = at[m[1].toLowerCase()] || []).push(l);
+    });
+    var near = function (from, list) { return (list || []).filter(function (l) { var gap = mid(l) - mid(from); return gap > 0.03 && gap < 0.055; })[0]; };
+    var found = null;
+    (at.attack || []).forEach(function (a) { var d = near(a, at.defense), h = d && near(d, at.hp); if (h) found = [a, d, h]; });
+    return found && found.map(function (l) { return [0.09, mid(l) + 0.0095, 0.5, mid(l) + 0.0277]; });
+  }
+
+  // px: RGB of a 200 x 24 grid over one bar's region. -> {iv, sure}, or null when three segments are not there. The fill is
+  // warm (orange, or red for a full bar), the empty groove grey, the card around them white.
+  function measureBar(px) {
+    var cols = 200, rows = 24, runs = [], run = null, gb = 0, warm = 0;
+    for (var x = 0; x <= cols; x++) {
+      var fill = 0, track = 0;
+      for (var y = 0; x < cols && y < rows; y++) {
+        var i = (y * cols + x) * 3, r = px[i], g = px[i + 1], b = px[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+        if (hi - lo > 45 && r === hi) { fill++; warm++; gb += g - b; }
+        else if (hi - lo <= 14 && hi >= 195 && hi <= 238) track++;
+      }
+      if (fill + track >= 5) { run = run || { width: 0, filled: 0 }; run.width++; if (fill > track) run.filled++; }
+      else if (run) { runs.push(run); run = null; }
+    }
+    runs = runs.filter(function (r) { return r.width > 12; });
+    var widths = runs.map(function (r) { return r.width; });
+    if (runs.length !== 3 || Math.max.apply(null, widths) - Math.min.apply(null, widths) > 7) return null;
+    var steps = runs.reduce(function (n, r) { return n + 5 * r.filled / r.width; }, 0), iv = Math.round(steps);
+    // A full bar is red and only a full bar: the colour and the length must agree.
+    var red = warm > 0 && gb / warm < 28;
+    return { iv: iv, sure: Math.abs(steps - iv) <= 0.3 && red === (iv === 15) };
+  }
+
+  // Do these IVs give this CP and HP at some level? null when the species is not known (a nickname): the app checks its row.
+  function fits(name, maxHp, cp, iv) {
+    var forms = data.species[speciesKey(name)];
+    if (!forms || !data.cpm.length) return null;
+    return forms.some(function (f) {
+      return data.cpm.some(function (m) {
+        return Math.max(10, Math.floor((f[2] + iv[2]) * m)) === maxHp &&
+          Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)) === cp;
+      });
+    });
+  }
+
+  // One frame of the appraisal screen. An appraisal is taken once two frames in a row agree (the bars fill up first) and
+  // the formulas allow it.
+  function feedIv(lines, width, height, screen) {
+    var r = parse(lines, width, height, screen), rects = masked;
+    var regions = screen && screen.bars && barRegions(lines);
+    var bars = regions && regions.map(function (g, i) {
+      var hidden = rects.some(function (o) { return o.x0 < g[2] && o.x1 > g[0] && o.y0 < g[3] && o.y1 > g[1]; });
+      return hidden ? null : measureBar(screen.bars[i]);
+    });
+    var now = { name: r.name || '', cp: r.cp || 0, hp: r.hp ? Number(r.hp.split('/')[1]) : 0 };
+    if (!now.name && !now.cp && !now.hp) return;   // a transition: keep what is shown
+    var same = now.name === seenIv.name && now.cp === seenIv.cp && now.hp === seenIv.hp;
+    if (!same) seenIv = { name: now.name, cp: now.cp, hp: now.hp, count: 0 };
+    // The badge covers the start of a weight that stands further right than usual: only a whole one is taken.
+    var kg = lines.filter(function (l) { return l.x < 0.215 && /^\s*\d+[.,]\d+\s*kg\b/i.test(l.t); })[0];
+    if (kg) seenIv.weight = kg.t.replace(',', '.').match(/\d+\.\d+/)[0] + 'kg';
+    // The speech bubble: "This X was caught on 12/23/2026 around West Haven, CT, United States. It is ..."
+    var talk = lines.filter(function (l) { return mid(l) > 0.6 && !/^\W*(attack|defense|hp)\W*$/i.test(l.t); }).sort(function (a, b) { return a.y - b.y; })
+      .map(function (l) { return latin(l.t).trim(); }).join(' ');
+    var when = talk.match(/\bon (\d{1,2}\/\d{1,2}\/\d{4})/), where = talk.match(/\baround (.+?)\.(\s|$)/);
+    if (when) seenIv.date = when[1];
+    if (where) seenIv.place = where[1];
+    var iv = bars && bars.every(Boolean) ? bars.map(function (b) { return b.iv; }) : null;
+    seenIv.iv = iv;
+    if (!iv || !now.name || !now.cp || !now.hp) { seenIv.count = 0; return; }
+    var sure = bars.every(function (b) { return b.sure; }), sig = iv.join('/') + (sure ? '' : '?');
+    seenIv.count = sig === seenIv.sig ? seenIv.count + 1 : 1;
+    seenIv.sig = sig;
+    seenIv.fits = fits(now.name, now.hp, now.cp, iv);
+    var had = ivs.filter(function (o) {
+      return o.name === now.name && o.cp === now.cp && o.hp === now.hp && compatible(o.weight, seenIv.weight) && compatible(o.date, seenIv.date);
+    })[0];
+    if (had) { had.weight = had.weight || seenIv.weight || ''; had.date = had.date || seenIv.date || ''; had.place = had.place || seenIv.place || ''; seenIv.id = had.id; }
+    if (seenIv.count < 2) return;
+    // Impossible IVs are never applied; bars in doubt go to the app's pick list.
+    if (seenIv.fits === false && sure) { debug.push('appraisal does not fit: ' + now.name + ' CP ' + now.cp + ' HP ' + now.hp + ' ' + iv.join('/')); return; }
+    if (had && had.sure && (!sure || had.iv.join() === iv.join())) return;
+    if (!had) { had = { id: 'iv-' + Date.now().toString(36) + '-' + ivs.length, name: now.name, cp: now.cp, hp: now.hp, weight: seenIv.weight || '', date: seenIv.date || '', place: seenIv.place || '' }; ivs.push(had); }
+    had.iv = iv; had.sure = sure; seenIv.id = had.id;
+    debug.push('iv: ' + [now.name, now.cp, now.hp, had.weight, had.date, iv.join('/'), sure ? 'sure' : 'unsure'].join(','));
+  }
+  // The appraisal on screen is taken: nothing is left to read for it.
+  function ivDone() {
+    var had = ivs.filter(function (o) { return o.id === seenIv.id; })[0];
+    return !!had && !!seenIv.iv && seenIv.iv.join() === had.iv.join();
+  }
+  function ivCells() {
+    var mark = function (ok) { return ok ? '✔ ' : '☐ '; }, iv = seenIv.iv;
+    var ok = !!iv && seenIv.fits !== false;
+    return [mark(!!seenIv.cp) + 'CP', mark(!!seenIv.hp) + 'HP'].concat(['ATK', 'DEF', 'STA'].map(function (l, i) { return mark(ok) + l + (iv ? '|' + iv[i] : ''); }));
   }
 
   function compatible(a, b) { return !a || !b || a === b; }
@@ -482,10 +586,11 @@ function createReader() {
     return [x.name, x.cp, x.hp, x.weight, x.height, x.fast, c[0], c[1], x.caught, x.place, x.date, x.candy, x.candyXL, x.megaEnergy,
       x.dmax || 'none', x.maxAttack, x.maxAttackLevel, x.guardLevel, x.spiritLevel, x.maxLevelText,
       x.canEvolve, x.lucky, x.shadow, x.purified, x.shiny, x.background || (x.locationCard ? 'maybe' : ''), x.costume,
-      x.types, x.form, x.size, x.record, x.favorite, x.traded, x.megaLevel, x.event].map(function (v) {
-      v = String(v || '');
-      return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-    }).join(',');
+      x.types, x.form, x.size, x.record, x.favorite, x.traded, x.megaLevel, x.event].map(function (v) { return csvCell(v || ''); }).join(',');
+  }
+  function csvCell(v) {
+    v = v === undefined || v === null ? '' : String(v);
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
 
   // "Airstream 1 · guard 0 · spirit 0" (without the word Max, so the window's own text is never read as a tile).
@@ -510,7 +615,7 @@ function createReader() {
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
       candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
-      done: complete(), count: reads.length, reads: reads,
+      done: ivMode ? ivDone() : complete(), count: ivMode ? ivs.length : reads.length, reads: reads, ivs: ivs,
       // Listed but never complete (swiped or stopped early): the app saves these as "maybe".
       partial: reads.filter(function (o) { return !dinged[o.id]; }).map(function (o) { return o.id; })
     };
@@ -576,6 +681,7 @@ function createReader() {
 
   var lastLines = [];
   function feed(lines, width, height, screen) {
+    if (ivMode) { debug = []; cropFor = null; feedIv(lines, width, height, screen); return result(); }
     var r = parse(lines, width, height, screen);
     lastLines = lines;
     debug = [];
@@ -632,7 +738,8 @@ function createReader() {
     v.debug = debug;
     if (cropFor !== null) v.cropFor = cropFor;
     // True once per Pokemon, when its strip first shows nothing missing: the app plays a sound then.
-    if (v.done && !dinged[visit.id]) v.ding = dinged[visit.id] = true;
+    var id = v.done && (ivMode ? seenIv.id : visit.id);
+    if (id && !dinged[id]) v.ding = dinged[id] = true;
     return v;
   }
 
@@ -647,15 +754,15 @@ function createReader() {
   }
 
   // 'tag:shiny' and so on: a tag pass only needs name, CP and HP.
-  function setMode(mode) { tagPass = /^tag/.test(String(mode)); }
+  function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs'; seenIv = {}; }
 
   // The reads as text, to keep them over an app restart.
-  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged }); }
+  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs }); }
   function load(json) {
     var d;
     try { d = JSON.parse(json); } catch (e) { return false; }
     if (!d || !Array.isArray(d.reads)) return false;
-    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; shown = {}; key = ''; hits = 0; visit = null;
+    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
     return true;
   }
 
@@ -681,14 +788,16 @@ function createReader() {
   function complete() { return !!visit && whole(visit); }
 
   function panel(mode) {
-    if (mode === 'ivs') return ['IV reading is not built yet'];
+    if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
     return complete() ? ['✓ NEXT'] : cells(visit || shown).map(function (row) { return row.join('\t'); });
   }
 
   function text() {
-    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).join('\n');
+    return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).concat(ivs.length ? ['', 'name,cp,hp,weight,date,place,atk,def,sta,sure'].concat(ivs.map(function (x) {
+      return [x.name, x.cp, x.hp, x.weight, x.date, x.place, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
+    })) : []).join('\n');
   }
 
-  return { megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

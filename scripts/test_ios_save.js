@@ -109,6 +109,38 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   t.eq('a partly read Pokemon is saved as maybe', (await rows()).map(p => [p.name, p.maybe]), [['Zubat', ['read']]]);
   t.ok('and listed as partly read', (await card.innerText()).includes('partly read'), await card.innerText());
 
+  // Appraisals: matched on name, CP and max HP; the app's own rule checks them; Undo.
+  const real = (idx, extra) => ({ idx, name: 'Snorunt', dex: 361, cp: 370, hp: 77, shadowPurified: '0', weight: '12.82kg', height: '0.60m', ivMeasured: false, atkIV: null, defIV: null, staIV: null, great: {}, ultra: {}, little: {}, ...extra });
+  const A = (extra) => ({ id: 'iv-1', name: 'Snorunt', cp: 370, hp: 77, weight: '12.82kg', date: '12/23/2026', iv: [15, 11, 12], sure: true, ...extra });
+  const appraise = async (ivs, list) => {
+    await run(l => window.ScoutApp.setState({ roster: l, addedPokemon: [], ivOverrides: {}, removedIds: [] }), list);
+    await wait();
+    await run(x => { window.__status.read = { reads: [], ivs: x }; window.__status.mode = 'ivs'; window.ScoutCapture.refresh(); }, ivs);
+    await wait();
+    await tap('Apply IVs');
+  };
+  const ivsOf = () => run(() => window.ScoutApp.effectiveRosterForMatch().map(p => [p.idx, p.atkIV, p.defIV, p.staIV, !!p.ivMeasured]));
+  await appraise([A(), A({ id: 'iv-2', name: 'Zubat' })], [real('s1'), real('s2', { weight: '9.00kg' })]);
+  text = await card.innerText();
+  t.ok('preview: the weight picks between twins; unknown listed', text.includes('1 matched · 0 to check · 0 to choose · 1 not found') && (await ivsOf())[0][1] === null, text);
+  await tap('Apply');
+  t.eq('applied to the right one, as measured', await ivsOf(), [['s1', 15, 11, 12, true], ['s2', null, null, null, false]]);
+  await tap('Undo');
+  t.eq('undo takes them back', (await ivsOf()).map(x => x[1]), [null, null]);
+  await appraise([A({ weight: '' })], [real('s1', { catchDate: '2026-12-01' }), real('s2', { catchDate: '2026-12-23' })]);
+  await tap('Apply');
+  t.eq('the catch date picks between twins', (await ivsOf()).map(x => x[1]), [null, 15]);
+  await appraise([A({ iv: [2, 2, 2] })], [real('s1')]);
+  await tap('Apply');
+  t.ok('IVs that do not fit CP and HP are not written', (await ivsOf())[0][1] === null && (await card.innerText()).includes('do not fit'), await ivsOf());
+  await appraise([A()], [real('s1', { ivDust: 10000, ivDustCp: 370 })]);
+  t.ok('a POWER UP cost of another level holds them back', (await card.innerText()).includes('do not fit its POWER UP cost'), await card.innerText());
+  await tap('Cancel');
+  await appraise([A({ sure: false })], [real('s1')]);
+  await tap('Apply');
+  t.ok('an unsure read goes to the appraisal pick list, not straight in', await run(() => window.ScoutApp.state.videoImport && window.ScoutApp.state.videoImport.mode === 'appraisal'), await card.innerText());
+  await run(() => window.ScoutApp.setState({ videoImport: null }));
+
   // A "maybe" and a Pokemon without IVs are never offered for transfer or cut, however bad they look.
   const offered = () => run(() => {
     const c = window.ScoutApp, r = c.effectiveRosterForMatch(), keep = c.keepContext(r), low = r.filter(p => p.name === 'Pidgey');

@@ -78,6 +78,10 @@ final class TextReader {
         if let region = reader?.invokeMethod("megaRegion", withArguments: [lines])?.toArray() as? [Double], region.count == 4 {
             screen["circles"] = Self.grid(pixels, region)
         }
+        // The appraisal bars, the same way: reader.js finds them by their names.
+        if let regions = reader?.invokeMethod("barRegions", withArguments: [lines])?.toArray() as? [[Double]], regions.count == 3 {
+            screen["bars"] = regions.map { Self.grid(pixels, $0) }
+        }
         if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
         return reader?.invokeMethod("feed", withArguments: [lines, size[0], size[1], screen])?.toDictionary() as? [String: Any]
     }
