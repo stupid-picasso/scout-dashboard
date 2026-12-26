@@ -15,7 +15,7 @@ t.ok('the mechanics load without a page', !!M && !!M.spreadStanding && !!M.maste
 
 const W = 1206, H = 2622;
 const line = (text, x, y, w = 0.2, h = 0.016) => ({ t: text, x: x - w / 2, y: y - h / 2, w, h });
-const appraisal = (name, cp, hp, weight) => [line('CP' + cp, 0.5, 0.1), line(name, 0.5, 0.41, 0.4, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.47, 0.3), line(weight, 0.18, 0.56),
+const appraisal = (name, cp, hp, weight, height = '0.58m') => [line('CP' + cp, 0.5, 0.1), line(name, 0.5, 0.41, 0.4, 0.035), line(hp + ' / ' + hp + ' HP', 0.5, 0.47, 0.3), line(weight, 0.18, 0.56), ...(height ? [line(height, 0.82, 0.56)] : []),
   line('Attack', 0.17, 0.73, 0.12), line('Defense', 0.17, 0.773, 0.12), line('HP', 0.14, 0.816, 0.06)];
 function bar(v) {   // a 200 x 24 RGB grid: three segments of five steps
   const out = [];
@@ -25,6 +25,7 @@ function bar(v) {   // a 200 x 24 RGB grid: three segments of five steps
   }
   return out;
 }
+const top = page => page.filter(l => !/^(Attack|Defense|HP)$/.test(l.t));   // the Pokemon's own page
 const DEX = n => M.resolveDexByName(n);
 const names = ['Snorunt', 'Glalie', 'Froslass', 'Vulpix', 'Tornadus', 'Sableye', 'Azurill', 'Marill', 'Azumarill', 'Zubat'];
 const species = {};
@@ -38,8 +39,8 @@ const reader = (keep = {}) => { const r = createReader(); r.useMechanics(M);
   r.setData({ species, cpm: Object.values(M.CPM), keep: { iv: 90, maxLevel: M.getPvpMaxLevel(), evolves, best, special: { Tornadus: 'legendary' }, ...keep } }); r.setMode('keep'); return r; };
 // Its page, then two frames of its appraisal. -> [word, why, the reader's answer]
 function judge(r, name, iv, level, o = {}) {
-  const s = at(name, iv, level), page = appraisal(name, o.cp || s.cp, s.hp, o.weight || '5.7kg');
-  if (o.page !== false) r.feed([...page.slice(0, 4), ...(o.extra || [])], W, H, {});
+  const s = at(name, iv, level), page = appraisal(name, o.cp || s.cp, s.hp, o.weight || '5.7kg', o.height);
+  if (o.page !== false) r.feed([...top(page), ...(o.extra || [])], W, H, {});
   let v;
   for (let i = 0; i < 2; i++) v = r.feed(page, W, H, { bars: iv.map(bar) });
   const k = v.keeps[v.keeps.length - 1];
@@ -47,7 +48,7 @@ function judge(r, name, iv, level, o = {}) {
 }
 
 // The owner's catches, with the CP and HP the game showed.
-const seen = (name, cp, hp, iv, weight) => { const r = reader(), page = appraisal(name, cp, hp, weight); r.feed(page.slice(0, 4), W, H, {}); let v; for (let i = 0; i < 2; i++) v = r.feed(page, W, H, { bars: iv.map(bar) });
+const seen = (name, cp, hp, iv, weight) => { const r = reader(), page = appraisal(name, cp, hp, weight); r.feed(top(page), W, H, {}); let v; for (let i = 0; i < 2; i++) v = r.feed(page, W, H, { bars: iv.map(bar) });
   return [v.keeps[0].word, v.keeps[0].why]; };
 t.eq('Sableye 829, 14/12/15: the IV bar', seen('Sableye', 829, 90, [14, 12, 15], '15.99kg'), ['KEEP', '91% IV']);
 t.eq('Tornadus 1802: legendary', seen('Tornadus', 1802, 119, [12, 15, 12], '82.15kg'), ['KEEP', 'legendary']);
@@ -61,26 +62,25 @@ const spreads = [];
 for (let a = 0; a <= 15; a++) for (let d = 0; d <= 15; d++) for (let h = 0; h <= 15; h++) spreads.push([a, d, h]);
 const good = spreads.find(iv => iv[0] + iv[1] + iv[2] < 36 && rankOf('Azumarill', iv, 'great') <= 205 && rankOf('Azurill', iv, 'great') > 205 && rankOf('Azurill', iv, 'ultra') > 205 && rankOf('Marill', iv, 'great') > 205);
 const poor = spreads.find(iv => iv[0] === 15 && iv[1] < 8 && iv[2] < 8 && ['Azurill', 'Marill', 'Azumarill'].every(n => rankOf(n, iv, 'great') > 205 && rankOf(n, iv, 'ultra') > 205));
-let v = judge(reader(), 'Azurill', good, 10);
+let v = judge(reader(), 'Azurill', good, 10, { height: '0.20m' });
 t.eq('a top Great spread for what it evolves into: keep', v.slice(0, 2), ['KEEP', 'PvP Great as Azumarill']);
 t.eq('the verdict is announced once, with no other sound', [v[2].verdict, v[2].ding], ['KEEP', undefined]);
-t.eq('and a poor one: transfer', judge(reader(), 'Azurill', poor, 10).slice(0, 2), ['TRANSFER', Math.round(poor.reduce((a, b) => a + b) * 100 / 45) + '% IV']);
+t.eq('and a poor one: transfer', judge(reader(), 'Azurill', poor, 10, { height: '0.20m' }).slice(0, 2), ['TRANSFER', Math.round(poor.reduce((a, b) => a + b) * 100 / 45) + '% IV']);
 
 // Every doubt is CHECK.
 const low = [15, 2, 3];
 const wrong = reader(), own = at('Zubat', low, 20), wp = appraisal('Zubat', own.cp, own.hp, '5.7kg');
-wrong.feed(wp.slice(0, 4), W, H, {});
+wrong.feed(top(wp), W, H, {});
 let w; for (let i = 0; i < 2; i++) w = wrong.feed(wp, W, H, { bars: [1, 2, 3].map(bar) });
 t.eq('bars that do not give its CP and HP', [w.keeps[0].word, w.keeps[0].why], ['CHECK', 'name, CP, HP and IVs do not match']);
-t.eq('its page was not seen', judge(reader(), 'Zubat', low, 20, { page: false }).slice(0, 2), ['CHECK', 'open its page first: shiny not seen']);
-t.eq('unless the owner turned that off', judge(reader({ careful: false }), 'Zubat', low, 20, { page: false })[0], 'TRANSFER');
+t.eq('its page was not seen', judge(reader(), 'Zubat', low, 20, { page: false }).slice(0, 2), ['CHECK', 'open its page first: shiny, size, moves']);
 t.eq('a location card on its page', judge(reader(), 'Zubat', low, 20, { extra: [line('LOCATION', 0.5, 0.9)] }).slice(0, 2), ['CHECK', 'maybe special background']);
 t.eq('a lucky one is kept', judge(reader(), 'Zubat', low, 20, { extra: [line('LUCKY POKÉMON', 0.5, 0.52, 0.4)] }).slice(0, 2), ['KEEP', 'lucky']);
 t.eq('a roster copy without IVs', judge(reader({ unrated: { Zubat: true } }), 'Zubat', low, 20).slice(0, 2), ['CHECK', 'a copy in your roster has no IVs']);
 let r = reader();
 const unsure = bar(2.5);
 const s = at('Zubat', low, 20), pg = appraisal('Zubat', s.cp, s.hp, '5.7kg');
-r.feed(pg.slice(0, 4), W, H, {});
+r.feed(top(pg), W, H, {});
 for (let i = 0; i < 2; i++) v = r.feed(pg, W, H, { bars: [bar(15), unsure, bar(3)] });
 t.eq('bars in doubt', [v.keeps[0].sure, v.keeps[0].word], [false, 'CHECK']);
 
@@ -94,6 +94,35 @@ t.ok('the copied list has the verdicts', r.text().startsWith('verdict,why,name,c
 const again = createReader(); again.useMechanics(M); again.setMode('keep'); again.load(r.save());
 t.eq('kept over a restart, apart from the IV reads', [again.view().keeps.length, again.view().ivs.length], [3, 0]);
 t.eq('the window text is never read back', createReader().parse([line('TRANSFER', 0.5, 0.45, 0.3, 0.04), line('KEEP', 0.5, 0.5)], W, H).name, undefined);
+
+// What the app's own keep check holds: never TRANSFER. Real species data for the sizes and moves.
+const why = (keep, iv, level, o) => judge(reader(keep), 'Zubat', iv, level, o).slice(0, 2);
+const move = n => line(n, 0.2, 0.62, 0.2);
+t.eq('control: its page read, nothing to hold it', why({}, low, 20), ['TRANSFER', '44% IV']);
+t.eq('an XXL height', why({}, low, 20, { height: '1.30m' }), ['KEEP', 'XXL size']);
+t.eq('an XXS height', why({}, low, 20, { height: '0.39m' }), ['KEEP', 'XXS size']);
+t.eq('size protection off', why({ sizes: 'off' }, low, 20, { height: '1.30m' }), ['TRANSFER', '44% IV']);
+t.eq('height not read', why({}, low, 20, { height: '' }), ['CHECK', 'size not read']);
+const elite = { elite: { Zubat: ['sludge bomb'] } };
+t.eq('it can have an Elite TM move and the moves were not read', why(elite, low, 20), ['CHECK', 'moves not read: scroll down (Elite TM moves)']);
+const page = moves => ({ extra: [...moves.map(([n, y]) => line(n, 0.2, y, 0.2)), line('POWER UP', 0.3, 0.6)] });
+const withData = keep => { const r = reader(keep); r.setData({ species, cpm: Object.values(M.CPM), fast: ['bite'], charged: ['sludge bomb', 'swift', 'air cutter'], keep: { iv: 90, evolves, best, ...keep } }); return r; };
+const moved = names => judge(withData(elite), 'Zubat', low, 20, { extra: names.map((n, i) => line(n, 0.2, 0.62 + i * 0.05, 0.2)).concat([line('CAUGHT IN THE WILD', 0.5, 0.85, 0.5)]) }).slice(0, 2);
+t.eq('the Elite TM move seen', moved(['Bite', 'Sludge Bomb']), ['KEEP', 'Elite TM move: Sludge Bomb']);
+t.eq('all moves read, none of them Elite', moved(['Bite', 'Swift']), ['TRANSFER', '44% IV']);
+t.eq('a second charged move', moved(['Bite', 'Swift', 'Air Cutter']), ['KEEP', 'second charged move']);
+t.eq('a species the app holds (raid, event, rising, collector)', why({ holds: { Zubat: 'event evolve coming' } }, low, 20), ['CHECK', 'event evolve coming']);
+t.eq('level 30 or more', why({}, low, 31), ['CHECK', 'level 30 or higher']);
+t.eq('can Mega Evolve with 80% or better', why({ mega: { Zubat: true } }, [15, 15, 7], 20)[0] === 'TRANSFER', false);
+const fav = reader(), fs2 = at('Zubat', low, 20);
+fav.feed(top(appraisal('Zubat', fs2.cp, fs2.hp, '5.7kg')), W, H, { gold: 0.2, around: 0 });
+t.eq('a favourite (its star seen)', judge(fav, 'Zubat', low, 20, { page: false }).slice(0, 2), ['KEEP', 'favourite']);
+const other = reader(); judge(other, 'Zubat', low, 20, { weight: '5.7kg' });
+const s2 = at('Zubat', low, 20), p2 = appraisal('Zubat', s2.cp, s2.hp, '9.9kg'); let w2;
+for (let i = 0; i < 2; i++) w2 = other.feed(p2, W, H, { bars: low.map(bar) });
+t.eq("another Pokemon with the same CP and HP does not borrow the first one's page", w2.keeps[w2.keeps.length - 1].why, 'open its page first: shiny, size, moves');
+// The owner's catches.
+t.eq('Vulpix 253, 3/1/14, its page read', seen('Vulpix', 253, 60, [3, 1, 14], '5.7kg')[0], 'TRANSFER');
 
 const slow = reader({ evolves: { Snorunt: ['Glalie', 'Froslass'] } }), t0 = Date.now();
 judge(slow, 'Snorunt', [2, 3, 4], 20);

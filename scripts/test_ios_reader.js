@@ -604,6 +604,22 @@ for (const [what, frames] of [['one frame', [[...eggGot, ...eggOut]]], ['RECEIVE
   t.eq('egg received then hatched (' + what + '): hatched, not traded', [x.caught, x.place, x.date, x.traded || ''], ['HATCHED', 'Naugatuck, CT, United States', '10/6/2026', '']);
 }
 
+// The owner's run: the floating window hides the lines under RECEIVED at first. The HATCHED box's date is not RECEIVED's,
+// its place is not added to RECEIVED's, and RECEIVED alone is not a trade.
+const hid = (name, frames, want) => {
+  r = createReader(); feed(r, eggPage, 3); frames.forEach(f => feed(r, [...status, line('90 / 90 HP', 0.5, 0.2, 0.3), ...f], 3));
+  const x = r.view().reads[0];
+  t.eq(name, [x.caught, x.place, x.date || '', x.traded || ''], want);
+};
+const [got, town1, town2, day1] = eggGot, [, town3, day2] = eggOut;
+hid('RECEIVED with its date and HATCHED hidden', [[got, town1, town2, day2]], ['RECEIVED', 'West Haven, CT, United States', '', '']);
+hid('RECEIVED with only the HATCHED place and date under it', [[got, town1, town2, town3, day2]], ['RECEIVED', 'West Haven, CT, United States', '', '']);
+hid('then the whole box', [[got, town1, town2, day2], [got, town1, town2, day1], [...eggGot, ...eggOut]], ['HATCHED', 'Naugatuck, CT, United States', '10/6/2026', '']);
+hid('RECEIVED with its own date, nothing below seen', [eggGot], ['RECEIVED', 'West Haven, CT, United States', '10/5/2026', '']);
+const firstFrom = [line('CAUGHT IN THE WILD', 0.45, 0.702, 0.5), line('Naugatuck, CT, United States', 0.43, 0.721, 0.47), line('9/1/2026', 0.27, 0.746, 0.16)];
+hid('a real trade, both boxes', [[...eggGot, ...firstFrom]], ['CAUGHT IN THE WILD', 'Naugatuck, CT, United States', '9/1/2026', 'yes']);
+hid('a real trade, one box at a time', [eggGot, firstFrom], ['CAUGHT IN THE WILD', 'Naugatuck, CT, United States', '9/1/2026', 'yes']);
+
 // Shiny from the sparkles around the model. The sky grid is the whiteness of the frame from 7% to 33% of its height, drawn
 // here: four-pointed sparkles at any angle, six-armed snowflakes, embers (short streaks), the CP arc and a round dot.
 const SW = 592, SH = 335;

@@ -74,8 +74,10 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   // "Keep or transfer" also sends what only the app knows: the IV bar, the evolutions, the roster's best copies.
   await card.getByRole('button', { name: 'Keep or transfer', exact: true }).click();
   const keep = JSON.parse(await app.page.evaluate(() => window.__data)).keep;
-  t.eq('app: the keep data', [keep.iv, keep.careful, keep.maxLevel > 39, (keep.evolves.Snorunt || []).sort(), keep.special.Tornadus, keep.special.Mew, keep.special.Snorunt],
-    [90, true, true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
+  t.eq('app: the keep data', [keep.iv, keep.sizes, keep.maxLevel > 39, (keep.evolves.Snorunt || []).sort(), keep.special.Tornadus, keep.special.Mew, keep.special.Snorunt],
+    [90, 'extreme', true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
+  t.ok('app: what the keep check holds, from the app\'s own rules', (keep.elite.Zubat || []).includes('sludge bomb'), keep.elite.Zubat);
+  t.ok('app: form collectors and raid attackers are held', keep.holds.Unown === 'form collector species' && Object.values(keep.holds).includes('could be a raid attacker for you') && Object.keys(keep.elite).length > 100, [keep.holds.Unown, Object.keys(keep.holds).length, Object.keys(keep.elite).length]);
   t.ok('app: best copies are IV sums', Object.values(keep.best).every(n => n >= 0 && n <= 45), keep.best);
   t.ok('app: species, multipliers and moves are sent', data.cpm.length > 90 && data.fast.includes('astonish') && data.charged.includes('disarming voice') && !data.charged.includes('weather bonus'), data.cpm.length);
   t.eq('app: the CPs the phone cut off are impossible, hundreds are not', [reader.possibleCp('Swablu', 84, 44), reader.possibleCp('Karrablast', 81, 56), reader.possibleCp('Swablu', 84, 440), reader.possibleCp('My 98er', 84, 44)], [false, false, true, null]);

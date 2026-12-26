@@ -132,9 +132,10 @@ function createReader() {
         if (l === head || gap < -0.1 || gap > 0.2 || (location && mid(l) >= mid(location)) || (next && mid(l) >= mid(next))) return;
         // A date with a place above the heading is the end of the box above (RECEIVED, scrolled half away).
         if (gap <= 0) { if (i === 0 && (m = t.match(DATE))) above = m[1]; if (i === 0 && /[A-Za-z]{2},/.test(t)) other = true; return; }
-        if ((m = t.match(DATE))) { if (!out.date) out.date = m[1]; t = t.replace(m[1], '').trim(); }
+        // Only a date right under this box's place (or its heading): with a line hidden, the next box's date is below.
+        if ((m = t.match(DATE))) { if (!out.date && mid(l) - mid(above2 || head) < (above2 ? 0.045 : 0.09)) out.date = m[1]; t = t.replace(m[1], '').trim(); }
         if (upper(t) && !out.place && mid(l) - mid(last) < 0.035) { out.caught += ' ' + t; last = l; }
-        else if (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
+        else if ((!above2 || mid(l) - mid(above2) < 0.04) && (/[A-Za-z\u00C0-\u024F]{2},/.test(t) || (out.place.slice(-1) === ',' && /[A-Za-z]{3}/.test(t)))) { out.place = (out.place + ' ' + t).trim(); above2 = l; }
         else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
       if (!out.date && heads.length === 1 && !other) out.date = above;
@@ -145,7 +146,9 @@ function createReader() {
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
     var box = boxes.filter(function (b) { return !traded(b); })[0] || boxes[0];
     box.rank = traded(box) ? 1 : 2;
-    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); }) && !hatched(box.caught)) box.traded = 'yes';
+    // Traded takes both boxes: RECEIVED and where it first came from. RECEIVED alone may be an egg with HATCHED not seen yet.
+    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); })) box.got = 'yes';
+    if (box.got && box.rank === 2 && !hatched(box.caught)) box.traded = 'yes';
     return box;
   }
 
@@ -163,13 +166,14 @@ function createReader() {
   function fillBox(to, from) {
     takeBox(to, from);
     if (to.tail && !to.date && to.place && town(to.tail.place) === town(to.place)) to.date = to.tail.date;
+    if (to.got && to.rank === 2) to.traded = 'yes';
     if (hatched(to.caught)) delete to.traded;
   }
   // The town is enough to say it is the same place: the end of the line is often under a button.
   function town(place) { return String(place || '').split(/[,.]/)[0].trim().toLowerCase(); }
   function takeBox(to, from) {
     if (from.tail) to.tail = from.tail;
-    if (from.traded) to.traded = from.traded;
+    ['traded', 'got'].forEach(function (f) { if (from[f]) to[f] = from[f]; });
     if (!from.caught) return;
     // A heading read without its place and date (half on screen) gives way to a box that has them.
     var bare = !to.place && !to.date && (from.place || from.date) && (from.rank || 0) >= (to.rank || 0);
@@ -597,14 +601,26 @@ function createReader() {
   function keepData(k) {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
-    return { iv: k.iv || 90, careful: k.careful !== false, evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special) };
+    return { iv: k.iv || 90, sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
+      elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega) };
   }
-  // What the Pokemon's own page shows that its appraisal does not: lucky, shadow, a location card, shiny sparkles.
+  // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
+  // another weight under the same three is another Pokemon.
+  function pageKey(name, cp, hp) { return [name, cp, hp].join('|'); }
   function ownPage(r, screen, rects) {
     if (!r.name || !r.cp || !r.hp || (screen && screen.bars)) return;
-    var k = [r.name, r.cp, Number(String(r.hp).split('/').pop())].join('|'), s = signs[k] = signs[k] || {};
-    ['lucky', 'shadow', 'locationCard', 'event'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
+    var k = pageKey(r.name, r.cp, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
+    if (r.weight && s.weight && r.weight !== s.weight) s = {};
+    signs[k] = s;
+    ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
+    (r.charged || []).forEach(function (m) { s.charged = s.charged || []; if (s.charged.indexOf(m) < 0 && s.charged.length < 2) s.charged.push(m); });
     if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects), r.name + ' ' + r.cp);
+  }
+  // XXS, XS, XL, XXL or 'M' from the height as the app reads it, the badge on the page otherwise; '' when not known.
+  function sizeClass(name, s) {
+    var M = mechanics, z = s.height && M && M.sizeInfoFor && M.sizeInfoFor(M.resolveDexByName(name), s.form || '', parseFloat(s.height));
+    if (z && z.valid) return /^(XXS|XXL)$/.test(z.alt || '') ? z.alt : z.cls !== 'M' ? z.cls : s.size || 'M';
+    return s.size || '';
   }
   // The stats and level that give exactly this CP and HP with these IVs.
   function levelsFor(o) {
@@ -639,17 +655,42 @@ function createReader() {
     });
     return found;
   }
-  // -> [word, why]. KEEP on any reason to keep; CHECK on any doubt; TRANSFER only when every test was made and failed.
+  // A league rank of 96% or better (the app keeps those), in a league its CP is still under.
+  function rank96(o, fit) {
+    var M = mechanics, own = speciesKey(o.name), evo = data.keep.evolves[own] || [], found = '';
+    [o.name].concat(evo).forEach(function (name, at) {
+      fit.forEach(function (x) {
+        (at ? data.species[speciesKey(name)] || [] : [x.base]).forEach(function (base) {
+          (evo.length ? ['little', 'great', 'ultra'] : ['great', 'ultra']).forEach(function (lk) {
+            if (found || cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return;
+            var st = M.spreadStanding(base, o.iv, lk, false);
+            if (st && st.rank >= 96) found = M.leagueOf(lk).label + ' as ' + name;
+          });
+        });
+      });
+    });
+    return found;
+  }
+  // -> [word, why]. KEEP on any reason to keep; CHECK on any doubt, and wherever the app's own keep check could hold it for
+  // something not seen; TRANSFER only when every test was made and failed.
   function verdictOf(o) {
-    var k = data.keep, own = speciesKey(o.name), s = signs[[o.name, o.cp, o.hp].join('|')];
+    var k = data.keep, own = speciesKey(o.name), s = signs[pageKey(o.name, o.cp, o.hp)];
+    if (s && s.weight && o.weight && s.weight !== o.weight) s = undefined;
     var sum = o.iv[0] + o.iv[1] + o.iv[2];
-    if (s && s.shadow) return ['KEEP', 'shadow'];
-    if (s && s.lucky === 'yes') return ['KEEP', 'lucky'];
+    var flag = s && (s.shadow ? 'shadow' : s.lucky === 'yes' ? 'lucky' : s.purified === 'yes' ? 'purified' : s.favorite === 'yes' ? 'favourite' : '');
+    if (flag) return ['KEEP', flag];
     if (k.special[own]) return ['KEEP', k.special[own]];
     if (!o.sure) return ['CHECK', 'the bars were not clear'];
     var fit = levelsFor(o);
     if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
     if (sum * 100 / 45 >= k.iv) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
+    if (!sum) return ['KEEP', 'all IVs zero'];
+    var moves = s ? [s.fast].concat(s.charged || []).filter(Boolean) : [], elite = k.elite[own] || [];
+    var old = moves.filter(function (m) { return elite.indexOf(String(m).toLowerCase()) >= 0; })[0];
+    if (old) return ['KEEP', 'Elite TM move: ' + old];
+    if (s && s.charged && s.charged.length > 1) return ['KEEP', 'second charged move'];
+    var size = s ? sizeClass(o.name, s) : '';
+    if (k.sizes !== 'off' && (k.sizes === 'all' ? /^X/ : /^XX/).test(size)) return ['KEEP', size + ' size'];
     // The best copy of this species: in the roster, or appraised earlier today.
     var best = k.best[own];
     keeps.slice(0, keeps.indexOf(o)).forEach(function (e) {
@@ -663,7 +704,15 @@ function createReader() {
     if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
-    if (k.careful && !s) return ['CHECK', 'open its page first: shiny not seen'];
+    if (!s) return ['CHECK', 'open its page first: shiny, size, moves'];
+    if (k.holds[own]) return ['CHECK', k.holds[own]];
+    if (k.sizes !== 'off' && !size) return ['CHECK', 'size not read'];
+    var allMoves = !!s.fast && !!s.charged && (s.charged.length > 1 || !!s.attackEnd);
+    if (elite.length && !allMoves) return ['CHECK', 'moves not read: scroll down (Elite TM moves)'];
+    if (fit.every(function (x) { return x.cpm >= 0.7317 - 1e-9; })) return ['CHECK', 'level 30 or higher'];
+    if (k.mega[own] && sum * 100 / 45 >= 80) return ['CHECK', 'can Mega Evolve, good IVs'];
+    var near = rank96(o, fit);
+    if (near) return ['CHECK', 'PvP rank 96%+ ' + near];
     return ['TRANSFER', Math.round(sum * 100 / 45) + '% IV'];
   }
   function judge(o) {
@@ -999,7 +1048,7 @@ function createReader() {
     // "No level yet" must be seen twice: a circle still filling in looks grey.
     if (r.megaLevel && levelOf(r.megaLevel) === 0 && shown.zero !== r.megaLevel) { shown.zero = r.megaLevel; delete r.megaLevel; }
     // Traded only once two boxes in a row said RECEIVED: one misread must not stick.
-    if (r.traded) { shown.received = (shown.received || 0) + 1; if (shown.received < 2) delete r.traded; }
+    if (r.got) { shown.received = (shown.received || 0) + 1; if (shown.received < 2) { delete r.got; delete r.traded; } }
     else if (r.caught && shown.received < 2) shown.received = 0;
     // A Shadow the same way: a frame in the middle of a swipe holds parts of two cards.
     if (r.shadow) { shown.shadowSeen = (shown.shadowSeen || 0) + 1; if (shown.shadowSeen < 2) delete r.shadow; }

@@ -7643,9 +7643,30 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       if (!c.needsAppraisal(p) && Number.isFinite(p.atkIV)) best[p.name] = Math.max(best[p.name] || 0, p.atkIV + p.defIV + p.staIV);
       else unrated[p.name] = true;
     });
-    let careful = true;
-    try { careful = localStorage.getItem('scout-keep-careful') !== 'off'; } catch (e) {}
-    return { iv: c.keepRules().keepIv, maxLevel: m.getPvpMaxLevel(), careful, evolves, best, unrated, special };
+    // What the app's own keep check could hold a new catch for, as far as the species says it.
+    const elite = {}, holds = {}, mega = {}, R = c.keepRules(), now = Date.now(), lower = x => String(x || '').toLowerCase();
+    const roster = c.effectiveRosterForMatch(), typeBest = c.raidRoleTypeBest(roster);
+    const events = ((c.state.eventMoves || {}).moves || []).filter(e => e.to && c.eventMoveWindow(e).end >= now).map(e => lower(e.to));
+    names.forEach(n => {
+      const dex = m.resolveDexByName(n);
+      if (dex == null) return;
+      const only = new Set();
+      ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(form => {
+        const pool = m.movepoolFor(n, form) || {}, plain = [...(pool.fast || []), ...(pool.charge || [])].map(lower);
+        [...(pool.fastLegacy || []), ...(pool.chargeLegacy || [])].map(lower).forEach(x => { if (!plain.includes(x)) only.add(x); });
+      });
+      if (only.size) elite[n] = [...only];
+      // A perfect copy of the species, asked the app's own questions. It counts itself among your attackers, as an import would.
+      const probe = { idx: 'keep-probe-' + n, name: n, dex, cp: 10, hp: 10, atkIV: 10, defIV: 15, staIV: 15, ivAvg: 100, ivMeasured: true, lvlMin: 20, lvlMax: 20, shadowPurified: '0', great: {}, ultra: {}, little: {} };
+      const top = { ...probe, idx: probe.idx + '-top', atkIV: 15 }, mine = c.raidRoleTypeBest([top]), with_ = { r: { ...typeBest.r }, s: { ...typeBest.s } };
+      ['r', 's'].forEach(k => Object.entries(mine[k]).forEach(([t, v]) => { if (with_[k][t] == null || v > with_[k][t]) with_[k][t] = v; }));
+      const line = [n, ...(evolves[n] || [])].map(lower);
+      const why = events.some(e => line.includes(e)) ? 'event evolve coming' : R.formCollectors.includes(dex) ? 'form collector species'
+        : c.hasRaidRole(top, with_) ? 'could be a raid attacker for you' : c.risingReason(probe) ? 'rising in PvP' : '';
+      if (why) holds[n] = why;
+      if (c.megaTagFor(probe)) mega[n] = true;
+    });
+    return { iv: R.keepIv, maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, elite, holds, mega };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -7667,13 +7688,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
-  const carefulLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), careful = el('input');
-  careful.type = 'checkbox';
-  try { careful.checked = localStorage.getItem('scout-keep-careful') !== 'off'; } catch (e) { careful.checked = true; }
-  careful.onchange = () => { try { localStorage.setItem('scout-keep-careful', careful.checked ? 'on' : 'off'); } catch (e) {} };
-  carefulLabel.append(careful, 'Keep or transfer: say TRANSFER only after I also opened its page');
-  row.appendChild(carefulLabel);
-  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, then Appraise. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
