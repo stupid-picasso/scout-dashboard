@@ -276,7 +276,7 @@ const received = [line('RECEIVED', 0.5, 0.3, 0.3), line('West Haven, CT, United 
 const hatched = [line('HATCHED', 0.5, 0.42, 0.3), line('Naugatuck, CT, United States', 0.5, 0.46, 0.6), line('12/23/2026', 0.5, 0.49)];
 let p2 = r.parse([...received, ...hatched], W, H);
 t.eq('two boxes: label, place and date from the same one, RECEIVED is traded', [p2.caught, p2.place, p2.date, p2.traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
-r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3); r.feed(received, W, H); v = r.feed(hatched, W, H);
+r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3); r.feed(received, W, H); r.feed(received, W, H); v = r.feed(hatched, W, H);
 t.eq('the boxes scrolled into view one after the other', [v.caught, v.place, v.date, v.reads[0].traded], ['HATCHED', 'Naugatuck, CT, United States', '12/23/2026', 'yes']);
 r = px(); feed(r, top3('Magikarp', 'CP66', 39), 3);
 r.feed([line('CAUGHT DURIN', 0.5, 0.4), line('West Haven, States', 0.5, 0.44), line('12/24/20', 0.5, 0.47)], W, H);
@@ -456,6 +456,27 @@ const place = (...below) => createReader().parse([line('CAUGHT AT A MAX BATTLE',
 t.eq('"United" cut before "States", with and without the second line', [place('West Hartford, CT, United'), place('West Hartford, CT, United', 'States'), place('West Haven, CT, United Sta')],
   ['West Hartford, CT, United States', 'West Hartford, CT, United States', 'West Haven, CT, United States']);
 t.eq('another "United" is left alone', place('Deira, Dubai, United'), 'Deira, Dubai, United');
+
+// The owner's log: "RECEIVED" read once from a heading half below the screen, the next frame HATCHED. Not traded.
+const half = createReader();
+const top829 = [...status, line('CP829', 0.47, 0.072), line('Sableye', 0.5, 0.424, 0.26, 0.03), line('90 / 90 HP', 0.5, 0.47, 0.2)];
+const boxOf = (head, y) => [...top829, line(head, 0.19, y, 0.3), line('Naugatuck, CT, United States', 0.5, y - 0.04, 0.6)];
+const tradedNow = () => half.view().reads.map(x => x.traded || '').join();
+for (let i = 0; i < 3; i++) half.feed(top829, W, H);
+half.feed([...top829, line('RECEIVED', 0.19, 0.988, 0.2)], W, H); half.feed([...top829, line('RECEIVED', 0.19, 0.988, 0.2)], W, H);
+t.eq('a heading below the screen edge is nothing', tradedNow(), '');
+half.feed(boxOf('RECEIVED', 0.8), W, H);
+half.feed(boxOf('HATCHED', 0.8), W, H);
+half.feed(boxOf('RECEIVED', 0.8), W, H);
+t.eq('RECEIVED read once, then HATCHED: not traded', tradedNow(), '');
+half.feed(boxOf('RECEIVED', 0.8), W, H);
+t.eq('two frames in a row: traded', tradedNow(), 'yes');
+
+// A kill in the middle of a Pokemon: what was on screen is in the saved text and comes back as a read.
+const killed = createReader();
+killed.feed([...top829, line('CAUGHT IN THE WILD', 0.5, 0.8, 0.6)], W, H);
+const back = createReader(); back.load(killed.save());
+t.eq('not listed yet, but kept over a kill', [killed.view().reads.length, back.view().reads.map(x => [x.name, x.cp, x.caught])], [0, [['Sableye', 829, 'CAUGHT IN THE WILD']]]);
 
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');

@@ -61,7 +61,10 @@ final class PixelSampler {
 
     deinit { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
 
-    func rgb(x: Int, y: Int) -> (r: UInt8, g: UInt8, b: UInt8) {
+    func rgb(x wantedX: Int, y wantedY: Int) -> (r: UInt8, g: UInt8, b: UInt8) {
+        // A region found from text at the edge of the screen may reach past it: never read outside the buffer.
+        let x = min(max(wantedX, 0), width - 1)
+        let y = min(max(wantedY, 0), height - 1)
         if isBGRA {
             let p = y * lumaStride + x * 4
             return (luma[p + 2], luma[p + 1], luma[p])

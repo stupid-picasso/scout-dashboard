@@ -16,6 +16,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
     private var observation: NSKeyValueObservation?
     private var lines: [String] = []
     private(set) var status = "off"
+    private var drawnAt: TimeInterval = 0
 
     func start(in host: UIView?) {
         if controller != nil { return }
@@ -66,7 +67,9 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
         }
     }
 
+    /// A new picture when the marks changed, else once a second (the window must keep getting pictures).
     func update(_ newLines: [String]) {
+        if newLines == lines && ProcessInfo.processInfo.systemUptime - drawnAt < 1 { return }
         lines = newLines
         draw()
     }
@@ -89,6 +92,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
 
     private func draw() {
         guard holder != nil else { return }
+        drawnAt = ProcessInfo.processInfo.systemUptime
         // As flat as two lines of marks; how flat iOS really lets the window be is not yet checked on a phone.
         let width = 900
         let height = 220
@@ -176,7 +180,8 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         let renderer = layer.sampleBufferRenderer
-        if renderer.status == .failed { renderer.flush() }
+        // Pictures the window has not taken are dropped, never piled up.
+        if renderer.status == .failed || !renderer.isReadyForMoreMediaData { renderer.flush() }
         renderer.enqueue(sample)
     }
 

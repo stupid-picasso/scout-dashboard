@@ -113,7 +113,8 @@ function createReader() {
     var location = sorted.filter(function (l) { return /^\W*LOCATION\W*$/.test(l.t.trim()); })[0];
     var heads = [];
     sorted.forEach(function (l) {
-      if (!upper(l.t) || !HEAD.test(l.t) || /GYMS/.test(l.t)) return;   // "GYMS & RAIDS" is a tab, not a box
+      // "GYMS & RAIDS" is a tab, not a box. A heading half below the edge of the screen is misread ("RECEIVED" for "HATCHED").
+      if (!upper(l.t) || !HEAD.test(l.t) || /GYMS/.test(l.t) || mid(l) > 0.975) return;
       var last = heads[heads.length - 1];
       if (!last || mid(l) - mid(last) >= 0.035) heads.push(l);
     });
@@ -721,6 +722,9 @@ function createReader() {
     }
     // "No level yet" must be seen twice: a circle still filling in looks grey.
     if (r.megaLevel && levelOf(r.megaLevel) === 0 && shown.zero !== r.megaLevel) { shown.zero = r.megaLevel; delete r.megaLevel; }
+    // Traded only once two boxes in a row said RECEIVED: one misread must not stick.
+    if (r.traded) { shown.received = (shown.received || 0) + 1; if (shown.received < 2) delete r.traded; }
+    else if (r.caught && shown.received < 2) shown.received = 0;
     fill(shown, r);
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
@@ -768,12 +772,14 @@ function createReader() {
   function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs'; seenIv = {}; }
 
   // The reads as text, to keep them over an app restart.
-  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs }); }
+  // The Pokemon on screen that is not in the list yet is kept too: the app can be killed at any time.
+  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs, pending: !visit && shown.name && shown.hp ? { shown: shown, hits: hits } : undefined }); }
   function load(json) {
     var d;
     try { d = JSON.parse(json); } catch (e) { return false; }
     if (!d || !Array.isArray(d.reads)) return false;
     reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
+    if (d.pending) { shown = d.pending.shown; hits = d.pending.hits; leave(1); shown = {}; hits = 0; visit = null; }
     return true;
   }
 

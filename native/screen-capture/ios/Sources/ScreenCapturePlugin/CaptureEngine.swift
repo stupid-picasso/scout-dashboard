@@ -4,6 +4,7 @@ import UIKit
 import CoreMedia
 import CoreVideo
 import ScreenCaptureKit
+import os
 
 /// Live reading: present the system picker for the whole display, run a stream, read the text of the latest frame
 /// (details mode) and show the result in the floating window. Frames arrive on `queue`, text is read on `ocrQueue`;
@@ -11,8 +12,9 @@ import ScreenCaptureKit
 /// Follows Apple's "Capturing screen content on iOS" sample, without microphone, camera or recording.
 @available(iOS 27.0, *)
 final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContentSharingPickerObserver {
-    private let queue = DispatchQueue(label: "professor.capture.frames")
-    private let ocrQueue = DispatchQueue(label: "professor.capture.text")
+    // A pool per block: a busy queue may otherwise keep its autoreleased objects for a long time.
+    private let queue = DispatchQueue(label: "professor.capture.frames", autoreleaseFrequency: .workItem)
+    private let ocrQueue = DispatchQueue(label: "professor.capture.text", autoreleaseFrequency: .workItem)
     private let lock = NSLock()
     private let log = CaptureLog.shared
 
@@ -27,6 +29,14 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     private var textReader = TextReader()
     private var readerData = ""
     private var store = "reads"
+    private var complete = false          // nothing is missing for the Pokemon on screen
+    private var picture: [UInt8] = []     // the last frame read, roughly
+    private var sameReads = 0
+    private var readAt: TimeInterval = 0
+
+    // Heartbeat (on queue) only.
+    private var cpuTime = 0.0
+    private var cpuAt: TimeInterval = 0
 
     // Guarded by lock.
     private var latest: CVPixelBuffer?
@@ -51,6 +61,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(enteringForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(memoryWarning), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         // The reads of earlier runs of the app.
         ocrQueue.async { self.publish(self.textReader.view()) }
     }
@@ -69,6 +80,32 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     @objc private func enteringForeground() {
         locked { inBackground = false }
         log.add("app back in foreground (\(summary()))")
+    }
+
+    @objc private func memoryWarning() {
+        log.add("memory warning (\(usage()), \(summary()))")
+    }
+
+    /// The app's memory as the system counts it, and what is left before it is killed for it.
+    private func usage() -> String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        let used = status == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+        return "mem=\(used)MB free=\(os_proc_available_memory() / 1_048_576)MB thermal=\(ProcessInfo.processInfo.thermalState.rawValue)"
+    }
+
+    /// Processor time used since the last call, as a share of one core: iOS ends a background app that uses too much. On `queue`.
+    private func cpu() -> String {
+        var used = rusage()
+        getrusage(RUSAGE_SELF, &used)
+        let total = Double(used.ru_utime.tv_sec + used.ru_stime.tv_sec) + Double(used.ru_utime.tv_usec + used.ru_stime.tv_usec) / 1_000_000
+        let now = ProcessInfo.processInfo.systemUptime
+        let share = cpuAt > 0 ? Int(100 * (total - cpuTime) / max(now - cpuAt, 0.001)) : 0
+        (cpuTime, cpuAt) = (total, now)
+        return "cpu=\(share)%"
     }
 
     private func summary() -> String {
@@ -161,6 +198,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         flush()
         textReader = TextReader(data: readerData, store: store)
         textReader.setMode(mode)
+        complete = false
+        picture = []
         publish(textReader.view())
     }
 
@@ -265,7 +304,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             let background = self.locked { self.inBackground }
-            self.log.add("alive \(background ? "(background)" : "(foreground)") \(self.summary())")
+            self.log.add("alive \(background ? "(background)" : "(foreground)") \(self.usage()) \(self.cpu()) \(self.summary())")
         }
         timer.resume()
         heartbeat = timer
@@ -273,14 +312,17 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
 
     // MARK: - Reading (main thread unless said otherwise)
 
-    /// Reads the latest frame again and again, a short pause after each read. A still screen sends no new frames, so the
-    /// same one is read again until name, CP and HP have agreed often enough.
+    /// Reads the latest frame again and again, a pause after each read (twice as long as the read took, so that reading
+    /// leaves the processor mostly idle). A still screen sends no new frames, so the same one is read again until nothing is missing.
     private func startReading() {
         readTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: ocrQueue)
-        timer.schedule(deadline: .now() + 0.5, repeating: 0.4)
-        timer.setEventHandler { [weak self] in
-            autoreleasepool { self?.readLatest() }
+        timer.schedule(deadline: .now() + 0.5)
+        timer.setEventHandler { [weak self, weak timer] in
+            guard let self else { return }
+            let started = ProcessInfo.processInfo.systemUptime
+            self.readLatest()
+            timer?.schedule(deadline: .now() + max(0.4, 2 * (ProcessInfo.processInfo.systemUptime - started)))
         }
         timer.resume()
         readTimer = timer
@@ -304,7 +346,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     // On ocrQueue.
     private func readLatest() {
         let mode = locked { self.mode }
-        if let pixels = locked({ latest }), let result = textReader.read(pixels) {
+        if let pixels = locked({ latest }), wantsRead(pixels), let result = textReader.read(pixels) {
+            complete = result["done"] as? Bool == true
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
@@ -312,6 +355,26 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         }
         // Also without a new read: the window must keep getting pictures.
         show(textReader.panel(mode: mode))
+    }
+
+    /// Not again when nothing is missing and the card below the model has not changed since it was read twice (the model
+    /// itself always moves). Every 3 seconds in any case. On ocrQueue.
+    private func wantsRead(_ pixels: CVPixelBuffer) -> Bool {
+        guard let sampler = PixelSampler(pixels) else { return true }
+        var now: [UInt8] = []
+        now.reserveCapacity(40 * 60)
+        for y in 0..<60 {
+            for x in 0..<40 {
+                now.append(sampler.rgb(x: (2 * x + 1) * sampler.width / 80, y: sampler.height * (45 + y * 52 / 60) / 100).g)
+            }
+        }
+        let same = picture.count == now.count && zip(picture, now).filter { abs(Int($0) - Int($1)) > 16 }.count < now.count / 100
+        sameReads = same ? sameReads + 1 : 0
+        if !same { picture = now }
+        let time = ProcessInfo.processInfo.systemUptime
+        if complete && sameReads >= 2 && time - readAt < 3 { return false }
+        readAt = time
+        return true
     }
 
     // MARK: - SCContentSharingPickerObserver
@@ -371,7 +434,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             latest = pixels
             recent.removeAll { now - $0 > 2 }
             recent.append(now)
-            let due = now - lastThumbnail >= 1
+            let due = !inBackground && now - lastThumbnail >= 1   // nobody sees it from the background
             if due { lastThumbnail = now }
             return (frames == 1, inBackground && backgroundFrames == 1, due)
         }
