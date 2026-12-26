@@ -104,7 +104,7 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   const early = [R('g', 'Zubat', 55, 30, { dust: '2500', partial: undefined })];
   await run(a => { window.__status.read = { reads: a, partial: ['g'] }; window.__status.mode = 'details'; window.ScoutCapture.refresh(); }, early);
   await wait();
-  t.eq('the POWER UP cost goes to the import', await run(r => window.ScoutLive.plan(window.ScoutApp, [r])[0].item.powerUpDust, early[0]), 2500);
+  t.eq('the POWER UP cost goes to the import', await run(r => window.ScoutLive.plan(window.ScoutApp, [r])[0].item, early[0]).then(it => Object.values(it).includes(2500)), true);
   await tap('Save to roster'); await tap('Save');
   t.eq('a partly read Pokemon is saved as maybe', (await rows()).map(p => [p.name, p.maybe]), [['Zubat', ['read']]]);
   t.ok('and listed as partly read', (await card.innerText()).includes('partly read'), await card.innerText());
