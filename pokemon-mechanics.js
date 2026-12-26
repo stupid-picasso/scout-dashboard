@@ -8351,7 +8351,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       const c = a && byId.get(a.id);
       const text = a ? [a.action, a.why].filter(x => typeof x === 'string').join(' ') : '';
       const own = c ? JSON.stringify(c).toLowerCase() : '';
-      const bad = !c || String(a.pokemon || '').toLowerCase() !== c.pokemon.toLowerCase() || !live.has(String(c.idx)) || ids.has(c.id) || idxs.has(String(c.idx)) ||
+      const bad = !c || String(a.pokemon || '').toLowerCase() !== c.pokemon.toLowerCase() || ids.has(c.id) || (c.idx != null && (!live.has(String(c.idx)) || idxs.has(String(c.idx)))) ||
         typeof a.action !== 'string' || typeof a.why !== 'string' || !a.action.trim() || a.action.length > 160 || a.why.length > 300 ||
         (c.kind === 'transfer' ? !ctx.safe.has(String(c.idx)) : /\b(transfer|release|delete|get rid|dump)/i.test(text)) ||
         numbers(text).some(x => !facts.has(x)) ||
@@ -8511,6 +8511,379 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   later();
 
   return { snapshot, validate, pick, rebuild, ask, askCoach, chatLine, safeTransfers, raidGaps, current, weekOf, rosterOf, namesOf, draw };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (coach tools: event prep, battle review, raid prep, plain-words search, why, trades, stardust, free space.
+// The app's rules make every list and number; the AI is asked only on a tap, and only to choose among their ids or put
+// their own reasons in plain words. Everything works without a key.)
+if (typeof window !== 'undefined' && typeof document !== 'undefined') window.ScoutTools = (function () {
+  const C = () => window.ScoutCoach;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; };
+  const SMALL = 'font:400 13px var(--font-body);color:var(--text-2)';
+  const button = (label, onTap, cls) => { const b = el('button', 'min-height:44px', label); b.type = 'button'; b.className = 'om-press ' + (cls || 'ui-btn-tint'); b.onclick = onTap; return b; };
+  const field = (type, label, value) => { const i = el('input', 'min-height:44px;flex:1;min-width:0;padding:0 12px;border:0;border-radius:10px;background:var(--ios-fill);color:var(--text);font:400 16px var(--font-body)'); i.type = type; i.value = value || ''; i.placeholder = label; i.setAttribute('aria-label', label); return i; };
+  const num = n => Number(n || 0).toLocaleString('en-US');
+  const nameOf = p => p.name + (p.form && !/^normal$/i.test(p.form) ? ' (' + p.form + ')' : '');
+  const tag = p => nameOf(p) + (p.cp ? ' CP ' + p.cp : '');
+  const roster = c => C().rosterOf(c);
+
+  // One line per thing. With an idx it opens that Pokemon.
+  function row(c, x) {
+    const open = x.idx != null;
+    const e = el(open ? 'button' : 'div', 'display:flex;flex-direction:column;gap:4px;text-align:left;min-height:44px;justify-content:center;width:100%;color:var(--text);border-top:1px solid var(--line-200);padding:8px 0');
+    if (open) { e.type = 'button'; e.className = 'om-press'; e.onclick = () => { const p = c.effectiveRosterForMatch().find(y => String(y.idx) === String(x.idx)); if (p) c.openDetail(p); }; }
+    e.setAttribute('data-tool-row', '');
+    e.appendChild(el('span', 'font:600 15px var(--font-body)', x.do || x.pokemon));
+    if (x.why) e.appendChild(el('span', SMALL, x.why));
+    if (x.cost) e.appendChild(el('span', SMALL, 'Cost: ' + x.cost));
+    return e;
+  }
+  const rows = (c, box, list, none) => { if (!list.length) box.appendChild(el('div', SMALL, none)); list.forEach(x => box.appendChild(row(c, x))); };
+
+  const ORDER_PROMPT = 'You are a Pokemon GO coach. From "candidates" choose and order up to 5 for the task. Use ONLY those ids; never invent a Pokemon, an id or a number, and state no game rule that is not in the data. ' +
+    'Answer with a JSON array only: {"id","pokemon","action","why"}; "pokemon" copied exactly; "action" and "why" one short plain sentence each. Never suggest a transfer unless that candidate\'s kind is "transfer".';
+  // "Ask the coach": the same candidates, ordered and explained. A bad answer leaves the app's own list.
+  function askButton(c, box, task, list, extra) {
+    if (!c.state.geminiKey || list.length < 2) return;
+    const out = el('div');
+    const b = button('Ask the coach', async () => {
+      b.disabled = true; b.textContent = 'Thinking…'; out.replaceChildren();
+      try {
+        const snap = Object.assign({ task, candidates: list }, extra), mine = roster(c);
+        const answer = await C().ask(c, ORDER_PROMPT, snap);
+        const res = C().validate(answer, snap, mine, { safe: new Set(C().safeTransfers(c, mine).map(p => String(p.idx))), names: C().namesOf(mine) });
+        if (!res.items.length) throw new Error('nothing usable');
+        out.appendChild(el('div', 'font:600 13px var(--font-body);padding-top:8px', 'Coach'));
+        res.items.forEach(x => out.appendChild(row(c, { idx: x.idx, do: x.action, why: x.why, cost: x.cost })));
+      } catch (e) { out.appendChild(el('div', SMALL, 'The AI did not answer usefully. The list above comes from the app rules.')); }
+      b.disabled = false; b.textContent = 'Ask the coach';
+    });
+    box.append(b, out);
+  }
+  const cand = (id, p, what, why, more) => Object.assign({ id, kind: id.split(':')[0], idx: p ? p.idx : null, pokemon: p ? nameOf(p) : more.pokemon, do: what, why }, more);
+
+  // ---- A + I: before an event ----
+  function eventLists(c) {
+    const e = c.feedEvents().find(x => (x.species || []).length);
+    if (!e) return null;
+    const mine = roster(c), ctx = c.keepContext(mine), catches = [], evolve = [], keep = [];
+    e.species.forEach(s => {
+      const own = mine.filter(p => String(p.name).toLowerCase() === String(s.name).toLowerCase());
+      if (s.verdict === 'HUNT') catches.push(cand('catch:' + s.name, null, 'Catch ' + s.name, s.lines.filter(t => !/^Elite/.test(t)).slice(0, 2).join('. '), { pokemon: s.name }));
+      own.forEach(p => {
+        const evo = c.evoInfoFor(p);
+        if (evo && evo.to && ['Keep', 'Build'].includes(c.boxVerdict(p, ctx))) evolve.push(cand('evolve:' + p.idx, p, 'Evolve ' + tag(p) + ' into ' + evo.to, c.keepReasons(p, ctx).slice(0, 2).join('; '), { cost: evo.need != null ? evo.need + ' candy' : 'Candy: shown in the game' }));
+        else if (['Keep', 'Build'].includes(c.boxVerdict(p, ctx))) keep.push(cand('save:' + p.idx, p, 'Save ' + tag(p), c.keepReasons(p, ctx).slice(0, 2).join('; ') || 'The app keeps it'));
+      });
+    });
+    return { event: e, catches, evolve: evolve.slice(0, 5), keep: keep.slice(0, 5) };
+  }
+  function eventTool(c, box) {
+    const d = eventLists(c);
+    if (!d) return box.appendChild(el('div', SMALL, 'No event with named Pokemon in the next two weeks, or the event feed is not loaded.'));
+    box.append(el('div', 'font:600 15px var(--font-body)', d.event.title), el('div', SMALL, d.event.when + (d.event.bonus ? ' · ' + d.event.bonus : '')));
+    [['Catch', d.catches, 'Nothing here your box needs.'], ['Evolve', d.evolve, 'No copy of these to evolve.'], ['Save', d.keep, 'No copy of these to set aside.']].forEach(([title, list, none]) => {
+      box.appendChild(el('div', 'font:600 13px var(--font-body);padding-top:8px', title));
+      rows(c, box, list, none);
+    });
+    askButton(c, box, 'Prepare for the event', [...d.catches, ...d.evolve, ...d.keep], { event: { name: d.event.title, when: d.event.when, bonus: d.event.bonus } });
+  }
+
+  // ---- G: a stardust budget ----
+  function dustList(c, budget) {
+    const snap = C().snapshot(c, roster(c), c.state);
+    let left = budget;
+    return snap.candidates.filter(x => x.dust > 0).filter(x => { if (x.dust > left) return false; left -= x.dust; return true; });
+  }
+  function dustTool(c, box) {
+    const line = el('div', 'display:flex;gap:8px'), input = field('number', 'Stardust to spend', ''), out = el('div');
+    input.inputMode = 'numeric';
+    const run = () => {
+      const n = Math.max(0, Math.round(Number(input.value) || 0));
+      out.replaceChildren();
+      if (!n) return out.appendChild(el('div', SMALL, 'Type how much stardust you want to spend.'));
+      const list = dustList(c, n), used = list.reduce((a, x) => a + x.dust, 0);
+      rows(c, out, list, 'No power-up the app would make fits in ' + num(n) + ' stardust.');
+      if (list.length) out.appendChild(el('div', SMALL, 'In this order: ' + num(used) + ' of ' + num(n) + ' stardust. From the dust plan and your raid gaps.'));
+      askButton(c, out, 'What to power up first with ' + n + ' stardust', list, { stardust: n });
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') run(); };
+    line.append(input, button('What first', run, 'ui-btn-fill'));
+    box.append(line, out);
+  }
+
+  // ---- B + J: the battle log and the team ----
+  const losses = teams => {
+    const by = new Map();
+    teams.forEach(t => (t.log || []).forEach(e => { if (e && e.r === 'l' && e.opp) by.set(e.opp, (by.get(e.opp) || 0) + 1); }));
+    return [...by].sort((a, b) => b[1] - a[1]);
+  };
+  // The team that lost most, who beats it, and the one swap that handles more of the pool.
+  function teamReview(c) {
+    const m = c.mechanics, teams = (c.state.savedTeams || []).filter(t => (t.members || []).length === 3);
+    const list = roster(c), lost = t => (t.log || []).filter(e => e && e.r === 'l').length;
+    const t = teams.slice().sort((a, b) => lost(b) - lost(a))[0];
+    if (!t) return { teams: 0 };
+    const out = { teams: teams.length, name: t.name, wins: (t.log || []).filter(e => e && e.r === 'w').length, losses: lost(t), leads: losses([t]).slice(0, 5).map(([id, n]) => c.pvpIdName(id) + ' (' + n + ')') };
+    const found = t.members.map(x => c.teamMemberRows(x, list)[0] || null), lg = m && m.leagueOf(t.league);
+    if (!found.every(Boolean) || !lg || !(lg.sim || []).length || (t.cup && t.cup !== lg.name)) return Object.assign(out, { note: 'The simulator covers a league team whose three members are all in your box.' });
+    const sim = p => c.pvpSimRowsAt({ p, evolves: String(c.pvpFormName(p, t.league) || p.name).toLowerCase() !== String(p.name).toLowerCase() }, t.league, 1);
+    const base = found.map(sim);
+    if (!base.every(Boolean)) return Object.assign(out, { note: 'The simulator has no data for one of these members.' });
+    const pool = m.pvpSimPool(t.league).slice(0, 60).map(o => o.id), tune = typeof c.logTune === 'function' ? (c.logTune(t.league) || {}).mult : null;
+    out.threats = c.pvpSimThreats(base, pool, tune).slice(0, 5).map(x => c.pvpIdName(x.id));
+    const have = c.pvpSimCover(base, tune), cap = lg.cap || m.LEAGUE_CAPS[t.league];
+    const others = list.filter(p => !found.some(f => f.idx === p.idx) && p.cp && p.cp <= cap && !found.some(f => f.name === p.name))
+      .map(p => ({ p, rank: (c.pvpBest(p) || {}).rank || 0 })).filter(x => x.rank >= 90).sort((a, b) => b.p.cp - a.p.cp).slice(0, 30);
+    let best = null;
+    others.forEach(x => {
+      const rows3 = sim(x.p);
+      if (!rows3) return;
+      for (let i = 0; i < 3; i++) {
+        if (found.some((f, k) => k !== i && f.name === x.p.name)) continue;
+        const cover = c.pvpSimCover(base.map((r, k) => (k === i ? rows3 : r)), tune);
+        if (cover > have + 0.02 && (!best || cover > best.cover)) best = { cover, i, p: x.p };
+      }
+    });
+    if (best) out.swap = { idx: best.p.idx, out: tag(found[best.i]), in: tag(best.p), from: Math.round(have * 100), to: Math.round(best.cover * 100) };
+    return out;
+  }
+  function teamTool(c, box) {
+    const r = teamReview(c);
+    if (!r.teams) return box.appendChild(el('div', SMALL, 'Save a team of three, then log wins and losses (with the opponent\'s lead) to see who beats it.'));
+    box.appendChild(el('div', 'font:600 15px var(--font-body)', r.name + ': ' + r.wins + ' won, ' + r.losses + ' lost'));
+    box.appendChild(el('div', SMALL, r.leads.length ? 'Opponent leads in your losses: ' + r.leads.join(', ') : 'No opponent leads logged for this team yet.'));
+    if (r.threats) box.appendChild(el('div', SMALL, r.threats.length ? 'Simulated: these beat two of your three: ' + r.threats.join(', ') : 'Simulated: nothing in the top 60 beats two of your three.'));
+    if (r.swap) box.appendChild(row(c, { idx: r.swap.idx, do: 'Try ' + r.swap.in + ' instead of ' + r.swap.out, why: 'Covers ' + r.swap.to + '% of the simulated pool, now ' + r.swap.from + '%.' }));
+    else if (r.threats) box.appendChild(el('div', SMALL, 'No single swap from your box covers clearly more.'));
+    if (r.note) box.appendChild(el('div', SMALL, r.note));
+    explain(c, box, 'Explain', { team: r }, 'Say in at most three short sentences what is beating this team and what to change.');
+  }
+
+  // ---- C: raid prep ----
+  function raidList(c) {
+    return C().raidGaps(c, roster(c)).slice(0, 3).map(g => cand('gap:' + g.type, g.p, 'Build ' + tag(g.p) + ' for ' + g.type + ' raids',
+      'You have ' + g.count + ' ' + g.type + ' attacker' + (g.count === 1 ? '' : 's') + '; a raid team is 6.', { cost: num(g.cost.dust) + ' stardust, ' + g.cost.candy + ' candy' + (g.cost.xlCandy ? ', ' + g.cost.xlCandy + ' XL candy' : '') }));
+  }
+  function raidTool(c, box) {
+    const list = raidList(c);
+    rows(c, box, list, 'No attacker type is short of six with a copy worth powering up.');
+    askButton(c, box, 'Which raid gap to fill first', list);
+  }
+
+  // ---- D: plain words to a filter ----
+  const TYPES = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
+  const FLAGS = ['shiny', 'lucky', 'shadow', 'purified', 'favorite', 'legendary', 'mythical', 'xxl', 'xxs'];
+  // Only known fields and values survive, whoever wrote them.
+  function cleanFilter(f, names) {
+    const out = { names: [], types: [], flags: {}, stars: [], cpMin: null, cpMax: null };
+    f = f || {};
+    out.names = [].concat(f.names || []).map(n => String(n).toLowerCase()).filter(n => names.includes(n));
+    out.types = [].concat(f.types || []).map(t => String(t).toLowerCase()).filter(t => TYPES.includes(t));
+    FLAGS.forEach(k => { const v = (f.flags || {})[k]; if (v === true || v === 1) out.flags[k] = 1; else if (v === false || v === -1) out.flags[k] = -1; });
+    out.stars = [].concat(f.stars || []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 4);
+    ['cpMin', 'cpMax'].forEach(k => { const n = Number(f[k]); if (f[k] != null && f[k] !== '' && n >= 0 && n < 100000) out[k] = Math.round(n); });
+    return out;
+  }
+  // The words the app knows by itself, so that search works with no key.
+  function wordsFilter(text, names) {
+    const s = ' ' + String(text).toLowerCase().replace(/favourite/g, 'favorite') + ' ', f = { names: [], types: [], flags: {}, stars: [] };
+    names.forEach(n => { if (s.includes(' ' + n + ' ') || s.includes(' ' + n + 's ')) f.names.push(n); });
+    TYPES.forEach(t => { if (new RegExp('\\b' + t + '\\b').test(s)) f.types.push(t); });
+    FLAGS.forEach(k => { const m = s.match(new RegExp('(not |no |non[- ]?)?\\b' + k + 's?\\b')); if (m) f.flags[k] = m[1] ? -1 : 1; });
+    const star = s.match(/\b([0-4])\s*(\*|star)/); if (star) f.stars = [Number(star[1])];
+    const over = s.match(/\b(?:over|above|at least|more than)\s+(?:cp\s*)?(\d{2,5})/); if (over) f.cpMin = Number(over[1]);
+    const under = s.match(/\b(?:under|below|at most|less than)\s+(?:cp\s*)?(\d{2,5})/); if (under) f.cpMax = Number(under[1]);
+    return cleanFilter(f, names);
+  }
+  const emptyFilter = f => !f.names.length && !f.types.length && !Object.keys(f.flags).length && !f.stars.length && f.cpMin == null && f.cpMax == null;
+  const filterText = f => [f.names.join(' or '), f.types.join(' or '), Object.keys(f.flags).map(k => (f.flags[k] < 0 ? 'not ' : '') + k).join(', '),
+    f.stars.length ? f.stars.join(' or ') + ' stars' : '', f.cpMin != null ? 'CP ' + f.cpMin + ' or more' : '', f.cpMax != null ? 'CP ' + f.cpMax + ' or less' : ''].filter(Boolean).join(' · ');
+  function applyFilter(c, f) {
+    const has = (p, k) => (k === 'shadow' ? c.isShadow(p) : k === 'purified' ? c.isPurified(p) : k === 'xxl' ? c.sizeTagOf(p) === 'XXL' : k === 'xxs' ? c.sizeTagOf(p) === 'XXS' :
+      k === 'legendary' ? c.mechanics.speciesClassFor(p.dex) === 'L' : k === 'mythical' ? c.mechanics.speciesClassFor(p.dex) === 'M' : !!p[k]);
+    return roster(c).filter(p => (!f.names.length || f.names.includes(String(p.name).toLowerCase())) &&
+      (!f.types.length || c.typesOf(p).some(t => f.types.includes(String(t).toLowerCase()))) &&
+      Object.keys(f.flags).every(k => has(p, k) === (f.flags[k] > 0)) && (!f.stars.length || f.stars.includes(c.starsOf(p))) &&
+      (f.cpMin == null || p.cp >= f.cpMin) && (f.cpMax == null || (p.cp != null && p.cp <= f.cpMax)));
+  }
+  const FILTER_PROMPT = 'Turn the request into a filter over a Pokemon box. Answer with JSON only: {"names":[],"types":[],"flags":{},"stars":[],"cpMin":null,"cpMax":null}. "names" only from the given list. ' +
+    '"types": Pokemon types. "flags" keys only: ' + FLAGS.join(', ') + ' (true = must have, false = must not). "stars": appraisal stars 0-4. Leave empty what the request does not say.';
+  async function search(c, text) {
+    const names = [...new Set(roster(c).map(p => String(p.name).toLowerCase()))];
+    let f = wordsFilter(text, names), by = 'the app';
+    if (c.state.geminiKey) {
+      try { const got = cleanFilter(await C().ask(c, FILTER_PROMPT, { request: text, names }), names); if (!emptyFilter(got)) { f = got; by = 'AI'; } } catch (e) { /* the words stand */ }
+    }
+    return { filter: f, by, list: emptyFilter(f) ? [] : applyFilter(c, f) };
+  }
+  function searchTool(c, box) {
+    const line = el('div', 'display:flex;gap:8px'), input = field('text', 'e.g. shiny fire over 1500', ''), out = el('div');
+    const run = async () => {
+      if (!input.value.trim()) return;
+      out.replaceChildren(el('div', SMALL, 'Looking…'));
+      const r = await search(c, input.value.trim());
+      out.replaceChildren();
+      if (emptyFilter(r.filter)) return out.appendChild(el('div', SMALL, 'No filter in those words. Try a type, a name, shiny, lucky, shadow, 3 star, over 1500.'));
+      out.appendChild(el('div', SMALL, 'Filter used (' + r.by + '): ' + filterText(r.filter) + ' · ' + r.list.length + ' found'));
+      rows(c, out, r.list.slice(0, 40).map(p => ({ idx: p.idx, do: tag(p) })), 'None in your box.');
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') run(); };
+    line.append(input, button('Find', run, 'ui-btn-fill'));
+    box.append(line, out);
+  }
+
+  // ---- F: which spare copies to trade ----
+  function tradeList(c) {
+    const mine = roster(c), ctx = c.keepContext(mine), by = new Map();
+    mine.forEach(p => { const k = nameOf(p); (by.get(k) || by.set(k, []).get(k)).push(p); });
+    const out = [];
+    by.forEach((list, name) => {
+      if (list.length < 2) return;
+      const stays = list.filter(p => ['Keep', 'Build'].includes(c.boxVerdict(p, ctx))).sort((a, b) => (b.ivAvg || 0) - (a.ivAvg || 0));
+      if (!stays.length) return;
+      list.filter(p => ['Trade', 'Transfer'].includes(c.boxVerdict(p, ctx)) && !p.favorite && !p.shiny && !(p.maybe || []).length && !c.needsAppraisal(p))
+        .forEach(p => out.push(cand('trade:' + p.idx, p, 'Trade ' + tag(p), 'You keep ' + tag(stays[0]) + '. ' + (p.forTrade ? 'Marked for trade.' : 'This one is spare.'))));
+    });
+    return out;
+  }
+  function searchStrings(c, box, list) {
+    if (!list.length) return;
+    const r = c.isolationStrings(list, new Set(list.map(p => String(p.idx))));
+    r.batches.forEach((b, i) => {
+      box.appendChild(el('div', 'font:400 13px ui-monospace,monospace;word-break:break-all;user-select:all;padding:8px 0', b.text));
+      box.appendChild(button('Copy search ' + (r.batches.length > 1 ? i + 1 : '') + ' (' + b.n + ')', e => { navigator.clipboard.writeText(b.text).then(() => { e.target.textContent = 'Copied'; }, () => {}); }));
+    });
+    if (r.manual.length) box.appendChild(el('div', SMALL, 'No safe search for: ' + r.manual.map(tag).join(', ') + '. Find these by hand.'));
+  }
+  function tradeTool(c, box) {
+    const list = tradeList(c);
+    rows(c, box, list.slice(0, 20), 'No spare copy the app would let go.');
+    searchStrings(c, box, list.slice(0, 20).map(x => roster(c).find(p => p.idx === x.idx)));
+    askButton(c, box, 'Which spare copies to trade first', list.slice(0, 20));
+  }
+
+  // ---- H: free some space ----
+  function freeList(c, n) { return C().safeTransfers(c, roster(c)).slice(0, n); }
+  function freeTool(c, box) {
+    const line = el('div', 'display:flex;gap:8px'), input = field('number', 'Slots to free', ''), out = el('div');
+    input.inputMode = 'numeric';
+    const run = () => {
+      const n = Math.max(0, Math.round(Number(input.value) || 0));
+      out.replaceChildren();
+      if (!n) return out.appendChild(el('div', SMALL, 'Type how many slots you want.'));
+      const list = freeList(c, n);
+      out.appendChild(el('div', SMALL, !list.length ? 'By the app rules:' : list.length < n ? 'Only ' + list.length + ' are safe to transfer by the app rules.' : list.length + ' safe to transfer.'));
+      rows(c, out, list.map(p => ({ idx: p.idx, do: tag(p), why: c.queueVerdict(p).reason })), 'Nothing is safe to transfer right now.');
+      searchStrings(c, out, list);
+      if (list.length) out.appendChild(el('div', SMALL, 'Check the list in the game before you transfer: it cannot be undone.'));
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') run(); };
+    line.append(input, button('Show', run, 'ui-btn-fill'));
+    box.append(line, out);
+  }
+
+  // Plain words from the app's own facts. A number or a species that is not in them means the answer is not shown.
+  function textOk(text, facts, mine) {
+    const src = JSON.stringify(facts), low = src.toLowerCase(), nums = s => (String(s).match(/\d+(?:[.,]\d+)*/g) || []).map(x => x.replace(/,/g, ''));
+    const known = new Set(nums(src));
+    const species = Object.values((window.PokemonMechanics || {}).DEX_NAMES || {}).concat(C().namesOf(mine));
+    const said = ' ' + String(text).toLowerCase().replace(/[^a-z0-9.'♀♂-]+/g, ' ').replace(/\.(?= )/g, '') + ' ';
+    return !!text && text.length <= 500 && !nums(text).some(n => !known.has(n)) &&
+      !species.some(n => { const k = String(n).toLowerCase(); return k.length > 2 && said.includes(' ' + k + ' ') && !low.includes(k); }) &&
+      (/transfer/i.test(low) || !/\b(transfer|release|delete|get rid)/i.test(text));
+  }
+  function explain(c, box, label, facts, task) {
+    if (!c.state.geminiKey) return;
+    const out = el('div', SMALL);
+    const b = button(label, async () => {
+      b.disabled = true; out.textContent = 'Thinking…';
+      try {
+        const a = await C().ask(c, task + ' Use only the facts given; add no number, no Pokemon and no game rule of your own. Answer with JSON only: {"text":""}.', facts, 300);
+        out.textContent = textOk(a && a.text, facts, roster(c)) ? a.text : 'The AI answer did not match the app facts, so it is not shown.';
+      } catch (e) { out.textContent = 'The AI did not answer.'; }
+      b.disabled = false;
+    });
+    box.append(b, out);
+  }
+
+  // ---- E: why this verdict ----
+  function reasons(c, p) {
+    const mine = roster(c), ctx = c.keepContext(mine), q = mine.find(x => x.idx === p.idx) || p;
+    const keeps = c.keepReasons(q, ctx), v = c.queueVerdict(q);
+    return { pokemon: nameOf(q), cp: q.cp, verdict: v.word, reasons: keeps.length ? keeps : [v.reason || 'No league, raid or rarity value'] };
+  }
+  function whyTool(c, box, p) {
+    const r = reasons(c, p), out = el('div', 'display:none');
+    const b = button('Why ' + r.verdict + '?', () => { out.style.display = out.style.display === 'none' ? 'block' : 'none'; b.setAttribute('aria-expanded', String(out.style.display !== 'none')); });
+    b.setAttribute('aria-expanded', 'false');
+    r.reasons.forEach(t => out.appendChild(el('div', SMALL, '• ' + t)));
+    explain(c, out, 'In plain words', r, 'Explain this verdict to a player in at most two short sentences.');
+    box.append(b, out);
+  }
+
+  // ---- where each tool lives ----
+  const TOOLS = [
+    { key: 'event', tab: 'today', title: 'Before the next event', build: eventTool },
+    { key: 'dust', tab: 'today', title: 'Spend stardust', build: dustTool },
+    { key: 'team', tab: 'pvp', title: 'Battle log and team check', build: teamTool },
+    { key: 'raid', tab: 'raid', title: 'Raid prep: what to build', build: raidTool },
+    { key: 'search', tab: 'roster', title: 'Search in plain words', build: searchTool },
+    { key: 'trade', tab: 'keepreview', title: 'Spare copies to trade', build: tradeTool },
+    { key: 'free', tab: 'recommend', title: 'Free storage space', build: freeTool }
+  ];
+  const made = new Map();
+  // A closed card computes nothing; opening it computes from the box as it is now.
+  function cardFor(c, t) {
+    let d = made.get(t.key);
+    if (d) return d;
+    d = el('details', 'background:var(--surface-card);border-radius:14px;padding:4px 16px;color:var(--text);font:400 15px var(--font-body)');
+    d.setAttribute('data-tool', t.key);
+    d.appendChild(el('summary', 'min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 17px var(--font-display)', t.title));
+    const body = el('div', 'display:flex;flex-direction:column;gap:8px;padding-bottom:12px');
+    d.appendChild(body);
+    d.ontoggle = () => {
+      body.replaceChildren();
+      if (!d.open) return;
+      if (!roster(window.ScoutApp).length) return body.appendChild(el('div', SMALL, 'Import your Pokemon first.'));
+      try { t.build(window.ScoutApp, body); } catch (e) { console.error(e); body.appendChild(el('div', SMALL, 'This could not be worked out.')); }
+    };
+    made.set(t.key, d);
+    return d;
+  }
+  let why = null, whyFor = '';
+  function place() {
+    const c = window.ScoutApp;
+    if (!c || !C()) return;
+    const tab = c.state.tab === 'home' || !c.state.tab ? '' : c.state.tab;
+    const slot = document.querySelector('[data-coach-slot]');
+    const main = [...document.querySelectorAll('[role=main]')].find(m => m.offsetParent !== null || m.getClientRects().length);
+    TOOLS.forEach(t => {
+      const here = t.tab === 'today' ? !!slot : tab === t.tab && !!main;
+      const d = made.get(t.key);
+      if (!here) { if (d) d.remove(); return; }
+      const card = cardFor(c, t);
+      if (t.tab === 'today') { if (card.parentNode !== slot) { slot.style.cssText = 'display:flex;flex-direction:column;gap:16px'; slot.appendChild(card); } }
+      else if (card.parentNode !== main) main.insertBefore(card, main.children[1] || null);
+    });
+    // The verdict on the detail sheet.
+    const badge = c.state.detailPoke && document.querySelector('[role=dialog][aria-label="Pokemon details"] .fx-verdict');
+    const key = badge ? String(c.state.detailPoke.idx) : '';
+    if (why && (!badge || key !== whyFor || !why.isConnected)) { why.remove(); why = null; }
+    if (badge && !why) {
+      why = el('div', 'display:flex;flex-direction:column;align-items:flex-start;gap:8px');
+      why.setAttribute('data-why', ''); whyFor = key;
+      whyTool(c, why, c.state.detailPoke);
+      badge.parentNode.insertBefore(why, badge.nextSibling);
+    }
+  }
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; try { place(); } catch (e) { console.error(e); } }, 150); } };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  later();
+
+  return { eventLists, dustList, teamReview, raidList, cleanFilter, wordsFilter, applyFilter, search, tradeList, freeList, textOk, reasons, place };
 })();
 // LAZY-CODE-END
 

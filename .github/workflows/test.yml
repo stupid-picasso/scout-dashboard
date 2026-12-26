@@ -509,6 +509,8 @@ jobs:
         run: node scripts/test_coach.js
       - name: Live read - a CP hidden behind the sprite is worked out or asked
         run: node scripts/test_ios_cp_hidden.js
+      - name: Coach tools (event, battle, raid, search, why, trade, dust, space)
+        run: node scripts/test_coach_tools.js
 
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster
