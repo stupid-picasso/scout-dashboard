@@ -247,6 +247,11 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await wait();
   t.eq('and undone', await sh(), []);
   t.eq('the other flags patch', await run(() => ['lucky', 'purified'].map(f => window.ScoutApp.flagPatch(f))), [{ lucky: true }, { shadowPurified: '2', shadowPurifiedOwner: true }]);
+  // A read that proved there is no Dynamax badge: this Sableye no longer shows "Dynamax?".
+  const tagOf = () => run(() => { const c = window.ScoutApp, p = c.effectiveRosterForMatch().find(q => q.name === 'Sableye'); return p && c.maxTagFor(p); });
+  await run(() => { const c = window.ScoutApp; window.ScoutLive.save(c, window.ScoutLive.plan(c, [{ name: 'Sableye', cp: 829, hp: '90 / 90', noDmax: 'yes' }])); });
+  await wait();
+  t.eq('no badge read: no Dynamax chip', await tagOf(), '');
   t.eq('no page errors', errs, []);
   await br.close(); srv.close();
   t.exit();

@@ -648,4 +648,29 @@ t.eq('the sky is asked for at the top of a page only', [r.wantsSky(shinyPage), r
 r.setFlag(chip.id, 'shiny', 'no'); moving.forEach(sh => r.feed(shinyPage, W, H, { sky: sky(sh) }));
 t.eq("the owner's no stays", r.view().reads[0].shiny, 'no');
 
+// Our window at the bottom of the screen (the owner's phone): its mask reached into the bars' regions and hid all three.
+const hpLineOf = a => a.find(l => l.t === 'HP') ;
+const hpMid = l => l.y + l.h / 2;
+const windowAt = y0 => ({ panel: [0.03, y0, 0.97, y0 + 0.1], bars: [15, 11, 12].map(bar) });
+const hpRow = hpMid(hpLineOf(sno));
+r = ir(); [1, 2].forEach(() => { v = r.feed(sno, W, H, windowAt(hpRow + 0.0277)); });
+t.eq('a window just below the HP bar does not block the appraisal', v.ivs.map(x => x.iv), [[15, 11, 12]]);
+r = ir(); [1, 2].forEach(() => { v = r.feed(sno, W, H, windowAt(hpRow + 0.012)); });
+t.eq('a window over the HP bar still does', v.ivs.length, 0);
+// CP read, then covered: the same weight says it is the same Pokemon. Another weight carries nothing over.
+const noCp = lines => lines.filter(l => !/^CP/.test(l.t));
+r = ir(); see(r, sno, [15, 11, 12]); v = see(r, noCp(sno), [15, 11, 12]);
+t.eq('CP covered after it was read: taken', v.ivs.map(x => [x.name, x.cp]), [['Snorunt', 370]]);
+r = ir(); see(r, sno, [15, 11, 12]); v = see(r, noCp(sno).map(l => (l.t === '12.82kg' ? { ...l, t: '11.11kg' } : l)), [15, 11, 12]); v = see(r, noCp(sno).map(l => (l.t === '12.82kg' ? { ...l, t: '11.11kg' } : l)), [15, 11, 12]);
+t.eq('the next one with its CP covered gets no CP of the one before', v.ivs.length, 0);
+r = ir(); [1, 2, 3].forEach(() => see(r, sno, [2, 2, 2])); v = see(r, vul, [3, 1, 14]);
+t.eq('left without its IVs: the "missed" sound, once', [v.miss, see(r, vul, [3, 1, 14]).miss], [true, undefined]);
+r = ir(); [1, 2, 3].forEach(() => see(r, sno, [15, 11, 12])); v = see(r, vul, [3, 1, 14]);
+t.eq('left after it was taken: no such sound', v.miss, undefined);
+// No Dynamax badge between the weight and the candy counts: proven absent. With the gap of the badge, or one line missing: not.
+const card = (candyY, extra = []) => [line('90 / 90 HP', 0.5, 0.2), line('8.64kg', 0.18, 0.45), line('SABLEYE CANDY', 0.5, candyY), ...extra];
+const noBadge = lines => createReader().parse(lines, W, H).noDmax;
+t.eq('no badge is proven only when the space for it is not there', [noBadge(card(0.575)), noBadge(card(0.63)), noBadge(card(0.575).filter(l => !/kg/.test(l.t))), noBadge(card(0.63, [line('Dynamax', 0.5, 0.52)]))],
+  ['yes', undefined, undefined, undefined]);
+
 t.exit();

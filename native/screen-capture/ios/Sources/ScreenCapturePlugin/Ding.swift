@@ -10,23 +10,27 @@ enum Ding {
     }
     private static var player: AVAudioPlayer?
 
-    static func play() {
+    /// `missed`: the Pokemon was left with something missing. Two falling notes; the "read" sound rises.
+    static func play(missed: Bool = false) {
         guard on else { return }
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
-            player = try AVAudioPlayer(data: wav)
+            player = try AVAudioPlayer(data: missed ? low : wav)
             if player?.play() != true { CaptureLog.shared.add("ding did not play") }
         } catch {
             CaptureLog.shared.add("ding failed: \(error.localizedDescription)")
         }
     }
 
-    /// 16-bit mono WAV: 0.1 s of 880 Hz, then 0.15 s of 1320 Hz, fading out.
-    private static let wav: Data = {
+    private static let wav = tones([(880, 0.1), (1320, 0.15)])
+    private static let low = tones([(440, 0.15), (294, 0.3)])
+
+    /// 16-bit mono WAV of the notes (Hz, seconds), each fading out.
+    private static func tones(_ notes: [(Double, Double)]) -> Data {
         let rate = 22_050
         var samples: [Int16] = []
-        for (frequency, seconds) in [(880.0, 0.1), (1320.0, 0.15)] {
+        for (frequency, seconds) in notes {
             let count = Int(Double(rate) * seconds)
             for i in 0..<count {
                 let fade = 1 - Double(i) / Double(count)
@@ -43,6 +47,6 @@ enum Ding {
         text("data"); number(bytes)
         samples.forEach { number($0) }
         return data
-    }()
+    }
 }
 #endif

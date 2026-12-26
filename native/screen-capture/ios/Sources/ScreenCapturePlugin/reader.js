@@ -12,7 +12,7 @@ function createReader() {
   var dinged = {};   // reads already announced as complete
   var megaSeen = '';
   // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
-  var ivs = [], seenIv = {}, ivMode = false;
+  var ivs = [], seenIv = {}, ivMode = false, missed = false;
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
   // The part of a top view that shows the model. TextReader.swift saves it. Position not yet checked on a phone.
@@ -451,6 +451,13 @@ function createReader() {
     var badge = seen.filter(function (l) { return /^\W*(dynamax|gigantamax)\W*$/i.test(l.t); })[0];
     if (badge) out.dmax = badge.t.replace(/[^A-Za-z]/g, '').toLowerCase();
     else if (max.maxAttack) out.dmax = /^G-/i.test(max.maxAttack) ? 'gigantamax' : 'dynamax';
+    // The badge sits between the weight and the candy counts and pushes them apart (0.18 of the screen; 0.12 without it):
+    // both in one picture, close together and nothing over the space between, say there is none.
+    var kgLine = seen.filter(function (l) { return /\d\s*kg\b/i.test(l.t); })[0], candyLine = seen.filter(function (l) { return /[A-Za-z]\s+CANDY\b/.test(l.t) && !/bonus/i.test(l.t); })[0];
+    if (!out.dmax && kgLine && candyLine) {
+      var apart = mid(candyLine) - mid(kgLine);
+      if (apart > 0.09 && apart < 0.145 && !rects.some(function (r) { return r.y0 < mid(candyLine) && r.y1 > mid(kgLine) && r.x0 < 0.65 && r.x1 > 0.35; })) out.noDmax = 'yes';
+    }
     if (max.maxAttack || max.guardLevel || max.spiritLevel) out.attackEnd = true;   // the tiles are below the moves
     var caught = readCaught(seen);
     if (caught) {
@@ -483,6 +490,7 @@ function createReader() {
       var fill = 0, track = 0;
       for (var y = 0; x < cols && y < rows; y++) {
         var i = (y * cols + x) * 3, r = px[i], g = px[i + 1], b = px[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+        if (r > g + 60 && b > g + 60) continue;   // our window's magenta border
         if (hi - lo > 45 && r === hi) { fill++; warm++; gb += g - b; }
         else if (hi - lo <= 14 && hi >= 195 && hi <= 238) track++;
       }
@@ -516,16 +524,28 @@ function createReader() {
     var r = parse(lines, width, height, screen), rects = masked;
     var regions = screen && screen.bars && barRegions(lines);
     var bars = regions && regions.map(function (g, i) {
-      var hidden = rects.some(function (o) { return o.x0 < g[2] && o.x1 > g[0] && o.y0 < g[3] && o.y1 > g[1]; });
+      // Only what covers the bar itself: the region reaches below it, and the mask around our window is generous (the
+      // owner's window at the bottom hid all three by 0.004 of the screen).
+      var cy = (g[1] + g[3]) / 2, hidden = rects.some(function (o) { return o.x0 < g[2] && o.x1 > g[0] && o.y0 < cy + 0.004 && o.y1 > cy - 0.004; });
       return hidden ? null : measureBar(screen.bars[i]);
     });
     var now = { name: r.name || '', cp: r.cp || 0, hp: r.hp ? Number(r.hp.split('/')[1]) : 0 };
     if (!now.name && !now.cp && !now.hp) return;   // a transition: keep what is shown
-    var same = now.name === seenIv.name && now.cp === seenIv.cp && now.hp === seenIv.hp;
-    if (!same) seenIv = { name: now.name, cp: now.cp, hp: now.hp, count: 0 };
     // The badge covers the start of a weight that stands further right than usual: only a whole one is taken.
     var kg = lines.filter(function (l) { return l.x < 0.215 && /^\s*\d+[.,]\d+\s*kg\b/i.test(l.t); })[0];
-    if (kg) seenIv.weight = kg.t.replace(',', '.').match(/\d+\.\d+/)[0] + 'kg';
+    var weight = kg ? kg.t.replace(',', '.').match(/\d+\.\d+/)[0] + 'kg' : '';
+    // CP, name or HP under our window after they were read: kept, but only while the weight says it is the same Pokemon.
+    if (weight && weight === seenIv.weight && ['name', 'cp', 'hp'].every(function (f) { return !now[f] || now[f] === seenIv[f]; })) {
+      now = { name: now.name || seenIv.name, cp: now.cp || seenIv.cp, hp: now.hp || seenIv.hp };
+    }
+    var same = now.name === seenIv.name && now.cp === seenIv.cp && now.hp === seenIv.hp;
+    if (!same) {
+      // Left without its IVs after it was on screen for a while: the "missed" sound.
+      if (seenIv.name && seenIv.hp && seenIv.frames > 2 && !seenIv.id && (now.name !== seenIv.name || now.hp !== seenIv.hp)) missed = true;
+      seenIv = { name: now.name, cp: now.cp, hp: now.hp, count: 0 };
+    }
+    seenIv.frames = (seenIv.frames || 0) + 1;
+    if (weight) seenIv.weight = weight;
     // The speech bubble: "This X was caught on 12/23/2026 around West Haven, CT, United States. It is ..."
     var talk = lines.filter(function (l) { return mid(l) > 0.6 && !/^\W*(attack|defense|hp)\W*$/i.test(l.t); }).sort(function (a, b) { return a.y - b.y; })
       .map(function (l) { return latin(l.t).trim(); }).join(' ');
@@ -549,6 +569,7 @@ function createReader() {
     if (had && had.sure && (!sure || had.iv.join() === iv.join())) return;
     if (!had) { had = { id: 'iv-' + Date.now().toString(36) + '-' + ivs.length, name: now.name, cp: now.cp, hp: now.hp, weight: seenIv.weight || '', date: seenIv.date || '', place: seenIv.place || '' }; ivs.push(had); }
     had.iv = iv; had.sure = sure; seenIv.id = had.id;
+    if (!had.weight) note('no weight for ' + now.name + ' ' + now.cp, lines, 0.5, 0.66);
     debug.push('iv: ' + [now.name, now.cp, now.hp, had.weight, had.date, iv.join('/'), sure ? 'sure' : 'unsure'].join(','));
   }
   // The appraisal on screen is taken: nothing is left to read for it.
@@ -708,7 +729,7 @@ function createReader() {
 
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
-    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
+    ['weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
     if (levelOf(from.megaLevel) > levelOf(to.megaLevel)) to.megaLevel = from.megaLevel;
     ['candy', 'candyXL', 'dust'].forEach(function (f) { if (from[f] && String(from[f]).length > String(to[f] || '').length) to[f] = from[f]; });
     fillBox(to, from);
@@ -800,6 +821,7 @@ function createReader() {
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
     judgeShiny(visit);
+    if (visit.dmax) delete visit.noDmax;
     // The mega level belongs to the species: what one of them showed holds for all of them.
     var same = reads.filter(function (o) { return o.name === visit.name; });
     same.forEach(function (o) { same.forEach(function (p) { if (levelOf(p.megaLevel) > levelOf(o.megaLevel)) o.megaLevel = p.megaLevel; }); });
@@ -838,6 +860,7 @@ function createReader() {
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
     if (!Object.keys(r).length) return result();   // a transition or another screen: keep what is shown
     var other = differs(r);
+    if (other === true && !tagPass && shown.name && hits >= STABLE - 1 && !(visit && dinged[visit.id])) missed = true;
     if (other === 'skip') return result();
     if (other === 'wait') delete r.cp;
     else if (other) {   // never carry anything over to another Pokemon
@@ -896,6 +919,7 @@ function createReader() {
     // True once per Pokemon, when its strip first shows nothing missing: the app plays a sound then.
     var id = v.done && (ivMode ? seenIv.id : visit.id);
     if (id && !dinged[id]) v.ding = dinged[id] = true;
+    if (missed) { v.miss = true; missed = false; }
     return v;
   }
 

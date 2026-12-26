@@ -7165,6 +7165,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
       if ((r.mega || []).length > 1) live.megaEnergies = r.mega;
       if (r.megaLevel) live.megaCircles = r.megaLevel;
       if (r.event) live.event = r.event;
+      // The page showed no Dynamax badge where it would be: this one cannot, unless the roster has proof that it can.
+      if (r.noDmax === 'yes' && !r.dmax && !(row && (row.gigantamax || row.maxAttackLevel != null))) live.dynamax = false;
       const had = (row && row.maybe) || [], maybe = [...new Set([...had, ...e.maybe])].filter(f => !r[f] && !(row && f !== 'read' && f !== 'purified' && row[f]));
       if (maybe.length || had.length) Object.assign(live, { maybe, ...(r.id ? { liveRead: r.id } : {}) });
       if (maybe.length) waiting++;
@@ -7325,7 +7327,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
 // LAZY-CODE-BEGIN (game-like motion: our own shapes only; 100/160/240/360/520 ms, transform and opacity)
 // Press bounce, a float of the picture, stars for a measured spread, the verdict's arrival, and the Settings off switch. Nothing
 // here moves under Reduce Motion or with Animations off (html[data-motion=off] in the page's own style), and none of it is on list rows.
+// iOS app only: the web app stays as it was.
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.head) (function () {
+  if (!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) return;
   const css = document.createElement('style');
   css.textContent = '@media (prefers-reduced-motion: no-preference){' +
     '.om-tap,.om-press{transition-timing-function:cubic-bezier(.34,1.56,.64,1),ease,ease,ease,ease}' +
@@ -7435,6 +7439,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
   let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '', ivs: [] };

@@ -356,6 +356,8 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
                 // "NEXT" shows: also felt, as the game is in front. Whether iOS vibrates for an app in the background is for a phone to show.
                 AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
                 DispatchQueue.main.async { Ding.play() }
+            } else if result["miss"] as? Bool == true {
+                DispatchQueue.main.async { Ding.play(missed: true) }
             }
         }
         // Also without a new read: the window must keep getting pictures.
