@@ -503,6 +503,8 @@ jobs:
 
       - name: iOS floating window count
         run: node scripts/test_ios_count.js
+      - name: Reader - hyphenated moves, covered CP, Armored Mewtwo
+        run: node scripts/test_ios_reader_bugs.js
 
       # Saving the reads to the roster: preview, undo, no doubles, tag pass, and a "maybe" never offered for transfer.
       - name: iOS reads saved to the roster

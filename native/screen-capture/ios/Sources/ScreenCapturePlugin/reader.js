@@ -23,7 +23,8 @@ function createReader() {
   var MODEL = { x0: 0, x1: 1, y0: 0.058, y1: 0.36 };
 
   // {species: {name: [[atk, def, sta], ...]}, cpm: [..], fast: [move names], charged: [move names],
-  //  forms: {name: {"ground/poison": "paldea", ...}}, types: {name: [types of all its forms]}}, sent by the web app.
+  //  forms: {name: {"ground/poison": "paldea", ...}}, types: {name: [types of all its forms]},
+  //  alt: {name: {base: [..], forms: {formKey: [..]}}} for species whose forms differ in stats}, sent by the web app.
   function setData(json) {
     var d = typeof json === 'string' ? JSON.parse(json) : json;
     var species = {}, set = function (list) { var o = {}; (list || []).forEach(function (m) { o[String(m).toLowerCase()] = true; }); return o; };
@@ -33,8 +34,20 @@ function createReader() {
     Object.keys(d.types || {}).forEach(function (n) { types[speciesKey(n)] = d.types[n]; });
     var charged = set(d.charged);
     Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast) /); if (base) charged[base[1]] = true; });
-    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep) };
+    data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep), alt: {} };
+    Object.keys(d.alt || {}).forEach(function (n) { data.alt[speciesKey(n)] = d.alt[n]; });
+    data.fastLoose = loose(data.fast); data.chargedLoose = loose(data.charged);
     if (d.keep && mechanics && mechanics.setPvpMaxLevel && d.keep.maxLevel) mechanics.setPvpMaxLevel(d.keep.maxLevel);
+  }
+
+  // Move names compare by their letters only: the game writes "Power-Up Punch", the tables "power up punch".
+  function letters(s) { return String(s).toLowerCase().replace(/[^a-z]/g, ''); }
+  function loose(set) { var o = {}; Object.keys(set).forEach(function (m) { o[letters(m)] = m; }); return o; }
+  // The name to save: as on screen when the table spells it so, else the table's spelling. '' when it is no move.
+  function moveName(set, index, name) {
+    if (set[name.toLowerCase()]) return name;
+    var own = index && index[letters(name)];
+    return own ? own.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) : '';
   }
 
   function speciesKey(n) { return String(n).toLowerCase().replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, ''); }
@@ -43,6 +56,10 @@ function createReader() {
   function possibleCp(name, maxHp, cp) {
     var forms = data.species[speciesKey(name)];
     if (!forms || !data.cpm.length) return null;
+    return canBe(forms, maxHp, cp);
+  }
+  // Is there a level and IVs that give this max HP and CP with one of these stats?
+  function canBe(forms, maxHp, cp) {
     var at = function (a, d, s, m) { return Math.max(10, Math.floor(a * Math.sqrt(d) * Math.sqrt(s) * m * m / 10)); };
     return forms.some(function (f) {
       return data.cpm.some(function (m) {
@@ -93,13 +110,15 @@ function createReader() {
 
   // "CP" is small and its digits large: Vision may return them, or the last digit, as separate boxes, so the boxes of one row
   // are joined. A CP that ends where our floating window begins may be cut off by it: not read.
-  function readCp(seen, rects) {
+  // loose: something covers the "P" ("C 1768"). Only a centred line near the top; parse checks the number against the species.
+  function readCp(seen, rects, loose) {
     var top = seen.filter(function (l) { return mid(l) < 0.3; }), best = 0;
     top.forEach(function (l) {
       var row = top.filter(function (o) { return Math.abs(mid(o) - mid(l)) < 0.015; }).sort(function (a, b) { return a.x - b.x; });
-      var m = row.map(function (o) { return o.t; }).join('').replace(/\s+/g, '').match(/^\W*cp(\d{2,5})\W*$/i);
+      var m = row.map(function (o) { return o.t; }).join('').replace(/\s+/g, '').match(loose ? /^\W*c[^\d]{0,2}(\d{2,5})\W*$/i : /^\W*cp(\d{2,5})\W*$/i);
       if (!m) return;
       var x0 = row[0].x, x1 = Math.max.apply(null, row.map(function (o) { return o.x + o.w; }));
+      if (loose && (mid(l) > 0.2 || Math.abs((x0 + x1) / 2 - 0.5) > 0.15)) return;
       if (rects.some(function (r) { return mid(l) >= r.y0 && mid(l) <= r.y1 && x1 > r.x0 - 0.02 && x0 < r.x1 + 0.02; })) return;
       if (m && String(m[1]).length > String(best || '').length) best = Number(m[1]);
     });
@@ -195,9 +214,11 @@ function createReader() {
       var words = l.t.replace(/weather\s*bonus/i, '').replace(/[\s\d+.]+$/, '').replace(/^[^A-Za-z]+/, '').split(/\s+/);
       for (var i = 0; i < Math.min(2, words.length); i++) {   // the type icon may be read as a short first "word"
         if (i && words[0].length > 2) break;
-        var name = words.slice(i).join(' '), k = name.toLowerCase();
-        if (data.fast[k] && !out.fast) { out.fast = name; break; }
-        if (data.charged[k]) { if (out.charged.indexOf(name) < 0 && out.charged.length < 2) out.charged.push(name); break; }
+        var name = words.slice(i).join(' ');
+        var fast = !out.fast && moveName(data.fast, data.fastLoose, name);
+        if (fast) { out.fast = fast; break; }
+        var charged = moveName(data.charged, data.chargedLoose, name);
+        if (charged) { if (out.charged.indexOf(charged) < 0 && out.charged.length < 2) out.charged.push(charged); break; }
       }
     });
     return out;
@@ -438,6 +459,7 @@ function createReader() {
     // An impossible CP (cut off by a window, misread) is not a CP.
     if (cp && out.name && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === false) out.badCp = cp;
     else if (cp) out.cp = cp;
+    else if (out.name && (cp = readCp(seen, rects, true)) && possibleCp(out.name, Number(out.hp.split('/')[1]), cp) === true) out.cp = cp;
     var moves = readMoves(seen.filter(function (l) { return !hpLine || mid(l) > mid(hpLine); }));
     if (moves.fast) out.fast = moves.fast;
     if (moves.charged.length) out.charged = moves.charged;
@@ -461,6 +483,13 @@ function createReader() {
     var forms = out.name && out.types && data.forms[speciesKey(out.name)];
     var form = forms && forms[out.types.toLowerCase().split(' / ').sort().join('/')];
     if (form && form !== 'normal') out.form = form;
+    // Same types, other stats (Armored Mewtwo): when the usual stats cannot give this CP and HP and exactly one form can.
+    var alt = !form && out.cp && out.hp && (data.alt || {})[speciesKey(out.name || '')];
+    if (alt && data.cpm.length) {
+      var maxHp = Number(out.hp.split('/')[1]);
+      var fit = canBe([alt.base], maxHp, out.cp) ? [] : Object.keys(alt.forms).filter(function (k) { return canBe([alt.forms[k]], maxHp, out.cp); });
+      if (fit.length === 1) out.form = fit[0];
+    }
     // A filled (gold) favourite star, measured by TextReader.swift: only on the top of the page, not under our window, and
     // only when the gold is a shape inside the rectangle, not a gold background. No gold says nothing.
     var starHidden = rects.some(function (r) { return r.x0 < STAR.x1 && r.x1 > STAR.x0 && r.y0 < STAR.y1 && r.y1 > STAR.y0; });

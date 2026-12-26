@@ -7731,7 +7731,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       const info = m.speciesInfo && m.speciesInfo(n, f);
       (info ? info.types : []).forEach(t => { if (!(types[n] = types[n] || []).includes(t.toLowerCase())) types[n].push(t.toLowerCase()); });
     }));
-    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types };
+    // Forms whose stats differ from the species' usual ones: CP and HP can tell them apart.
+    const alt = {};
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => {
+      const dex = parseInt(k, 10), f = k.slice(k.indexOf('_') + 1), base = (m.BASE_STATS || {})[dex], s = m.BASE_STATS_BY_FORM[k], n = shown((m.DEX_NAMES || {})[dex]);
+      if (n && base && f !== 'normal' && String(s) !== String(base)) (alt[n] = alt[n] || { base, forms: {} }).forms[f] = s;
+    });
+    return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], forms, types, alt };
   };
   // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
   const keepData = names => {
