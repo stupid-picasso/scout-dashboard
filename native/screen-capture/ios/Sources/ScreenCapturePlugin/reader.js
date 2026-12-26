@@ -33,7 +33,7 @@ function createReader() {
     Object.keys(d.forms || {}).forEach(function (n) { forms[speciesKey(n)] = d.forms[n]; });
     Object.keys(d.types || {}).forEach(function (n) { types[speciesKey(n)] = d.types[n]; });
     var charged = set(d.charged);
-    Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast) /); if (base) charged[base[1]] = true; });
+    Object.keys(charged).forEach(function (m) { var base = m.match(/^(weather ball|techno blast|aura wheel) /); if (base) charged[base[1]] = true; });
     data = { species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep), alt: {} };
     Object.keys(d.alt || {}).forEach(function (n) { data.alt[speciesKey(n)] = d.alt[n]; });
     data.fastLoose = loose(data.fast); data.chargedLoose = loose(data.charged);
@@ -1050,9 +1050,22 @@ function createReader() {
   }
   // A row with no CP that holds another row's weight, or the CP that row has, is two pages caught mid-swipe: no row.
   function dropBlends(spare) {
+    reads = reads.filter(function (o) { return o === spare || dinged[o.id] || !borrowed(o); });
     reads = reads.filter(function (o) {
       return o === spare || o.cp || o.cpSeen || dinged[o.id] || !reads.some(function (p) { return p.cp && p.name !== o.name && ((o.weight && p.weight === o.weight) || (o.badCp && p.cp === o.badCp)); });
     });
+  }
+
+  // A half read (no move, no caught box) holding a part of the neighbouring page: two pages caught mid-swipe.
+  // With a CP: the same Pokemon is also in the list in full, and only the weight differs, being another species' weight.
+  // Without one: its weight is this species' with another HP, and its HP and height are another species'.
+  function borrowed(o) {
+    if (o.fast || (o.charged && o.charged.length) || o.caught) return false;
+    var any = function (test) { return reads.some(function (p) { return p !== o && test(p); }); };
+    if (o.cp) return !!o.weight && any(function (p) { return p.name === o.name && p.cp === o.cp && p.hp === o.hp && p.height === o.height && p.weight && p.weight !== o.weight && (p.fast || p.caught); }) &&
+      any(function (p) { return p.name !== o.name && p.weight === o.weight; });
+    return !o.cpSeen && !!o.weight && !!o.height && any(function (p) { return p.name === o.name && p.weight === o.weight && p.hp !== o.hp; }) &&
+      any(function (p) { return p.name !== o.name && p.hp === o.hp && p.height === o.height; });
   }
 
   // Puts the Pokemon shown into the list, or finds it there.
