@@ -373,6 +373,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     /// leaves the processor mostly idle). A still screen sends no new frames, so the same one is read again until nothing is missing.
     private func startReading() {
         readTimer?.cancel()
+        ocrQueue.async { self.clipboardTested = false }
         let timer = DispatchSource.makeTimerSource(queue: ocrQueue)
         timer.schedule(deadline: .now() + 0.5)
         timer.setEventHandler { [weak self, weak timer] in
@@ -400,6 +401,20 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
         }
     }
 
+    /// A test, to be removed: may an app behind the game write the clipboard? Once per run of live reading, at the first
+    /// finished read while in the background. The owner answers by pasting in the game; the log says what iOS reported.
+    private var clipboardTested = false
+
+    private func testClipboard() {
+        guard !clipboardTested, locked({ inBackground }) else { return }
+        clipboardTested = true
+        DispatchQueue.main.async {
+            let before = UIPasteboard.general.changeCount
+            UIPasteboard.general.string = "Professor test"
+            CaptureLog.shared.add("clipboard test from background: change count \(before) -> \(UIPasteboard.general.changeCount)")
+        }
+    }
+
     // On ocrQueue.
     private func readLatest() {
         let mode = locked { self.mode }
@@ -407,6 +422,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             complete = result["done"] as? Bool == true
             if let id = result["cropFor"] as? String { CropStore.save(pixels, id: id) }
             publish(result)
+            if complete { testClipboard() }
             for line in result["debug"] as? [String] ?? [] { log.add(line) }
             if let word = result["verdict"] as? String {
                 if word != "TRANSFER" { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }

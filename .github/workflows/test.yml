@@ -513,6 +513,8 @@ jobs:
         run: node scripts/test_ios_reader_names.js
       - name: Reader - move variants, cut and split caught headings
         run: node scripts/test_ios_reader_variants.js
+      - name: Raid - trainers needed
+        run: node scripts/test_raid_need.js
       - name: Weekly coach on Today (rules pick, AI chooses among their ids)
         run: node scripts/test_coach.js
       - name: Live read - a CP hidden behind the sprite is worked out or asked

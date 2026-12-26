@@ -6873,6 +6873,56 @@ if (typeof window !== 'undefined') window.ScoutRescan = (function () {
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (raid: about how many trainers the chosen boss needs)
+if (typeof window !== 'undefined') window.ScoutRaid = (function () {
+  // Tier: label, boss HP, seconds, boss CP multiplier (Bulbapedia, "Raid Battle (GO)"). Friendship attack bonus % and weather: the game master.
+  const TIERS = [['1\u2605', 600, 180, 0.5974], ['3\u2605', 3600, 180, 0.73], ['MEGA', 9000, 300, 0.79], ['5\u2605', 15000, 300, 0.79]];
+  const FRIEND = [0, 3, 5, 7, 10, 12];
+  // The boss's base Defence; null when its form is not one the tables hold.
+  const bossDefence = (m, t) => {
+    if (t.primal) { const f = m.primalFormsFor(t.species)[0]; return f ? f.base[1] : null; }
+    if (t.mega != null) { const all = m.megaFormsFor(t.species), f = all.find(x => (x.form || '') === t.mega) || all[0]; return f ? f.base[1] : null; }
+    const dex = m.resolveDexByName(t.species);
+    if (dex == null) return null;
+    const f = String(t.form || '').toLowerCase().replace(/ /g, '_');
+    for (const k of f && f !== 'normal' ? [f, f.replace(/n$/, ''), f.replace(/ian$/, ''), f.replace(/an$/, '')] : []) {
+      const hit = m.BASE_STATS_BY_FORM[dex + '_' + k];
+      if (hit) return hit[1];
+    }
+    return m.BASE_STATS[dex] ? m.BASE_STATS[dex][1] : null;
+  };
+  return function (c, rows) {
+    const m = c.mechanics, s = c.state, name = String(s.raidBossName || '').trim();
+    if (!m || !rows || !rows.length) return null;
+    const boss = name ? c.raidBossTarget(name) : null;
+    const tier = s.raidTier != null ? s.raidTier : /^mega\s/i.test(name) ? 2 : /^primal\s/i.test(name) ? null : 3;
+    const friend = s.raidFriend || 0;
+    const chip = (label, on, patch) => ({ label, bg: on ? 'var(--ink-900)' : 'var(--surface-card)', fg: on ? 'var(--surface-page)' : 'var(--ink-500)', onClick: () => c.setState(patch) });
+    const out = {
+      tiers: TIERS.map((t, i) => chip(t[0], tier === i, { raidTier: i })),
+      friends: FRIEND.map(f => chip(f ? '+' + f + '%' : 'NONE', friend === f, { raidFriend: f })),
+      line: '', sub: ''
+    };
+    // Six different Pokemon, one Mega at most, in the ranking's order.
+    const team = [];
+    rows.forEach(r => { if (team.length < 6 && !team.some(x => x.p.idx === r.p.idx || (r.mega && x.mega))) team.push(r); });
+    // A boss picked by types alone, or one whose types were changed by hand, has no Defence to use.
+    const def = boss && boss.types.slice().sort().join() === (s.raidBossTypes || []).slice().sort().join() ? bossDefence(m, boss) : null;
+    if (def == null) { out.line = 'Type the boss\u2019s name to estimate trainers.'; return out; }
+    if (tier == null) { out.line = 'Pick the raid tier.'; return out; }
+    const [, hp, secs, cpm] = TIERS[tier];
+    const opts = { defenderTypes: s.raidBossTypes, weatherTypes: (m.WEATHER_TYPES || {})[s.raidWeather] || null, defenceStat: (def + 15) * cpm };
+    const dps = team.reduce((a, r) => a + m.raidRating(r.base, c.ivsOf(r.p), r.level, r.fastMove, r.chargedMove, { ...opts, ownTypes: r.ownTypes, isShadow: c.isShadow(r.p) }).dps, 0)
+      / team.length * (1 + friend / 100);
+    const need = hp / (dps * secs);
+    out.need = need;
+    out.line = need <= 1 ? 'You may manage it alone' : 'About ' + Math.ceil(need) + ' trainers like you, or more';
+    out.sub = 'Your best ' + team.length + ' deal about ' + Math.round(100 / need) + '% of ' + hp.toLocaleString('en-US') + ' HP in ' + secs + ' s. No dodging, fainting or rejoin time is counted, so bring spares.';
+    return out;
+  };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (release safety: cup bans on the PvPoke tables, lucky-trade picks out of the transfer strings)
 // A PvPoke cup table knows nothing of the feed's ban list (the owner's hidden species are in it): each cup table is replaced by a copy without the
 // banned species, as rows and as opponents. Rebuilt from the original when the ban list changes. c = the page's logic.

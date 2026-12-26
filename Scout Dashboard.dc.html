@@ -2534,7 +2534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.634 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.635 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -3767,6 +3767,18 @@
             </div>
           </sc-for>
         </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ raidNeed }}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px;margin-bottom:16px;display:flex;flex-direction:column;gap:8px">
+        <div style="font:600 17px var(--font-display)">Trainers needed</div>
+        <div style="font:400 13px var(--font-body);color:var(--ink-500)">Raid tier</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px"><sc-for list="{{ raidNeed.tiers }}" as="w" hint-placeholder-count="4"><div onClick="{{ w.onClick }}" class="om-tap" style="cursor:pointer;font:600 13px var(--font-display);padding:8px 12px;border-radius:var(--r-pill);background:{{ w.bg }};color:{{ w.fg }}">{{ w.label }}</div></sc-for></div>
+        <div style="font:400 13px var(--font-body);color:var(--ink-500)">Friendship bonus</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px"><sc-for list="{{ raidNeed.friends }}" as="w" hint-placeholder-count="6"><div onClick="{{ w.onClick }}" class="om-tap" style="cursor:pointer;font:600 13px var(--font-display);padding:8px 12px;border-radius:var(--r-pill);background:{{ w.bg }};color:{{ w.fg }}">{{ w.label }}</div></sc-for></div>
+        <div role="status" style="font:600 17px var(--font-body);color:var(--ink-900)">{{ raidNeed.line }}</div>
+        <div style="font:400 13px var(--font-body);color:var(--ink-500)">{{ raidNeed.sub }}</div>
       </div>
     </sc-if>
 
@@ -5135,6 +5147,8 @@ class Component extends DCLogic {
     raidBossName: '',
     raidBossTypes: [],
     raidWeather: '',
+    raidTier: null,
+    raidFriend: 0,
     updateReady: false,
     diagCount: 0,
     eventDraft: { title: '', date: '', species: '' },
@@ -11618,7 +11632,7 @@ class Component extends DCLogic {
       });
       const boosted = !!(weatherTypes && (weatherTypes.indexOf(fast.type) >= 0 || weatherTypes.indexOf(best.chargedMove.type) >= 0));
       rows.push({
-        p, mega, dps: best.r.dps, score: best.score, charged: best.charged, fast: p.quickMove,
+        p, mega, base, ownTypes, fastMove: fast, chargedMove: best.chargedMove, dps: best.r.dps, score: best.score, charged: best.charged, fast: p.quickMove,
         level: lv.level, exact: lv.exact, dps50, score50, cost, incoming, boosted,
         eff: m.typeMultiplier(best.chargedMove.type, defenderTypes), fastEff: m.typeMultiplier(fast.type, defenderTypes)
       });
@@ -18640,7 +18654,7 @@ class Component extends DCLogic {
     }
     if (!types) return null;
     const label = String(raw).replace(/\s*\(.*\)\s*$/, '').trim();
-    return { name: label, types: types.map(t => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()) };
+    return { name: label, types: types.map(t => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()), species: base, form: region || form, mega, primal };
   }
 
   // "Dynamax Uxie, Mesprit, and Azelf Max Battle Day" -> ['Uxie', 'Mesprit', 'Azelf'].
@@ -19469,7 +19483,7 @@ class Component extends DCLogic {
   // state value that is not known UI-only. Anything new that the analyses read is picked up
   // automatically; only the listed UI keys are ignored.
   MEMO_UI_KEYS() {
-    return new Set(['clearReadsToo', 'clearReadsN', 'recalcBusy', 'recalcSummary', 'serverImportBusy', 'serverImportError', 'serverImportSummary', 'ivServerBusy', 'ivServerError', 'ivServerSummary', 'copiedKey', 'candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
+    return new Set(['raidTier', 'raidFriend', 'clearReadsToo', 'clearReadsN', 'recalcBusy', 'recalcSummary', 'serverImportBusy', 'serverImportError', 'serverImportSummary', 'ivServerBusy', 'ivServerError', 'ivServerSummary', 'copiedKey', 'candyAiBusy', 'candyAiNotes', 'tmAiBusy', 'tmAiError', 'sq', 'maxUp', 'importHold', 'dupSkip', 'dupReceipt', 'themePref', 'themeToast', 'ocrTick', 'krVisible', 'squadShields', 'pvpBuild', 'teamLead', 'teamRename', 'teamTest', 'bestIvQuery', 'bestIvSel', 'bestIvForm', 'bestIvShadow', 'bestIvVisible', 'dtQuery', 'dtSel', 'dtForm', 'dtShadow', 'dtVisible', 'costumeBusy', 'costumeMsg', 'costumeError', 'costumePending', 'costumeFlag', 'costumeKind', 'costumeAll', 'driveGridLink', 'driveWorkflowGridBusy', 'driveWorkflowGridError', 'driveWorkflowGridSummary', 'gridQueuedAt', 'gridBusy', 'gridMsg', 'gridError', 'gridRes', 'undoLabel', 'search', 'selectMode', 'selectedIdx', 'visibleCount', 'ivEditIdx', 'savedViews', 'remindersOn', 'pushOn', 'pushBusy', 'pushMsg', 'pushPrefs', 'installHintHidden', 'csvNotice', 'csvError', 'importReport', 'importUndoable', 'viewportWidth', 'tab', 'league', 'detailPoke', 'detailNavList', 'detailNavIndex', 'chatInput', 'stardustDraft', 'stardustJustSaved', 'ivManualDraft', 'moveDraft', 'candyDraft', 'tmUseSearch', 'sortField', 'rosterFilter', 'pendingConfirm', 'backupError', 'restorePending', 'movePicker', 'movePickerFilter', 'pendingTmUse', 'statusBannerDismissed', 'syncStatus', 'history', 'cutTargetDraft', 'limitMsg', 'statAnim', 'pvpView', 'metaFilter', 'metaShow', 'metaSignals', 'dataStaleDismissed', 'metaPaste', 'feedFailed', 'tradeSugOn', 'tradeSugWhy', 'tradeSugOpen', 'tradeSugKeep', 'tradeSugLegend', 'tradeSugOldest', 'tradeSugOff', 'tradeSugShown', 'tradeSugDone']);
   }
 
   memoDeps() {
@@ -27457,6 +27471,7 @@ class Component extends DCLogic {
       copyDiagnostics: () => this.copyDiagnostics(),
       clearAiLog: () => { this._aiLog = []; this.setState({ aiLogCount: 0 }); },
       clearDiagnostics: () => { this._diag = []; this.setState({ diagCount: 0 }); },
+      raidNeed: globalThis.ScoutRaid?.(this, raidRowsRaw) || null,
       raidWeatherLabel: this.state.raidWeather ? '\u00b7 ' + this.state.raidWeather : '(optional)',
       raidWeatherChips: Object.keys((this.mechanics && this.mechanics.WEATHER_TYPES) || {}).map(w => {
         const on = this.state.raidWeather === w;
