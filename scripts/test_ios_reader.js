@@ -537,6 +537,24 @@ const lowerBox = createReader().parse([line('West Haven, CT, United States', 0.4
   line('HATCHED', 0.3, 0.39, 0.2), line('Naugatuck, CT, United States', 0.45, 0.415, 0.5)], W, H);
 t.eq('a date under another place stays with that box', [lowerBox.caught, lowerBox.place, lowerBox.date], ['HATCHED', 'Naugatuck, CT, United States', undefined]);
 
+// Read live: the game's search results, laid out as on the owner's screenshots (three to a row, CP above, name below).
+const gridR = createReader(); gridR.setData(data); gridR.setMode('grid');
+const tile = (cp, name, col, y) => [line('cp' + cp, [0.18, 0.5, 0.815][col], y, 0.16), line(name, [0.18, 0.5, 0.815][col], y + 0.105, 0.17)];
+const page = [line('POKEMON', 0.5, 0.083, 0.2), line('(7)', 0.5, 0.108, 0.06), line('Sneasel', 0.3, 0.178, 0.2), line('SHOW EVOLUTIONARY LINE', 0.55, 0.233, 0.5),
+  ...tile(1490, 'Sneasel', 0, 0.272), ...tile(1169, 'Sneasel', 1, 0.272), ...tile(1169, 'Sneasel', 2, 0.272), ...tile(862, 'Sneasel', 0, 0.437),
+  line('CP', 0.45, 0.437, 0.04), line('851', 0.53, 0.437, 0.08), line('Sneasel', 0.5, 0.542, 0.17)];
+gridR.feed(page, W, H);
+t.eq('one frame is not enough for a tile', gridR.view().count, 0);
+gridR.feed(page, W, H);
+t.eq('tiles: names, CPs, two alike counted as two', gridR.view().tiles.map(x => [x.name, x.cp, x.n]), [['Sneasel', 1490, 1], ['Sneasel', 1169, 2], ['Sneasel', 862, 1], ['Sneasel', 851, 1]]);
+gridR.feed(page.filter(l => !/1490/.test(l.t)), W, H);
+t.eq('a tile scrolled away stays', gridR.view().count, 4);
+t.eq('the window says how many', gridR.panel('grid'), ['\u2714 4 tiles read']);
+const keptGrid = createReader(); keptGrid.load(gridR.save()); keptGrid.setMode('details');
+t.eq('a details read is not touched by the list read', keptGrid.view().count, 0);
+gridR.setMode('grid');
+t.eq('a new list read starts empty', gridR.view().count, 0);
+
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
 

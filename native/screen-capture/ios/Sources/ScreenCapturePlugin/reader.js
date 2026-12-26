@@ -8,7 +8,7 @@ function createReader() {
   var data = { species: {}, cpm: [], fast: {}, charged: {}, forms: {} };
   // Where the favourite star is looked for (top right). TextReader.swift samples the same rectangle. Position not yet checked on a phone.
   var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
-  var debug = [], seenDebug = {}, cropped = {}, cropFor = null, masked = [], tagPass = false;
+  var debug = [], seenDebug = {}, cropped = {}, cropFor = null, masked = [], tagPass = false, gridMode = false, grid = {};
   var dinged = {};   // reads already announced as complete
   var megaSeen = '';
   // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
@@ -652,6 +652,7 @@ function createReader() {
   }
 
   function view() {
+    if (gridMode) { var tiles = gridRead(); return { tiles: tiles, count: tiles.length, done: false, reads: reads, ivs: ivs }; }
     var x = visit || shown, c = shown.charged || [];
     return {
       name: shown.name || '', cp: shown.cp || 0, hp: shown.hp || '', weight: shown.weight || '', height: shown.height || '',
@@ -725,6 +726,7 @@ function createReader() {
 
   var lastLines = [];
   function feed(lines, width, height, screen) {
+    if (gridMode) { debug = []; cropFor = null; feedGrid(lines, screen); return result(); }
     if (ivMode) { debug = []; cropFor = null; feedIv(lines, width, height, screen); return result(); }
     megaSeen = '';
     var r = parse(lines, width, height, screen);
@@ -807,17 +809,48 @@ function createReader() {
     return true;
   }
 
+  // The game's Pokemon list, three tiles to a row: "CP2883" above a picture, the name below it. -> [{name, cp}] of one frame.
+  function gridTiles(lines, panel) {
+    var seen = mask(lines.map(function (l) { return { t: latin(l.t).trim(), x: l.x, y: l.y, w: l.w, h: l.h }; }), panel, []).filter(function (l) { return mid(l) >= TOP; });
+    var cx = function (l) { return l.x + l.w / 2; }, out = [];
+    seen.forEach(function (l) {
+      var m = l.t.match(/^\W*cp\s*(\d{2,5})\W*$/i), mx = cx(l);
+      if (!m && /^\W*cp\W*$/i.test(l.t)) seen.forEach(function (o) {   // "CP" and its digits in two boxes
+        var gap = o.x - l.x - l.w, d = o.t.match(/^(\d{2,5})\W*$/);
+        if (d && gap > -0.01 && gap < 0.04 && Math.abs(mid(o) - mid(l)) < 0.012) { m = d; mx = (l.x + o.x + o.w) / 2; }
+      });
+      if (!m) return;
+      var name = seen.filter(function (o) { var down = mid(o) - mid(l); return down > 0.06 && down < 0.14 && Math.abs(cx(o) - mx) < 0.11 && /[A-Za-z]{2}/.test(o.t) && !/^\W*cp\b|\d{3}/i.test(o.t); })
+        .sort(function (a, b) { return a.y - b.y; })[0];
+      if (name) out.push({ name: name.t.replace(/^[^A-Za-z]+|[^A-Za-z.'\u2640\u2642)]+$/g, ''), cp: Number(m[1]) });
+    });
+    return out;
+  }
+  // A tile counts once two frames showed it (a frame in mid-scroll can misread). Two tiles alike in one frame are two Pokemon.
+  function feedGrid(lines, screen) {
+    var here = {};
+    gridTiles(lines, screen && screen.panel).forEach(function (t) {
+      var k = speciesKey(t.name) + '|' + t.cp;
+      (here[k] = here[k] || { name: t.name, cp: t.cp, n: 0 }).n++;
+    });
+    Object.keys(here).forEach(function (k) {
+      var g = grid[k] || (grid[k] = { name: here[k].name, cp: here[k].cp, n: 0, frames: 0 });
+      g.frames++; g.n = Math.max(g.n, here[k].n);
+    });
+  }
+  function gridRead() { return Object.keys(grid).filter(function (k) { return grid[k].frames > 1; }).map(function (k) { return grid[k]; }); }
+
   // 'tag:shiny' and so on: a tag pass only needs name, CP and HP.
-  function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs'; seenIv = {}; }
+  function setMode(mode) { tagPass = /^tag/.test(String(mode)); ivMode = mode === 'ivs'; gridMode = mode === 'grid'; if (gridMode) grid = {}; seenIv = {}; }
 
   // The reads as text, to keep them over an app restart.
   // The Pokemon on screen that is not in the list yet is kept too: the app can be killed at any time.
-  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs, pending: !visit && shown.name && shown.hp ? { shown: shown, hits: hits } : undefined }); }
+  function save() { return JSON.stringify({ reads: reads, cropped: cropped, dinged: dinged, ivs: ivs, grid: grid, pending: !visit && shown.name && shown.hp ? { shown: shown, hits: hits } : undefined }); }
   function load(json) {
     var d;
     try { d = JSON.parse(json); } catch (e) { return false; }
     if (!d || !Array.isArray(d.reads)) return false;
-    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
+    reads = d.reads; cropped = d.cropped || {}; dinged = d.dinged || {}; ivs = d.ivs || []; grid = d.grid || {}; seenIv = {}; shown = {}; key = ''; hits = 0; visit = null;
     if (d.pending) { shown = d.pending.shown; hits = d.pending.hits; leave(1); shown = {}; hits = 0; visit = null; }
     return true;
   }
@@ -844,6 +877,7 @@ function createReader() {
   function complete() { return !!visit && whole(visit); }
 
   function panel(mode) {
+    if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
     return complete() ? ['✓ NEXT'] : cells(visit || shown).map(function (row) { return row.join('\t'); });
   }

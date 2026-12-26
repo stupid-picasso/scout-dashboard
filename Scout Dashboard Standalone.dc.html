@@ -8353,7 +8353,8 @@ class Component extends DCLogic {
   // A flagged record at the CP of a tile that was not found is never listed (that tile may be it, misread or renamed).
   flagMatch(reads, flag, kind) {
     const roster = this.effectiveRosterForMatch(), shiny = flag === 'shiny';
-    const has = p => shiny ? !!p.shiny && p.shinyState !== 'suspected' : !!p[flag] && (flag !== 'background' || !kind || p.backgroundKind === kind);
+    const sp = { shadow: '1', purified: '2' }[flag];
+    const has = p => shiny ? !!p.shiny && p.shinyState !== 'suspected' : sp ? String(p.shadowPurified) === sp : !!p[flag] && (flag !== 'background' || !kind || p.backgroundKind === kind);
     const byKey = new Map();
     roster.forEach(p => { if (!Number.isFinite(p.cp)) return; const k = this.costumeNorm(p.name) + '|' + p.cp; (byKey.get(k) || byKey.set(k, []).get(k)).push(p); });
     const matched = [], unmatched = [], ambiguous = [], seen = new Set(), lostCp = new Set(), miss = [];
@@ -8391,6 +8392,8 @@ class Component extends DCLogic {
   // What marking sets, per flag (off = clearing). A confirmed shiny is "already marked", so marking never reaches it.
   flagPatch(flag, kind, off) {
     if (flag === 'background') return off ? { background: false, backgroundKind: null } : { background: true, ...(kind ? { backgroundKind: kind } : {}) };
+    if (flag === 'lucky') return { lucky: !off };
+    if (flag === 'shadow' || flag === 'purified') return { shadowPurified: off ? '0' : flag === 'shadow' ? '1' : '2', shadowPurifiedOwner: true };
     return flag === 'shiny' ? { shiny: !off, shinyState: null } : { costume: !off };
   }
 
@@ -8815,19 +8818,18 @@ class Component extends DCLogic {
     }
   }
 
-  flagWord(f) { return f === 'background' ? 'Background' : f === 'shiny' ? 'Shiny' : 'Costume'; }
+  flagWord(f) { const w = f || 'costume'; return w[0].toUpperCase() + w.slice(1); }
 
   // Fields of the Bulk "costume" check card: the flag picker, the two inputs, the result sheet and the clear option.
   flagVals(pend) {
-    const st = this.state, fl = st.costumeFlag || 'costume', kd = st.costumeKind || '', W = this.flagWord(fl), lw = W.toLowerCase(), pf = pend ? pend.flag : fl;
+    const st = this.state, fl = st.costumeFlag || 'costume', kd = st.costumeKind || '', W = this.flagWord(fl), pf = pend ? pend.flag : fl;
     const chip = (label, on, onClick) => ({ label, onClick, bg: on ? 'var(--ink-900)' : 'var(--surface-muted)', fg: on ? 'var(--surface-page)' : 'var(--ink-700)', bd: on ? 'var(--ink-900)' : 'var(--line-300)', pressed: on ? 'true' : 'false' });
     const names = (a, n) => a.slice(0, n).join(' \u00b7 ') + (a.length > n ? ' \u00b7 and ' + (a.length - n) + ' more' : '');
     const offer = !!pend && this.flagOffer(pend.read, st.costumeAll), nc = pend ? pend.clear.length : 0, ns = pend ? pend.strong.length : 0;
     const read = (e, go) => { const files = Array.from((e && e.target && e.target.files) || []); if (e && e.target) e.target.value = ''; go(files); };
     return {
-      blurb: fl === 'costume' ? 'Costume Pokemon are the ones some events make unable to evolve. In the game, search `costume`, scroll the list and screenshot it (the Evolutionary line box can stay ticked). Upload those screenshots here: the app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm. Marking changes nothing about keeping or transferring.'
-        : 'The game knows which Pokemon have ' + (fl === 'shiny' ? 'the shiny sparkles' : 'a special background') + '; this app cannot see it. In the game, search `' + lw + '`' + (fl === 'background' ? ' (or `specialbackground` for global events, `locationbackground` for in-person events)' : '') + ', then screenshot the list or record the screen while you scroll it slowly. The app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm.' + (fl === 'shiny' ? ' A match is marked as a confirmed shiny.' : ''),
-      flagChips: ['costume', 'background', 'shiny'].map(k => chip(this.flagWord(k), fl === k, () => this.setState({ costumeFlag: k, costumePending: null, costumeError: '' }))),
+      blurb: globalThis.ScoutTagBlurb?.(fl) || '',
+      flagChips: ['costume', 'background', 'shiny', 'shadow', 'purified', 'lucky'].map(k => chip(this.flagWord(k), fl === k, () => this.setState({ costumeFlag: k, costumePending: null, costumeError: '' }))),
       hasKinds: fl === 'background',
       kindChips: [['', 'Either kind'], ['special', 'Global events'], ['location', 'In-person events']].map(([k, l]) => chip(l, kd === k, () => this.setState({ costumeKind: k, costumePending: null }))),
       uploadLabel: 'UPLOAD ' + W.toUpperCase() + ' SEARCH SCREENSHOTS', shotsAria: W + ' search screenshots',

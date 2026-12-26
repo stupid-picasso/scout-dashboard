@@ -221,6 +221,32 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   await wait();
   t.eq('the choices are listed', await page.locator('select[aria-label="How it was caught"] option').allInnerTexts(),
     ['How caught: unknown', 'Wild', 'Wild, weather boosted', 'Hatched, raid or research', 'Max Battle', 'GBL reward', 'Trade, Good Friends', 'Trade, Great Friends', 'Trade, Ultra Friends', 'Trade, Best Friends']);
+  await page.keyboard.press('Escape');
+  await run(() => window.ScoutApp.closeDetail && window.ScoutApp.closeDetail());
+  await wait();
+  // Bulk update, "Read live": the tiles of an in-game search are matched, asked about where two fit, marked and undone.
+  await run(() => window.ScoutApp.setState({ roster: [], ivOverrides: {}, removedIds: [], addedPokemon: [
+    { idx: 'a', name: 'Sneasel', dex: 215, cp: 862, hp: 70 }, { idx: 'b', name: 'Sneasel', dex: 215, cp: 1169, hp: 90 }, { idx: 'c', name: 'Sneasel', dex: 215, cp: 1169, hp: 91 }], costumeFlag: 'shadow', costumePending: null }));
+  await run(() => window.ScoutApp.goToTab('bulk'));
+  const live = page.locator('[data-grid-live]');
+  await live.waitFor();
+  t.eq('all six flags', await page.locator('button[aria-pressed]').filter({ hasText: /^(Costume|Background|Shiny|Shadow|Purified|Lucky)$/ }).count(), 6);
+  t.ok('screenshots and recording are still there', (await page.locator('input[aria-label="Search results recording"]').count()) === 1 && (await page.locator('input[aria-label="Shadow search screenshots"]').count()) === 1);
+  await run(() => { window.__status.mode = 'grid'; window.__status.read = { tiles: [{ name: 'Sneasel', cp: 862, n: 1 }, { name: 'Sneasel', cp: 1169, n: 1 }, { name: 'Zubat', cp: 55, n: 1 }] }; });
+  await live.getByRole('button', { name: 'Stop and match' }).click();
+  await wait();
+  const pend = () => run(() => window.ScoutApp.state.costumePending);
+  t.eq('matched one, one not found, the twins left to the owner', [(await pend()).idxs, (await pend()).unmatched, await live.locator('input[type=checkbox]').count()], [['a'], ['Zubat 55'], 2]);
+  await live.locator('label').filter({ hasText: 'HP 91' }).locator('input').check();
+  await wait();
+  await page.getByRole('button', { name: 'MARK 2 AS SHADOW' }).click();
+  await wait();
+  const sh = () => run(() => window.ScoutApp.effectiveRosterForMatch().filter(p => p.shadowPurified === '1').map(p => p.idx).sort());
+  t.eq('marked the sure one and the chosen twin', await sh(), ['a', 'c']);
+  await page.getByRole('button', { name: /^undo$/i }).first().click();
+  await wait();
+  t.eq('and undone', await sh(), []);
+  t.eq('the other flags patch', await run(() => ['lucky', 'purified'].map(f => window.ScoutApp.flagPatch(f))), [{ lucky: true }, { shadowPurified: '2', shadowPurifiedOwner: true }]);
   t.eq('no page errors', errs, []);
   await br.close(); srv.close();
   t.exit();

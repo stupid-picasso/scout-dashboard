@@ -7312,6 +7312,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
   let queued = false;
   new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
     .observe(document.documentElement, { childList: true, subtree: true });
+  // The words of the Bulk update flag card (kept here: index.html has no bytes to spare).
+  window.ScoutTagBlurb = fl => {
+    if (fl === 'costume') return 'Costume Pokemon are the ones some events make unable to evolve. In the game, search `costume`, scroll the list and screenshot it (the Evolutionary line box can stay ticked). Upload those screenshots here: the app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm. Marking changes nothing about keeping or transferring.';
+    const what = { shiny: 'the shiny sparkles', background: 'a special background', shadow: 'a Shadow', purified: 'been purified', lucky: 'Lucky stats' }[fl];
+    return 'The game knows which Pokemon have ' + what + '; this app may not. In the game, search `' + fl + '`' + (fl === 'background' ? ' (or `specialbackground` for global events, `locationbackground` for in-person events)' : '') + ', then screenshot the list or record the screen while you scroll it slowly. The app reads each tile\u2019s name and CP and matches them to your roster. Nothing is marked until you confirm.' + (fl === 'shiny' ? ' A match is marked as a confirmed shiny.' : '');
+  };
   return { item, plan, counts, save, ivPlan, ivApply, tagPlan, tag, answer, waiting, place, FLAGS };
 })();
 // LAZY-CODE-END
@@ -7363,12 +7369,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Read IVs', () => start('ivs'));
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
-  // A tag pass: search the word in the game first, then swipe through what it finds.
-  const tagPick = el('select', 'min-height:44px');
-  tagPick.setAttribute('aria-label', 'Tag pass');
-  ['shiny', 'purified', 'lucky', 'costume', 'background', 'shadow'].forEach(f => { const o = el('option', '', 'Tag pass: ' + f); o.value = f; tagPick.appendChild(o); });
-  row.appendChild(tagPick);
-  button('Start tag pass', () => start('tag:' + tagPick.value));
   const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
   ding.type = 'checkbox'; ding.checked = true;
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
@@ -7507,7 +7507,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   };
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
-    now.textContent = s.state === 'capturing' && s.mode === 'ivs' ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
+    now.textContent = s.state === 'capturing' && s.mode === 'grid' ? 'Tiles read: ' + (r.count || 0) : s.state === 'capturing' && s.mode === 'ivs' ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
       r.done ? 'Done - swipe to next' : 'Reading…', 'Pokemon read: ' + (r.count || 0)].join('\n') : '';
     // The list is shown once reading has stopped.
     const partial = new Set(r.partial || []);
@@ -7526,7 +7526,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     return plugin.status().then(s => {
       busy = false;
       ding.checked = s.ding !== false;
-      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
+      note.textContent = s.available ? (s.state || 'idle') + (s.mode ? ' (' + (s.mode === 'ivs' ? 'IVs' : s.mode === 'grid' ? 'list' : /^tag:/.test(s.mode) ? 'tag pass: ' + s.mode.slice(4) : 'details') + ')' : '') +
         ' · frames ' + (s.frames || 0) + ' · while in background ' + (s.backgroundFrames || 0) +
         ' · size ' + (s.width || 0) + 'x' + (s.height || 0) + ' · ' + (s.fps || 0) + ' fps' + (s.pip ? ' · floating window ' + s.pip : '') : 'Screen capture is not available on this device (needs iOS 27).';
       showRead(s);
@@ -7543,8 +7543,66 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     if (!list) { card.remove(); return; }
     if (card.nextSibling !== list) { list.parentNode.insertBefore(card, list); refresh(); }
   };
+  // Bulk update, the flag card: "Read live" reads the tiles of an in-game search while the list is scrolled. The tiles go to the
+  // same match, preview, mark and Undo as the screenshots. Two or more of your Pokemon with that name and CP: you say which.
+  const grid = el('div', 'display:flex;flex-direction:column;gap:8px'), gridNote = el('div', 'font:13px var(--font-body);color:var(--ink-500)'), twins = el('div');
+  grid.setAttribute('data-grid-live', '');
+  const flagNow = () => (window.ScoutApp.state.costumeFlag || 'costume');
+  const gridStart = el('button', 'min-height:44px', 'Read live'), gridStop = el('button', 'min-height:44px', 'Stop and match');
+  [gridStart, gridStop].forEach(b => { b.type = 'button'; b.className = 'om-press ui-btn-tint'; });
+  gridStart.onclick = () => {
+    const c = window.ScoutApp;
+    twins.replaceChildren(); c.setState({ costumePending: null, costumeError: '' });
+    plugin.start({ mode: 'grid', data: readerData() }).then(() => { gridNote.textContent = 'Open Pokemon GO, search `' + flagNow() + '`, scroll the list slowly to the end, come back and tap Stop and match.'; }, fail);
+  };
+  gridStop.onclick = () => plugin.stop().then(() => plugin.status()).then(s => {
+    const tiles = (s.read && s.read.tiles) || [];
+    if (s.mode !== 'grid' || !tiles.length) { gridNote.textContent = 'No tiles read. Tap Read live and scroll the search results.'; return; }
+    gridMatch(window.ScoutApp, tiles);
+  }, fail);
+  const gridMatch = (c, tiles) => {
+    gridFlag = flagNow();   // the lines below belong to this flag: placeGrid must not clear them
+    const res = c.flagMatch(tiles, flagNow(), c.state.costumeKind), rows = c.effectiveRosterForMatch(), ask = [];
+    res.read = { input: 'shots', tiles: res.tiles, dropped: 0, blank: 0 };
+    const f = flagNow(), sp = { shadow: '1', purified: '2' }[f];
+    const has = p => sp ? String(p.shadowPurified) === sp : !!p[f] && (f !== 'shiny' || p.shinyState !== 'suspected');
+    tiles.forEach(t => {
+      const same = rows.filter(p => c.costumeNorm(p.name) === c.costumeNorm(t.name) && p.cp === t.cp), open = same.filter(p => !has(p));
+      const need = t.n - (same.length - open.length);
+      if (need <= 0 || open.length <= need) return;
+      ask.push({ t, need, open });
+      open.forEach(p => { const i = res.idxs.indexOf(p.idx); if (i >= 0) { res.idxs.splice(i, 1); res.names.splice(i, 1); } });
+    });
+    res.ambiguous = [];
+    gridNote.textContent = tiles.length + ' different tiles read.';
+    c.setState({ costumePending: res });
+    twins.replaceChildren(...ask.map(a => {
+      const box = el('fieldset', 'border:1px solid var(--line-300);border-radius:10px;margin:0 0 8px;font:13px var(--font-body)');
+      box.appendChild(el('legend', '', a.t.name + ' ' + a.t.cp + ': ' + a.need + ' showed, you own ' + a.open.length + '. Which?'));
+      a.open.forEach(p => {
+        const line = el('label', 'display:flex;gap:8px;align-items:center;min-height:44px'), tick = el('input', 'width:24px;height:24px');
+        tick.type = 'checkbox';
+        tick.onchange = () => {
+          const pend = c.state.costumePending || res, i = pend.idxs.indexOf(p.idx), idxs = pend.idxs.slice(), names = pend.names.slice();
+          if (tick.checked && i < 0) { idxs.push(p.idx); names.push(p.name + ' ' + p.cp); } else if (!tick.checked && i >= 0) { idxs.splice(i, 1); names.splice(i, 1); }
+          c.setState({ costumePending: { ...pend, idxs, names } });
+        };
+        line.append(tick, el('span', '', [p.name, 'CP ' + p.cp, 'HP ' + p.hp, p.weight, p.height, p.catchDate].filter(Boolean).join(' · ')));
+        box.appendChild(line);
+      });
+      return box;
+    }));
+  };
+  grid.append(gridStart, gridStop, gridNote, twins);
+  let gridFlag = '';
+  const placeGrid = () => {
+    const input = document.querySelector('input[aria-label="Search results recording"]'), at = input && input.parentNode.parentNode;
+    if (!at || !window.ScoutApp) return;
+    if (at.nextSibling !== grid) at.parentNode.insertBefore(grid, at.nextSibling);
+    if (gridFlag !== flagNow()) { gridFlag = flagNow(); twins.replaceChildren(); gridNote.textContent = ''; }
+  };
   let queued = false;
-  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); }, 100); } })
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); placeGrid(); }, 100); } })
     .observe(document.documentElement, { childList: true, subtree: true });
   setInterval(() => { if (card.isConnected && !document.hidden && card.offsetParent) refresh(); }, 1000);
   window.ScoutCapture = { place, refresh };
