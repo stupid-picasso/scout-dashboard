@@ -444,6 +444,19 @@ t.eq('the strip before the bars are read', ir().panel('ivs'), ['☐ CP\t☐ HP\t
 const kept = ir(); kept.load(r.save()); r = ir(); see(r, sno, [15, 11, 12]); see(r, sno, [15, 11, 12]); kept.load(r.save());
 t.eq('appraisals are kept over a restart', kept.view().ivs.length, 1);
 
+// The owner's phone run of 2026-12-26 (build 51867152951). Sableye: "LEVEL 1 | LOCKED | LOCKED" over the three tiles,
+// and the third tile's name cut short.
+const maxTiles = names => [line('LEVEL 1', 0.2, 0.36, 0.14), line('LOCKED', 0.5, 0.36, 0.14), line('LOCKED', 0.8, 0.36, 0.14),
+  ...names.map((n, i) => line(n, [0.2, 0.5, 0.8][i], 0.41, 0.24))];
+let cutTiles = createReader().parse(maxTiles(['Max Darkness', 'Max Guard', 'Max Sp']), W, H);
+t.eq('a cut tile name is not the attack', [cutTiles.maxAttack, cutTiles.maxAttackLevel, cutTiles.guardLevel, cutTiles.spiritLevel, cutTiles.maxLevelText], ['Max Darkness', '1', '0', '0', 'attack LEVEL 1; guard LOCKED; spirit LOCKED']);
+cutTiles = createReader().parse(maxTiles(['Max Dark', 'Max Guard', 'Max Spirit']), W, H);
+t.eq('a cut attack name is left for a better frame', [cutTiles.maxAttack, cutTiles.maxAttackLevel, cutTiles.spiritLevel], [undefined, undefined, '0']);
+const place = (...below) => createReader().parse([line('CAUGHT AT A MAX BATTLE', 0.5, 0.86, 0.6), ...below.map((p, i) => line(p, 0.45, 0.885 + i * 0.025, 0.6))], W, H).place;
+t.eq('"United" cut before "States", with and without the second line', [place('West Hartford, CT, United'), place('West Hartford, CT, United', 'States'), place('West Haven, CT, United Sta')],
+  ['West Hartford, CT, United States', 'West Hartford, CT, United States', 'West Haven, CT, United States']);
+t.eq('another "United" is left alone', place('Deira, Dubai, United'), 'Deira, Dubai, United');
+
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
 

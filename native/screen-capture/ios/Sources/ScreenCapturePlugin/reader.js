@@ -10,6 +10,7 @@ function createReader() {
   var STAR = { x0: 0.84, x1: 0.96, y0: 0.065, y1: 0.135 };
   var debug = [], seenDebug = {}, cropped = {}, cropFor = null, masked = [], tagPass = false;
   var dinged = {};   // reads already announced as complete
+  var megaSeen = '';
   // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
   var ivs = [], seenIv = {}, ivMode = false;
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
@@ -129,6 +130,8 @@ function createReader() {
         else if (above2 && !out.date && mid(l) - mid(above2) < 0.03 && /^[A-Z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'-]+$/.test(t) && !upper(t)) { out.place += ' ' + t; above2 = l; }   // "…, United" / "States"
       });
       if (!out.date && heads.length === 1) out.date = above;
+      // The end of a long line may be under one of the game's buttons. After a US state's two letters, "United" is "United States".
+      out.place = out.place.replace(/(, [A-Z]{2}, United)( St?a?t?e?)?$/, '$1 States');
       return out;
     });
     var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
@@ -181,6 +184,7 @@ function createReader() {
     return out;
   }
 
+  var MAX_ATTACKS = /^(Flare|Flutterby|Lightning|Strike|Knuckle|Phantasm|Hailstorm|Ooze|Geyser|Airstream|Starfall|Wyrmwind|Mindstorm|Rockfall|Quake|Darkness|Overgrowth|Steelspike)$/;
   // The Max Moves tiles: attack, guard and spirit side by side, each with its name (often on two lines) and "LEVEL n", "MAX" or "LOCKED".
   function readMax(seen) {
     var words = [], levels = [];
@@ -209,7 +213,10 @@ function createReader() {
         var dx = Math.abs(v.cx - cx), dy = Math.abs(v.y - w.y);
         if (dx < 0.14 && dy < 0.13 && (!best || dx + dy < best.d)) best = { v: v.t, d: dx + dy };
       });
-      var field = end === 'Guard' ? 'guardLevel' : end === 'Spirit' ? 'spiritLevel' : 'maxAttackLevel';
+      // A tile name may be cut short ("Max Sp" is Max Spirit): it is still not the attack. A plain "Max" name is taken as the
+      // attack only when it is one of the game's.
+      var field = /^Gu(a(rd?)?)?$/.test(end) ? 'guardLevel' : /^Sp(i(r(it?)?)?)?$/.test(end) ? 'spiritLevel' : 'maxAttackLevel';
+      if (field === 'maxAttackLevel' && w.t === 'Max' && !(name.length === 1 && MAX_ATTACKS.test(end))) return;
       if (field === 'maxAttackLevel') out.maxAttack = [w].concat(name).map(function (o) { return o.t; }).join(' ');
       if (best) {
         out[field] = best.v === 'LOCKED' ? '0' : /^MAX/.test(best.v) ? '3' : best.v.replace(/\D/g, '');
@@ -280,6 +287,7 @@ function createReader() {
     }
     if (run) runs.push(run);
     var width = (region[2] - region[0]) / cols;
+    var measured = runs.map(function (r) { return Math.round(r.pink / r.ink) + '/' + Math.round(r.tint / r.ink); }).join(' ');
     var circles = runs.filter(function (r) { var w = (r.to - r.from + 1) * width; return w >= 0.035 && w <= 0.07; });
     if (circles.length < 2 || circles.length !== runs.filter(function (r) { return r.to - r.from > 3; }).length) return null;
     var steps = circles.slice(1).map(function (c, i) { return (c.from + c.to - circles[i].from - circles[i].to) / 2; });
@@ -287,7 +295,7 @@ function createReader() {
     // Each circle is clearly red or clearly grey (also when drawn faded); anything in between and the level is not known.
     var level = 0;
     if (circles.some(function (c) { var pink = c.pink / c.ink; if (pink > 25) { level++; return false; } return c.tint / c.ink > 14; })) return null;
-    return { level: level, total: circles.length };
+    return { level: level, total: circles.length, measured: measured };
   }
 
   // Candy, candy XL and mega energy: the number written just above its label ("SWABLU CANDY", "... CANDY XL", "... MEGA ENERGY").
@@ -398,7 +406,7 @@ function createReader() {
     var region = screen && screen.circles && megaRegion(lines);
     if (region && !rects.some(function (r) { return r.x0 < region[2] && r.x1 > region[0] && r.y0 < region[3] && r.y1 > region[1]; })) {
       var circles = megaCircles(screen.circles, region);
-      if (circles) out.megaLevel = circles.level + '/' + circles.total;
+      if (circles) { out.megaLevel = circles.level + '/' + circles.total; megaSeen = 'mega circles ' + out.megaLevel + ' (red/tint ' + circles.measured + ')'; }
     }
     // A location card is the only sign of a special background that is text: a guess for the owner to confirm, never a fact.
     if (has(seen, /^\W*LOCATION\W*$/)) out.locationCard = 'yes';
@@ -682,9 +690,12 @@ function createReader() {
   var lastLines = [];
   function feed(lines, width, height, screen) {
     if (ivMode) { debug = []; cropFor = null; feedIv(lines, width, height, screen); return result(); }
+    megaSeen = '';
     var r = parse(lines, width, height, screen);
     lastLines = lines;
     debug = [];
+    // What each circle measured, for the event log: the only way to see why a level was read wrong.
+    if (megaSeen && !seenDebug[megaSeen]) { seenDebug[megaSeen] = true; debug.push(megaSeen); }
     cropFor = null;
     if (r.name && r.hp && !r.cp) note('no CP for ' + r.name + ' ' + r.hp + (r.badCp ? ' (read ' + r.badCp + ', impossible)' : ''), lines, 0, 0.22);
     if (r.caught && shown.name) note('caught box of ' + shown.name + ' ' + shown.cp, lines, 0, 1);
