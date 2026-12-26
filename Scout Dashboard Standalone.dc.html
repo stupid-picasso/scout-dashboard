@@ -11228,6 +11228,7 @@ class Component extends DCLogic {
     const notes = this.tierStaleNote(c);
     let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), prot, extra, notes };
     if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, prot, released: true, extra, notes };
+    if (typeof ScoutKeep === 'object') res = ScoutKeep.apply(this, p, c, res);
     c.cacheFull.set(p, res);
     return res;
   }

@@ -7579,6 +7579,110 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (keep tests shared by the app's keep check and the iOS live screen; the owner's rules)
+if (typeof window !== 'undefined') window.ScoutKeep = (function () {
+  const RULE = 'scout-keep-rule', LINE = 43;
+  let forced = null, graph = null;
+  const M = () => window.PokemonMechanics;
+  // The new rules are off until the owner applies them on this device.
+  const on = () => { if (forced !== null) return forced; try { return window.localStorage.getItem(RULE) === '2'; } catch (e) { return false; } };
+  const set = v => { try { if (v) window.localStorage.setItem(RULE, '2'); else window.localStorage.removeItem(RULE); } catch (e) {} };
+  // The IV total (of 45) that keeps a copy on its own: 43 under the new rules, else the app's bar (90% is 41).
+  const line = app => on() ? LINE : Math.ceil(app.keepRules().keepIv * 45 / 100);
+  // Every stage, branch and regional form a species evolves into, by dex number: both of the game's tables, the app's list and what it learned.
+  const evolutions = (app, dex) => {
+    const m = M(), learned = app.state && app.state.evoTable;
+    if (!graph || graph.learned !== learned) {
+      const next = {};
+      const edge = (from, to) => { const x = m.resolveDexByName(String(from).split('|')[0]), y = to && m.resolveDexByName(to); if (x != null && y != null && x !== y) (next[x] = next[x] || new Set()).add(y); };
+      Object.entries(m.REAL_EVOLUTION_TABLE || {}).forEach(([k, r]) => edge(k, r && r.to));
+      Object.entries(m.EVOLUTION_BRANCHES || {}).forEach(([k, rows]) => (Array.isArray(rows) ? rows : []).forEach(r => edge(k, r.to)));
+      Object.entries(app.evoBranchMap()).forEach(([k, tos]) => tos.forEach(to => edge(k, to)));
+      Object.entries(learned || {}).forEach(([k, r]) => edge(k, r && r.to));
+      graph = { learned, next };
+    }
+    const seen = [dex];
+    for (let i = 0; i < seen.length; i++) (graph.next[seen[i]] || []).forEach(d => { if (!seen.includes(d)) seen.push(d); });
+    return seen.slice(1);
+  };
+  const cpOf = (f, iv, cpm) => M().cpAt(f[0] + iv[0], f[1] + iv[1], f[2] + iv[2], cpm);
+  // "Great as Azumarill", or ''. Top 5% of the 4096 spreads (rank 205 or better, ranked at the app's max level) in Great or Ultra, for this
+  // species or one it evolves into whose CP at this level is under the cap; Little the same for the caught species where Little Cup takes it
+  // (never an evolution); Master: the app's own spread gate on a species Master plays, evolutions too.
+  const pvp = (o, iv, fits, shadow) => {
+    const m = M();
+    let found = '';
+    [o.name].concat(o.evolves).some((name, at) => fits.some(x => (at ? o.bases(name) : [x.base]).some(base => {
+      if ((!at && o.little ? ['great', 'ultra', 'little'] : ['great', 'ultra']).some(lk => {
+        if (cpOf(base, iv, x.cpm) > m.LEAGUE_CAPS[lk]) return false;
+        const st = m.spreadStanding(base, iv, lk, shadow);
+        if (st && Math.round(st.topPct * 40.96) <= 205) found = m.leagueOf(lk).label + ' as ' + name;
+        return !!found;
+      })) return true;
+      if (o.plays(name, shadow) && m.masterSpreadOk(base, iv, shadow)) found = 'Master as ' + name;
+      return !!found;
+    })));
+    return found;
+  };
+  // o: { name, iv, shadow, fits: [{ base, cpm }], evolves: [names], bases(name), little, plays(name, shadow), line }
+  // -> { iv: at or over the line, pvp, pure: IV% once purified if that reaches the line, purePvp }
+  const tests = o => {
+    const sum = o.iv[0] + o.iv[1] + o.iv[2], out = { iv: sum >= o.line, pvp: pvp(o, o.iv, o.fits, !!o.shadow), pure: 0, purePvp: '' };
+    if (o.shadow) {   // purifying adds 2 to each (15 at most) and lifts it to level 25
+      const clean = o.iv.map(v => Math.min(15, v + 2)), total = clean[0] + clean[1] + clean[2];
+      if (total >= o.line) out.pure = Math.round(total * 100 / 45);
+      out.purePvp = pvp(o, clean, o.fits.map(x => ({ base: x.base, cpm: Math.max(x.cpm, M().CPM[25]) })), false);
+    }
+    return out;
+  };
+  // The app's side of the new rules, over its keep check's answer for one copy: the 90% and "Shadow with good IVs" reasons give way
+  // to the owner's tests. Everything else the app holds a copy for stays.
+  const apply = (app, p, c, res) => {
+    if (!on() || app.needsAppraisal(p)) return res;
+    const m = M(), iv = app.ivsOf(p), dex = p.dex != null ? p.dex : m.resolveDexByName(p.name);
+    if (!iv || !iv.every(Number.isFinite)) return res;
+    const form = (m.formBaseKey && m.formBaseKey(p.form)) || String(p.form || '').toLowerCase();
+    const stats = d => (form && m.BASE_STATS_BY_FORM[d + '_' + form]) || m.BASE_STATS[d];
+    const base = stats(dex), shadow = app.isShadow(p), add = [];
+    const old = x => /^IV \d/.test(x) || x === 'Shadow with good IVs';
+    const sum = iv[0] + iv[1] + iv[2];
+    if (sum >= LINE) add.push('IV ' + Math.round(sum * 100 / 45) + '% (43 or more of 45)');
+    if (base) {
+      // The levels this CP (and HP) allow; with none, the lowest the app has, which leaves the most leagues open.
+      let fits = Object.values(m.CPM).filter(cpm => cpOf(base, iv, cpm) === p.cp && (!p.hp || m.hpAt(base[2] + iv[2], cpm) === parseInt(p.hp, 10))).map(cpm => ({ base, cpm }));
+      if (!fits.length) fits = [{ base, cpm: m.CPM[p.lvlMin] || m.CPM[1] }];
+      const to = evolutions(app, dex), name = d => (m.DEX_NAMES || {})[d];
+      const t = tests({ name: p.name, iv, shadow, fits, evolves: to.map(name), bases: n => [stats(m.resolveDexByName(n))].filter(Boolean),
+        little: to.length > 0 && app.littleCupEligible(p), plays: (n, sh) => { const x = m.pvpTierFor(n, sh, 'master', p.form); return !!x && m.TIER_RANK[x.tier] <= 2; }, line: LINE });
+      if (t.pvp) add.push('PvP top 5% ' + t.pvp);
+      if (t.pure) add.push(t.pure + '% IV once purified');
+      if (t.purePvp) add.push('PvP top 5% once purified: ' + t.purePvp);
+      // A shadow that only attacks well after evolving, which the app's raid role (its own stats) does not see: the best shadow of its kind.
+      if (shadow && (c.groups[app.keepKey(p)] || []).filter(q => app.isShadow(q))[0] === p) {
+        const x = to.find(d => app.hasRaidRole({ ...p, idx: p.idx + '-sr' + d, name: name(d), dex: d }, c.typeBest));
+        if (x) add.push('Shadow raid attacker as ' + name(x));
+      }
+    }
+    let all = res.all.filter(x => !old(x)).concat(add);
+    if (!all.length && app.bestRank(p) >= 96) all = ['PvP rank 96%+'];
+    const soft = res.soft.filter(x => all.includes(x));
+    return { ...res, all, soft, hard: all.filter(x => !soft.includes(x)), prot: (res.prot || []).filter(x => all.includes(x)) };
+  };
+  // Every copy whose answer the new rules change. Both answers come from the app's own keepReasons, each on a fresh context.
+  const preview = app => {
+    const roster = app.effectiveRosterForMatch();
+    const run = v => { forced = v; try { const c = app.keepContext(roster, true); return roster.map(p => p.forTrade ? null : app.keepReasons(p, c)); } finally { forced = null; } };
+    const was = run(false), now = run(true), out = { total: roster.length, toTransfer: [], toKeep: [] };
+    roster.forEach((p, i) => {
+      if (!was[i] || !now[i] || !was[i].length === !now[i].length) return;
+      (now[i].length ? out.toKeep : out.toTransfer).push({ p, was: was[i], now: now[i] });
+    });
+    return out;
+  };
+  return { on, set, line, evolutions, tests, apply, preview };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (iOS app only: live screen reading card on the Import screen)
 // Does nothing in the browser or the installed web app: it needs the Capacitor shell and its ScreenCapture plugin (native/screen-capture).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
@@ -7632,18 +7736,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
   const keepData = names => {
     const c = window.ScoutApp, m = window.PokemonMechanics, evolves = {}, best = {}, unrated = {}, special = {};
-    // Every stage, branch and regional form, by dex number: both of the game's tables, the app's own list and what it has learned.
-    const next = {}, named = {}, little = {}, master = {}, masterShadow = {};
-    const edge = (from, to) => { const x = m.resolveDexByName(String(from).split('|')[0]), y = to && m.resolveDexByName(to); if (x != null && y != null && x !== y) (next[x] = next[x] || new Set()).add(y); };
-    Object.entries(m.REAL_EVOLUTION_TABLE || {}).forEach(([k, r]) => edge(k, r && r.to));
-    Object.entries(m.EVOLUTION_BRANCHES || {}).forEach(([k, rows]) => (Array.isArray(rows) ? rows : []).forEach(r => edge(k, r.to)));
-    Object.entries(c.evoBranchMap()).forEach(([k, tos]) => tos.forEach(to => edge(k, to)));
-    Object.entries(c.state.evoTable || {}).forEach(([k, r]) => edge(k, r && r.to));
+    const named = {}, little = {}, master = {}, masterShadow = {};
     names.forEach(n => { const dex = m.resolveDexByName(n); if (dex != null) named[dex] = n; });
     names.forEach(n => {
-      const dex = m.resolveDexByName(n), seen = [dex];
-      for (let i = 0; i < seen.length; i++) (next[seen[i]] || []).forEach(d => { if (!seen.includes(d)) seen.push(d); });
-      const to = seen.slice(1).map(d => named[d]).filter(Boolean);
+      const dex = m.resolveDexByName(n);
+      const to = dex == null ? [] : window.ScoutKeep.evolutions(c, dex).map(d => named[d]).filter(Boolean);
       if (to.length) evolves[n] = to;
       if (dex != null) {
         const forms = ['', ...Object.keys(m.BASE_STATS_BY_FORM || {}).filter(k => parseInt(k, 10) === dex).map(k => k.slice(k.indexOf('_') + 1))];
@@ -7687,7 +7784,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
         return c.hasRaidRole({ ...top, idx: 'keep-shadow-' + x, name: x, dex: m.resolveDexByName(x), shadowPurified: '1' }, typeBest);
       })) raid[n] = true;
     });
-    return { line: 43, maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    return { line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -7709,8 +7806,37 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
   dingLabel.append(ding, 'Ding when a Pokemon is fully read');
   row.appendChild(dingLabel);
-  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. KEEP from 43 of 45 IV; a shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. A shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
+  // The new keep rules: off until the owner has seen what they change on this roster and applies them. There is a way back.
+  const rules = el('div', 'flex-basis:100%');
+  const drawRules = found => {
+    const K = window.ScoutKeep, on = K.on();
+    const switchTo = v => { const c = window.ScoutApp; K.set(v); c.setState({ keepRule: Date.now() }); plugin.status().then(() => drawRules(null)); };
+    const button_ = (label, tap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = tap; return b; };
+    rules.replaceChildren(el('div', 'font-weight:600;margin:8px 0', 'Keep rules: ' + (on ? 'new (IV 43 of 45, PvP top 5%)' : 'current')),
+      button_('Preview new keep rules', () => drawRules(K.preview(window.ScoutApp))));
+    if (on) rules.appendChild(button_('Go back to the current rules', () => switchTo(false)));
+    if (!found) return;
+    const c = window.ScoutApp;
+    rules.appendChild(el('div', 'margin-bottom:8px', found.total + ' Pokemon checked: ' + found.toTransfer.length + ' go from Keep to Transfer, ' + found.toKeep.length + ' from Transfer to Keep.'));
+    if (!on) rules.appendChild(button_('Apply new rules', () => switchTo(true)));
+    rules.appendChild(button_(on ? 'Close' : 'Not now', () => drawRules(null)));
+    [['Keep to Transfer', found.toTransfer], ['Transfer to Keep', found.toKeep]].forEach(([title, rows]) => {
+      if (!rows.length) return;
+      rules.appendChild(el('div', 'font-weight:600;margin:8px 0 4px', title + ' (' + rows.length + ')'));
+      const list = el('div', 'max-height:320px;overflow:auto;font-size:13px');
+      rows.forEach(r => {
+        const p = r.p, ivs = c.ivsOf(p) || [];
+        list.appendChild(el('div', 'padding:6px 0;border-top:1px solid var(--line-300)', p.name + ' CP ' + (p.cp || '?') + ' \u00b7 ' + ivs.join('/') + (c.isShadow(p) ? ' \u00b7 shadow' : '')));
+        list.lastChild.appendChild(el('div', 'color:var(--ink-500)', 'Now: ' + (r.was.join('; ') || 'Transfer, no reason to keep')));
+        list.lastChild.appendChild(el('div', 'color:var(--ink-500)', 'New: ' + (r.now.join('; ') || 'Transfer, no reason to keep')));
+      });
+      rules.appendChild(list);
+    });
+  };
+  row.appendChild(rules);
+  drawRules(null);
   // Saving: a preview first, then the owner's tap. A tag pass is applied the same way.
   const saving = el('div', 'margin:8px 0');
   let asked = null, result = null, said = '', drawn = '', last = { reads: [], mode: '', ivs: [] };

@@ -16,6 +16,7 @@ function createReader() {
   // "Keep or transfer": a verdict for each appraisal, and what the Pokemon's own page showed before it.
   var keeps = [], signs = {}, keepMode = false, told = {}, say = '';
   var mechanics = typeof PokemonMechanics !== 'undefined' ? PokemonMechanics : null;
+  var shared = typeof ScoutKeep !== 'undefined' ? ScoutKeep : null;   // the keep tests, from the same file
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
   var OWNER_FLAGS = ['shiny', 'purified', 'background', 'costume', 'lucky'];
   // The picture kept to confirm by: the whole width from under the status bar (CP above the model) down to the white card.
@@ -633,29 +634,12 @@ function createReader() {
     return out;
   }
   function cpWith(f, iv, m) { return Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)); }
-  // "Great as Azumarill", or ''. Top 5% of the 4096 spreads (rank 205 or better) in Great or Ultra, for this species or one
-  // it evolves into that is still under the cap at this level; Little the same for the caught species where Little Cup takes
-  // it (never an evolution); Master: the app's own gate on a species Master plays, evolutions too.
-  function pvpKeep(o, fit, shadow) {
-    var master = shadow ? data.keep.masterShadow : data.keep.master;
-    var M = mechanics, own = speciesKey(o.name), names = [o.name].concat(data.keep.evolves[own] || []), found = '';
-    names.some(function (name, at) {
-      return fit.some(function (x) {
-        return (at ? data.species[speciesKey(name)] || [] : [x.base]).some(function (base) {
-          return (!at && data.keep.little[own] ? ['great', 'ultra', 'little'] : ['great', 'ultra']).some(function (lk) {
-            if (cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return false;
-            var st = M.spreadStanding(base, o.iv, lk, !!shadow);
-            if (st && Math.round(st.topPct * 40.96) <= 205) found = M.leagueOf(lk).label + ' as ' + name;
-            return !!found;
-          }) || (function () {
-            var t = M.pvpTierFor(name, !!shadow, 'master');
-            if ((master[speciesKey(name)] || t && M.TIER_RANK[t.tier] <= 2) && M.masterSpreadOk(base, o.iv, !!shadow)) found = 'Master as ' + name;
-            return !!found;
-          })();
-        });
-      });
-    });
-    return found;
+  // The keep tests the app uses too (pokemon-mechanics.js, ScoutKeep), with what this reader knows about the species.
+  function keepTests(o, fit, shadow) {
+    var own = speciesKey(o.name);
+    return shared.tests({ name: o.name, iv: o.iv, shadow: shadow, fits: fit, evolves: data.keep.evolves[own] || [], little: !!data.keep.little[own], line: data.keep.line,
+      bases: function (name) { return data.species[speciesKey(name)] || []; },
+      plays: function (name, sh) { var t = mechanics.pvpTierFor(name, sh, 'master'); return !!(sh ? data.keep.masterShadow : data.keep.master)[speciesKey(name)] || !!t && mechanics.TIER_RANK[t.tier] <= 2; } });
   }
   // A league rank of 96% or better (the app keeps those), in a league its CP is still under.
   function rank96(o, fit, shadow) {
@@ -687,6 +671,7 @@ function createReader() {
     if (!o.sure) return ['CHECK', 'the bars were not clear'];
     var fit = levelsFor(o);
     if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
+    if (!shared || !mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
     if (sum >= k.line) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
     if (!sum) return ['KEEP', 'all IVs zero'];
     var moves = s ? [s.fast].concat(s.charged || []).filter(Boolean) : [], elite = k.elite[own] || [];
@@ -702,15 +687,12 @@ function createReader() {
     });
     if (best === undefined && !k.unrated[own]) return ['KEEP', 'first of its species'];
     if (best !== undefined && !k.unrated[own] && sum > best) return ['KEEP', 'your best ' + o.name];
-    if (!mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
-    var pvp = pvpKeep(o, fit, shadow);
-    if (pvp) return ['KEEP', 'PvP ' + pvp];
-    if (shadow) {   // what purifying would make of it: +2 each, and at least level 25
-      var clean = { name: o.name, iv: o.iv.map(function (v) { return Math.min(15, v + 2); }) }, total = clean.iv[0] + clean.iv[1] + clean.iv[2];
-      if (total >= k.line) return ['CHECK', 'purified it would be ' + Math.round(total * 100 / 45) + '% IV'];
-      var after = pvpKeep(clean, fit.map(function (x) { return { base: x.base, cpm: Math.max(x.cpm, mechanics.CPM[25]) }; }), false);
-      if (after) return ['CHECK', 'purified: PvP ' + after];
-    }
+    var found = keepTests(o, fit, shadow);
+    if (found.pvp) return ['KEEP', 'PvP ' + found.pvp];
+    var near = rank96(o, fit, shadow);
+    if (near) return ['KEEP', 'PvP rank 96%+ ' + near];
+    if (found.pure) return ['CHECK', 'purified it would be ' + found.pure + '% IV'];
+    if (found.purePvp) return ['CHECK', 'purified: PvP ' + found.purePvp];
     if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
@@ -721,8 +703,7 @@ function createReader() {
     if (elite.length && !allMoves) return ['CHECK', 'moves not read: scroll down (Elite TM moves)'];
     if (fit.every(function (x) { return x.cpm >= 0.7317 - 1e-9; })) return ['CHECK', 'level 30 or higher'];
     if (k.mega[own] && sum * 100 / 45 >= 80) return ['CHECK', 'can Mega Evolve, good IVs'];
-    var near = rank96(o, fit, shadow);
-    if (near) return ['CHECK', 'PvP rank 96%+ ' + near];
+    if (sum * 100 / 45 >= 80) return ['CHECK', 'good IVs: the app keeps one unless a better copy does its job'];
     return ['TRANSFER', Math.round(sum * 100 / 45) + '% IV'];
   }
   function judge(o) {
@@ -1198,6 +1179,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { useMechanics: function (m) { mechanics = m; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
+  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

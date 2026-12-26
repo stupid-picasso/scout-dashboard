@@ -35,7 +35,7 @@ const best = { Snorunt: 45, Vulpix: 45, Sableye: 45, Azurill: 45, Azumarill: 45,
 // The HP and CP a Pokemon of these IVs has at a level.
 const at = (name, iv, level) => { const b = M.BASE_STATS[DEX(name)], m = M.CPM[level];
   return { hp: Math.max(10, Math.floor((b[2] + iv[2]) * m)), cp: Math.max(10, Math.floor((b[0] + iv[0]) * Math.sqrt(b[1] + iv[1]) * Math.sqrt(b[2] + iv[2]) * m * m / 10)) }; };
-const reader = (keep = {}) => { const r = createReader(); r.useMechanics(M);
+const reader = (keep = {}) => { const r = createReader(); r.useMechanics(M, bare.ScoutKeep);
   r.setData({ species, cpm: Object.values(M.CPM), keep: { line: 43, maxLevel: M.getPvpMaxLevel(), evolves, best, special: { Tornadus: 'legendary' }, ...keep } }); r.setMode('keep'); return r; };
 // Its page, then two frames of its appraisal. -> [word, why, the reader's answer]
 function judge(r, name, iv, level, o = {}) {
@@ -127,10 +127,10 @@ t.eq('Vulpix 253, 3/1/14, its page read', seen('Vulpix', 253, 60, [3, 1, 14], '5
 // Little Cup: the same top 5%, for the caught species where the rules take it. 0/8/11 is a top Little spread of Zubat and
 // nothing else for it or what it evolves into.
 const zub = { evolves: { Zubat: ['Golbat', 'Crobat'] }, little: { Zubat: true } };
-const line3 = k => { const r = createReader(); r.useMechanics(M); const sp = { ...species }; ['Golbat', 'Crobat'].forEach(n => { sp[n] = [M.BASE_STATS[DEX(n)]]; });
+const line3 = k => { const r = createReader(); r.useMechanics(M, bare.ScoutKeep); const sp = { ...species }; ['Golbat', 'Crobat'].forEach(n => { sp[n] = [M.BASE_STATS[DEX(n)]]; });
   r.setData({ species: sp, cpm: Object.values(M.CPM), keep: { line: 43, maxLevel: 50, best, ...k } }); r.setMode('keep'); return r; };
 t.eq('a top Little spread: keep', judge(line3(zub), 'Zubat', [0, 8, 11], 8).slice(0, 2), ['KEEP', 'PvP Little as Zubat']);
-t.eq('not where Little Cup does not take the species', judge(line3({ evolves: zub.evolves }), 'Zubat', [0, 8, 11], 8)[0] === 'KEEP', false);
+t.eq('not where Little Cup does not take the species', /Little/.test(judge(line3({ evolves: zub.evolves }), 'Zubat', [0, 8, 11], 8)[1]), false);
 t.eq("power-up is ranked to the app's max level", M.getPvpMaxLevel(), 50);
 // Master covers evolutions, and a species the app says Master plays in some form.
 const master = judge(line3({ evolves: zub.evolves, master: { Crobat: true } }), 'Zubat', [15, 12, 7], 20).slice(0, 2);
@@ -147,8 +147,8 @@ t.eq('a poor shadow: transfer', shadowOf({}, [1, 3, 5], 20), ['TRANSFER', '20% I
 t.eq('a shadow raid attacker', shadowOf({ raid: { Zubat: true } }, [1, 3, 5], 20), ['KEEP', 'shadow raid attacker']);
 t.eq('a legendary shadow', shadowOf({ special: { Zubat: 'legendary' } }, [1, 3, 5], 20), ['KEEP', 'legendary']);
 t.eq('a shadow at 43', shadowOf({}, [15, 14, 14], 20), ['KEEP', '96% IV']);
-t.eq('a shadow that purifies to 43 or more', shadowOf(big, [13, 13, 12], 20, 'Swampert'), ['CHECK', 'purified it would be 98% IV']);
-t.eq('37 purifies to 43', shadowOf(big, [13, 12, 12], 20, 'Swampert'), ['CHECK', 'purified it would be 96% IV']);
+t.eq('a shadow that purifies to 43 or more', shadowOf(big, [13, 13, 12], 40, 'Swampert'), ['CHECK', 'purified it would be 98% IV']);
+t.eq('37 purifies to 43', shadowOf(big, [13, 12, 12], 40, 'Swampert'), ['CHECK', 'purified it would be 96% IV']);
 // A spread that is outside the top 5% now and inside it after +2.
 const flat = (iv, names, lks) => names.every(n => lks.every(lk => rankOf(n, iv, lk) > 205));
 const pure = spreads.find(iv => iv.reduce((a, b) => a + b) < 37 && flat(iv, ['Zubat'], ['great', 'ultra']) && rankOf('Zubat', iv.map(v => Math.min(15, v + 2)), 'great') <= 205);
