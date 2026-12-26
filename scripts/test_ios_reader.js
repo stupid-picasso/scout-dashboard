@@ -488,6 +488,33 @@ t.ok('mega circles at and past the edges', [-0.2, 0, 0.5, 0.97, 0.995, 1, 1.4, N
 t.ok('appraisal bars at and past the edges', [-0.2, 0, 0.5, 0.9, 0.93, 0.98, 1.2, NaN].every(y => (barsAt(y) || []).every(staysIn)), [0.9, 0.93].map(barsAt));
 t.eq('a region with nothing on screen or no number is none', [edge.onScreen([0.1, 1.01, 0.4, 1.05]), edge.onScreen([0.1, NaN, 0.4, 0.5]), edge.onScreen([0, 0, Infinity, 1])], [null, null, null]);
 
+// Phone run of the old build. The next card (a Shadow) slid in during a swipe: its PURIFY is not this Pokemon's.
+const swipe = createReader(); swipe.setData({ cpm: data.cpm, fast: ['astonish', 'quick attack'], charged: ['hurricane', 'flame charge'] });
+const vulpix = [...status, line('CP253', 0.47, 0.072), line('Vulpix', 0.5, 0.424, 0.26, 0.03), line('60 / 60 HP', 0.5, 0.47, 0.2)];
+const shadowOf = () => swipe.view().reads.map(x => x.shadow || '').join();
+for (let i = 0; i < 3; i++) swipe.feed(vulpix, W, H);
+swipe.feed([...vulpix, line('PURIFY', 0.93, 0.6, 0.1)], W, H); swipe.feed([...vulpix, line('PURIFY', 0.93, 0.6, 0.1)], W, H);
+t.eq('PURIFY at the right edge is the next card', shadowOf(), '');
+swipe.feed([...vulpix, line('PURIFY', 0.25, 0.6, 0.14)], W, H);
+t.eq('PURIFY in one frame only is not yet a Shadow', shadowOf(), '');
+swipe.feed([...vulpix, line('POWER UP', 0.26, 0.45, 0.2), line('Quick Attack', 0.3, 0.6, 0.3)], W, H);
+swipe.feed([...vulpix, line('PURIFY', 0.25, 0.6, 0.14)], W, H);
+t.eq('and a frame without it in between starts over', shadowOf(), '');
+swipe.feed([...vulpix, line('PURIFY', 0.25, 0.6, 0.14)], W, H);
+t.eq('twice in a row: a Shadow', shadowOf(), 'yes');
+
+// Tornadus 1802: the box was fully on screen and CATCH stayed red. A heading first read alone, half on screen, must not block it.
+const cup = createReader(); cup.setData({ cpm: data.cpm, fast: ['astonish'], charged: ['hurricane'] });
+const torn = [...status, line('CP1802', 0.47, 0.072), line('Tornadus', 0.5, 0.424, 0.3, 0.03), line('119 / 119 HP', 0.5, 0.47, 0.2)];
+for (let i = 0; i < 3; i++) cup.feed(torn, W, H);
+cup.feed([line('TORNADUS CANDY', 0.52, 0.25, 0.2), line('CAUGHT IN THF', 0.3, 0.95, 0.3)], W, H);
+const box1802 = [line('TORNADUS CANDY', 0.52, 0.25, 0.2), line('Astonish', 0.22, 0.44, 0.17), line('Hurricane', 0.23, 0.48, 0.18),
+  line('CAUGHT IN THE GBL HOLIDAY CUP:', 0.46, 0.676, 0.54), line('GREAT LEAGLE EDITION', 0.375, 0.694, 0.36), line('Orange, CT, United States', 0.44, 0.719, 0.5), line('12/22/2026', 0.28, 0.745, 0.18),
+  line('SWAP BUDDIES', 0.52, 0.84, 0.3)];
+const c1802 = cup.feed(box1802, W, H, { panel: [0.03, 0.845, 0.97, 0.945] }).reads[0];
+t.eq('the full box replaces the bare heading', [c1802.caught, c1802.place, c1802.date, cup.panel('details')[1].includes('✔ CATCH')],
+  ['CAUGHT IN THE GBL HOLIDAY CUP: GREAT LEAGLE EDITION', 'Orange, CT, United States', '12/22/2026', true]);
+
 // The details read of a hurt Pokemon uses its max HP too.
 t.eq('158 / 183 HP is 183', createReader().parse([line('158 / 183 HP', 0.5, 0.47, 0.2)], W, H).hp, '183 / 183');
 

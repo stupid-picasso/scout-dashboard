@@ -154,7 +154,9 @@ function createReader() {
   function fillBox(to, from) {
     if (from.traded) to.traded = from.traded;
     if (!from.caught) return;
-    if (!to.caught || (from.rank || 0) > (to.rank || 0)) { to.caught = from.caught; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
+    // A heading read without its place and date (half on screen) gives way to a box that has them.
+    var bare = !to.place && !to.date && (from.place || from.date) && (from.rank || 0) >= (to.rank || 0);
+    if (!to.caught || bare || (from.rank || 0) > (to.rank || 0)) { to.caught = from.caught; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
     if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {
       to.caught = fuller(to.caught, from.caught);
       to.place = fuller(to.place, from.place);
@@ -253,7 +255,9 @@ function createReader() {
     if (has(seen, /^\W*evolve\b/i)) out.canEvolve = 'yes';
     else if (has(seen, /^\W*power\s*up\b/i) && out.fast) out.canEvolve = 'no';
     if (has(seen, /^\W*lucky(\s+pok[eé]mon)?\W*$/i)) out.lucky = 'yes';
-    if (has(seen, /^\W*purify\b|\bshadow\s*bonus\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
+    // Their place is at the left: text further right is the next card sliding in during a swipe.
+    var left = seen.filter(function (l) { return l.x + l.w / 2 < 0.6; });
+    if (has(left, /^\W*purify\b|\bshadow\s*bonus\b/i) || moves.indexOf('Frustration') >= 0) out.shadow = 'yes';
     if (has(seen, /^\W*power\s*up\b/i)) out.powerUp = true;
     if (moves.indexOf('Return') >= 0) out.purified = 'yes';
   }
@@ -734,6 +738,9 @@ function createReader() {
     // Traded only once two boxes in a row said RECEIVED: one misread must not stick.
     if (r.traded) { shown.received = (shown.received || 0) + 1; if (shown.received < 2) delete r.traded; }
     else if (r.caught && shown.received < 2) shown.received = 0;
+    // A Shadow the same way: a frame in the middle of a swipe holds parts of two cards.
+    if (r.shadow) { shown.shadowSeen = (shown.shadowSeen || 0) + 1; if (shown.shadowSeen < 2) delete r.shadow; }
+    else if (r.powerUp && r.fast && shown.shadowSeen < 2) shown.shadowSeen = 0;
     fill(shown, r);
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
@@ -802,7 +809,7 @@ function createReader() {
     var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), mark(!!x.cp && !doubt) + 'CP' + (!x.cp && x.hp && !x.topName ? '|scroll to top' : ''), mark(!!x.hp) + 'HP'];
     if (tagPass) return [top];
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
-    var shadow = x.shadow ? 'YES' : x.powerUp && x.fast ? 'NO' : '';
+    var shadow = x.shadow ? 'YES' : x.shadowSeen === 1 ? '' : x.powerUp && x.fast ? 'NO' : '';
     var n = (x.charged || []).length;
     top.push('? SHINY', mark(!!shadow) + 'SHADOW' + (shadow ? '|' + shadow : ''));
     var low = [mark(!!x.fast) + 'M1', mark(n > 0) + 'M2', mark(n > 1 ? true : movesDone(x) ? null : false) + 'M3',
