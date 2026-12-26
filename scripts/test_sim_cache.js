@@ -97,6 +97,7 @@ const t = checker();
   const at = () => s.logic(l => (l.state.feed || {}).fetchedAt);
   const newest = await at();
   served.feed = { ...feed, fetchedAt: '2020-01-01T00:00:00Z' };
+  await s.ctx.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true }; });   // the installed app, with its own older copy
   await relaunch();
   await s.page.waitForTimeout(500);
   t.eq('older events never replace the ones kept', await at(), newest);

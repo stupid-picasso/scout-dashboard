@@ -12359,7 +12359,7 @@ class Component extends DCLogic {
         if (!res.ok) continue;
         const f0 = await res.json();
         const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-        if (!this.validFeed(f) || Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt)) continue;
+        if (!this.validFeed(f) || (globalThis.Capacitor && Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt))) continue;
         this.setState({ feed: f });
         try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         return true;
@@ -12381,7 +12381,7 @@ class Component extends DCLogic {
         const res = await fetch(u);
         if (!res.ok) continue;
         const d = await res.json();
-        if (!m.validMaxData(d) || Date.parse(d.generatedAt) < Date.parse((this.state.maxData || {}).generatedAt)) continue;
+        if (!m.validMaxData(d) || (globalThis.Capacitor && Date.parse(d.generatedAt) < Date.parse((this.state.maxData || {}).generatedAt))) continue;
         const diff = m.maxDataDiff(m.maxDataSnapshot(), d);
         if (!m.applyMaxData(d)) continue;
         this.setState({ maxData: { generatedAt: d.generatedAt || null } });
@@ -23014,7 +23014,7 @@ class Component extends DCLogic {
         .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
         .then(f0 => {
           const f = typeof this.cleanFeed === 'function' ? this.cleanFeed(f0) : f0;
-          if (!this.validFeed(f) || Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt)) throw new Error('bad feed');
+          if (!this.validFeed(f) || (globalThis.Capacitor && Date.parse(f.fetchedAt) < Date.parse(this.state.feed?.fetchedAt))) throw new Error('bad feed');
           this.setState({ feed: f, feedFailed: false });
           try { localStorage.setItem('scout.feed.v1', JSON.stringify(f)); } catch (e) {}
         })
