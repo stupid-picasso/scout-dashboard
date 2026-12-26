@@ -113,6 +113,7 @@ const t = checker();
   await page.evaluate(() => window.ScoutApp.copyText('cp102', 'search'));
   t.eq('not for other copies, not when switched off', await page.evaluate(() => window.__opened.length), 2);
 
+  await page.locator('nav[aria-label=Main] button').filter({ hasText: 'Import' }).first().click();
   await page.locator('[data-screen-capture]').getByRole('button', { name: 'Read screenshots' }).click();
   await page.waitForTimeout(500);
   t.ok('screenshots are read on the phone with the reader data', (await page.evaluate(() => window.__imports === 1 && window.__importData)) && (await page.locator('[data-screen-capture]').innerText()).includes('Read 2 of 2 screenshots'));

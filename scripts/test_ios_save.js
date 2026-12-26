@@ -34,8 +34,7 @@ const R = (id, name, cp, hp, extra) => ({ id, name, cp, hp: hp + ' / ' + hp, wei
   const rows = () => run(() => window.ScoutApp.effectiveRosterForMatch().map(p => ({ idx: p.idx, name: p.name, cp: p.cp, hp: p.hp, form: p.form, shiny: !!p.shiny, background: !!p.background,
     bgSus: !!p.backgroundSuspected, lucky: !!p.lucky, shadow: p.shadowPurified, maybe: p.maybe || [], quickMove: p.quickMove, weight: p.weight, catchDate: p.catchDate, dynamax: !!p.dynamax, maxGuardLevel: p.maxGuardLevel })));
 
-  await page.locator('nav[aria-label=Main] button').filter({ hasText: 'More' }).first().click();
-  await page.locator('.flat button').filter({ hasText: 'Settings' }).first().click();
+  await page.locator('nav[aria-label=Main] button').filter({ hasText: 'Import' }).first().click();
   const card = page.locator('[data-screen-capture]');
   await card.waitFor();
   const reads = [

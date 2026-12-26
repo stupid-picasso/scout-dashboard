@@ -32,7 +32,7 @@ const t = checker();
   };
   const OLD = [['g1', g.old.cp, g.old.hp, 30, '15/14/13', true]];
   const yes = () => s.page.getByRole('button', { name: /yes, update it/i });
-  await s.go('HOME');
+  await s.set({ tab: 'media' });
 
   // One candidate: offered, nothing written until the tap.
   let r = await run([garchomp('g1')], read(), true);

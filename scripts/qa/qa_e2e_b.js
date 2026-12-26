@@ -41,7 +41,7 @@ async function chatAsk(sx, q, hang) {
 // One screenshot read through Settings > Import screenshot; returns the name the read panel holds (or the error shown).
 const PIKA_READ = JSON.stringify({ name: 'Pikachu', cp: 500, hp: 60, type1: 'Electric', fastMove: 'Thunder Shock', chargeMove1: 'Wild Charge', lucky: false, shadow: false });
 async function readShot(sx, hang, file) {
-  await sx.call('cancelOcr'); await sx.go('HOME'); const h = hang ? { ...hang, base: hang.g.hung() } : undefined;
+  await sx.call('cancelOcr'); await sx.set({ tab: 'media' }); const h = hang ? { ...hang, base: hang.g.hung() } : undefined;
   const png = file || { name: 'shot.png', mimeType: 'image/png', buffer: await sx.png(64, 64, (c, w, h) => { c.fillStyle = '#456'; c.fillRect(0, 0, w, h); c.fillStyle = '#fc0'; c.fillRect(8, 8, 24, 24); }) };
   await sx.page.locator('.ui-list input[type=file][accept="image/*"]').first().setInputFiles(png);
   await waitPage(sx, () => { const l = window.__qaFindLogic(); return !!l && !l.state.ocrBusy && (!!l.state.ocrParsed || !!l.state.ocrError); }, null, h);
@@ -958,23 +958,6 @@ module.exports = async function suiteB() {
     await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [] });
     await s.set({ league: 'great', seasonSel: null, feed: st0.feed || null });
   });
-  await T('BRIEF-02', 'Today', 'A search-grounded briefing refused with 429 falls back to a plain answer, and a failed update shows the real reason', async () => {
-    await appSession(async sx => {
-      await sx.load(QA); await sx.recalc();
-      const g = await sx.stubGemini({ models: [], generate: req => (req.grounded ? G.err(429, 'Quota exceeded for this tool') : G.ok('- Power up your best Great League pick first.\n- Evolve the Pokemon with enough candy.\n- Check this weekend event.')) });
-      const key = 'k'.repeat(30);
-      await sx.set({ geminiKey: key, geminiKeys: [key], briefing: null, briefingSearch: true, tab: 'today' });
-      await sx.call('generateBriefing', true); await sx.page.waitForTimeout(500);
-      const b = (await sx.state()).briefing;
-      expect(b && b.bullets.length === 3, 'the plain answer was used: ' + JSON.stringify(b));
-      const seen = g.generated();
-      expect(seen.length === 2 && seen[0].grounded && !seen[1].grounded, 'one grounded try, then one plain: ' + seen.map(r => r.grounded).join());
-      g.handler = G.err(429, 'PerDay quota');
-      await sx.set({ briefingSearch: false }); try { await sx.call('generateBriefing', true); } catch (e) {} await sx.page.waitForTimeout(400);
-      const txt = await sx.text();
-      expect(/did not go through \(.*(quota|rate)/i.test(txt) && !/\(AI limit\)/.test(txt), 'the real reason is shown: ' + (txt.match(/did not go through[^\n]*/) || ['none'])[0]);
-    });
-  });
   await T('FORM-01', 'Safety', 'A regional form the measured stats prove wrong is flagged, locked from transfer, and set after one confirmation; a Pokemon whose stats fit its own form is left alone', async () => {
     const mk = (idx, name, dex, iv, cp, hp, lv, extra) => ({ idx, name, dex, cp, hp, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: lv, lvlMax: lv, ivMeasured: true, great: { rankPct: 40 }, ultra: { rankPct: 40 }, little: { rankPct: 40 }, scanDate: '2026-10-01', ...extra });
     const st0 = await s.state();
@@ -1193,25 +1176,6 @@ module.exports = async function suiteB() {
     expect(!bb.batches.some(b => b.pokemon.some(p => ['o1', 'o2', 'o3'].indexOf(p.idx) >= 0)), 'and no string selects them: ' + JSON.stringify(bb.batches.map(b => b.pokemon.map(p => p.idx))));
     expect(/more slots than the junk gives/.test(v2.bulkNeedMoreText), 'it says what is still missing: ' + v2.bulkNeedMoreText);
     await s.set({ transferJunkOnly: false, addedPokemon: st0.addedPokemon || [], cutTarget: 300 });
-  });
-  await T('BESTIV-01', 'BestIV', 'Best IV page: search a species, see the ideal spread per league and your copies against it', async () => {
-    const mk = (idx, name, dex, iv, cp, extra) => ({ idx, name, dex, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 50 }, ultra: { rankPct: 50 }, little: { rankPct: 0 }, scanDate: '2026-10-30', ...extra });
-    const st0 = await s.state();
-    await s.set({ addedPokemon: [mk('bi1', 'Gengar', 94, [0, 13, 13], 1498), mk('bi2', 'Gengar', 94, [15, 15, 15], 2500), mk('bi3', 'Gengar', 94, [3, 10, 8], 1400), mk('bi4', 'Gengar', 94, [1, 1, 1], 900)], roster: [], ivOverrides: {}, bestIvQuery: '', bestIvSel: null, bestIvForm: 'normal', bestIvShadow: false, tab: 'bestiv' }); await s.page.waitForTimeout(600);
-    let t = await s.page.evaluate(() => document.body.innerText);
-    expect(/Best IV/.test(t) && /Search by name or number/i.test(await s.page.evaluate(() => (document.querySelector('input[aria-label="Search species"]') || {}).placeholder || '')), 'the list page is there');
-    await s.page.locator('input[aria-label="Search species"]').fill('gengar'); await s.page.waitForTimeout(500);
-    t = await s.page.evaluate(() => document.body.innerText);
-    expect(/Gengar/.test(t) && /you own 4/.test(t), 'search finds Gengar and counts your copies: ' + t.slice(0, 300));
-    await s.page.getByRole('button', { name: 'Gengar', exact: true }).first().click(); await s.page.waitForTimeout(700);
-    t = await s.page.evaluate(() => document.body.innerText);
-    expect(/0 \/ 13 \/ 13/.test(t) && /0 \/ 15 \/ 14/.test(t) && /15 \/ 15 \/ 15/.test(t), 'ideal spreads: Great 0/13/13, Ultra 0/15/14, Master 15/15/15: ' + t.slice(0, 500));
-    expect(/Gengar 1498 CP/.test(t) && /TOP/.test(t) && /EXCELLENT/.test(t) && /GOOD/.test(t) && /\(top \d/.test(t), 'your copies are graded by league rank: ' + t.slice(t.indexOf('YOUR COPIES')).slice(0, 400));
-    expect(/Your keeper grade \(EXCELLENT\)/.test(t), 'each league card names the rank your grade needs');
-    await s.page.getByRole('button', { name: 'SHADOW', exact: true }).first().click(); await s.page.waitForTimeout(400);
-    t = await s.page.evaluate(() => document.body.innerText);
-    expect(/Shadow/.test(t) && /You have no shadow Gengar/.test(t), 'shadow view has its own copies');
-    await s.set({ addedPokemon: st0.addedPokemon || [], roster: st0.roster || [], ivOverrides: st0.ivOverrides || {}, bestIvSel: null, bestIvShadow: false, bestIvQuery: '', tab: 'home' });
   });
   await T('KEEPREV-01', 'Safety', 'Keeper review: species with more than 3 kept copies; KEEP locks, RELEASE goes first in the transfer strings, a hard lock still wins', async () => {
     const mk = (idx, iv, cp, extra) => ({ idx, name: 'Machamp', dex: 68, cp, hp: 100, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) / 45 * 100, lvlMin: 20, lvlMax: 20, ivMeasured: true, great: { rankPct: 50 }, ultra: { rankPct: 50 }, little: { rankPct: 0 }, scanDate: '2026-10-30', ...extra });
@@ -1968,7 +1932,7 @@ module.exports = async function suiteB() {
     await s.call('undoRefresh'); await s.page.waitForTimeout(300);
     expect((await s.state()).refreshRun.undone === true, 'undo flag');
   });
-  await T('BRIEF-01', 'Today', 'Morning briefing is one cached AI call, shows as suggestions, and search grounding is sent only when switched on', async () => {
+  await T('ASK-01', 'Safety', 'Ask Professor before a transfer: the app\u2019s own warning stays with the AI reply', async () => {
     const seen = [];
     await s.page.route('**/generativelanguage.googleapis.com/**', async r => {
       const u = r.request().url();
@@ -1979,21 +1943,7 @@ module.exports = async function suiteB() {
       return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ models: [] }) });
     });
     const key = 'k'.repeat(30);
-    await s.set({ geminiKey: key, geminiKeys: [key], briefing: null, briefingSearch: false, tab: 'today' });
-    await s.call('generateBriefing', true); await s.page.waitForTimeout(500);
-    let b = (await s.state()).briefing;
-    expect(b && b.bullets.length === 3 && b.date, 'no briefing: ' + JSON.stringify(b));
-    expect(seen.length === 1 && !/google_search/.test(seen[0]), 'search must be off by default: ' + seen.length);
-    const txt = await s.page.evaluate(() => document.body.innerText);
-    expect(/briefing/i.test(txt) && /Suggestions only/.test(txt) && /Power up your best/.test(txt), txt.slice(0, 300));
-    const ctx = await s.call('briefingContext');
-    const evo = ((ctx.match(/Evolve soon: ([^\n]*)/) || [, ''])[1]).split(';').map(x => x.trim().split(' ')[0]).filter(Boolean);
-    const sec = ((ctx.match(/second charge move \(fully evolved only\): ([^\n]*)/) || [, ''])[1]).split(';').map(x => x.trim().split(' ')[0]).filter(Boolean);
-    expect(/fully evolved only/.test(ctx) && !evo.some(n => sec.indexOf(n) >= 0), 'a Pokemon is in both the evolve and second-move lists: ' + ctx.slice(0, 400));
-    await s.call('generateBriefing', false);
-    expect(seen.length === 1, 'a second call on the same day must use the cache');
-    await s.set({ briefingSearch: true }); await s.call('generateBriefing', true);
-    expect(seen.length === 2 && /google_search/.test(seen[1]), 'search grounding must be sent when switched on');
+    await s.set({ geminiKey: key, geminiKeys: [key], tab: 'today' });
     // Second opinion on a transfer: advice only, shown inside the confirm sheet.
     const st = await s.state(); const p = st.roster[0];
     await s.call('askTransferConfirm', p); await s.page.waitForTimeout(200);
@@ -2004,7 +1954,7 @@ module.exports = async function suiteB() {
     expect(/Professor: .*(disagree|Power up|Evolve|event)/s.test(cf.message), 'reply missing: ' + cf.message);
     await s.call('closeConfirm');
     await s.page.unroute('**/generativelanguage.googleapis.com/**');
-    await s.set({ geminiKey: '', geminiKeys: [], briefing: null, briefingSearch: false });
+    await s.set({ geminiKey: '', geminiKeys: [] });
   });
   await T('EVO-RANK-01', 'PvP', 'League rank uses the best evolution: a 1/14/14 Jigglypuff counts as the 98% Wigglytuff it can become, and is kept', async () => {
     const jig = { idx: 'ev1', name: 'Jigglypuff', dex: 39, cp: 506, hp: 190, atkIV: 1, defIV: 14, staIV: 14, ivAvg: 64.4, lvlMin: 29, lvlMax: 29, ivMeasured: true, great: { rankPct: 83, evolvesTo: 'Jigglypuff' }, ultra: { rankPct: 60, evolvesTo: 'Jigglypuff' }, little: { rankPct: null }, scanDate: '2026-10-25' };
@@ -2405,7 +2355,7 @@ module.exports = async function suiteB() {
       const frames = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(c => c.repeat(8));   // seven frames: a batch of five and a batch of two
       await sx.logic((l, f) => { l.runVideoPipeline(f); return true; }, frames);
       await waitPage(sx, () => { const l = window.__qaFindLogic(); const v = l && l.state.videoImport; return !!v && (v.stage === 'done' || v.stage === 'error'); }, null, { g, ms: 0, tick: 8000, budget: Infinity, after: () => g.generated().length > 0 });
-      const st = await sx.state(); await sx.go('HOME');
+      const st = await sx.state(); await sx.set({ tab: 'media' });
       // KNOWN-BUG (P25, stage 6d): the receipt rows are copies taken before the merge, so they never show the solved or recovered CP
       // (the covered-CP Gengar stays cp null here) and _solvedCount is always null. The golden records that.
       golden('imp-video', { requests: reqSummary(g), videoImport: st.videoImport, state: importState(st, [A.idx, B.idx]), receiptText: await pageLine(sx, 'Done!') });
@@ -2478,7 +2428,7 @@ module.exports = async function suiteB() {
       const c = (await realMon(sx, [[68, [10, 15, 7], 20]]))[0];
       await seedUnknown(sx, [['Machamp', 68, c.cp, c.hp]]);
       let g = await sx.stubGemini({ models: GEM_MODELS, generate: G.ok(JSON.stringify({ name: 'Machamp', cp: c.cp, hp: c.hp })) });
-      await useKey(sx, gkey('A1')); await sx.go('HOME');
+      await useKey(sx, gkey('A1')); await sx.set({ tab: 'media' });
       await sx.page.locator('.ui-list input[type=file][accept="image/*"]').nth(1).setInputFiles({ name: 'appraisal.png', mimeType: 'image/png', buffer: await sx.png(600, 900, BARS_PNG) });
       await waitPage(sx, () => { const l = window.__qaFindLogic(); return !!l && !l.state.apprShotBusy && (!!l.state.apprShotSummary || !!l.state.apprShotError); }, null);
       let st = await sx.state();
@@ -2755,7 +2705,7 @@ module.exports = async function suiteB() {
         { image: 3, count: null, max: null, tiles: [{ name: 'Zubat', cp: 55 }] }]);
       const g = await sx.stubGemini({ models: GEM_MODELS, generate: G.ok('```json\n' + reply + '\n```') });
       await useKey(sx, gkey('GR')); await sx.set({ addedPokemon: mons, roster: [], ivOverrides: {} });
-      await sx.go('HOME');
+      await sx.set({ tab: 'media' });
       const before = JSON.stringify((await sx.state()).addedPokemon);
       await sx.logic((l, f) => { l.gridRun(f); return true; }, ['A'.repeat(8), 'B'.repeat(8), 'C'.repeat(8)]);
       await sx.page.waitForFunction(() => { const l = window.__qaFindLogic(); return !!l && !l.state.gridBusy && (l.state.gridRes || l.state.gridError); }, null, { timeout: 30000 });

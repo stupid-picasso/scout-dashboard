@@ -465,7 +465,7 @@ async function session(opts = {}) {
     const dest = MORE[label] || SEG[label] || BAR[label];
     const bar = name => page.locator('nav[aria-label=Main] button').filter({ hasText: name }).click();
     if (MORE[label]) { await bar('More'); await page.locator('.flat button[aria-label="' + dest.label + '"]').click(); }
-    else if (SEG[label]) { await bar(dest.hub); await page.locator('.seg').getByRole('button', { name: dest.label, exact: true }).click(); }
+    else if (SEG[label]) { await bar(dest.hub); await page.locator('.seg').getByRole('button', { name: dest.label, exact: true }).click(); if (dest.sub) await page.locator('.seg2[aria-label="Clean up"]').getByRole('button', { name: dest.sub, exact: true }).click(); }
     else if (dest) await bar(dest.label);
     else await page.getByText(label, { exact: true }).last().click();
     if (dest) await page.waitForFunction(tab => { const l = window.__qaFindLogic(); return !!l && l.state.tab === tab && document.querySelectorAll('nav[aria-label=Main] button[aria-current=page]').length === 1; }, dest.tab);

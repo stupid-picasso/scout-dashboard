@@ -44,15 +44,15 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
     await page.goto('http://127.0.0.1:' + srv.address().port + '/index.html', { waitUntil: 'load' });
     await page.waitForSelector('nav[aria-label=Main] button', { timeout: 30000 });
     await page.waitForFunction(() => !!window.PokemonLazy, null, { timeout: 30000 });
-    await page.locator('nav[aria-label=Main] button').filter({ hasText: 'More' }).first().click();
-    await page.locator('.flat button').filter({ hasText: 'Settings' }).first().click();
-    await page.waitForSelector('input[type=file][accept="video/*"]', { state: 'attached' });
+    await page.locator('nav[aria-label=Main] button').filter({ hasText: 'Import' }).first().click();
+    await page.waitForSelector('[data-scan-slot]', { state: 'attached' });
     await page.waitForTimeout(800);
     return { page, ctx, errs };
   };
 
   const web = await open(false);
   t.eq('browser: no capture card', await web.page.locator('[data-screen-capture]').count(), 0);
+  await web.page.locator('.seg button').filter({ hasText: 'Photos and video' }).click(); await web.page.waitForTimeout(500);
   t.ok('browser: screen recording import is there', await web.page.getByText('Import screen recording', { exact: false }).isVisible());
   t.eq('browser: no page errors', web.errs, []);
   await web.ctx.close();
@@ -60,7 +60,9 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   const app = await open(true), card = app.page.locator('[data-screen-capture]');
   t.eq('app: one capture card', await card.count(), 1);
   t.ok('app: the card is visible', await card.isVisible());
+  await app.page.locator('.seg button').filter({ hasText: 'Photos and video' }).click(); await app.page.waitForTimeout(500);
   t.ok('app: screen recording import stays', await app.page.getByText('Import screen recording', { exact: false }).isVisible());
+  await app.page.locator('.seg button').filter({ hasText: 'Scan screen' }).click(); await card.waitFor();
   for (const name of ['Read details', 'Read IVs', 'Stop', 'Show window', 'Copy reads', 'Copy log']) await card.getByRole('button', { name, exact: true }).click();
   t.eq('app: the buttons call the plugin', await app.page.evaluate(() => window.__calls), ['start:details', 'start:ivs', 'stop', 'showWindow', 'copyReads', 'copyLog']);
   const dingBox = card.getByRole('checkbox', { name: 'Ding when a Pokemon is fully read' });

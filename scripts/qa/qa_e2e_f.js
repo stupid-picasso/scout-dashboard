@@ -25,7 +25,7 @@ module.exports = async function suiteF() {
     await appSession(async sx => {
       const g = await sx.stubGemini({ models: GEM_MODELS, generate: G.ok('```json\n' + JSON.stringify(REPLY) + '\n```') });
       await sx.set({ geminiKey: KEY, geminiKeys: [KEY], addedPokemon: mons, roster: [], ivOverrides: {} });
-      await sx.go('HOME');
+      await sx.set({ tab: 'media' });
       const sheet = sx.page.locator('[data-grid-sheet]');
       const txt = async () => (await sheet.innerText()).replace(/[ \t]+/g, ' ').replace(/\n+/g, '\n').trim();
       const done = () => sx.page.waitForFunction(() => { const l = window.__qaFindLogic(); return !!l && !l.state.gridBusy && (l.state.gridRes || l.state.gridError); }, null, { timeout: 30000 });

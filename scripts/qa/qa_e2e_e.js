@@ -44,7 +44,7 @@ const ALLOW_CAPS = [
 const BANNED_COPY = [/SYNC CSV/i, /Build dev/i, /^free$/i];
 // Linted over the joined visible text (innerText), so a label split over several text nodes cannot hide: "Build dev", a trailing "· free".
 const BANNED_JOINED = [/Build dev/i, /\u00b7\s*free\s*$/im, /SYNC CSV/i];
-const EXTRA = ['BULK', 'BESTIV', 'DITTO', 'KEEP', 'TOOLS'];   // More destinations that are not in SCREENS
+const EXTRA = ['BULK', 'DITTO', 'KEEP', 'TOOLS'];   // More destinations that are not in SCREENS
 const STATES = ['TODAY_OPEN', 'MORE', 'DETAIL', 'DETAIL_END', 'SELECT', 'CHAT', 'LONG'];   // menus and sheets
 const SCANNED = SCREENS.concat(EXTRA, STATES);
 const MOTION_MS = [100, 160, 240, 360, 520];
@@ -457,7 +457,7 @@ module.exports = async function suiteE() {
     const gl2 = await m.page.evaluate(OVERLAP);
     await T('UIQ-13-' + w + 'x' + h, 'Polish', 'More screen at ' + w + 'x' + h + ': every row can be scrolled fully into view, bubble out of the way', async () => {
       const bad = [];
-      if (n !== 5) bad.push('rows ' + n);
+      if (n !== 4) bad.push('rows ' + n);
       if (seen.size !== n) bad.push('rows reached ' + seen.size + ' of ' + n);
       if (gl2.length) bad.push('bubble: ' + gl2.join(', '));
       expect(bad.length === 0, bad.join('; '));
