@@ -355,6 +355,10 @@ jobs:
         run: node scripts/test_sort_queue.js
       - name: Transfer queue starts ticked, Never transfer, unlock to reach Keep best
         run: node scripts/test_transfer_simple.js
+      - name: A legacy move locks the copy from transfer
+        run: node scripts/test_legacy_lock.js
+      - name: BUILD and DONE tags, and the ask-first PvP bar
+        run: node scripts/test_tags_bar.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency

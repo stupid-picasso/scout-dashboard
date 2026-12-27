@@ -4216,6 +4216,16 @@ function _movepoolForUncached(name, form) {
   return null;
 }
 
+// Moves held by this copy that its species no longer learns the normal way (Elite TM or event only).
+function legacyMoves(p) {
+  const have = [p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean);
+  const pool = have.length ? movepoolFor(p.name, p.form) : null;
+  if (!pool) return [];
+  const plain = x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const now = new Set([...(pool.fast || []), ...(pool.charge || [])].map(plain)), old = new Set([...(pool.fastLegacy || []), ...(pool.chargeLegacy || [])].map(plain));
+  return have.filter(x => { const k = plain(variantMove(x, p.name, p.form || '', p.type)); return old.has(k) && !now.has(k); });
+}
+
 const REAL_EVOLUTION_TABLE = {
   "abra": { to: "Kadabra", candy: 25, itemKey: null, itemLabel: null },
   "aipom": { to: "Ambipom", candy: 100, itemKey: "sinnohStone", itemLabel: "Sinnoh Stone" },
@@ -8310,7 +8320,7 @@ if (typeof window !== 'undefined') {
     MEGA_EVOLUTION_COSTS, megaEvolveCostFor, MEGA_LEVEL_DATA, megaLevelsFor, megaCostAt, megaFormsFor, primalFormsFor, candyFamilyKey,
     MAX_DYNAMAX_SEED, MAX_GMAX, MAX_MOVE_BY_TYPE, MAX_MOVE_STEP_COST, MAX_XL_RANGE, MAX_TIER_GROUP, MAX_GROUP_COSTS, MAX_MOVE_IDS, maxGroupFor, maxStepCost, validMaxData, applyMaxData, maxDataDiff, maxDataSnapshot, MAX_BATTLE_TIERS, MAX_PARTICLES, MAX_METER, isMaxSeedSpecies, gmaxFor, maxBaseName, maxMoveType, maxAttackPower, maxGuardHp, maxSpiritPct, maxUpgradeCost, maxUpgradeCostWith, maxSpend, maxLearnStep, maxEntryCost, maxDaysToEarn, maxRating,
     REAL_EVOLUTION_TABLE, evolutionInfoFor, evolutionCostFor, EVOLUTION_COSTS,
-    MOVEPOOL_TABLE, movepoolFor, variantMove,
+    MOVEPOOL_TABLE, movepoolFor, variantMove, legacyMoves,
     PURIFY_COST_TABLE, purifyCostFor, purifyApexCostFor,
     PVP_TIER_GREAT, PVP_TIER_ULTRA, PVP_TIER_LITTLE, PVP_TIER_MASTER, PVP_TIER_MEGA, PVP_CUP_TABLES, pvpTableFor, pvpTierFor, pvpRowKeyFor, pvpShadowOnly, pvpMovesetFor, pvpMoveTypeFor, pvpMatchupsFor, spreadDistribution, spreadTopPctForRank, spreadCutRank, spreadStanding, dittoRanking, dittoRankOf,
     TYPE_CHART, STAB_MULTIPLIER, REFERENCE_DEFENCE, typeMultiplier, pvpSimulate, pvpSimFighter, pvpSimFighterFor, pvpSimPool, moveDamage, cycleDps, raidRating, AUTHORITATIVE_MOVES, WEATHER_TYPES, WEATHER_BOOST,

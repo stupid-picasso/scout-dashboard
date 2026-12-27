@@ -3560,7 +3560,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.641 &middot; built 2026-12-27{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.646 &middot; built 2026-12-27{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -3842,6 +3842,11 @@
               <span style="font:600 13px var(--font-display);color:var(--ink-700)">{{ detail.verdict.number }}</span>
             </div>
           </sc-if>
+          <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px;display:flex;flex-direction:column;gap:8px">
+            <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">BUILD / DONE</div>
+            <div class="su53">Both lock it. DONE also ends power-up and evolve advice.</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><sc-for list="{{ detail.buildTags }}" as="b"><button type="button" onClick="{{ b.onClick }}" aria-pressed="{{ b.pressed }}" class="om-press" style="min-height:44px;border:0;cursor:pointer;border-radius:var(--r-pill);background:{{ b.bg }};color:{{ b.fg }};font:600 13px var(--font-display)">{{ b.label }}</button></sc-for></div>
+          </div>
           <sc-if value="{{ detail.evolveMark }}" hint-placeholder-val="{{ false }}">
             <div style="background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:12px 12px;display:flex;flex-direction:column;gap:8px">
               <div style="font:600 13px var(--font-display);color:var(--ink-400);letter-spacing:.05em">EVOLVE BUTTON</div>
@@ -11120,6 +11125,33 @@ class Component extends DCLogic {
     return out;
   }
 
+  // The bar a nearly full bag asks for: 97 from 95% full, 98 from 98% full, none below (or with no bag size on file).
+  barFor() {
+    const bag = this.state.bagCapacity;
+    if (!(bag > 0)) return 0;
+    const full = this.effectiveRosterForMatch().length / bag;
+    return full >= 0.98 ? 98 : full >= 0.95 ? 97 : 0;
+  }
+
+  // Kept only for league reasons, all below `bar`? IV 42/45 or better is a Master candidate and always stays.
+  barDrops(p, res, bar) {
+    const league = /^(Best (Great|Ultra) League copy|Best Little Cup copy|PvP rank 96|PvP top 5%|Good league copy, moves not on file|In the .+ group$)/;
+    if (!res.all.some(x => league.test(x)) || !res.all.every(x => league.test(x) || /^IV \d/.test(x))) return false;
+    const ivs = this.ivsOf(p);
+    return !!ivs && ivs[0] + ivs[1] + ivs[2] < 42 && this.bestRank(p) < bar;
+  }
+
+  isDone(p) { return /^done:/.test((typeof this.keeperOverrideOf === 'function' && this.keeperOverrideOf(p)) || ''); }
+
+  // BUILD (investing) and DONE (finished) from the detail sheet. Both lock the copy; tapping the lit one clears it.
+  setBuildTag(p, value) {
+    const cur = { ...(this.state.keeperOverrides || {}) }, key = this.copyKeyOf(p), on = this.keeperOverrideOf(p) !== value;
+    delete cur[String(p.idx)];
+    if (on) cur[key] = value; else delete cur[key];
+    this.offerUndo(p.name + (on ? ' tagged' : ' tag removed'), ['keeperOverrides']);
+    this.setState({ keeperOverrides: cur }, () => { try { localStorage.setItem('scout.keeperOverrides.v1', JSON.stringify(cur)); } catch (e) {} this.clearDerivedCaches(); });
+  }
+
   keepFull(p, c) {
     const m = this.mechanics;
     const R = this.keepRules();
@@ -11179,6 +11211,9 @@ class Component extends DCLogic {
     // Dust and candy already spent: an unlocked second move is a hard lock, a copy powered to level 30+ a soft one the spare-copy rule keeps.
     if (p.chargeMove2) out.push('Second charge move unlocked');
     if (p.lvlMin >= 30) out.push('Powered up to level 30+');
+    // A legacy move takes an Elite TM or an event to get back: the copy that has it is locked.
+    const legacy = (m && m.legacyMoves && m.legacyMoves(p)) || [];
+    if (legacy.length) out.push('Legacy move: ' + legacy.join(', '));
     // One best copy per species per league. Others that are also 90%+ are redundant once the best is kept.
     this.leagueBestFor(p, c).forEach(b => out.push(b));
     // Master League: judged on the best form it can become, since a Dratini is a Dragonite in waiting.
@@ -11211,7 +11246,9 @@ class Component extends DCLogic {
     // The trainer's own call (Keeper review). KEEP is a hard lock. RELEASE drops every soft reason but never a hard lock.
     const ov = this.keeperOverrideOf(p);
     if (ov === 'keep') out.push('You chose to keep it');
-    const extra = ov === 'keep' ? null : this.extraCopyOf(p, c);
+    const tag = /^(build|done):(little|great|ultra|master)$/.exec(ov || ''), own = ov === 'keep' || !!tag;
+    if (tag) out.push((tag[1] === 'done' ? 'Done' : 'Build') + ' for ' + tag[2].charAt(0).toUpperCase() + tag[2].slice(1) + ' League');
+    const extra = own ? null : this.extraCopyOf(p, c);
     const generic = /^(IV \d|Raid attacker role|Good IV with known moves|Mega-capable with good IVs|Master League tier|Shadow with good IVs|Best (Great|Ultra) League copy|Best Little Cup copy)/;
     // The policy protections survive the spare-copy rule (the best copy per league and the top IV copy are not spares).
     let top = false; try { top = this.protectedTopIv(c).has(p); } catch (e) {}   // a stubbed test context may lack the helper
@@ -11229,13 +11266,16 @@ class Component extends DCLogic {
     if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, prot, released: true, extra, notes };
     if (typeof ScoutKeep === 'object') res = ScoutKeep.apply(this, p, c, res);
     // Groups the trainer unlocked to reach the Keep best target: those keeps turn soft, so only the cut line can take them.
-    const open = ov === 'keep' ? [] : ((this.state && this.state.cutUnlock) || []);
+    const open = own ? [] : ((this.state && this.state.cutUnlock) || []);
     if (open.length) {
       const hundo = typeof this.starsOf === 'function' && this.starsOf(p) === 4;   // 100% is never unlocked by the 3-star group
       const re = { size: / size \(showcases\)$/, pvp: /^(Best (Great|Ultra) League copy|Best Little Cup copy|PvP rank 96)/, stars3: /^(IV \d|Shadow with good IVs|Mega-capable with good IVs|Good IV with known moves)/ };
       const freed = res.hard.filter(x => open.some(k => !(hundo && k === 'stars3') && re[k] && re[k].test(x)));
       if (freed.length) res = { ...res, hard: res.hard.filter(x => freed.indexOf(x) < 0), soft: res.soft.concat(freed), unlocked: true };
     }
+    // The raised PvP bar: a copy kept only for a league rank under it is no longer kept.
+    const bar = (this.state && this.state.barRaise) || 0;
+    if (bar && !own && this.barDrops(p, res, bar)) res = { ...res, all: [], soft: [], hard: [], prot: [], barred: true };
     c.cacheFull.set(p, res);
     return res;
   }
@@ -12898,6 +12938,7 @@ class Component extends DCLogic {
     const rows = [];
     const keepCtx = this.keepContext(roster);
     roster.forEach(p => {
+      if (this.isDone && this.isDone(p)) return;
       // Dust spent on a copy the keep check would let go (or one replaced by a better copy in its evolution line) is wasted.
       if (!this.keepReasons(p, keepCtx).length) return;
       const prof = this.raidProfile(p);
@@ -20858,6 +20899,7 @@ class Component extends DCLogic {
     const add = (p, why) => { if (p && !held.has(String(p.idx)) && !out.has(p.idx) && !this.keepReasons(p, ctx).length) { const tradeFirst = typeof this.tradeFirstOf === 'function' && this.tradeFirstOf(p); out.set(p.idx, { p, why: tradeFirst ? 'Trade first, spare Legendary \u00b7 ' + why : why, soft: this.keepFull(p, ctx).soft, chosen: why === 'You chose to release it', tradeFirst }); } };
     // Pokemon the trainer chose to release go first, whatever the Keep best target says. A hard lock still wins (add() checks it).
     roster.forEach(p => { if (this.keeperOverrideOf(p) === 'release') add(p, 'You chose to release it'); });
+    if (this.state && this.state.barRaise) roster.forEach(p => { if (this.keepFull(p, ctx).barred) add(p, 'Under your ' + this.state.barRaise + '% bar'); });
     if (overBy) {
       // Rows run lowest score first, so the last few shown sit right at the line: those are the ones worth a second look.
       const sum = this.cutSafeSummary(roster, overBy), n = sum.show.length;
@@ -20884,7 +20926,7 @@ class Component extends DCLogic {
     let list = typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
     // With groups unlocked, never every copy of a species: the best one stays, unless the trainer chose to release it.
     const stays = new Set(roster.filter(p => !list.some(c => c.p.idx === p.idx)).map(p => p.dex)), worth = c => Number.isFinite(c.p.ivAvg) ? c.p.ivAvg : 0;
-    const spare = new Set(), freed = new Set(((this.state && this.state.cutUnlock) || []).length ? list.filter(c => this.keepFull(c.p, ctx).unlocked).map(c => c.p.dex) : []);
+    const spare = new Set(), freed = new Set(((this.state && this.state.cutUnlock) || []).length || (this.state && this.state.barRaise) ? list.filter(c => { const k = this.keepFull(c.p, ctx); return k.unlocked || k.barred; }).map(c => c.p.dex) : []);
     [...list].sort((a, b) => worth(b) - worth(a) || (b.p.cp || 0) - (a.p.cp || 0)).forEach(c => { if (freed.has(c.p.dex) && !c.chosen && !stays.has(c.p.dex)) { stays.add(c.p.dex); spare.add(c); } });
     if (spare.size) list = list.filter(c => !spare.has(c));
     return typeof window !== 'undefined' && window.ScoutLucky ? window.ScoutLucky(this, list) : list;
@@ -21337,7 +21379,7 @@ class Component extends DCLogic {
       title = 'Transfer queue';
       const have = this.effectiveRosterForMatch().length, bag = this.state.bagCapacity;
       count = rows.length ? rows.length + ' to look at \u00b7 transfer ' + n + ' \u2192 ' + (have - n) + ' left' + (bag > 0 ? ', ' + Math.max(0, bag - have + n) + ' free' : '') : 'Nothing to transfer.';
-      help = 'Pokemon the app would let go, plus any you queued, all ticked: untick what you want to keep this time, or tap Never transfer. Unlock a group to reach your Keep best number. Suggestions have no hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Copy the string, check the count in the game, transfer, then tap I transferred this batch.';
+      help = 'Pokemon the app would let go, plus any you queued, all ticked: untick what you want to keep this time, or tap Never transfer. Unlock a group to reach your Keep best number. Suggestions have no hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, legacy move, unmeasured IVs). Copy the string, check the count in the game, transfer, then tap I transferred this batch.';
       const stale = this.tierStaleNote(this.keepContext(roster)).join('. ');
       if (stale) lines.push(stale);
       if (n) btns.push({ label: 'I transferred ' + n, onClick: () => this.confirmBatchTransferred(picked.map(r => r.p)) });
@@ -21352,6 +21394,15 @@ class Component extends DCLogic {
           const on = open.includes(k);
           if (on || fl.set.size < fl.overBy) btns.push({ label: (on ? 'Lock ' : 'Unlock ') + label, onClick: () => this.setState({ cutUnlock: on ? open.filter(x => x !== k) : [...open, k] }) });
         });
+      }
+      const bar = this.barFor(), raised = this.state.barRaise;
+      if (raised) btns.push({ label: 'Undo bar ' + raised, onClick: () => this.setState({ barRaise: 0 }) });
+      else if (bar) {
+        const all = this.effectiveRosterForMatch(), ctx = this.keepContext(all), up = all.filter(p => this.barDrops(p, this.keepFull(p, ctx), bar)).length;
+        if (up) {
+          lines.push('Bag nearly full. PvP bar ' + bar + '% frees up to ' + up + ' more.');
+          btns.push({ label: 'Raise bar to ' + bar, onClick: () => this.setState({ barRaise: bar }) });
+        }
       }
       if ((this.state.transferQueue || []).length) btns.push({ label: 'Clear queue', onClick: () => { this.offerUndo('Cleared the queue', ['transferQueue']); this.clearTransferQueue(); } });
       if (q.open) {
@@ -23255,7 +23306,7 @@ class Component extends DCLogic {
     const heldForEvent = this.eventHeldIds(roster);
     const heldLittle = typeof this.littleHeldIds === 'function' ? (this.littleHeldIds(roster, keepCtx) || new Set()) : new Set();
     roster.forEach(p => {
-      if (done.has(p.idx)) return;
+      if (done.has(p.idx) || (this.isDone && this.isDone(p))) return;
       const evo = this.evoInfoFor(p);
       if (!evo) return;
       if (evo.ready === false) return;
@@ -23344,7 +23395,7 @@ class Component extends DCLogic {
     const heldLittle = typeof this.littleHeldIds === 'function' ? (this.littleHeldIds(roster, keepCtx) || new Set()) : new Set();
     const best = {}, copies = {};
     roster.forEach(p => {
-      if (done.has(p.idx) || heldForEvent.has(p.idx)) return;
+      if (done.has(p.idx) || heldForEvent.has(p.idx) || (this.isDone && this.isDone(p))) return;
       const evo = this.evoInfoFor(p);
       if (!evo || !evo.req || evo.need == null || evo.have == null || evo.have < evo.need || evo.itemReady === false) return;
       if (!this.keepReasons(p, keepCtx).length) return;
@@ -25023,7 +25074,7 @@ class Component extends DCLogic {
 
   buildOptimizePlan(roster) {
     const completedSet = new Set(this.state.completedIds || []);
-    const notDone = (p) => !completedSet.has(p.idx);
+    const notDone = (p) => !completedSet.has(p.idx) && !(this.isDone && this.isDone(p));
     const R = this.keepRules();
     const withRank = roster.map(p => ({ p, rank: this.bestRank(p) }));
     // Ties in rank break by CP then idx, so the same picks come back whatever order the roster is in.
@@ -27145,7 +27196,11 @@ class Component extends DCLogic {
           const fm = this.formMismatchOf(p);
           return fm ? { text: 'Its measured IVs, CP and HP fit only the ' + fm.label + ' form, not ' + this.bulkFormLabel(fm.from) + (fm.reviewed ? ' (you set that by hand)' : '') + '. Ranks, types and tiers here are for the wrong form until it is set. It is locked from transfer lists meanwhile.', label: 'SET ' + String(fm.label).toUpperCase(), onFix: () => { this.bulkPickFormNow(p, fm.form); this.closeDetail(); } } : null;
         })(),
-        markTransferred: () => this.askTransferConfirm(p, () => this.closeDetail())
+        markTransferred: () => this.askTransferConfirm(p, () => this.closeDetail()),
+        buildTags: ['little', 'great', 'ultra', 'master'].reduce((out, lk) => out.concat(['build', 'done'].map(kind => {
+          const value = kind + ':' + lk, on = this.keeperOverrideOf(p) === value;
+          return { label: lk.charAt(0).toUpperCase() + '-' + kind.toUpperCase(), pressed: String(on), bg: on ? 'var(--ink-900)' : 'var(--surface-muted)', fg: on ? 'var(--surface-page)' : 'var(--ink-900)', onClick: () => this.setBuildTag(p, value) };
+        })), [])
       };
       const dTab = this.state.detailTab || 'appraisal';
       const evoInfo = this.evoInfoFor(p);
