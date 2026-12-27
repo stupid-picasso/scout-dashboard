@@ -64,11 +64,11 @@ jobs:
     steps:
       - name: Checkout repo
         if: matrix.link != ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python
         if: matrix.link != ''
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
 
@@ -107,7 +107,7 @@ jobs:
 
       - name: Keep this video's reads as a build artifact (not in git)
         if: matrix.link != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: iv-reads-${{ matrix.idx }}
           path: data/appraisal_import.json
@@ -116,7 +116,7 @@ jobs:
 
       - name: Keep the debug images and bar diagnostics as a build artifact (not in git)
         if: always() && matrix.link != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: iv-debug-${{ matrix.idx }}
           path: |
@@ -139,12 +139,12 @@ jobs:
       IN_FRESH: ${{ inputs.fresh_import || 'true' }}
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download every video's reads
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: iv-reads-*
           path: iv-parts
@@ -159,7 +159,7 @@ jobs:
 
       # Kept as a build artifact whether or not it is committed (a diagnostic run, commit = false, only produces this).
       - name: Keep the combined reads as a build artifact (not in git)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: iv-combined
           path: data/appraisal_import_latest.json

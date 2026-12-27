@@ -35,8 +35,8 @@ jobs:
       # The tests that do not gate, each named once. A gating step leaves them out with QA_SKIP; the report-only step beside it runs only them with QA_ONLY.
       WEBKIT_TIMING_TESTS: '^PERF-01$'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - name: Install tooling and browsers
@@ -67,7 +67,7 @@ jobs:
       - name: Offline launch (service worker, Chromium)
         if: matrix.shard == 'a' && matrix.browser == 'chromium'
         run: node scripts/qa_offline_check.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: qa-${{ matrix.browser }}-${{ matrix.shard }}
@@ -84,8 +84,8 @@ jobs:
       QA_BROWSER: ${{ matrix.browser }}
       WEBKIT_A11Y_TESTS: '^(AXE|KEY|THEME|CASE)'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - name: Install tooling and browsers
@@ -103,7 +103,7 @@ jobs:
         if: matrix.browser == 'webkit'
         continue-on-error: true
         run: QA_ONLY="$WEBKIT_A11Y_TESTS" QA_OUT=qa-axe-webkit.json QA_AXE_OUT=axe-webkit.json node scripts/qa/qa_run.js d
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: qa-sync-${{ matrix.browser }}
@@ -121,8 +121,8 @@ jobs:
     env:
       QA_BROWSER: ${{ matrix.browser }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - name: Install tooling and browsers
@@ -134,7 +134,7 @@ jobs:
           QA_ONLY: '^(AUTH|DATA)'
           QA_AXE_OUT: axe-auth-${{ matrix.browser }}.json   # suite d writes its axe file at the end even when no AXE test ran
         run: QA_OUT=qa-sync-auth-${{ matrix.browser }}.json node scripts/qa/qa_run.js d
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: qa-sync-auth-${{ matrix.browser }}
@@ -146,8 +146,8 @@ jobs:
     env:
       QA_BROWSER: chromium
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - name: Install tooling and browsers
@@ -162,7 +162,7 @@ jobs:
           # Floors from measured values: performance 37 on the runner (run 44446605697) and 38 to 40 locally in three runs, accessibility 100 in all four.
           # 30 is a 7-point margin under the lowest sample, so a real regression fails; 95 leaves room for one new minor finding.
           LH_MIN_PERF=30 LH_MIN_A11Y=95 node scripts/qa/qa_lighthouse.js lighthouse.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: qa-extras

@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
 
@@ -361,6 +361,8 @@ jobs:
         run: node scripts/test_tags_bar.js
       - name: iPhone app - IV screenshots and the live list check
         run: node scripts/test_ios_shots_list.js
+      - name: Keys - wider check, and actions pinned to a commit
+        run: node scripts/test_key_scan.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency

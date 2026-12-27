@@ -15,7 +15,7 @@ jobs:
     # The GitHub image that carries Xcode 27 / the iOS 27 SDK (macos-15 and macos-26 stop at Xcode 26).
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check the toolchain
         run: |
@@ -28,7 +28,7 @@ jobs:
           xcrun swiftc native/screen-capture/ios/Sources/ScreenCapturePlugin/PixelSampler.swift native/screen-capture/ios/check/main.swift -o "$RUNNER_TEMP/colours"
           "$RUNNER_TEMP/colours"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -102,7 +102,7 @@ jobs:
           cp -R ios-shell/ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
           zip -qr Professor.ipa Payload
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Professor-ipa
           path: Professor.ipa
