@@ -513,6 +513,10 @@ jobs:
         run: node scripts/test_ios_reader_names.js
       - name: Reader - move variants, cut and split caught headings
         run: node scripts/test_ios_reader_variants.js
+      - name: Reader - broken caught headings, Vise Grip, Eternatus, half read copies
+        run: node scripts/test_ios_reader_broken.js
+      - name: Form review lists only what the scan does not settle
+        run: node scripts/test_form_settled.js
       - name: Raid - trainers needed
         run: node scripts/test_raid_need.js
       - name: Weekly coach on Today (rules pick, AI chooses among their ids)

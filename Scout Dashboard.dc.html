@@ -2534,7 +2534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.635 &middot; built 2026-12-26{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.636 &middot; built 2026-12-27{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -7937,11 +7937,19 @@ class Component extends DCLogic {
     });
   }
 
+  // The scan settles the form: the types read belong to one form only, it is the one held, and CP/HP do not contradict it.
+  formSettledByScan(p) {
+    const m = this.mechanics;
+    if (!m || !m.formForTypes || !p.type || this.formMismatchOf(p)) return false;
+    const seen = m.formForTypes(p.name, p.type, p.dex);
+    return !!seen && seen === this.formKeyOf(p) && this.bulkFormFits(p, seen) !== false;
+  }
+
   bulkFormPending() {
     const m = this.mechanics;
     if (!m || !m.hasRegionalForms) return [];
     const skip = new Set(this.state.bulkSkip || []);
-    return this.effectiveRosterForMatch().filter(p => p.dex != null && (!p.formReviewed || this.formMismatchOf(p)) && !skip.has(p.idx) && m.hasRegionalForms(p.name, p.dex))
+    return this.effectiveRosterForMatch().filter(p => p.dex != null && (!p.formReviewed || this.formMismatchOf(p)) && !skip.has(p.idx) && m.hasRegionalForms(p.name, p.dex) && !this.formSettledByScan(p))
       .sort((a, b) => (!!this.formMismatchOf(b) - !!this.formMismatchOf(a)) || String(a.name).localeCompare(String(b.name)) || (b.cp || 0) - (a.cp || 0));
   }
 
@@ -24925,7 +24933,7 @@ class Component extends DCLogic {
       if (rosterFilter === 'pvp') return this.isPvpWorthy(p);
       if (rosterFilter === 'max') return this.isMaxCapable(p);
       if (rosterFilter === 'cpcheck') return !!p.cpCheck;
-      if (rosterFilter === 'formCheck') return !p.formReviewed && !!(this.mechanics && this.mechanics.hasRegionalForms && p.dex != null && this.mechanics.hasRegionalForms(p.name, p.dex));
+      if (rosterFilter === 'formCheck') return !p.formReviewed && !!(this.mechanics && this.mechanics.hasRegionalForms && p.dex != null && this.mechanics.hasRegionalForms(p.name, p.dex)) && !this.formSettledByScan(p);
       if (rosterFilter === 'costume') return !!p.costume;
       if (rosterFilter === 'background') return !!p.background;
       if (rosterFilter === 'noType') return !this.typeOf(p);

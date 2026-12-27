@@ -38,6 +38,7 @@ function createReader() {
     Object.keys(d.gmax || {}).forEach(function (n) { gmax[speciesKey(n)] = d.gmax[n]; });
     data = { gmax: gmax, species: species, cpm: d.cpm || [], fast: set(d.fast), charged: charged, forms: forms, types: types, keep: keepData(d.keep), alt: {} };
     Object.keys(d.alt || {}).forEach(function (n) { data.alt[speciesKey(n)] = d.alt[n]; });
+    if (charged['vice grip']) charged['vise grip'] = true;   // the game's spelling
     data.fastLoose = loose(data.fast); data.chargedLoose = loose(data.charged);
     if (d.keep && mechanics && mechanics.setPvpMaxLevel && d.keep.maxLevel) mechanics.setPvpMaxLevel(d.keep.maxLevel);
   }
@@ -47,6 +48,7 @@ function createReader() {
   function loose(set) { var o = {}; Object.keys(set).forEach(function (m) { o[letters(m)] = m; }); return o; }
   // The name to save: as on screen when the table spells it so, else the table's spelling. '' when it is no move.
   function moveName(set, index, name) {
+    if (/^vise grip$/i.test(name)) name = 'vice grip';   // saved as the tables spell it
     if (set[name.toLowerCase()]) return name.replace(/(^|\s)([a-z])/g, function (m, gap, c) { return gap + c.toUpperCase(); });
     var own = index && index[letters(name)];
     return own ? own.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) : '';
@@ -189,14 +191,15 @@ function createReader() {
   var HEADINGS = [
     [/^CAUGHT IN THE (?:V|W|WI|WIL|MILD)$/, 'CAUGHT IN THE WILD'],
     [/^CAUGHT AT A M ?(?:BA|B)?T?TLE$/, 'CAUGHT AT A MAX BATTLE'],
+    [/^CAUGHT AT A MA [A-Z]?TLE$/, 'CAUGHT AT A MAX BATTLE'],   // the game's close button lies over "X BAT"
     [/^CAUGHT AT A RAIL$/, 'CAUGHT AT A RAID'],
-    [/^CAUGHT THR[A-Z]* (?:[A-Z] )?G?O PASS$/, 'CAUGHT THROUGH A GO PASS'],
+    [/^CAUGHT THR[A-Z]* (?:[A-Z] )?P?[GS]?O PASS$/, 'CAUGHT THROUGH A GO PASS'],
     [/^CAUGHT AFTER (?:[A-Z]* )?[A-Z]*ING GRUNT$/, 'CAUGHT AFTER DEFEATING GRUNT'],
     [/^CAUGHT DURING F[A-Z]* ?RESEARCH$/, 'CAUGHT DURING FIELD RESEARCH'],
     [/^A MEGA RAID REMOTELY CAUG[A-Z ]*$/, 'REMOTELY CAUGHT AT A MEGA RAID'],
     [/^CAUGHT THROUG[A-Z]?$/, 'CAUGHT THROUGH A GO PASS'],
     // "TIMED" or "FIELD" lost: still a research catch.
-    [/^CAUGHT DURIN[A-Z]* (?:D )?RESEARCH$/, 'CAUGHT DURING RESEARCH']
+    [/^CAUGHT DURIN[A-Z]* (?:(?:D|[^A-Z ]+) )?RESEARCH$/, 'CAUGHT DURING RESEARCH']
   ];
   function heading(t) { var known = HEADINGS.filter(function (h) { return h[0].test(t); })[0]; return known ? known[1] : t; }
   // A date the game could show: from 2016 on, with a day and a month that exist.
@@ -313,6 +316,9 @@ function createReader() {
     var bare = !to.place && !to.date && (from.place || from.date) && (from.rank || 0) >= (to.rank || 0);
     // The same heading cut short does not replace the whole one seen before.
     var whole = bare && to.caught && to.caught.length > from.caught.length && to.caught.slice(0, 12) === from.caught.slice(0, 12) ? to.caught : from.caught;
+    // The same place with a date, after one without: a heading broken by a button must not shut the whole box out.
+    var dated = !to.date && !!from.date && !!to.place && (from.rank || 0) === (to.rank || 0) && town(to.place) === town(from.place);
+    if (dated) { to.caught = fuller(from.caught, to.caught); to.place = fuller(to.place, from.place); to.date = from.date; return; }
     if (!to.caught || bare || (from.rank || 0) > (to.rank || 0)) { to.caught = whole; to.place = from.place || ''; to.date = from.date || ''; to.rank = from.rank; return; }
     if ((from.rank || 0) === (to.rank || 0) && sameBox(to, from)) {
       to.caught = fuller(to.caught, from.caught);
@@ -894,7 +900,8 @@ function createReader() {
   function movesDone(x) { return !!x.fast && !!x.charged && (x.charged.length === 2 || !!x.attackEnd); }
   // All three: a covered date must show as missing, so the owner can scroll to it again.
   function caughtDone(x) { return !!x.caught && !!x.date && (!!x.place || x.placeless >= 2); }
-  function maxDone(x) { return !x.dmax || (!!x.maxAttackLevel && !!x.guardLevel && !!x.spiritLevel); }
+  // Eternatus has the Max Moves banner and no tiles under it.
+  function maxDone(x) { return !x.dmax || x.name === 'Eternatus' || (!!x.maxAttackLevel && !!x.guardLevel && !!x.spiritLevel); }
 
   // A CP with digits lost ("180" for 1802, "44" for 448).
   function cutOff(a, b) {
@@ -1121,7 +1128,7 @@ function createReader() {
   }
   // A row with no CP that holds another row's weight, or the CP that row has, is two pages caught mid-swipe: no row.
   function dropBlends(spare) {
-    reads = reads.filter(function (o) { return o === spare || dinged[o.id] || !borrowed(o); });
+    reads = reads.filter(function (o) { return o === spare || dinged[o.id] || (!borrowed(o) && !halfCopy(o)); });
     reads = reads.filter(function (o) {
       return o === spare || o.cp || o.cpSeen || dinged[o.id] || !reads.some(function (p) { return p.cp && p.name !== o.name && ((o.weight && p.weight === o.weight) || (o.badCp && p.cp === o.badCp)); });
     });
@@ -1139,6 +1146,20 @@ function createReader() {
       any(function (p) { return p.name !== o.name && p.weight === o.weight; });
     return !o.cpSeen && !!o.weight && !!o.height && any(function (p) { return p.name === o.name && p.weight === o.weight && p.hp !== o.hp; }) &&
       any(function (p) { return p.name !== o.name && p.hp === o.hp && p.height === o.height; });
+  }
+
+  // A half read (no move) of a Pokemon also in the list in full, with one value misread or borrowed from the next page.
+  function halfCopy(o) {
+    if (o.fast || (o.charged && o.charged.length) || o.cpSeen) return false;
+    return reads.some(function (p) {
+      if (p === o || !p.fast || !p.cp || p.name !== o.name || p.hp !== o.hp) return false;
+      var weight = !!o.weight && p.weight === o.weight, height = !!o.height && p.height === o.height;
+      if (!o.cp) return height && (!o.caught || cutDate(o.weight, p.weight));   // "86kg" for "45.86kg"
+      if (o.caught || !weight) return false;
+      if (o.cp === p.cp) return true;
+      var a = String(o.cp), b = String(p.cp);
+      return height && a.length === b.length && a.split('').filter(function (c, i) { return c !== b[i]; }).length === 1;
+    });
   }
 
   // Puts the Pokemon shown into the list, or finds it there.
