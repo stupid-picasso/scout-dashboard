@@ -3560,7 +3560,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.636 &middot; built 2026-12-27{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.641 &middot; built 2026-12-27{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -11228,6 +11228,14 @@ class Component extends DCLogic {
     let res = { all: outKept, soft, hard: outKept.filter(x => soft.indexOf(x) < 0), prot, extra, notes };
     if (ov === 'release') res = { all: res.hard, soft: [], hard: res.hard, prot, released: true, extra, notes };
     if (typeof ScoutKeep === 'object') res = ScoutKeep.apply(this, p, c, res);
+    // Groups the trainer unlocked to reach the Keep best target: those keeps turn soft, so only the cut line can take them.
+    const open = ov === 'keep' ? [] : ((this.state && this.state.cutUnlock) || []);
+    if (open.length) {
+      const hundo = typeof this.starsOf === 'function' && this.starsOf(p) === 4;   // 100% is never unlocked by the 3-star group
+      const re = { size: / size \(showcases\)$/, pvp: /^(Best (Great|Ultra) League copy|Best Little Cup copy|PvP rank 96)/, stars3: /^(IV \d|Shadow with good IVs|Mega-capable with good IVs|Good IV with known moves)/ };
+      const freed = res.hard.filter(x => open.some(k => !(hundo && k === 'stars3') && re[k] && re[k].test(x)));
+      if (freed.length) res = { ...res, hard: res.hard.filter(x => freed.indexOf(x) < 0), soft: res.soft.concat(freed), unlocked: true };
+    }
     c.cacheFull.set(p, res);
     return res;
   }
@@ -11247,7 +11255,7 @@ class Component extends DCLogic {
     // Ranked with favourites ignored, so a favourite never moves the line: it only takes its copy out of the set (more locks, never more released).
     const bc = roster.some(p => p.favorite) ? this.keepContext(roster.map(p => ({ ...p, favorite: 0, o: p })), 1) : c;
     const rows = this.cutScoreRows(bc.roster, bc);
-    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3 ? (out.three = (out.three || 0) + 1) : out.set.add(q.idx)); });
+    rows.filter(r => !r.keep.length).slice(0, overBy).forEach(r => { const q = r.p.o || r.p; this.keepFull(q, c).hard.length || (typeof this.starsOf === 'function' && this.starsOf(q) >= 3 && !((this.state.cutUnlock || []).includes('stars3') && this.starsOf(q) === 3) ? (out.three = (out.three || 0) + 1) : out.set.add(q.idx)); });
     out.taken = out.set.size;
     const kept = rows.filter(r => !out.set.has(r.p.idx));
     const ivs = kept.map(r => r.p.ivAvg).filter(Number.isFinite);
@@ -20873,7 +20881,12 @@ class Component extends DCLogic {
     roster.forEach(p => { const x = this.keepFull(p, ctx).extra; if (x) add(p, 'Extra copy: you own ' + x.n + ' ' + p.name + ' of this kind and the ' + x.kept + ' that stay already cover it (' + x.jobs.join(', ') + ')'); });
     // Measured, nothing marks it as valuable and no league wants it: the app's rule is to let it go.
     roster.forEach(p => { if (!this.needsAppraisal(p)) add(p, 'No league, raid or rarity value'); });
-    const list = typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
+    let list = typeof this.keepBattleCopy === 'function' ? this.keepBattleCopy(roster, [...out.values()]) : [...out.values()];
+    // With groups unlocked, never every copy of a species: the best one stays, unless the trainer chose to release it.
+    const stays = new Set(roster.filter(p => !list.some(c => c.p.idx === p.idx)).map(p => p.dex)), worth = c => Number.isFinite(c.p.ivAvg) ? c.p.ivAvg : 0;
+    const spare = new Set(), freed = new Set(((this.state && this.state.cutUnlock) || []).length ? list.filter(c => this.keepFull(c.p, ctx).unlocked).map(c => c.p.dex) : []);
+    [...list].sort((a, b) => worth(b) - worth(a) || (b.p.cp || 0) - (a.p.cp || 0)).forEach(c => { if (freed.has(c.p.dex) && !c.chosen && !stays.has(c.p.dex)) { stays.add(c.p.dex); spare.add(c); } });
+    if (spare.size) list = list.filter(c => !spare.has(c));
     return typeof window !== 'undefined' && window.ScoutLucky ? window.ScoutLucky(this, list) : list;
   }
 
@@ -21209,16 +21222,34 @@ class Component extends DCLogic {
     const ctx = this.keepContext(roster), cand = this.sqCandidates();
     const queued = (this.state.transferQueue || []).map(i => byIdx.get(String(i))).filter(Boolean), isQ = new Set(queued.map(p => String(p.idx)));
     const gone = p => ({ label: 'Gone', onClick: () => this.confirmRemove(p) });
+    const never = p => ({ label: 'Never transfer', onClick: () => this.neverTransfer(p) });
     const info = this.queueGroups(cand);
     const rank = c => c.tradeFirst ? 3 : c.soft && c.soft.length ? 2 : c.chosen ? 0 : 1;
     return queued.map(p => {
       const why = this.keepReasons(p, ctx);
-      return { key: String(p.idx), p, name: name(p), sub: sub(p), pick: !why.length, reason: why.length ? 'You queued it, but the app would keep it: ' + why[0] : 'You queued it', acts: [{ label: 'Unqueue', onClick: () => this.unqueueTransfer(p.idx) }, gone(p)] };
+      return { key: String(p.idx), p, name: name(p), sub: sub(p), pick: !why.length, reason: why.length ? 'You queued it, but the app would keep it: ' + why[0] : 'You queued it', acts: [{ label: 'Unqueue', onClick: () => this.unqueueTransfer(p.idx) }, never(p)] };
     }).concat(cand.filter(c => !isQ.has(String(c.p.idx))).sort((a, b) => rank(a) - rank(b)).map(c => ({
       key: String(c.p.idx), p: c.p, name: name(c.p), sub: sub(c.p), pick: !c.tradeFirst,
       reason: this.queueReason(c, info),
-      acts: c.tradeFirst ? [gone(c.p)] : [{ label: 'Keep for now', onClick: () => this.holdTransfer(c.p) }, gone(c.p)]
+      acts: c.tradeFirst ? [gone(c.p), never(c.p)] : [never(c.p)]
     })));
+  }
+
+  // "Never transfer": the same lock as Keeper review's KEEP, saved with the Pokemon.
+  neverTransfer(p) {
+    this.offerUndo(p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown') + ' will never be offered for transfer', ['keeperOverrides']);
+    const cur = { ...(this.state.keeperOverrides || {}) };
+    delete cur[String(p.idx)]; cur[this.copyKeyOf(p)] = 'keep';
+    this.setState({ keeperOverrides: cur }, () => { try { localStorage.setItem('scout.keeperOverrides.v1', JSON.stringify(cur)); } catch (e) {} this.clearDerivedCaches(); });
+  }
+
+  // Keep best wants more than the locks allow: open one group at a time, safest first, until it is reached.
+  reachKeepTarget(n) {
+    const order = ['size', 'pvp', 'stars3'];
+    this.setState({ cutUnlock: order.slice(0, n || 1) }, () => {
+      const fl = this.floatCut(this.keepContext(this.effectiveRosterForMatch()));
+      if (fl.set.size < fl.overBy && (n || 1) < order.length) this.reachKeepTarget((n || 1) + 1);
+    });
   }
 
   // Tag strings and confirms go per tag and per direction: each pasted search gets one tag added or removed.
@@ -21265,13 +21296,16 @@ class Component extends DCLogic {
 
   sortVals(screen, kr) {
     const q = this.state.sq && this.state.sq.at === screen ? this.state.sq : { at: screen, sel: [] };
-    const rows = this.sqRows(screen, kr), sel = new Set(q.sel || []);
+    const rows = this.sqRows(screen, kr), queue = screen !== 'keepreview' && screen !== 'tags';
+    // The transfer queue starts with every pick ticked; `off` holds what the trainer unticked.
+    const off = new Set(q.off || []), sel = new Set(queue ? rows.filter(r => r.pick && !off.has(r.key)).map(r => r.key) : q.sel || []);
+    const tick = keys => this.setState({ sq: queue ? { ...q, off: rows.filter(r => r.pick && !keys.has(r.key)).map(r => r.key) } : { ...q, sel: [...keys] } });
     const picked = rows.filter(r => r.pick && sel.has(r.key)), pickable = rows.filter(r => r.pick), n = picked.length;
     const cp = (text, key) => ({ label: this.state.copiedKey === key ? 'Copied' : 'Copy string', onClick: () => this.copyText(text, key) });
     const batch = (b, title, key, more) => ({ title, text: b.text, expect: 'The game should show ' + b.n + ' Pokemon.', names: b.names.join(' \u00b7 '), acts: [cp(b.text, key)].concat(more || []) });
     const btns = [], lines = [];
     let batches = [], title, help, count, manual = [];
-    if (pickable.length) btns.push({ label: n ? 'Clear ' + n : 'Select all', onClick: () => this.setState({ sq: { ...q, sel: n ? [] : pickable.map(r => r.key) } }) });
+    if (pickable.length) btns.push({ label: n ? 'Clear ' + n : 'Select all', onClick: () => tick(new Set(n ? [] : pickable.map(r => r.key))) });
     if (rows.length) btns.push({ label: q.open ? 'Hide strings' : 'Copy game string', onClick: () => this.setState({ sq: { ...q, open: !q.open } }) });
     if (screen === 'keepreview') {
       title = 'Keeper review'; count = kr.krEmpty || kr.krCount;
@@ -21300,11 +21334,25 @@ class Component extends DCLogic {
       }
     } else {
       const roster = this.effectiveRosterForMatch();
-      title = 'Transfer queue'; count = rows.length ? rows.length + ' to look at' : 'Nothing to transfer.';
-      help = 'Pokemon the app would let go, plus any you queued. Suggestions have no hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Copy the string, check the count in the game, transfer, then tap I transferred this batch.';
+      title = 'Transfer queue';
+      const have = this.effectiveRosterForMatch().length, bag = this.state.bagCapacity;
+      count = rows.length ? rows.length + ' to look at \u00b7 transfer ' + n + ' \u2192 ' + (have - n) + ' left' + (bag > 0 ? ', ' + Math.max(0, bag - have + n) + ' free' : '') : 'Nothing to transfer.';
+      help = 'Pokemon the app would let go, plus any you queued, all ticked: untick what you want to keep this time, or tap Never transfer. Unlock a group to reach your Keep best number. Suggestions have no hard lock (shiny, lucky, favourite, XXL/XXS, legendary, purified, nondo, unmeasured IVs). Copy the string, check the count in the game, transfer, then tap I transferred this batch.';
       const stale = this.tierStaleNote(this.keepContext(roster)).join('. ');
       if (stale) lines.push(stale);
       if (n) btns.push({ label: 'I transferred ' + n, onClick: () => this.confirmBatchTransferred(picked.map(r => r.p)) });
+      const target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
+      if (have > target) {
+        const fl = this.floatCut(this.keepContext(this.effectiveRosterForMatch())), open = this.state.cutUnlock || [];
+        if (fl.set.size < fl.overBy) {
+          lines.push('Keep best ' + target + ': locks leave you ' + (fl.overBy - fl.set.size) + ' short.');
+          btns.push({ label: 'Reach ' + target, onClick: () => this.reachKeepTarget() });
+        }
+        [['size', 'XXL/XXS'], ['pvp', 'extra PvP'], ['stars3', '3-star']].forEach(([k, label]) => {
+          const on = open.includes(k);
+          if (on || fl.set.size < fl.overBy) btns.push({ label: (on ? 'Lock ' : 'Unlock ') + label, onClick: () => this.setState({ cutUnlock: on ? open.filter(x => x !== k) : [...open, k] }) });
+        });
+      }
       if ((this.state.transferQueue || []).length) btns.push({ label: 'Clear queue', onClick: () => { this.offerUndo('Cleared the queue', ['transferQueue']); this.clearTransferQueue(); } });
       if (q.open) {
         const v = this.bulkStringVals(n ? new Set(picked.map(r => r.key)) : null);
@@ -21317,13 +21365,13 @@ class Component extends DCLogic {
         if (v.bulkHoldLine) btns.push({ label: 'Put held back', onClick: v.onBulkHoldClear });
         batches = v.bulkBatches.map(b => ({ title: b.title + ' \u00b7 ' + b.kindText, text: b.text, expect: b.expect, names: b.names, acts: [{ label: b.copyLabel, onClick: b.onCopy }, { label: 'I transferred this batch', onClick: b.onDone }] }));
       }
-      btns.push({ label: 'More string tools', onClick: () => { this.setState({ toolsMode: 'bulk' }); this.goToTab('tools'); } });
+      if (q.open) btns.push({ label: 'More string tools', onClick: () => { this.setState({ toolsMode: 'bulk' }); this.goToTab('tools'); } });
     }
     if (manual.length) lines.push('By hand (a search would catch others): ' + manual.slice(0, 8).map(p => p.name + ' ' + (p.cp ? p.cp + ' CP' : 'CP unknown')).join(', '));
     const max = screen === 'keepreview' ? rows.length : q.n || 30;
     return {
       title, help, count, btns, lines, batches, picker: screen === 'recommend', role: screen === 'keepreview' ? 'main' : 'region',
-      rows: rows.slice(0, max).map(r => ({ ...r, head: r.head || '', on: sel.has(r.key), onToggle: () => { const s = new Set(sel); if (!s.delete(r.key)) s.add(r.key); this.setState({ sq: { ...q, sel: [...s] } }); }, onOpen: () => this.openDetail(r.p) })),
+      rows: rows.slice(0, max).map(r => ({ ...r, head: r.head || '', on: sel.has(r.key), onToggle: () => { const s = new Set(sel); if (!s.delete(r.key)) s.add(r.key); tick(s); }, onOpen: () => this.openDetail(r.p) })),
       more: screen === 'keepreview' ? (kr.krMore ? 'Show more' : '') : rows.length > max ? 'Show more (' + (rows.length - max) + ' left)' : '',
       onMore: screen === 'keepreview' ? kr.onKrMore : () => this.setState({ sq: { ...q, n: max + 30 } })
     };
@@ -27715,8 +27763,9 @@ class Component extends DCLogic {
           tip = 'Over capacity by ' + Math.abs(free) + ' — new catches may be blocked or force an immediate transfer. Clear space now.';
         } else if (free < REC_BUFFER) {
           color = 'var(--type-electric)';
+          const queued = typeof this.sqCandidates === 'function' ? this.sqCandidates().length : transferPool.length;
           tip = 'Keep at least ~' + REC_BUFFER + ' spots open for spontaneous catches and events' + rateNote + '. ' +
-                (transferPool.length ? ('You have ' + transferPool.length + ' Transfer Candidates below — clearing even some of those covers it.') : 'No Transfer Candidates queued right now — appraise more of your low-IV mons to surface some.');
+                (queued ? (queued + ' Pokemon are waiting in Box \u203a Clean up \u203a Transfer.') : 'Nothing is waiting to be transferred right now.');
         } else {
           color = 'var(--grass-700)';
           tip = 'Comfortable buffer — ' + free + ' spots open, above the ~' + REC_BUFFER + ' we would recommend keeping free' + rateNote + '.';
@@ -27760,6 +27809,7 @@ class Component extends DCLogic {
         const buttonLabel = overBy > 0 ? ('Reevaluate: show ' + (shown >= overBy ? 'bottom ' + overBy : shown + ' safe')) : 'Reevaluate roster';
         const wiped = sum && typeof this.cutWipedSpecies === 'function' ? this.cutWipedSpecies(roster, show) : [];
         let wipeWarning = wiped.length ? 'Warning: this cut releases every copy of ' + wiped.length + (wiped.length === 1 ? ' species: ' : ' species: ') + wiped.slice(0, 8).map(w => 'all ' + w.n + ' of your ' + w.name).join(', ') + (wiped.length > 8 ? ', and ' + (wiped.length - 8) + ' more' : '') + '. Favourite one of each, or raise the target, to keep it.' : '';
+        if (wipeWarning && (this.state.cutUnlock || []).length) wipeWarning += ' The Transfer queue keeps the best one of each.';
         const only = sum && typeof this.cutWipedSingles === 'function' ? this.cutWipedSingles(roster, show) : [];
         const onlyLine = only.length ? only.length + (only.length === 1 ? ' species has' : ' species have') + ' their only copy on the cut list (' + only.slice(0, 6).map(w => w.name).join(', ') + (only.length > 6 ? ', and ' + (only.length - 6) + ' more' : '') + ').' : '';
         if (onlyLine) wipeWarning = wipeWarning ? wipeWarning + ' ' + onlyLine : 'Warning: ' + onlyLine;
