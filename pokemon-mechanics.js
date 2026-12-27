@@ -7930,9 +7930,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Show window', () => plugin.showWindow().then(refresh, fail));
   const readShots = mode => () => {
     result = null; said = ''; asked = null;
-    plugin.importPhotos({ data: JSON.stringify(readerData()), mode }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
+    return plugin.importPhotos({ data: JSON.stringify(readerData()), mode }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } return r.picked; }));
   };
-  if (plugin.importPhotos) { button('Read screenshots', readShots('details')); button('Read IV screenshots', readShots('ivs')); }
+  if (plugin.importPhotos) { button('Read screenshots', () => readShots('details')().catch(fail)); button('Read IV screenshots', () => readShots('ivs')().catch(fail)); }
   const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
   ding.type = 'checkbox'; ding.checked = true;
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
@@ -8225,7 +8225,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   const placeList = () => {
     const input = document.querySelector('input[aria-label="Check against the game: recording of the Pokemon list"]'), at = input && input.parentNode.parentNode;
     if (at && window.ScoutApp && at.nextSibling !== listBox) at.parentNode.insertBefore(listBox, at.nextSibling);
+    if (at && window.ScoutApp && plugin.importPhotos && at.previousSibling !== shots) at.parentNode.insertBefore(shots, at);
   };
+  // The same two screenshot readers under Photos and video. The result is checked and saved in the Scan screen card, so go there.
+  const shots = el('div', 'display:flex;flex-direction:column;gap:8px'), shotNote = el('div', 'font:13px var(--font-body);color:var(--ink-500)');
+  shots.setAttribute('data-shots-media', '');
+  [['Read screenshots', 'details'], ['Read IV screenshots', 'ivs']].forEach(([label, mode]) => {
+    const b = el('button', 'min-height:44px', label);
+    b.type = 'button'; b.className = 'om-press ui-btn-tint';
+    b.onclick = () => {
+      shotNote.textContent = '';
+      readShots(mode)().then(picked => { if (picked) window.ScoutApp.goToTab('scan'); }, e => { shotNote.textContent = 'Could not read: ' + ((e && e.message) || e); });
+    };
+    shots.appendChild(b);
+  });
+  shots.appendChild(shotNote);
   let gridFlag = '';
   const placeGrid = () => {
     const input = document.querySelector('input[aria-label="Search results recording"]'), at = input && input.parentNode.parentNode;
