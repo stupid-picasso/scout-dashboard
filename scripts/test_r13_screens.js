@@ -16,7 +16,7 @@ const t = checker();
     if (seg) { await page.locator('.seg button').filter({ hasText: seg }).first().click(); await wait(); }
   };
 
-  await nav('Sort', 'Tag');
+  await nav('Box', 'Clean up'); await page.locator('.seg2 button').filter({ hasText: 'Tag' }).click(); await wait();
   t.eq('Sort > Tag has no "More" sub-screen header', await page.getByRole('button', { name: '\u2039 More' }).count(), 0);
   await nav('Box');
   const chat = await page.evaluate(() => [...document.querySelectorAll('button[aria-label="Ask the Professor"]')].map(b => { const r = b.getBoundingClientRect(); return { header: !!b.closest('header'), inside: r.left >= 0 && r.right <= innerWidth, w: r.width, h: r.height }; }));
@@ -41,8 +41,8 @@ const t = checker();
   t.ok('the recommended moves start collapsed', /Recommended moves/.test(d.text) && !/Best for PvP/i.test(d.text), d.text.slice(0, 900));
   await s.call('closeDetail'); await wait();
 
-  await nav('Box', 'Best IV');
-  t.ok('Best IV explains G, U and L on screen', /G, U, L: tier in Great, Ultra, Little/.test(await s.text()));
+  await nav('Box', 'Ditto');
+  t.ok('Ditto explains G, U and L on screen', /G, U, L: tier in Great, Ultra, Little/.test(await s.text()));
   t.ok('no page errors', s.errors.length === 0, s.errors.slice(0, 3));
   await close();
   t.exit();

@@ -27,7 +27,7 @@ const t = checker();
   });
   t.eq('a text action is teal', link[0], link[1]);
 
-  for (const [tab, title] of [['home', 'Settings'], ['bulk', 'Bulk update'], ['tools', 'Rename & search'], ['intel', 'Collection intel'], ['progress', 'Progress log']]) {
+  for (const [tab, title] of [['home', 'Settings'], ['tools', 'Rename & search'], ['intel', 'Collection intel'], ['progress', 'Progress log']]) {
     await set({ tab });
     t.ok(title + ': titled, with a way back', await s.page.getByRole('heading', { name: title, exact: true }).count() > 0 && await s.page.getByRole('button', { name: /‹ More/ }).count() === 1);
   }

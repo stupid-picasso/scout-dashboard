@@ -44,6 +44,7 @@ const mk = (idx, name, dex, iv, cp, extra) => ({ idx, name, dex, cp, hp: 60, atk
   await tap('Copy game string');
   const shown = () => page.locator('[data-sort-queue] .sq-card div[style*="user-select"]').allInnerTexts();
   t.eq('Transfer: with nothing ticked the strings are the builder\'s own', await shown(), want);
+  await page.getByRole('button', { name: /^Clear \d+$/ }).click(); await wait();
   await page.getByRole('checkbox', { name: 'Select Raticate 3010 CP' }).check().catch(() => {}); await wait();
   const one = await shown();
   t.ok('Transfer: one row ticked makes a string for it alone', one.length === 1 && /raticate/.test(one[0]) && !/fearow|golbat/.test(one[0]), one);

@@ -1,0 +1,8 @@
+{
+  "name": "professor-screen-capture",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Live screen capture (ScreenCaptureKit, iOS 27) for the Professor iOS shell. Installed by .github/workflows/ios-build.yml.",
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+}

@@ -12,9 +12,21 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # The GitHub image that carries Xcode 27 / the iOS 27 SDK (macos-15 and macos-26 stop at Xcode 26).
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check the toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-version | grep -q '^27\.'
+
+      - name: Check the colour conversion
+        run: |
+          xcrun swiftc native/screen-capture/ios/Sources/ScreenCapturePlugin/PixelSampler.swift native/screen-capture/ios/check/main.swift -o "$RUNNER_TEMP/colours"
+          "$RUNNER_TEMP/colours"
 
       - uses: actions/setup-node@v4
         with:
@@ -32,7 +44,10 @@ jobs:
         run: |
           mkdir ios-shell && cd ios-shell
           npm init -y >/dev/null
-          npm i @capacitor/core@^8 @capacitor/cli@^8 @capacitor/ios@^8
+          # 8.7+ creates the UIScene lifecycle files that an iOS 27 SDK build needs.
+          npm i @capacitor/core@^8.7 @capacitor/cli@^8.7 @capacitor/ios@^8.7
+          # The live screen capture plugin kept in this repo; `cap sync` adds it to the Swift package.
+          npm i ../native/screen-capture
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.stupidpicasso.professor",
@@ -44,12 +59,42 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Patch Info.plist and check the plugin is registered
+        working-directory: ios-shell/ios/App
+        run: |
+          plist=App/Info.plist
+          plutil -replace NSScreenCaptureUsageDescription -string "Professor reads your Pokemon GO screen to fill in your Pokemon." "$plist"
+          plutil -replace UIBackgroundModes -json '["screen-capture","audio"]' "$plist"
+          # The backups in the app's Documents folder are visible in the Files app.
+          plutil -replace UIFileSharingEnabled -bool true "$plist"
+          plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$plist"
+          plutil -extract UIApplicationSceneManifest xml1 -o - "$plist" >/dev/null
+          plutil -p "$plist"
+          grep -q ProfessorScreenCapture CapApp-SPM/Package.swift
+          grep -q ScreenCapturePlugin App/capacitor.config.json
+          # "Keep or transfer" loads this file into the native reader.
+          test -f App/public/pokemon-mechanics.js
+
       - name: Build unsigned app
         working-directory: ios-shell/ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Check the built app
+        working-directory: ios-shell/ios/App/build/Build/Products/Release-iphoneos/App.app
+        run: |
+          plutil -extract CFBundleIdentifier raw Info.plist | grep -qx com.stupidpicasso.professor
+          plutil -extract UIBackgroundModes json -o - Info.plist | grep -q screen-capture
+          plutil -extract UIFileSharingEnabled raw Info.plist | grep -qx true
+          plutil -extract LSSupportsOpeningDocumentsInPlace raw Info.plist | grep -qx true
+          plutil -extract DTSDKName raw Info.plist
+          grep -aq ScreenCapturePlugin App
+          find . -name reader.js -path '*ProfessorScreenCapture*' | grep -q reader.js
+          # ScreenCaptureKit must be weak-linked, so the app still opens where it does not exist.
+          otool -l App | grep -B2 -A3 ScreenCaptureKit
+          otool -l App | grep -B2 ScreenCaptureKit | grep -q LC_LOAD_WEAK_DYLIB
 
       - name: Package IPA
         run: |

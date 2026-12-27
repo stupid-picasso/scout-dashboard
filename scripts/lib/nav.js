@@ -9,17 +9,16 @@ const BAR = {
 };
 // Screens behind a segmented control: tap the hub in the tab bar, then the segment.
 const SEG = {
-  BESTIV: { hub: 'Box', label: 'Best IV', tab: 'bestiv' },
   DITTO: { hub: 'Box', label: 'Ditto', tab: 'dittorank' },
-  KEEP: { hub: 'Sort', label: 'Review', tab: 'keepreview' },
-  RECS: { hub: 'Sort', label: 'Transfer', tab: 'recommend' },
+  KEEP: { hub: 'Box', label: 'Clean up', tab: 'keepreview' },
+  RECS: { hub: 'Box', label: 'Clean up', sub: 'Transfer', tab: 'recommend' },
+  BULK: { hub: 'Import', label: 'Confirm maybes', tab: 'bulk' },
   RAID: { hub: 'Battle', label: 'Raids & Max', tab: 'raid' },
   ATTACK: { hub: 'Battle', label: 'Attackers', tab: 'attackers' }
 };
 // Rows of the More screen.
 const MORE = {
   HOME: { label: 'Settings', tab: 'home' },
-  BULK: { label: 'Bulk update', tab: 'bulk' },
   INTEL: { label: 'Collection intel', tab: 'intel' },
   LOG: { label: 'Progress log', tab: 'progress' },
   TOOLS: { label: 'Rename & search', tab: 'tools' }

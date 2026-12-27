@@ -51,7 +51,7 @@ const sg = (o) => Object.assign({ s: 'x', pv: 90, t: 'A', sim: 5, ss: 80, d: 0, 
 // ---- the page's methods on synthetic rows ----
 const mkRows = ids => ids.map((id, i) => ({ id, name: id, tier: 'A', score: 90 - i, dex: null, p: null, rank: null, cp: null, iv: '', state: 'none', tm: false, label: 'Not owned', color: '', trend: null }));
 const ROWS = mkRows(['lopunny', 'pyroar', 'mimikyu', 'snorlax']);
-const LIST = { asof: '2026-12-16', pvpokeAsOf: '2026-12-13', caveat: 'CAVEAT TEXT', leagues: { 'cup:holiday@1500': { rows: [
+const LIST = { asof: new Date().toISOString().slice(0, 10), pvpokeAsOf: '2026-12-13', caveat: 'CAVEAT TEXT', leagues: { 'cup:holiday@1500': { rows: [
   sg({ s: 'lopunny', sim: 40, d: 38, f: 'sim-low' }), sg({ s: 'pyroar', sim: 2, d: 0, tr: 3, f: 'up' }), sg({ s: 'mimikyu', sim: 1, d: -30, f: 'form' })] } } };
 function makeCtx(state) {
   const ctx = { mechanics: m, state: Object.assign({ metaFilter: 'all', metaShow: 20, metaPaste: '', metaSignals: null }, state || {}), setStateCalls: [] };
