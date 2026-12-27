@@ -359,6 +359,8 @@ jobs:
         run: node scripts/test_legacy_lock.js
       - name: BUILD and DONE tags, and the ask-first PvP bar
         run: node scripts/test_tags_bar.js
+      - name: iPhone app - IV screenshots and the live list check
+        run: node scripts/test_ios_shots_list.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency

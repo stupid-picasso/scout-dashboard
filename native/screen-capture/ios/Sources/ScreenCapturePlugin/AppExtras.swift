@@ -182,6 +182,7 @@ extension ScreenCapturePlugin {
 
     @objc func importPhotos(_ call: CAPPluginCall) {
         let data = call.getString("data") ?? ""
+        let mode = call.getString("mode") ?? "details"
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) {
             DispatchQueue.main.async {
@@ -194,7 +195,7 @@ extension ScreenCapturePlugin {
                     if results.isEmpty { return call.resolve(["read": 0, "picked": 0]) }
                     let engine = (self.engine as? CaptureEngine) ?? CaptureEngine()
                     self.engine = engine
-                    engine.readPictures(results.map { $0.itemProvider }, data: data) { read, problem in
+                    engine.readPictures(results.map { $0.itemProvider }, data: data, mode: mode) { read, problem in
                         if let problem { return call.reject(problem) }
                         call.resolve(["read": read, "picked": results.count])
                     }

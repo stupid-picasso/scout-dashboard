@@ -1098,7 +1098,7 @@ function createReader() {
   }
 
   function view() {
-    if (gridMode) { var tiles = gridRead(); return { tiles: tiles, count: tiles.length, done: false, reads: reads, ivs: ivs }; }
+    if (gridMode) { var tiles = gridRead(); return { tiles: tiles, head: grid.head || null, count: tiles.length, done: false, reads: reads, ivs: ivs }; }
     var x = visit || shown, c = shown.charged || [];
     return {
       name: shown.name || '', cp: shown.cp || (visit && visit.cp) || 0, hp: shown.hp || '', weight: shown.weight || '', height: shown.height || '',
@@ -1346,6 +1346,13 @@ function createReader() {
   // A tile counts once two frames showed it (a frame in mid-scroll can misread). Two tiles alike in one frame are two Pokemon.
   function feedGrid(lines, screen) {
     var here = {};
+    // The header "POKEMON 1462 / 1475": how many the list check has to account for.
+    lines.forEach(function (l) {
+      var m = l.y < 0.25 && /(\d[\d,]*)\s*\/\s*(\d[\d,]*)/.exec(l.t);
+      if (!m) return;
+      var n = Number(m[1].replace(/,/g, '')), max = Number(m[2].replace(/,/g, ''));
+      if (max >= 100 && n <= max + 100) grid.head = { n: n, max: max };
+    });
     gridTiles(lines, screen && screen.panel).forEach(function (t) {
       var k = speciesKey(t.name) + '|' + t.cp;
       (here[k] = here[k] || { name: t.name, cp: t.cp, n: 0 }).n++;

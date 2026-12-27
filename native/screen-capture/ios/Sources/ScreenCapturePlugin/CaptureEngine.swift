@@ -191,13 +191,14 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     }
 
     /// Screenshots from Photos, one after the other, into the same list as the live reads. `done`: how many were read, or why not.
-    func readPictures(_ items: [NSItemProvider], data: String, done: @escaping (Int, String?) -> Void) {
+    func readPictures(_ items: [NSItemProvider], data: String, mode: String, done: @escaping (Int, String?) -> Void) {
         if stream != nil { return done(0, "Stop the screen reading first") }
-        locked { mode = "details" }
+        let kind = mode == "ivs" ? "ivs" : "details"
+        locked { self.mode = kind }
         ocrQueue.async {
             self.readerData = data
             self.store = "reads"
-            self.open(mode: "details")
+            self.open(mode: kind)
             var read = 0
             // One picture in memory at a time: they are large.
             for item in items {

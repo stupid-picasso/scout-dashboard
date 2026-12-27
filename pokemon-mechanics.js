@@ -7928,10 +7928,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   button('Keep or transfer', () => start('keep'));
   button('Stop', () => plugin.stop().then(refresh, fail));
   button('Show window', () => plugin.showWindow().then(refresh, fail));
-  if (plugin.importPhotos) button('Read screenshots', () => {
+  const readShots = mode => () => {
     result = null; said = ''; asked = null;
-    plugin.importPhotos({ data: JSON.stringify(readerData()) }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
-  });
+    plugin.importPhotos({ data: JSON.stringify(readerData()), mode }).then(r => Promise.resolve(refresh()).then(() => { if (r.picked) { said = 'Read ' + r.read + ' of ' + r.picked + ' screenshots. Check the list, then save.'; drawSave(); } }), fail);
+  };
+  if (plugin.importPhotos) { button('Read screenshots', readShots('details')); button('Read IV screenshots', readShots('ivs')); }
   const dingLabel = el('label', 'display:flex;align-items:center;gap:8px;min-height:44px'), ding = el('input');
   ding.type = 'checkbox'; ding.checked = true;
   ding.onchange = () => plugin.setDing({ on: ding.checked }).then(refresh, fail);
@@ -8203,6 +8204,28 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     }));
   };
   grid.append(gridStart, gridStop, gridNote, twins);
+  // Check against the game, live: the whole list scrolled in grid view goes into the same compare as a recording of it.
+  const listBox = el('div', 'display:flex;flex-direction:column;gap:8px'), listNote = el('div', 'font:13px var(--font-body);color:var(--ink-500)');
+  listBox.setAttribute('data-list-live', '');
+  const listStart = el('button', 'min-height:44px', 'Check my list live'), listStop = el('button', 'min-height:44px', 'Stop and compare');
+  [listStart, listStop].forEach(b => { b.type = 'button'; b.className = 'om-press ui-btn-tint'; });
+  listStart.onclick = () => {
+    window.ScoutApp.setState({ gridRes: null, gridError: '' });
+    plugin.start({ mode: 'grid', data: JSON.stringify(readerData()) }).then(() => { listNote.textContent = 'Open Pokemon GO, show the whole list, scroll slowly from top to end with the count in view, come back and tap Stop and compare.'; }, fail);
+  };
+  listStop.onclick = () => plugin.stop().then(() => plugin.status()).then(s => {
+    const read = s.read || {}, tiles = (s.mode === 'grid' && read.tiles) || [];
+    if (!tiles.length) { listNote.textContent = 'No tiles read. Tap Check my list live and scroll your list.'; return; }
+    const each = tiles.reduce((out, t) => out.concat(Array.from({ length: t.n || 1 }, () => ({ name: t.name, cp: t.cp }))), []), c = window.ScoutApp;
+    c._gridAt = Date.now();
+    c.setState({ gridRes: c.gridResult([each], read.head ? [read.head.n + '/' + read.head.max] : [], '') });
+    listNote.textContent = each.length + ' read' + (read.head ? ' of ' + read.head.n : ', count not seen') + '. Two with the same name and CP may count once: check before removing.';
+  }, fail);
+  listBox.append(listStart, listStop, listNote);
+  const placeList = () => {
+    const input = document.querySelector('input[aria-label="Check against the game: recording of the Pokemon list"]'), at = input && input.parentNode.parentNode;
+    if (at && window.ScoutApp && at.nextSibling !== listBox) at.parentNode.insertBefore(listBox, at.nextSibling);
+  };
   let gridFlag = '';
   const placeGrid = () => {
     const input = document.querySelector('input[aria-label="Search results recording"]'), at = input && input.parentNode.parentNode;
@@ -8211,7 +8234,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     if (gridFlag !== flagNow()) { gridFlag = flagNow(); twins.replaceChildren(); gridNote.textContent = ''; }
   };
   let queued = false;
-  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); placeGrid(); }, 100); } })
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; place(); placeGrid(); placeList(); }, 100); } })
     .observe(document.documentElement, { childList: true, subtree: true });
   setInterval(() => { if (card.isConnected && !document.hidden && card.offsetParent) refresh(); }, 1000);
   window.ScoutCapture = { place, refresh };
