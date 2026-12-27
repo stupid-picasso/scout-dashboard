@@ -14,8 +14,13 @@ global.window = { dispatchEvent() {} }; global.Event = function () {};
 require(path.join(__dirname, '..', '..', 'pokemon-mechanics.js'));
 const m = window.PokemonMechanics;
 
-function get(url) {
-  return new Promise((res, rej) => https.get(url, r => { const c = []; r.on('data', d => c.push(d)); r.on('end', () => res(Buffer.concat(c).toString())); }).on('error', rej));
+function fetchOnce(url) {
+  return new Promise((res, rej) => https.get(url, r => { const c = []; r.on('data', d => c.push(d)); r.on('end', () => r.statusCode === 200 ? res(Buffer.concat(c).toString()) : rej(new Error('HTTP ' + r.statusCode + ' from ' + url))); }).on('error', rej));
+}
+async function get(url) {
+  for (let i = 1; ; i++) {
+    try { return await fetchOnce(url); } catch (e) { if (i === 3) throw e; await new Promise(r => setTimeout(r, i * 5000)); }
+  }
 }
 async function load(envName, url) {
   if (process.env[envName] && fs.existsSync(process.env[envName])) return JSON.parse(fs.readFileSync(process.env[envName], 'utf8'));
