@@ -8853,6 +8853,187 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (iPhone app: details page with level and IVs first, one-row tag and edit sections, multi-level power up.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutDetail = (function () {
+  const D = '[data-dt] ', B = D + '.go-body';
+  const style = document.createElement('style');
+  style.textContent = [
+    D + '[data-dt-art]{zoom:.62}',
+    B + '>*{order:20}', B + '>.su3{display:contents}', B + '>.su3>*{order:10}',
+    B + '>.su3>[data-dt-pos="name"]{order:1}', B + '>[data-dt-pos="iv"]{order:2}', B + '>section[aria-label="CP needs a check"]{order:3;margin:0 0 8px !important}',
+    B + '>.su3>[data-dt-pos="hp"]{order:4}', B + '>.su3>[data-wth]{order:5}', B + '>.su3>[data-dt-pos="res"]{order:6}', B + '>.su3>[data-dt-pos="scan"]{order:7}',
+    B + '>.su3>.fx-verdict{order:8}', B + '>.su3>[data-dt-build]{order:11}', B + '>.su3>details{order:12}', B + '>[data-dt-edit]{order:15}', B + '>[data-dt-card]{order:16}',
+    B + ':not([data-dt-open])>[data-dt-card]{display:none !important}',
+    D + '[data-dt-hide]{display:none !important}',
+    D + '[data-dt-size]::after{content:" \\00b7  " attr(data-dt-size)}',
+    D + '[data-dt-build]:not([data-open])>*:not(:first-child){display:none !important}',
+    D + '[data-dt-head]{display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}',
+    D + '[data-dt-head]::after{content:attr(data-now) "  \\203a"}',
+    '[data-dt-edit]{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--surface-card);color:var(--ink-900);font:600 15px var(--font-body);text-align:left;flex-shrink:0;margin-bottom:8px}',
+    '[data-power]{display:block;width:100%;text-align:center;min-height:44px;margin-top:12px;border:0;border-radius:999px;background:var(--grass-700);color:var(--bg);font:600 15px var(--font-display)}',
+    '[data-stepper]{position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);text-align:center}',
+    '[data-stepper] .panel{width:100%;max-width:560px;background:var(--surface-card);border-radius:24px 24px 0 0;padding:16px 24px calc(16px + env(safe-area-inset-bottom))}',
+    '[data-stepper] h3{margin:0 0 8px;font:600 13px var(--font-display);letter-spacing:.08em;color:var(--ink-500);text-transform:uppercase}',
+    '[data-stepper] .row{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+    '[data-stepper] .round{width:56px;height:56px;flex:0 0 56px;border-radius:50%;border:2px solid var(--grass-700);background:transparent;color:var(--grass-700);font:400 28px var(--font-body)}',
+    '[data-stepper] button:disabled{opacity:.4}',
+    '[data-stepper] .cp{white-space:nowrap;margin-bottom:12px;font:600 28px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums}',
+    '[data-stepper] .cp b{color:var(--type-electric)}',
+    '[data-stepper] .sub{font:400 13px var(--font-body);color:var(--ink-500)}',
+    '[data-stepper] .cost{font:600 17px var(--font-display);color:var(--ink-900);font-variant-numeric:tabular-nums}',
+    '[data-stepper] .max{min-height:44px;padding:0 16px;border:0;background:transparent;color:var(--accent-text);font:600 15px var(--font-body)}',
+    '[data-stepper] .go{display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:999px;background:var(--grass-700);color:var(--bg);font:600 15px var(--font-display)}'
+    ,'[data-stepper][data-typing]{align-items:flex-start;padding-top:env(safe-area-inset-top)}'
+    ,'[data-stepper] .candy{display:flex;align-items:center;justify-content:center;gap:8px;font:600 13px var(--font-display);color:var(--ink-500);letter-spacing:.06em}'
+    ,'[data-stepper] input{width:88px;min-height:44px;border:1px solid var(--line-200);border-radius:8px;background:var(--surface-sunken);color:var(--ink-900);font:600 17px var(--font-display);text-align:center}'
+    ,'[data-stepper] .set{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--surface-muted);color:var(--ink-900);font:600 15px var(--font-body)}'
+    ,'[data-stepper] .note{margin:8px 0 12px;font:400 13px var(--font-body);color:var(--ink-500)}'
+    ,'[data-stepper] .no{min-height:44px;width:100%;border:0;background:transparent;color:var(--grass-700);font:600 15px var(--font-display);letter-spacing:.08em}'
+  ].join('');
+  document.head.appendChild(style);
+
+  const set = (n, k, v) => { if (n && n.getAttribute(k) !== v) n.setAttribute(k, v); };
+  let steps = 1, forIdx = null, open = false;
+  const shut = () => { open = false; const n = document.querySelector('[data-stepper]'); if (n) n.remove(); };
+
+  // The candy row on the page is put away while the sheet holds it; the best-league label beside it stays.
+  function candyRow(card, away) {
+    const input = card.querySelector('input[inputmode="numeric"]'), row = input && input.parentElement;
+    if (!row) return;
+    const cells = [...row.children], label = cells[cells.length - 1];
+    const put = (n, on) => { if (!n) return; if (on) set(n, 'data-dt-hide', '1'); else n.removeAttribute('data-dt-hide'); };
+    cells.slice(0, -1).forEach(n => put(n, away));
+    put(row, away && !label.textContent.trim());
+    put(row.nextElementSibling, away);
+  }
+
+  function stepper(card) {
+    const c = window.ScoutApp, m = c && c.mechanics;
+    const old = document.querySelector('[data-stepper]'), button = card.querySelector('[data-power]');
+    const p = m && c.liveDetail && c.liveDetail();
+    const base = p && c.baseStatsOf(p), ivs = p && c.ivsOf(p);
+    const pinned = !!p && Number.isFinite(p.lvlMin) && (!Number.isFinite(p.lvlMax) || p.lvlMax === p.lvlMin);
+    const level = pinned ? Math.min(m.MAX_POKEMON_LEVEL, p.lvlMin + (Number(p.pendingPowerUps) || 0) * 0.5) : 0;
+    const quick = card.querySelector('.go-cost'), quickBox = quick && quick.parentElement;
+    // Without a pinned level and measured IVs there is no CP to show, so the page's own button stays.
+    if (!base || !ivs || !pinned || level >= m.MAX_POKEMON_LEVEL) { shut(); if (button) button.remove(); if (quickBox) quickBox.removeAttribute('data-dt-hide'); candyRow(card, false); return; }
+    set(quickBox, 'data-dt-hide', '1');
+    candyRow(card, true);
+    if (forIdx !== p.idx) { forIdx = p.idx; steps = 1; shut(); }
+    if (!button) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('data-power', ''); b.textContent = 'Power up';
+      b.onclick = () => { open = true; steps = 1; stepper(card); };
+      card.appendChild(b);
+    }
+    if (!open) return;
+    const max = Math.round((m.MAX_POKEMON_LEVEL - level) * 2);
+    steps = Math.max(1, Math.min(max, steps));
+    const opts = { lucky: !!p.lucky, shadow: c.isShadow(p), purified: c.isPurified(p) };
+    const inv = c.candyRecFor(p.name) || {};
+    const have = { dust: c.state.stardustBalance, candy: inv.candy, xlCandy: inv.xlCandy };
+    const short = cost => [['dust', 'stardust'], ['candy', 'candy'], ['xlCandy', 'XL candy']].filter(([k]) => Number.isFinite(have[k]) && cost[k] > have[k]).map(x => x[1]);
+    const priced = n => m.powerUpCostBetween(level, level + n * 0.5, opts);
+    const cost = priced(steps), lacking = short(cost), to = level + steps * 0.5;
+    let best = 0; while (best < max && !short(priced(best + 1)).length) best++;
+    const known = Object.values(have).some(Number.isFinite);
+    const key = [p.idx, level, steps, have.dust, have.candy, have.xlCandy].join();
+    const live = document.querySelector('[data-stepper]');
+    if (live && live.getAttribute('data-key') === key) return;
+    const box = live || document.createElement('div');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Power up');
+    box.setAttribute('data-stepper', ''); box.setAttribute('data-key', key);
+    const parts = ['\u2727 ' + cost.dust.toLocaleString(), cost.candy ? cost.candy + ' candy' : '', cost.xlCandy ? cost.xlCandy + ' XL' : ''].filter(Boolean);
+    box.innerHTML = '<div class="panel"><h3></h3>'
+      + '<div class="candy">CANDY<input type="text" inputmode="numeric" data-candy aria-label="Candy">XL<input type="text" inputmode="numeric" data-xl aria-label="XL candy"><button type="button" class="set" data-set>SET</button></div>'
+      + '<div class="note"></div>'
+      + '<div class="cp">CP ' + m.cpFor(base, ivs, level) + ' \u2192 <b>' + m.cpFor(base, ivs, to) + '</b></div>'
+      + '<div class="row"><button type="button" class="round" data-less aria-label="One power up less">\u2212</button><div>'
+      + '<div class="cost">' + parts.join('<br>') + '</div>'
+      + '<div class="sub">Lv ' + level + ' \u2192 ' + to + ' \u00b7 ' + steps + (steps === 1 ? ' power up' : ' power ups') + '</div></div>'
+      + '<button type="button" class="round" data-more aria-label="One power up more">+</button></div>'
+      + (known && best > 0 ? '<button type="button" class="max" data-max>Most I can afford: Lv ' + (level + best * 0.5) + '</button>' : '')
+      + (lacking.length ? '<div class="sub">Short on ' + lacking.join(' and ') + '</div>' : '')
+      + '<button type="button" class="go" data-done>I powered up in the game</button>'
+      + '<button type="button" class="no" data-cancel>CANCEL</button></div>';
+    const q = s => box.querySelector(s), turn = n => { steps = n; stepper(card); };
+    q('h3').textContent = 'Power up: ' + p.name;
+    q('[data-candy]').value = c.candyDraftFor(p, 'candy'); q('[data-xl]').value = c.candyDraftFor(p, 'xlCandy');
+    q('.note').textContent = c.candyNoteFor(p) || '';
+    // Typing moves the sheet to the top, clear of the keyboard. It stays there until SET, or the button would move from under the finger.
+    box.onfocusin = e => { if (e.target.tagName === 'INPUT') box.setAttribute('data-typing', ''); };
+    q('[data-set]').onclick = () => {
+      box.removeAttribute('data-typing');
+      const digits = n => n.value.replace(/[^0-9]/g, '').slice(0, 5), k = c.candyKeyFor(p);
+      c.setState({ candyDraft: { ...(c.state.candyDraft || {}), [k]: { candy: digits(q('[data-candy]')), xlCandy: digits(q('[data-xl]')) } } }, () => c.saveCandyEdit(p));
+    };
+    q('[data-less]').disabled = steps <= 1; q('[data-more]').disabled = steps >= max; q('[data-done]').disabled = !!lacking.length;
+    q('[data-less]').onclick = () => turn(steps - 1); q('[data-more]').onclick = () => turn(steps + 1);
+    if (q('[data-max]')) q('[data-max]').onclick = () => turn(best);
+    q('[data-done]').onclick = () => { const n = steps; steps = 1; shut(); c.applyPowerUp(p, cost, n); };
+    q('[data-cancel]').onclick = shut;
+    box.onclick = e => { if (e.target === box) shut(); };
+    if (!live) (document.querySelector('.app-root') || document.body).appendChild(box);
+  }
+
+  function run() {
+    const sheet = document.querySelector('[aria-label="Pokemon details"]'), body = sheet && sheet.querySelector('.go-body');
+    const info = body && body.querySelector(':scope>.su3');
+    if (!info) { shut(); return; }
+    set(sheet, 'data-dt', '1');
+    const header = body.previousElementSibling;
+    if (header) set([...header.children].find(n => n.querySelector('.hero-img')), 'data-dt-art', '1');
+    const kids = [...info.children], wth = info.querySelector(':scope>[data-wth]');
+    set(kids[0], 'data-dt-pos', 'name');
+    if (wth) {
+      set(wth.previousElementSibling, 'data-dt-pos', 'hp');
+      const res = wth.nextElementSibling;
+      set(res, 'data-dt-pos', 'res');
+      // Candy and XL candy are already in the boxes beside the power up, so only stardust stays here.
+      const cells = res ? [...res.children] : [], candy = cells.filter(n => /candy$/i.test(n.textContent.trim()));
+      candy.forEach(n => set(n, 'data-dt-hide', '1'));
+      if (res && candy.length === cells.length) set(res, 'data-dt-hide', '1');
+    }
+    const scan = kids.find(n => /^(Scanned|Caught)\b|\u00b7 caught /i.test(n.textContent.trim())), chip = info.querySelector(':scope>.su27');
+    set(scan, 'data-dt-pos', 'scan');
+    if (scan && chip && chip.textContent.trim()) { set(scan, 'data-dt-size', chip.textContent.trim()); set(chip, 'data-dt-hide', '1'); }
+    const tags = kids.find(n => n.firstElementChild && n.firstElementChild.textContent.trim() === 'BUILD / DONE');
+    if (tags) {
+      set(tags, 'data-dt-build', '1');
+      const head = tags.firstElementChild, on = tags.querySelector('button[aria-pressed="true"]');
+      set(head, 'data-dt-head', '1'); set(head, 'data-now', on ? on.textContent.trim() : 'None');
+      set(head, 'role', 'button'); set(head, 'tabindex', '0'); set(head, 'aria-expanded', String(tags.hasAttribute('data-open')));
+      if (!head.onclick) head.onclick = () => { tags.toggleAttribute('data-open'); head.setAttribute('aria-expanded', String(tags.hasAttribute('data-open'))); };
+    }
+    const local = info.querySelector(':scope>details');
+    if (local && [...sheet.querySelectorAll('button')].some(b => /^Why .+\?$/.test(b.textContent.trim()))) set(local, 'data-dt-hide', '1');
+    else if (local) local.removeAttribute('data-dt-hide');
+    const cards = [...body.querySelectorAll(':scope>.om-rise')];
+    const iv = cards.find(n => n.style.getPropertyValue('--i').trim() === '0');
+    set(iv, 'data-dt-pos', 'iv');
+    cards.forEach(n => {
+      const i = n.style.getPropertyValue('--i').trim();
+      if (/^\s*Weight/i.test(n.textContent)) set(n, 'data-dt-hide', '1');   // weight, height and size are already above
+      else if (i === '2' || i === '3') set(n, 'data-dt-card', '1');
+    });
+    if (!body.querySelector(':scope>[data-dt-edit]')) {
+      const edit = document.createElement('button');
+      edit.type = 'button'; edit.setAttribute('data-dt-edit', ''); edit.setAttribute('aria-expanded', String(body.hasAttribute('data-dt-open')));
+      edit.innerHTML = '<span>Edit: shiny, shadow, trade, how caught</span><span aria-hidden="true">\u203a</span>';
+      edit.onclick = () => { body.toggleAttribute('data-dt-open'); edit.setAttribute('aria-expanded', String(body.hasAttribute('data-dt-open'))); };
+      body.appendChild(edit);
+    }
+    if (iv && iv.firstElementChild) stepper(iv.firstElementChild);
+  }
+
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 60); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  run();
+  return { run };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
 if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
   const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';

@@ -375,6 +375,8 @@ jobs:
         run: node scripts/test_app_nav.js
       - name: iPhone app - pill tab bar, drawer, swipes
         run: node scripts/test_app_drawer.js
+      - name: iPhone app - details page layout and multi-level power up
+        run: node scripts/test_app_detail.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
