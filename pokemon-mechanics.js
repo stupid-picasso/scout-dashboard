@@ -8324,6 +8324,131 @@ if (typeof window !== 'undefined') window.ScoutSquad = (function () {
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (Best only: keep what is worth showing off or playing, list the rest weakest first. c = the page's logic.)
+if (typeof window !== 'undefined' && window.document) window.ScoutBest = (function () {
+  const KEY = 'scout.bestonly.v1';
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const tap = (label, onTap) => { const b = el('button', 'min-height:44px;margin:0 8px 8px 0', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const on = c => !!(c.state && c.state.bestOnly);
+  const total = (c, p) => { const v = c.ivsOf(p); return v ? v[0] + v[1] + v[2] : null; };
+  // Locks of the normal rules that stay whatever this mode says: the trainer's own choices and reads that cannot be trusted.
+  const HARD = /^(Data inconsistent|Form not read|In your saved team|Marked for trade|Unconfirmed read|IVs not measured|You chose to keep it|Build for|Done for|Lucky$|Shiny$|Event background|Costume)/;
+
+  // Once per keep context: the best copy of each meta species (tier S, A or B, rank 96+) per league, and the best two of each legendary.
+  function picks(c, ctx) {
+    if (ctx.bestPicks) return ctx.bestPicks;
+    const meta = new Map(), legend = new Set(), groups = new Map(), m = c.mechanics;
+    ['great', 'ultra'].forEach(lk => {
+      const best = new Map();
+      ctx.roster.forEach(p => {
+        const a = c.pvpAssess(p, lk);
+        if (!a || !a.confirmed || !(a.rank >= 96) || !(a.tierRank <= 2)) return;
+        const k = c.pvpFormName(p, lk) + '|' + (p.form || '') + '|' + !!c.isShadow(p), had = best.get(k);
+        if (!had || a.rank > had.rank) best.set(k, { p, rank: a.rank });
+      });
+      best.forEach(x => meta.set(x.p, 'Meta PvP copy: ' + (lk === 'great' ? 'Great' : 'Ultra') + ' League, rank ' + Math.floor(x.rank) + '%'));
+    });
+    ctx.roster.forEach(p => { if (m.speciesClassFor && m.speciesClassFor(p.dex)) { const k = p.dex + '|' + !!c.isShadow(p); (groups.get(k) || groups.set(k, []).get(k)).push(p); } });
+    groups.forEach(g => g.sort((a, b) => (total(c, b) || 0) - (total(c, a) || 0) || (b.cp || 0) - (a.cp || 0)).slice(0, 2).forEach(p => legend.add(p)));
+    return (ctx.bestPicks = { meta, legend });
+  }
+
+  function judge(c, p, ctx, normal) {
+    const P = picks(c, ctx), iv = total(c, p), keep = normal.hard.filter(x => HARD.test(x)), review = [];
+    if (iv != null && iv >= 43) keep.push('IV ' + iv + ' of 45');
+    if (P.legend.has(p)) keep.push('Legendary or mythical, one of your best two');
+    if (P.meta.has(p)) keep.push(P.meta.get(p));
+    if (!keep.length) {
+      if (p.favorite) review.push('favourite');
+      if (iv === 41 || iv === 42) review.push('IV ' + iv + ' of 45');
+      if (p.dynamax || p.gigantamax) review.push(p.gigantamax ? 'Gigantamax' : 'Dynamax');
+      if (p.chargeMove2) review.push('second move unlocked');
+      if (((c.mechanics.legacyMoves && c.mechanics.legacyMoves(p)) || []).length) review.push('legacy move');
+      if (iv === 0) review.push('0/0/0');
+    }
+    const all = keep.concat(review.length ? ['Your review: ' + review.join(', ')] : []);
+    return { all, hard: all, soft: [], prot: [], extra: null, notes: normal.notes || [], review };
+  }
+
+  // Puts the mode in front of the app's own keep check, keep line and candidate list, so the queue, the game strings and the
+  // "I transferred" confirm all agree. With the mode off each call goes straight to the app's own.
+  function hook(c) {
+    if (c._bestHooked) return;
+    c._bestHooked = true;
+    const full = c.keepFull, line = c.floatCut, cands = c.transferCandidates;
+    c.keepFull = function (p, ctx) {
+      if (!on(this)) return full.call(this, p, ctx);
+      ctx.cacheBest = ctx.cacheBest || new Map();
+      let r = ctx.cacheBest.get(p);
+      if (!r) { r = judge(this, p, ctx, full.call(this, p, ctx)); ctx.cacheBest.set(p, r); }
+      return r;
+    };
+    c.floatCut = function (ctx) {
+      if (!on(this)) return line.call(this, ctx);
+      const n = ctx.roster.length, target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300, overBy = Math.max(0, n - target);
+      const set = new Set(weakest(this, ctx.roster.filter(p => !this.keepFull(p, ctx).hard.length)).slice(0, overBy).map(p => p.idx));
+      return { set, overBy, taken: set.size, target, kept: n };
+    };
+    c.transferCandidates = function () {
+      const list = cands.call(this);
+      if (!on(this)) return list;
+      const order = new Map(weakest(this, list.map(x => x.p)).map((p, i) => [p, i]));
+      const sorted = list.slice().sort((a, b) => order.get(a.p) - order.get(b.p)).map(x => ({ ...x, why: 'Not one of your best', chosen: true, soft: [] }));
+      if (this.state.bestOnly === 'all') return sorted;
+      const roster = this.effectiveRosterForMatch().length, target = Number.isFinite(this.state.cutTarget) ? this.state.cutTarget : 300;
+      let left = Math.max(0, roster - target);
+      return sorted.filter(x => x.tradeFirst || left-- > 0);
+    };
+  }
+  // Weakest first: lowest IV total, then lowest league rank, then lowest CP.
+  const weakest = (c, list) => list.slice().sort((a, b) => (total(c, a) || 0) - (total(c, b) || 0) || (c.bestRank(a) || 0) - (c.bestRank(b) || 0) || (a.cp || 0) - (b.cp || 0));
+
+  function set(c, value) {
+    try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch (e) {}
+    c._sqc = null;
+    c.setState({ bestOnly: value, sq: null }, () => { c._sqc = null; c.clearDerivedCaches(); });
+  }
+
+  const box = el('div', 'max-width:560px;width:100%;margin:0 auto 12px;font:13px var(--font-body);color:var(--ink-500)');
+  box.setAttribute('data-best-only', '');
+  let drawn = null;
+  function draw(c) {
+    const roster = c.effectiveRosterForMatch(), mode = c.state.bestOnly || '';
+    const key = [mode, roster, c.state.cutTarget, c.state.keeperOverrides];
+    if (drawn && key.every((v, i) => v === drawn[i])) return;
+    drawn = key;
+    const head = el('div', '');
+    head.appendChild(tap(mode ? 'Best only: on' : 'Best only: off', () => set(c, mode ? '' : 'need')));
+    if (!mode) { box.replaceChildren(head, el('div', '', 'Keeps only what is worth showing off or playing. The normal rules apply while this is off.')); return; }
+    const target = Number.isFinite(c.state.cutTarget) ? c.state.cutTarget : 300;
+    head.appendChild(tap(mode === 'all' ? 'Show only what reaches ' + target : 'Show all suggestions', () => set(c, mode === 'all' ? 'need' : 'all')));
+    const ctx = c.keepContext(roster), rows = [];
+    let kept = 0;
+    roster.forEach(p => { const r = c.keepFull(p, ctx); if (r.review && r.review.length && r.all.length === 1) rows.push({ p, why: r.review.join(', ') }); else if (r.hard.length) kept++; });
+    const review = el('details', '');
+    review.appendChild(el('summary', 'cursor:pointer;min-height:44px;display:flex;align-items:center;font:600 15px var(--font-body);color:var(--ink-900)', 'Your review (' + rows.length + '), never ticked'));
+    rows.sort((a, b) => String(a.p.name).localeCompare(String(b.p.name))).forEach(x => review.appendChild(el('div', 'padding:4px 0;border-top:1px solid var(--line-200)', x.p.name + ' ' + (x.p.cp || '?') + ' CP: ' + x.why)));
+    box.replaceChildren(head, el('div', '', 'Keeping ' + kept + ' of ' + roster.length + '. Listed weakest first. Transfer in game cannot be undone: check each string before you use it.'), review);
+  }
+
+  function run() {
+    const c = window.ScoutApp;
+    if (!c || !c.state || typeof c.keepFull !== 'function' || !c.mechanics) return;
+    hook(c);
+    if (c.state.bestOnly === undefined) { set(c, saved()); return; }
+    const queue = document.querySelector('[data-sort-queue]');
+    if (!queue || queue.getAttribute('aria-label') !== 'Transfer queue') { box.remove(); return; }
+    if (box.nextSibling !== queue) queue.parentNode.insertBefore(box, queue);
+    draw(c);
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 150); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  return { run, set };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
 if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
   const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';

@@ -365,6 +365,8 @@ jobs:
         run: node scripts/test_key_scan.js
       - name: Comfort - disabled reasons, unsaved text, alerts list, arrange Today
         run: node scripts/test_comfort.js
+      - name: Best only - keep the best, list the rest weakest first
+        run: node scripts/test_best_only.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
