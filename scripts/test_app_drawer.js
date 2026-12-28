@@ -66,6 +66,20 @@ const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugin
     if (text.trim().length < 20) blank.push(name);
   }
   t.eq('none of the ' + items.length + ' menu items opens a blank screen', blank, []);
+  // The details page: swipe to the next and previous Pokemon of the list it was opened from.
+  await s.set({ tab: 'roster' }); await p.waitForTimeout(900);
+  await p.locator('[data-swipe-row]').nth(1).click(); await p.waitForTimeout(1200);
+  const at = async () => (await s.state()).detailNavIndex;
+  const first = await at();
+  const box = await p.locator('[aria-label="Pokemon details"]').boundingBox(), mid = Math.round(box.y + 160);
+  await swipe(300, mid, 80, mid + 8);
+  t.eq('details: swipe left shows the next Pokemon', await at(), first + 1);
+  await swipe(80, mid, 300, mid + 6);
+  t.eq('details: swipe right shows the previous one', await at(), first);
+  await swipe(200, mid, 205, mid + 200);
+  t.eq('details: an up and down swipe does not change Pokemon', await at(), first);
+  await swipe(8, mid, 220, mid + 4);
+  t.eq('details: a swipe from the left edge closes it', !!(await s.state()).detailPoke, false);
   t.eq('no page errors', s.errors, []);
   await s.close(); await close();
   t.exit();

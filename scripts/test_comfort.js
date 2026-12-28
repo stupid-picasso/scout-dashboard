@@ -39,7 +39,7 @@ const t = checker();
 
   await page.locator('nav[aria-label=Main] button').filter({ hasText: 'Today' }).first().click(); await wait();
   await page.evaluate(() => window.ScoutApp.setState({ roster: [], addedPokemon: [{ idx: 'a', name: 'Sneasel', dex: 215, cp: 862, hp: 80 }] })); await wait();
-  await page.evaluate(() => { window.ScoutApp.reminderItems = () => [{ id: 'ev:x', title: 'Spotlight starts soon', body: 'Starts 6 pm' }]; window.ScoutComfort.run(); });
+  await page.evaluate(() => { window.ScoutApp.reminderItems = () => [{ id: 'ev:x', title: 'Spotlight starts soon', body: 'Starts 6 pm' }]; localStorage.removeItem('scout.inbox.v1'); window.ScoutComfort.run(); });   // drop alerts already filed from the real event list
   await wait();
   const inbox = page.locator('[data-inbox]');
   t.ok('a due reminder is listed under Alerts', /Alerts \(1\)/.test(await inbox.textContent()) && /Spotlight starts soon/.test(await inbox.textContent()));

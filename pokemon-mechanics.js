@@ -8810,15 +8810,17 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     if (at >= 0 && next && TABS.some(t => next.textContent.trim().indexOf(t) === 0)) next.click();
   }
   // A swipe that starts on something that itself moves sideways, or takes typing, is left to that thing.
-  const busy = node => {
-    if (node.closest('input,textarea,select,[data-swipe-row],canvas,video,nav,[role=dialog],[role=menu],[data-chat-fab]')) return true;
-    for (let n = node; n && n !== document.body; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+  const scrollsSideways = node => {
+    for (let n = node; n && n !== document.body; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(n).overflowX) && !n.matches('[aria-label="Pokemon details"]')) return true;
     return false;
   };
+  const busy = node => !!node.closest('input,textarea,select,[data-swipe-row],canvas,video,nav,[role=dialog],[role=menu],[data-chat-fab]') || scrollsSideways(node);
   let from = null;
   document.addEventListener('touchstart', e => {
     const t = e.touches[0], edge = t.clientX <= EDGE;
-    from = e.touches.length === 1 && (edge || !busy(e.target)) ? { x: t.clientX, y: t.clientY, at: Date.now(), edge } : null;
+    // On the details page a sideways swipe steps to the next or previous Pokemon, unless it starts on a field or slider.
+    const sheet = !!(e.target.closest('[aria-label="Pokemon details"]')) && !e.target.closest('input,textarea,select,canvas,video') && !scrollsSideways(e.target);
+    from = e.touches.length === 1 && (edge || sheet || !busy(e.target)) ? { x: t.clientX, y: t.clientY, at: Date.now(), edge, sheet } : null;
   }, { passive: true, capture: true });
   document.addEventListener('touchend', e => {
     const f = from, t = e.changedTouches[0];
@@ -8829,6 +8831,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     const c = window.ScoutApp.state;
     if (veil) { if (dx < 0 || f.edge) shut(); return; }
     if (f.edge) { if (dx > 0) back(); return; }
+    if (f.sheet) { window.ScoutApp.navigateDetail(dx < 0 ? 1 : -1); return; }
     if (!c.detailPoke && !c.chatOpen && !c.selectMode && !c.pendingConfirm) step(dx < 0 ? 1 : -1);
   }, { passive: true, capture: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
