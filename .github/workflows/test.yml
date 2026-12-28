@@ -373,6 +373,8 @@ jobs:
         run: node scripts/test_app_fab_typing.js
       - name: iPhone app bars on scroll
         run: node scripts/test_app_bars.js
+      - name: Live keep check compares with your own copies
+        run: node scripts/test_ios_keep_copies.js
       - name: Screen states - saved, exported, and empty Battle screens
         run: node scripts/test_states.js
       - name: iPhone app - bars on scroll, bottom search, hold a tab

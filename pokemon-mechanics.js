@@ -7749,10 +7749,10 @@ if (typeof window !== 'undefined') window.ScoutKeep = (function () {
       if ((!at && o.little ? ['great', 'ultra', 'little'] : ['great', 'ultra']).some(lk => {
         if (cpOf(base, iv, x.cpm) > m.LEAGUE_CAPS[lk]) return false;
         const st = m.spreadStanding(base, iv, lk, shadow);
-        if (st && Math.round(st.topPct * 40.96) <= 205) found = m.leagueOf(lk).label + ' as ' + name;
+        if (st && Math.round(st.topPct * 40.96) <= 205 && (!o.own || o.own(lk, name, base, st.rank))) found = m.leagueOf(lk).label + ' as ' + name;
         return !!found;
       })) return true;
-      if (o.plays(name, shadow) && m.masterSpreadOk(base, iv, shadow)) found = 'Master as ' + name;
+      if (o.plays(name, shadow) && m.masterSpreadOk(base, iv, shadow) && (!o.own || o.own('master', name, base, iv[0] + iv[1] + iv[2]))) found = 'Master as ' + name;
       return !!found;
     })));
     return found;
@@ -7764,7 +7764,7 @@ if (typeof window !== 'undefined') window.ScoutKeep = (function () {
     if (o.shadow) {   // purifying adds 2 to each (15 at most) and lifts it to level 25
       const clean = o.iv.map(v => Math.min(15, v + 2)), total = clean[0] + clean[1] + clean[2];
       if (total >= o.line) out.pure = Math.round(total * 100 / 45);
-      out.purePvp = pvp(o, clean, o.fits.map(x => ({ base: x.base, cpm: Math.max(x.cpm, M().CPM[25]) })), false);
+      out.purePvp = pvp({ ...o, own: null }, clean, o.fits.map(x => ({ base: x.base, cpm: Math.max(x.cpm, M().CPM[25]) })), false);
     }
     return out;
   };
@@ -7932,7 +7932,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
         return c.hasRaidRole({ ...top, idx: 'keep-shadow-' + x, name: x, dex: m.resolveDexByName(x), shadowPurified: '1' }, typeBest);
       })) raid[n] = true;
     });
-    return { line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    // Every measured copy the owner has, under each species it can play as, so a catch is compared with them. Ranks are left
+    // to the reader, which only needs them for the species on screen: ranking a whole bag here froze the app for seconds.
+    // mine[species]['stats|shadow'] = [[CP, IVs, caught name, CP multiplier of its level]]
+    const mine = {};
+    roster.forEach(p => {
+      if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV)) return;
+      const dex = p.dex != null ? p.dex : m.resolveDexByName(p.name), iv = [p.atkIV, p.defIV, p.staIV];
+      const form = (m.formBaseKey && m.formBaseKey(p.form)) || lower(p.form);
+      const stats = d => (form && m.BASE_STATS_BY_FORM[d + '_' + form]) || m.BASE_STATS[d];
+      const own = dex != null && stats(dex);
+      if (!own) return;
+      const cpm = m.CPM[p.lvlMin] || Object.values(m.CPM).find(x => m.cpAt(own[0] + iv[0], own[1] + iv[1], own[2] + iv[2], x) === p.cp) || m.CPM[1];
+      const shadow = c.isShadow(p);
+      [p.name, ...(evolves[p.name] || [])].forEach((name, at) => {
+        const b = at ? stats(m.resolveDexByName(name)) : own;
+        if (!b) return;
+        const of_ = mine[name] = mine[name] || {}, key = b.join('/') + '|' + (shadow ? 1 : 0);
+        (of_[key] = of_[key] || []).push([p.cp, iv.join('/'), p.name, cpm]);
+      });
+    });
+    return { mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;

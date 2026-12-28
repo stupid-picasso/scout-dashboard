@@ -771,7 +771,7 @@ function createReader() {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
     return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
-      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega) };
+      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine) };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
   // another weight under the same three is another Pokemon.
@@ -803,14 +803,35 @@ function createReader() {
   }
   function cpWith(f, iv, m) { return Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)); }
   // The keep tests the app uses too (pokemon-mechanics.js, ScoutKeep), with what this reader knows about the species.
-  function keepTests(o, fit, shadow) {
+  // How many of the owner's copies, saved or appraised earlier today, rank as well as this one as that species in that league.
+  function asGood(o, lk, name, base, rank, shadow) {
+    var rows = ((data.keep.mine || {})[speciesKey(name)] || {})[base.join('/') + '|' + (shadow ? 1 : 0)] || [];
+    var M = mechanics, own = speciesKey(o.name), ivs = o.iv.join('/'), same = function (r, cp, iv) { return r[0] === cp && r[1] === iv && speciesKey(r[2]) === own; };
+    var rates = function (iv) {
+      if (lk === 'master') return iv[0] + iv[1] + iv[2] >= rank;
+      var st = M.spreadStanding(base, iv, lk, shadow);
+      return !!st && st.rank >= rank - 0.001;
+    };
+    var n = 0, saved = false;
+    rows.forEach(function (r) {
+      var iv = r[1].split('/').map(Number);
+      if (lk !== 'master' && cpWith(base, iv, r[3]) > M.LEAGUE_CAPS[lk]) return;   // powered past this league
+      if (!rates(iv)) return;
+      if (!saved && same(r, o.cp, ivs)) saved = true; else n++;   // it is saved already: not its own rival
+    });
+    keeps.slice(0, keeps.indexOf(o)).forEach(function (e) {
+      if (speciesKey(e.name) === own && e.sure && !rows.some(function (r) { return same(r, e.cp, e.iv.join('/')); }) && rates(e.iv)) n++;
+    });
+    return n;
+  }
+  function keepTests(o, fit, shadow, mineOk) {
     var own = speciesKey(o.name);
-    return shared.tests({ name: o.name, iv: o.iv, shadow: shadow, fits: fit, evolves: data.keep.evolves[own] || [], little: !!data.keep.little[own], line: data.keep.line,
+    return shared.tests({ name: o.name, iv: o.iv, shadow: shadow, fits: fit, evolves: data.keep.evolves[own] || [], little: !!data.keep.little[own], line: data.keep.line, own: mineOk,
       bases: function (name) { return data.species[speciesKey(name)] || []; },
       plays: function (name, sh) { var t = mechanics.pvpTierFor(name, sh, 'master'); return !!(sh ? data.keep.masterShadow : data.keep.master)[speciesKey(name)] || !!t && mechanics.TIER_RANK[t.tier] <= 2; } });
   }
   // A league rank of 96% or better (the app keeps those), in a league its CP is still under.
-  function rank96(o, fit, shadow) {
+  function rank96(o, fit, shadow, mineOk) {
     var M = mechanics, own = speciesKey(o.name), evo = data.keep.evolves[own] || [], found = '';
     [o.name].concat(evo).forEach(function (name, at) {
       fit.forEach(function (x) {
@@ -818,7 +839,7 @@ function createReader() {
           (!at && data.keep.little[own] ? ['little', 'great', 'ultra'] : ['great', 'ultra']).forEach(function (lk) {
             if (found || cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return;
             var st = M.spreadStanding(base, o.iv, lk, shadow);
-            if (st && st.rank >= 96) found = M.leagueOf(lk).label + ' as ' + name;
+            if (st && st.rank >= 96 && mineOk(lk, name, base, st.rank)) found = M.leagueOf(lk).label + ' as ' + name;
           });
         });
       });
@@ -856,16 +877,23 @@ function createReader() {
     });
     if (best === undefined && !k.unrated[own]) return ['KEEP', 'first of its species'];
     if (best !== undefined && !k.unrated[own] && sum > best) return ['KEEP', 'your best ' + o.name];
-    var found = keepTests(o, fit, shadow);
+    // A PvP rank keeps a copy only among the best two of its species the owner has for that league.
+    var beaten = null, mineOk = function (lk, name, base, rank) {
+      var n = asGood(o, lk, name, base, rank, shadow);
+      if (n >= 2 && (!beaten || n < beaten.n)) beaten = { n: n, name: name };
+      return n < 2;
+    };
+    var found = keepTests(o, fit, shadow, mineOk);
     if (found.pvp) return ['KEEP', 'PvP ' + found.pvp];
-    var near = rank96(o, fit, shadow);
+    var near = rank96(o, fit, shadow, mineOk);
+    var had = beaten ? beaten.n + ' as good or better ' + beaten.name + ' in bag' : '';
     if (near) return ['KEEP', 'PvP rank 96%+ ' + near];
     if (found.pure) return ['CHECK', 'purified it would be ' + found.pure + '% IV'];
     if (found.purePvp) return ['CHECK', 'purified: PvP ' + found.purePvp];
     if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
-    if (!s) return ['CHECK', 'open its page first: shiny, size, moves'];
+    if (!s) return ['CHECK', (had ? had + ': ' : '') + 'open its page first: shiny, size, moves'];
     if (s.dmax) return ['CHECK', 'Dynamax or Gigantamax: the app keeps the best ones'];
     if (k.holds[own]) return ['CHECK', k.holds[own]];
     if (k.sizes !== 'off' && !size) return ['CHECK', 'size not read'];
@@ -873,8 +901,9 @@ function createReader() {
     if (elite.length && !allMoves) return ['CHECK', 'moves not read: scroll down (Elite TM moves)'];
     if (fit.every(function (x) { return x.cpm >= 0.7317 - 1e-9; })) return ['CHECK', 'level 30 or higher'];
     if (k.mega[own] && sum * 100 / 45 >= 80) return ['CHECK', 'can Mega Evolve, good IVs'];
-    if (sum * 100 / 45 >= 80) return ['CHECK', 'good IVs: the app keeps one unless a better copy does its job'];
-    return ['TRANSFER', Math.round(sum * 100 / 45) + '% IV'];
+    // Two better ones for PvP and a saved copy with at least this IV total: that other copy does its job.
+    if (sum * 100 / 45 >= 80 && !(had && best >= sum)) return ['CHECK', 'good IVs: the app keeps one unless a better copy does its job'];
+    return ['TRANSFER', had || Math.round(sum * 100 / 45) + '% IV'];
   }
   function judge(o) {
     var v = verdictOf(o);
