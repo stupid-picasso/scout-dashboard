@@ -381,6 +381,8 @@ jobs:
         run: node scripts/test_app_team_ideas.js
       - name: iPhone app - Settings sections fold
         run: node scripts/test_app_fold.js
+      - name: An evolved Pokemon has its new types
+        run: node scripts/test_app_evolve_type.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency

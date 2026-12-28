@@ -7095,10 +7095,22 @@ if (typeof window !== 'undefined') (function () {
     return x;
   };
   // The merged record of an unchanged row (same stored record, same override) is the same object as before.
+  // A Pokemon evolved in the app still carries the type it had before (a Fuecoco's "Fire" on a Fire/Ghost Skeledirge), which hid it
+  // from cups. The new species' types replace it, unless the owner set the type, or it already is one of the species' forms.
+  window.ScoutType = function (q) {
+    const m = window.PokemonMechanics;
+    if (!q || !q.evolvedFrom || q.typeReviewed || !m || !m.speciesInfo) return q;
+    const form = q.form || q.matchedForm || '', done = q.type && m.completeTypes ? m.completeTypes(q.name, q.type, q.dex) : null;
+    if (q.type && !(done && done.repaired) && m.formForTypes && m.formForTypes(q.name, q.type, q.dex)) return q;
+    const info = m.speciesInfo(q.name, form), types = done && done.repaired ? done.types : info && info.types;
+    const type = types && types.length ? types.join(' / ') : q.type;
+    return type === q.type ? q : { ...q, type };
+  };
   window.ScoutEff = function (c, overrides, make) {
-    if (!c.sameDeps) return make;
+    const typed = p => window.ScoutType(make(p));
+    if (!c.sameDeps) return typed;
     const eff = window.ScoutKept(c).eff;
-    return p => { const o = overrides[p.idx]; let h = eff.get(p); if (!h || h.o !== o) eff.set(p, h = { o, v: make(p) }); return h.v; };
+    return p => { const o = overrides[p.idx]; let h = eff.get(p); if (!h || h.o !== o) eff.set(p, h = { o, v: typed(p) }); return h.v; };
   };
   // A recalculation that changes nothing keeps the stored overrides (and each unchanged entry), so nothing is rebuilt for it.
   window.ScoutSame = function (old, next) {
