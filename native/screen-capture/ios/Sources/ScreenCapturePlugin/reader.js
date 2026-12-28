@@ -1387,7 +1387,8 @@ function createReader() {
     var doubt = x === shown ? !confirmed() : x.cpDoubt;
     // No CP and no top view yet: only scrolling up can give it.
     var cpCell = x.cpFrom ? '✔ CP|worked out' : x.cpChoices ? '? CP|hidden' : mark(!!x.cp && !doubt) + 'CP' + (!x.cp && x.hp && !x.topName ? '|scroll to top' : '');
-    var top = [mark(!!x.name) + 'NAME' + (x.name ? '|' + x.name : ''), cpCell, mark(!!x.hp) + 'HP'];
+    // A name that does not fit the types, CP or HP on screen is not saved (two pages at once), so it is not ticked either.
+    var top = [mark(!!x.name && (!!visit || !mixed(x))) + 'NAME' + (x.name ? '|' + x.name : ''), cpCell, mark(!!x.hp) + 'HP'];
     if (tagPass) return [top];
     // Not a Shadow only once its page was passed from POWER UP down to the moves: PURIFY sits between them.
     var shadow = x.shadow ? 'YES' : x.shadowSeen === 1 ? '' : x.powerUp && x.fast ? 'NO' : '';

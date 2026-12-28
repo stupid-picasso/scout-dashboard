@@ -7850,7 +7850,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     });
     // The types of all forms of a name: a read with none of them is two pages mixed.
     const types = {};
-    Object.keys(species).forEach(n => ['', 'alola', 'galarian', 'hisuian', 'paldea'].forEach(f => {
+    // Weather, appliance and other forms change the type too (a Sunny Castform is Fire): their names come from the move and stat tables.
+    const formsOf = {};
+    const addForm = (n, f) => { if (n && f && f !== 'normal') (formsOf[n] = formsOf[n] || new Set()).add(f); };
+    Object.keys(m.MOVEPOOL_TABLE || {}).forEach(k => { const [n, f] = k.split('|'); addForm(n, f); });
+    Object.keys(m.BASE_STATS_BY_FORM || {}).forEach(k => addForm(String((m.DEX_NAMES || {})[parseInt(k, 10)] || '').toLowerCase(), k.slice(k.indexOf('_') + 1)));
+    Object.keys(species).forEach(n => ['', 'alola', 'galarian', 'hisuian', 'paldea', ...(formsOf[n.toLowerCase()] || [])].forEach(f => {
       const info = m.speciesInfo && m.speciesInfo(n, f);
       (info ? info.types : []).forEach(t => { if (!(types[n] = types[n] || []).includes(t.toLowerCase())) types[n].push(t.toLowerCase()); });
     }));
