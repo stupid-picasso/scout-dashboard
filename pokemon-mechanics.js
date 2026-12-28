@@ -8489,7 +8489,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     const head = document.querySelector('.app-header'), nav = document.querySelector('nav[aria-label=Main]');
     const top = (head ? Math.max(0, head.getBoundingClientRect().bottom) : 0) + GAP;
     const n = nav && nav.getBoundingClientRect(), field = document.querySelector('[data-bottom-search]');
-    const floor = field ? field.getBoundingClientRect().top : n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight;
+    const floor = field && field.offsetHeight ? field.getBoundingClientRect().top : n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight;
     const bottom = floor - SIZE - GAP;
     return { top, bottom: Math.max(top, bottom) };
   }
@@ -8607,28 +8607,24 @@ if (typeof window !== 'undefined' && window.document) window.ScoutStates = (func
 })();
 // LAZY-CODE-END
 
-// LAZY-CODE-BEGIN (iPhone app navigation: smaller bars on scroll, animated tab icon, search at the bottom, hold a tab for shortcuts.)
+// LAZY-CODE-BEGIN (iPhone app navigation: search hides on scroll, animated tab icon, search at the bottom, hold a tab for shortcuts.)
 if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutNav = (function () {
   const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
   const NAV = 'nav[aria-label=Main]', TOP_SEARCH = 'input[aria-label="Search by name, move or type"]';
   const style = document.createElement('style');
   style.textContent = [
-    // Scrolling down: the tab labels and the header's second line fold away; scrolling up brings them back.
-    NAV + ' button>span:last-child{max-height:20px;overflow:hidden;transition:max-height .16s ease,opacity .16s ease}',
-    'html.nav-small ' + NAV + ' button>span:last-child{max-height:0;opacity:0}',
-    '.app-header .app-title+div{max-height:20px;transition:max-height .16s ease,opacity .16s ease}',
-    'html.nav-small .app-header .app-title+div{max-height:0;opacity:0}',
-    'html.nav-small .app-header>div{padding-bottom:4px !important}',
+    // Scrolling down hides the bottom search for more room. The count and the tab names always stay. A field in use stays too.
+    'html.nav-small [data-bottom-search]:placeholder-shown:not(:focus){display:none}',
     '@keyframes tabPop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}',
     NAV + ' button[aria-current]:not([aria-current="false"]) svg{animation:tabPop .36s ease}',
     NAV + ' button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     TOP_SEARCH + '{display:none !important}',
     '@keyframes menuGrow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}',
-    '@media (prefers-reduced-motion:reduce){' + NAV + ' svg,[data-tab-menu]{animation:none !important}' + NAV + ' button>span,.app-header .app-title+div{transition:none !important}}'
+    '@media (prefers-reduced-motion:reduce){' + NAV + ' svg,[data-tab-menu]{animation:none !important}}'
   ].join('');
   document.head.appendChild(style);
 
-  // Smaller bars. The gap between the two limits keeps the fold itself (which moves the page a little) from flipping it back.
+  // The gap between the two limits keeps a small wobble of the finger from flipping it back.
   let last = 0;
   document.addEventListener('scroll', e => {
     const box = e.target === document ? document.scrollingElement : e.target;
@@ -8724,7 +8720,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   const style = document.createElement('style');
   style.textContent = [
     // The tab bar floats as a pill.
-    'html:not(.shell) .ios-nav,html.shell .ios-nav{left:12px !important;right:12px !important;bottom:calc(8px + env(safe-area-inset-bottom)) !important;margin:0 !important;max-width:536px;margin-left:auto !important;margin-right:auto !important}',
+    'html:not(.shell) .ios-nav,html.shell .ios-nav{left:12px !important;right:12px !important;bottom:max(8px, calc(env(safe-area-inset-bottom) - 20px)) !important;margin:0 !important;max-width:536px;margin-left:auto !important;margin-right:auto !important}',
     NAV + '{border-radius:999px !important;padding:6px 12px !important;border:1px solid var(--line-200) !important}',
     'html.shell .ios-nav{bottom:8px !important}',
     '[data-drawer-open]{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink-700);padding:0;margin-left:-8px;flex:0 0 44px;display:flex;align-items:center;justify-content:center}',
