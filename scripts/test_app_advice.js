@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/**
+ * test_app_advice.js - iPhone app: "Professor says" tells the owner what to build and what to leave, and Ready to evolve asks for
+ * candy only for the copy worth it. A good copy already evolved means no candy for the others. The web page is unchanged. Needs playwright.
+ */
+const path = require('path');
+const { session, close } = require('./qa/qa_lib');
+const { checker } = require('./lib/testkit');
+const CSV = path.join(__dirname, 'fixtures', 'qa_roster.csv');
+const t = checker();
+const mon = (idx, name, cp, hp, iv, level) => ({ idx, name, cp, hp, dex: name === 'Goomy' ? 704 : 705, type: 'Dragon', lvlMin: level, lvlMax: level, ivs: iv, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivMeasured: true });
+const BEST = mon(90001, 'Goomy', 401, 72, [12, 13, 13], 15), OTHER = mon(90002, 'Goomy', 537, 84, [13, 12, 13], 20);
+// Ranks higher as a Great League Sliggoo (98%, a strong species) than as an Ultra League Goodra.
+const STRONG = mon(90004, 'Goomy', 349, 71, [0, 8, 11], 15);
+const BUILT = mon(90003, 'Sliggoo', 1499, 120, [12, 13, 13], 26.5);
+
+const open = async native => {
+  const s = await session({ feed: false, width: 402, height: 874, init: native ? () => { window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; } : undefined });
+  await s.load(CSV); await s.page.waitForTimeout(2000);
+  return s;
+};
+const add = async (s, mons) => {
+  await s.logic((l, mons) => l.setState({ addedPokemon: mons, candyInventory: { goomy: { candy: 87 }, sliggoo: { candy: 87 } } }), mons);
+  await s.page.waitForTimeout(600);
+};
+const queue = s => s.logic(l => l.evolveQueue().filter(r => r.p.idx > 90000).map(r => r.p.idx));
+const card = async (s, idx) => {
+  await s.logic((l, idx) => l.openDetail(l.effectiveRosterForMatch().find(p => p.idx === idx)), idx);
+  await s.page.waitForTimeout(1200);
+  return s.page.evaluate(() => {
+    const sheet = document.querySelector('[aria-label="Pokemon details"]'), c = sheet.querySelector('[data-professor-says]');
+    const button = [...sheet.querySelectorAll('button')].find(b => /^L-build$/i.test(b.textContent.trim())), mark = sheet.querySelector('[data-dt-mark]');
+    return { text: c ? c.innerText : '', tags: !!button && button.offsetHeight > 0, mark: !!mark && mark.offsetHeight > 0 };
+  });
+};
+
+(async () => {
+  let s = await open(true);
+  await add(s, [BEST, OTHER]);
+  t.eq('the short evolve list asks no candy for a weaker species', await queue(s), []);
+  let c = await card(s, 90001);
+  t.ok('the best copy: built for the league where it ranks higher, and told what is missing', /You should save candy/.test(c.text) && /Ultra League as Goodra/.test(c.text) && /Candy needed: 89 more/.test(c.text), c.text);
+  t.eq('the tags and the can\u2019t-evolve box are folded away', [c.tags, c.mark], [false, false]);
+  await s.page.locator('[data-dt-head]').click(); await s.page.waitForTimeout(300);
+  t.eq('and open together from the tag row', await s.page.evaluate(() => ['[data-dt-build] button', '[data-dt-mark]'].map(x => document.querySelector(x).offsetHeight > 0)), [true, true]);
+  c = await card(s, 90002);
+  t.ok('the other copy: do not power up, and which one to use', /Do not power up/.test(c.text) && /CP 401/.test(c.text), c.text);
+  await add(s, [STRONG, OTHER]);
+  t.eq('only the copy worth it is asked to evolve', await queue(s), [90004]);
+  c = await card(s, 90004);
+  t.ok('a strong species in its better league, with the candy still missing', /Great League as Sliggoo/.test(c.text) && /Candy needed: 16 more/.test(c.text), c.text);
+  await add(s, [BEST, OTHER, BUILT]);
+  c = await card(s, 90001);
+  t.ok('a built one holds Great League, so this copy is for Ultra only', /Ultra League as Goodra/.test(c.text) && !/Great League/.test(c.text), c.text);
+  c = await card(s, 90002);
+  t.ok('and the weaker copy stays left alone', /Do not power up/.test(c.text), c.text);
+  // A weaker species still gets its best copy built, in the one league where it ranks higher.
+  const pink = (idx, name, cp, hp, iv, level) => ({ ...mon(idx, name, cp, hp, iv, level), dex: name === 'Chansey' ? 113 : 242, type: 'Normal' });
+  await add(s, [pink(90011, 'Chansey', 43, 81, [0, 13, 1], 2), pink(90012, 'Blissey', 880, 263, [0, 1, 13], 13)]);
+  await s.logic(l => l.setState({ candyInventory: { chansey: { candy: 506, xlCandy: 47 }, blissey: { candy: 506, xlCandy: 47 } } })); await s.page.waitForTimeout(600);
+  c = await card(s, 90011);
+  t.ok('the best in the bag: built for Ultra, not Great', /Ultra League as Blissey/.test(c.text) && !/Great League/.test(c.text), c.text);
+  t.ok('and it says the XL candy that is missing', /You should save candy/.test(c.text) && /XL candy needed: 5 more/.test(c.text), c.text);
+  c = await card(s, 90012);
+  t.ok('the second best is left alone', /Do not power up/.test(c.text) && /Chansey CP 43/.test(c.text), c.text);
+  t.eq('no page errors', s.errors, []);
+  await s.close();
+  s = await open(false);
+  await add(s, [BEST, OTHER]);
+  t.eq('web page: every copy that can evolve is still listed', (await queue(s)).includes(90001), true);
+  c = await card(s, 90002);
+  t.eq('web page: no card, tags as before', c, { text: '', tags: true, mark: false });
+  await s.close(); await close();
+  t.exit();
+})();

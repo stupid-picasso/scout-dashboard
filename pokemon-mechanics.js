@@ -7528,6 +7528,203 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && document
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (iOS app only: "Professor says", what to build and what to leave alone. c = the page's logic.)
+// One list drives both the Pokemon page card and Today's "Ready to evolve", so candy is only asked for where it is worth it.
+// A role is one species in one league (or raids). It goes to a copy that already IS that species if a good one is owned;
+// otherwise to the best copy that can evolve into it, and a copy that must evolve gets one role only.
+if (typeof window !== 'undefined') (function () {
+  const M = () => window.PokemonMechanics;
+  const NAMES = { great: 'Great League', ultra: 'Ultra League', master: 'Master League', raid: 'Raids' };
+  const lower = s => String(s || '').toLowerCase();
+  const statsOf = (dex, form) => { const m = M(), f = (m.formBaseKey && m.formBaseKey(form)) || lower(form); return (f && m.BASE_STATS_BY_FORM[dex + '_' + f]) || m.BASE_STATS[dex]; };
+  const levelsUpTo = max => Object.keys(M().CPM).map(Number).filter(l => l <= max).sort((a, b) => a - b);
+  const cpAt = (b, iv, lv) => M().cpAt(b[0] + iv[0], b[1] + iv[1], b[2] + iv[2], M().CPM[lv]);
+  const levelOf = (p, b, iv) => (M().CPM[p.lvlMin] ? p.lvlMin : levelsUpTo(55).find(l => cpAt(b, iv, l) === p.cp) || 20);
+  // The level to power up to: the last one under the league's cap; 40 for Master and raids (XL candy past that is the owner's call).
+  const targetLevel = (b, iv, lk, now) => {
+    const cap = M().LEAGUE_CAPS[lk];
+    if (lk === 'raid' || lk === 'master' || !cap) return Math.max(now, 40);
+    let best = now; levelsUpTo(50).forEach(l => { if (cpAt(b, iv, l) <= cap) best = Math.max(best, l); });
+    return best;
+  };
+  // A copy that still needs candy or dust gets one of Great or Ultra: the one where it ranks higher. Your best copy is built even for a
+  // weaker species (tier B); Master asks only for strong ones (XL candy), and raids get one team per type. Today's short evolve
+  // list stays with strong species, so it does not fill up with every best-in-bag copy.
+  const HOT = 85, TEAM = 6;
+  let memo = null;
+  const work = c => {
+    const m = M(), st = c.state, roster = c.effectiveRosterForMatch();
+    if (memo && memo.roster === roster && memo.evo === st.evoTable) return memo;
+    const dexName = m.DEX_NAMES || {}, typeBest = c.raidRoleTypeBest(roster), roles = new Map(), of = new Map(), evolvesTo = {};
+    const tierOf = (name, shadow, lk, form) => { const x = m.pvpTierFor(name, shadow, lk, form); return x && m.TIER_RANK[x.tier] <= 2 ? x : null; };
+    const raiders = new Map();
+    roster.forEach(p => {
+      if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV)) return;
+      const dex = p.dex != null ? p.dex : m.resolveDexByName(p.name), iv = [p.atkIV, p.defIV, p.staIV];
+      const own = dex != null && statsOf(dex, p.form);
+      if (!own) return;
+      const shadow = c.isShadow(p), level = levelOf(p, own, iv);
+      if (!evolvesTo[dex]) evolvesTo[dex] = window.ScoutKeep.evolutions(c, dex);
+      [dex].concat(c.evolveBlocked(p) ? [] : evolvesTo[dex]).forEach(d => {
+        const b = d === dex ? own : statsOf(d, p.form), name = d === dex ? p.name : dexName[d] && dexName[d].replace(/(^|[ -])[a-z]/g, x => x.toUpperCase());
+        if (!b || !name) return;
+        const add = (lk, t, score) => {
+          const key = lower(name) + '|' + (shadow ? 1 : 0) + '|' + lk, x = { p, score, level, evolve: d !== dex, to: targetLevel(b, iv, lk, level), base: b };
+          x.built = !x.evolve && x.to <= level + 0.5;
+          x.strong = t.score >= HOT;
+          if (lk === 'master' && t.score < HOT && !x.built) return;
+          if (!roles.has(key)) roles.set(key, { lk, name, tier: t.tier, copies: [] });
+          roles.get(key).copies.push(x);
+        };
+        ['great', 'ultra'].forEach(lk => {
+          const tier = tierOf(name, shadow, lk, p.form), cap = m.LEAGUE_CAPS[lk];
+          // Too weak to ever get near the cap, or already past it: not this league.
+          if (!tier || cpAt(b, iv, level) > cap || cpAt(b, iv, 50) < cap * 0.95) return;
+          const rank = m.rankPctForLeague(b, iv, lk, shadow);
+          if (rank >= 96) add(lk, tier, rank);
+        });
+        const mt = tierOf(name, shadow, 'master', p.form);
+        if (mt && m.masterSpreadOk(b, iv, shadow)) add('master', mt, (iv[0] + iv[1] + iv[2]) * 100 / 45);
+        if (iv[0] < 14) return;
+        const types = (d === dex && c.typesOf(p)) || (m.speciesInfo(name, p.form) || {}).types || [];
+        const as = d === dex ? p : { ...p, idx: p.idx + '-pa' + d, name, dex: d, type: types.join(' / ') };
+        if (!c.hasRaidRole(as, typeBest)) return;
+        const prof = c.raidProfile(as), rating = prof && prof.ceil ? prof.ceil.rating : c.attackerCeilingOf(as);
+        types.forEach(t => {
+          if (!raiders.has(t)) raiders.set(t, []);
+          raiders.get(t).push({ p, name, rating, strong: true, score: (iv[0] * 3 + iv[1] + iv[2]) * 100 / 75, level, evolve: d !== dex, to: targetLevel(b, iv, 'raid', level), base: b });
+        });
+      });
+    });
+    const order = Array.from(roles.values()).sort((a, b) => m.TIER_RANK[a.tier] - m.TIER_RANK[b.tier] || Math.max(...b.copies.map(x => x.score)) - Math.max(...a.copies.map(x => x.score)));
+    const holder = new Map(), taken = new Set(), put = (role, x) => { holder.set(role, x); if (!of.has(x.p.idx)) of.set(x.p.idx, { ...x, lk: role.lk, name: role.name, tier: role.tier }); };
+    const best = list => list.slice().sort((a, b) => b.score - a.score || b.level - a.level)[0];
+    // Already built costs nothing more, so it holds its role. Every other copy competes for one league only: its higher rank.
+    order.forEach(r => { const has = best(r.copies.filter(x => x.built)); if (has) put(r, has); });
+    const league = new Map();
+    order.forEach(r => {
+      if (r.lk !== 'master') r.copies.forEach(x => { const k = league.get(x.p); if (!x.built && (!k || x.score > k.score)) league.set(x.p, { score: x.score, role: r }); });
+    });
+    // An evolved copy saves the candy, so it wins unless the other ranks a point or more higher.
+    const worthMore = list => list.slice().sort((a, b) => (b.score + (b.evolve ? 0 : 1)) - (a.score + (a.evolve ? 0 : 1)) || b.level - a.level)[0];
+    order.forEach(r => {
+      if (holder.has(r)) return;
+      const x = worthMore(r.copies.filter(y => !taken.has(y.p.idx) && !of.has(y.p.idx) && (r.lk === 'master' || league.get(y.p).role === r)));
+      if (x) { taken.add(x.p.idx); put(r, x); }
+    });
+    // Raid team: the six strongest attackers of each type, each copy once.
+    raiders.forEach(list => {
+      const seen = new Set();
+      list.sort((a, b) => b.rating - a.rating || b.score - a.score || a.evolve - b.evolve).filter(x => !seen.has(x.p.idx) && seen.add(x.p.idx)).slice(0, TEAM)
+        .forEach(x => { if (!of.has(x.p.idx)) { if (x.evolve) taken.add(x.p.idx); of.set(x.p.idx, { ...x, lk: 'raid', tier: 'A' }); } });
+    });
+    // Who holds the role a copy could have had, and who is being built in its family.
+    const instead = new Map(), family = new Map();
+    holder.forEach((x, r) => { r.copies.forEach(y => { if (y.p !== x.p && !instead.has(y.p.idx)) instead.set(y.p.idx, { p: x.p, lk: r.lk, name: r.name }); }); });
+    Array.from(of.values()).sort((a, b) => (a.lk === 'raid') - (b.lk === 'raid') || b.evolve - a.evolve).forEach(a => { const k = m.candyFamilyKey(a.p.name); if (!family.has(k)) family.set(k, a); });
+    return memo = { roster, evo: st.evoTable, of, instead, family };
+  };
+
+  // Stardust and candy from this copy to the finished role.
+  const costs = (c, a) => {
+    const m = M(), p = a.p;
+    let evolve = 0, name = p.name;
+    for (let i = 0; i < 3 && lower(name) !== lower(a.name); i++) {
+      const step = m.evolutionInfoFor(lower(name), p.form);
+      if (!step || !step.to) break;
+      evolve += Number(step.candy) || 0; name = step.to;
+    }
+    if (a.evolve && !evolve) evolve = Number((c.evoRecordFor(p) || {}).candy) || 0;
+    const up = m.powerUpCostBetween(a.level, a.to, { lucky: !!p.lucky, shadow: c.isShadow(p), purified: !!p.purified });
+    const stock = c.candyStockFor(p);
+    return { evolve, up, candy: evolve + up.candy, have: stock.candy, xlHave: stock.xlCandy };
+  };
+
+  // What the card says about one Pokemon: { tone, title, sub, steps: [[title, text]] }.
+  const say = (c, p) => {
+    const m = M(), w = work(c), label = x => NAMES[x.lk] + ' as ' + x.name, tag = q => q.name + ' CP ' + q.cp;
+    if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV)) return { tone: 'wait', title: 'You should appraise it first', sub: 'Without its IVs I cannot tell.', steps: [] };
+    const a = w.of.get(p.idx);
+    if (!a) {
+      const other = w.instead.get(p.idx) || w.family.get(m.candyFamilyKey(p.name));
+      const sub = !other ? 'Not good enough in any league or raid.' : other.p.idx === p.idx ? '' : 'Your ' + tag(other.p) + ' is better for ' + label(other) + '.';
+      return { tone: 'no', title: 'Do not power up', sub, steps: [] };
+    }
+    const k = costs(c, a), steps = [], powered = a.to > a.level;
+    if (a.evolve) steps.push(['Evolve to ' + a.name, k.evolve + ' candy']);
+    if (powered) {
+      const after = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.to), before = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.level);
+      steps.push(['Power up to level ' + a.to, 'CP ' + before + ' \u2192 ' + after + ' \u00b7 ' + k.up.dust.toLocaleString('en-US') + ' dust \u00b7 ' + k.up.candy + ' candy' + (k.up.xlCandy ? ' \u00b7 ' + k.up.xlCandy + ' XL candy' : '')]);
+    }
+    const sub = label(a) + ' \u00b7 ' + (a.lk === 'raid' ? 'strong attacker' : 'IV ' + (a.lk === 'master' ? '' : 'rank ') + Math.floor(a.score) + '%' ) + ' \u00b7 ' + a.tier + ' tier';
+    if (!steps.length) return { tone: 'yes', title: 'It is ready: use it', sub, steps };
+    const short = [];
+    if (k.have != null && k.candy > k.have) short.push(['Candy needed: ' + (k.candy - k.have) + ' more', 'You have ' + k.have + ' of ' + k.candy]);
+    if (k.xlHave != null && k.up.xlCandy > k.xlHave) short.push(['XL candy needed: ' + (k.up.xlCandy - k.xlHave) + ' more', 'You have ' + k.xlHave + ' of ' + k.up.xlCandy]);
+    if (short.length) return { tone: 'wait', title: 'You should save candy', sub, steps: steps.concat(short) };
+    if (k.have != null) steps.push(['Candy', k.have + ' \u2212 ' + k.candy + ' = ' + (k.have - k.candy) + ' left']);
+    return { tone: 'yes', title: 'You should build this', sub, steps };
+  };
+
+  // Evolve lists ask for candy only for the copy that holds a role it must evolve for.
+  const worth = (c, p) => { const a = work(c).of.get(p.idx); return !!(a && a.evolve && a.strong); };
+  const install = c => {
+    if (c._advice) return;
+    c._advice = true;
+    ['evolveQueue', 'evolveGatedRows'].forEach(n => {
+      const list = c[n];
+      if (typeof list !== 'function') return;
+      c[n] = (...args) => {
+        const info = c.evoInfoFor;
+        c.evoInfoFor = p => (worth(c, p) ? info.call(c, p) : null);
+        try { return list.apply(c, args); } finally { c.evoInfoFor = info; }
+      };
+    });
+    c._memoStore = {};
+    c.setState({});
+  };
+  window.ScoutAdvice = { work, say, costs, worth, install };
+
+  if (typeof document === 'undefined') return;
+  const cap = window.Capacitor;
+  if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return;
+  const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+  const COLOR = { yes: 'var(--ios-green-text, #177245)', no: 'var(--ios-red, #b3261e)', wait: 'var(--ink-900)' };
+  const style = document.createElement('style');
+  // The can't-evolve box opens and closes with the tag row above it.
+  style.textContent = '[data-dt-build]~[data-dt-mark]{order:11}[data-dt-build]:not([data-open])~[data-dt-mark]{display:none !important}';
+  document.head.appendChild(style);
+  const draw = () => {
+    const c = window.ScoutApp, p = c && c.state.detailPoke, sheet = document.querySelector('[aria-label="Pokemon details"]');
+    if (!p || !sheet) return;
+    const titled = re => { const d = Array.from(sheet.querySelectorAll('div')).find(x => !x.children.length && re.test(x.textContent.trim())); return d && d.parentElement; };
+    const tags = titled(/^BUILD \/ DONE$/i), mark = titled(/^EVOLVE BUTTON$/i);
+    if (!tags) return;
+    if (mark && !mark.hasAttribute('data-dt-mark')) mark.setAttribute('data-dt-mark', '1');
+    const said = say(c, p), sign = p.idx + '|' + JSON.stringify(said);
+    let card = sheet.querySelector('[data-professor-says]');
+    if (card && card.dataset.sign === sign && card.nextSibling === tags) return;
+    if (card) card.remove();
+    card = el('div', 'background:var(--surface-card);border:2px solid ' + (said.tone === 'wait' ? 'var(--line-200)' : COLOR[said.tone]) + ';border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--ink-900);font:400 15px/1.45 var(--font-body)');
+    card.setAttribute('data-professor-says', said.tone); card.dataset.sign = sign;
+    card.appendChild(el('div', 'font:600 13px var(--font-display);color:var(--ink-500)', 'Professor says'));
+    card.appendChild(el('div', 'font:600 28px/1.2 var(--font-display);color:' + COLOR[said.tone], said.title));
+    if (said.sub) card.appendChild(el('div', '', said.sub));
+    said.steps.forEach(s => { const row = el('div', 'border-top:1px solid var(--line-200);padding-top:8px'); row.appendChild(el('div', 'font:600 17px var(--font-body)', s[0])); row.appendChild(el('div', '', s[1])); card.appendChild(row); });
+    tags.parentElement.insertBefore(card, tags);
+  };
+  let queued = false;
+  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
+  const start = () => {
+    const c = window.ScoutApp;
+    if (!c || !c._derivedCacheOn || !c.mechanics || !window.ScoutKeep) return setTimeout(start, 500);
+    install(c);
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  };
+  start();
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (iOS app only: backup files, event reminders, opening the game)
 // Does nothing in the browser or the installed web app. Nothing here leaves the phone.
 if (typeof window !== 'undefined' && typeof document !== 'undefined') (function () {
