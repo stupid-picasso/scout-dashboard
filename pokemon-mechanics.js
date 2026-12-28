@@ -8449,6 +8449,81 @@ if (typeof window !== 'undefined' && window.document) window.ScoutBest = (functi
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (Floating chat button, iPhone app only. It stands in for the header button and shows exactly when that would.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutFab = (function () {
+  const KEY = 'scout.fab.v1', SIZE = 56, GAP = 12;
+  const HEAD = '.app-header button[aria-label="Ask the Professor"]';
+  // Where it was left: which side, and how far down the free strip between the header and the tab bar (0 top, 1 bottom).
+  let at = { side: 'right', y: 0.85 };
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && (v.side === 'left' || v.side === 'right') && v.y >= 0 && v.y <= 1) at = v; } catch (e) {}
+  const style = document.createElement('style');
+  style.textContent = HEAD + '{display:none !important}'
+    + '[data-chat-fab]{position:fixed;z-index:29;width:' + SIZE + 'px;height:' + SIZE + 'px;border-radius:50%;border:1px solid var(--line-200);background:var(--surface-card);color:var(--accent-text);'
+    + 'display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:none;-webkit-user-select:none;cursor:pointer;padding:0}';
+  document.head.appendChild(style);
+  const fab = document.createElement('button');
+  fab.type = 'button'; fab.setAttribute('data-chat-fab', ''); fab.setAttribute('aria-label', 'Ask the Professor'); fab.title = 'Ask the Professor';
+  fab.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+
+  // Free strip: under the header, above the tab bar.
+  function strip() {
+    const head = document.querySelector('.app-header'), nav = document.querySelector('nav[aria-label=Main]');
+    const top = (head ? Math.max(0, head.getBoundingClientRect().bottom) : 0) + GAP;
+    const n = nav && nav.getBoundingClientRect();
+    const bottom = (n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight) - SIZE - GAP;
+    return { top, bottom: Math.max(top, bottom) };
+  }
+  function place() {
+    const b = strip();
+    fab.style.left = (at.side === 'left' ? GAP : window.innerWidth - SIZE - GAP) + 'px';
+    fab.style.top = Math.round(b.top + at.y * (b.bottom - b.top)) + 'px';
+  }
+
+  let drag = null, moved = false;
+  fab.addEventListener('pointerdown', e => {
+    const r = fab.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; moved = false;
+    try { fab.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  fab.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    moved = true;
+    const b = strip();
+    fab.style.left = Math.min(window.innerWidth - SIZE - GAP, Math.max(GAP, e.clientX - drag.dx)) + 'px';
+    fab.style.top = Math.min(b.bottom, Math.max(b.top, e.clientY - drag.dy)) + 'px';
+  });
+  const drop = () => {
+    if (!drag) return;
+    drag = null;
+    if (!moved) return;
+    const r = fab.getBoundingClientRect(), b = strip();
+    at = { side: r.left + SIZE / 2 < window.innerWidth / 2 ? 'left' : 'right', y: b.bottom > b.top ? Math.min(1, Math.max(0, (r.top - b.top) / (b.bottom - b.top))) : 1 };
+    try { localStorage.setItem(KEY, JSON.stringify(at)); } catch (e) {}
+    place();
+  };
+  fab.addEventListener('pointerup', drop);
+  fab.addEventListener('pointercancel', drop);
+  fab.addEventListener('click', () => {
+    if (moved) { moved = false; return; }   // the end of a drag is not a tap
+    const c = window.ScoutApp;
+    if (c && c.toggleChatBubble) c.toggleChatBubble();
+  });
+
+  function run() {
+    if (!document.querySelector(HEAD)) { fab.remove(); return; }
+    // Inside the app's own root, so its toasts, sheets and menus stack above the button, not under it.
+    if (!fab.isConnected) { (document.querySelector('.app-root') || document.body).appendChild(fab); place(); }
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 100); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', () => { if (fab.isConnected) place(); });
+  run();
+  return { run, place };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
 if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
   const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';

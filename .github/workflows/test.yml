@@ -367,6 +367,8 @@ jobs:
         run: node scripts/test_comfort.js
       - name: Best only - keep the best, list the rest weakest first
         run: node scripts/test_best_only.js
+      - name: iPhone app - the floating chat button
+        run: node scripts/test_chat_fab.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
