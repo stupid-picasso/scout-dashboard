@@ -8324,6 +8324,125 @@ if (typeof window !== 'undefined') window.ScoutSquad = (function () {
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
+if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
+  const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const tap = (label, onTap) => { const b = el('button', 'min-height:44px;min-width:44px', label); b.type = 'button'; b.className = 'om-press ui-btn-tint'; b.onclick = onTap; return b; };
+  const app = () => window.ScoutApp;
+  const CARD = 'background:var(--surface-card);border-radius:14px;padding:12px 16px';
+
+  // ---- why a button is off
+  const WHY = [[/^Save key$/, 'Tick the age box above first.'], [/^Mark 0 for trade$/, 'Tick a Pokemon first.']];
+  function why() {
+    document.querySelectorAll('[data-why]').forEach(n => { if (!n._for || !n._for.isConnected || !n._for.disabled) n.remove(); });
+    document.querySelectorAll('button:disabled').forEach(b => {
+      const hit = WHY.find(w => w[0].test(b.textContent.trim()));
+      if (!hit || (b.nextSibling && b.nextSibling._for === b)) return;
+      const n = el('div', 'font:13px var(--font-body);color:var(--ink-500);margin-top:4px', hit[1]);
+      n.setAttribute('data-why', ''); n._for = b; b.parentNode.insertBefore(n, b.nextSibling);
+    });
+  }
+
+  // ---- text typed but not imported: a computer asks before leaving; the iPhone never asks, so the text is kept and put back.
+  const unsaved = s => !!(s && (String(s.pasteDraft || '').trim() || s.videoImport || s.gridBusy || s.costumeBusy));
+  window.addEventListener('beforeunload', e => { if (app() && unsaved(app().state)) { e.preventDefault(); e.returnValue = ''; } });
+  let restored = false, lastDraft = null;
+  function draft() {
+    const c = app(), now = String(c.state.pasteDraft || '');
+    if (!restored) {
+      restored = true;
+      const kept = load(PASTE, '');
+      if (kept && !now) { lastDraft = kept; c.setState({ pasteDraft: kept }); return; }
+    }
+    if (now !== lastDraft) { lastDraft = now; keep(PASTE, now); }
+  }
+
+  // ---- alerts list: every reminder that came due, kept until cleared (notifications off or not, iPhone included)
+  const inbox = el('details', CARD);
+  inbox.setAttribute('data-inbox', '');
+  let drawnInbox = '';
+  function collect() {
+    const c = app(); if (typeof c.reminderItems !== 'function') return;
+    let due = []; try { due = c.reminderItems() || []; } catch (e) { return; }
+    const list = load(INBOX, []), have = new Set(list.map(x => x.id));
+    const fresh = due.filter(i => i && i.id && !have.has(i.id)).map(i => ({ id: i.id, title: String(i.title || ''), body: String(i.body || ''), at: Date.now() }));
+    if (fresh.length) keep(INBOX, fresh.concat(list).slice(0, 60));
+  }
+  function drawInbox() {
+    const list = load(INBOX, []).filter(x => !x.cleared), key = list.map(x => x.id).join();
+    if (key === drawnInbox) return list.length;
+    drawnInbox = key;
+    const head = el('summary', 'cursor:pointer;min-height:44px;display:flex;align-items:center;font:600 17px var(--font-display);color:var(--ink-900)', 'Alerts (' + list.length + ')');
+    const rows = list.slice(0, 20).map(x => {
+      const row = el('div', 'padding:8px 0;border-top:1px solid var(--line-200);font:13px var(--font-body);color:var(--ink-500)');
+      row.append(el('div', 'font:600 15px var(--font-body);color:var(--ink-900)', x.title), el('div', '', x.body), el('div', '', new Date(x.at).toLocaleString()));
+      return row;
+    });
+    inbox.replaceChildren(head, ...rows, tap('Clear alerts', () => { keep(INBOX, load(INBOX, []).map(x => ({ ...x, cleared: true }))); run(); }));
+    return list.length;
+  }
+
+  // ---- arrange Today: CSS order only, so the page's own elements are never moved
+  const CARDS = [['do', /^Do now/], ['alerts', /^Alerts/], ['events', /^Events/], ['gbl', /^GO Battle League/], ['scan', /^Scan these next/], ['planner', /^Event planner/]];
+  const keyOf = n => { const t = (n.textContent || '').trim(), hit = CARDS.find(x => x[1].test(t)); return hit ? hit[0] : ''; };
+  const panel = el('div', CARD + ';display:flex;flex-direction:column;gap:8px');
+  panel.setAttribute('data-arrange', '');
+  let open = false, drawnPanel = '';
+  // The cards as elements; a wrapper with no box of its own (display: contents) is looked through.
+  const boxes = main => Array.from(main.children).reduce((out, n) => out.concat(getComputedStyle(n).display === 'contents' ? boxes(n) : [n]), []);
+  function arrange(main) {
+    const all = boxes(main), cards = all.filter(n => n !== panel && keyOf(n)), saved = load(ORDER, []);
+    const rank = n => { const i = saved.indexOf(keyOf(n)); return i < 0 ? saved.length + cards.indexOf(n) : i; };
+    const sorted = cards.slice().sort((a, b) => rank(a) - rank(b));
+    const slots = cards.map(n => all.indexOf(n));
+    all.forEach((n, i) => { const v = saved.length ? String(cards.includes(n) ? slots[sorted.indexOf(n)] : n === panel ? all.length : i) : ''; if (n.style.order !== v) n.style.order = v; });
+    const names = sorted.map(n => keyOf(n)), key = String(open) + names.join();
+    if (key === drawnPanel) return;
+    drawnPanel = key;
+    const LABEL = { do: 'Do now', alerts: 'Alerts', events: 'Events', gbl: 'GO Battle League', scan: 'Scan these next', planner: 'Event planner' };
+    const move = (i, by) => { const next = names.slice(), t = next[i]; next[i] = next[i + by]; next[i + by] = t; keep(ORDER, next.concat(saved.filter(k => !next.includes(k)))); run(); };
+    const rows = !open ? [] : names.map((k, i) => {
+      const row = el('div', 'display:flex;align-items:center;gap:8px;font:15px var(--font-body);color:var(--ink-900)');
+      const up = tap('Up', () => move(i, -1)), down = tap('Down', () => move(i, 1));
+      up.setAttribute('aria-label', 'Move ' + LABEL[k] + ' up'); down.setAttribute('aria-label', 'Move ' + LABEL[k] + ' down');
+      up.disabled = !i; down.disabled = i === names.length - 1;
+      [up, down].forEach(b => { if (b.disabled) b.style.opacity = '0.4'; });
+      row.append(el('span', 'flex:1', LABEL[k]), up, down);
+      return row;
+    });
+    panel.replaceChildren(tap(open ? 'Done arranging' : 'Arrange cards', () => { open = !open; run(); }), ...rows,
+      ...(open ? [tap('Reset order', () => { keep(ORDER, []); run(); })] : []));
+  }
+
+  let collected = 0;
+  // now: called by hand, so the reminders are read at once; the screen watcher reads them at most every 10 s.
+  function run(watched) {
+    why();
+    if (!app() || !app().state) return;
+    draft();
+    const now = document.querySelector('[data-do-now]');
+    if (!now) return;
+    const main = now.closest('[role="main"]');
+    if (watched !== true || Date.now() - collected > 10000) { collected = Date.now(); collect(); }
+    if (drawInbox()) { if (inbox.previousSibling !== now) now.parentNode.insertBefore(inbox, now.nextSibling); } else inbox.remove();
+    if (panel.parentNode !== main) main.appendChild(panel);
+    arrange(main);
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(true); }, 150); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+  // Typing changes no element, so the typed text is also saved on input and when the page is put away.
+  const save = () => { if (app() && app().state && restored) draft(); };
+  document.addEventListener('input', () => setTimeout(save, 300), true);
+  window.addEventListener('pagehide', save);
+  setInterval(() => { if (!document.hidden) run(); }, 30000);
+  return { run, unsaved };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (search typing and near-view sprites)
 if (typeof window !== 'undefined') {
   // The search box is not bound to the state while a key press is waiting: the typed text shows at once, the list filters 160 ms after the last key.

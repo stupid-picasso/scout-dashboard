@@ -363,6 +363,8 @@ jobs:
         run: node scripts/test_ios_shots_list.js
       - name: Keys - wider check, and actions pinned to a commit
         run: node scripts/test_key_scan.js
+      - name: Comfort - disabled reasons, unsaved text, alerts list, arrange Today
+        run: node scripts/test_comfort.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
