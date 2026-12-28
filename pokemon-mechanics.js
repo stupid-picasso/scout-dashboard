@@ -8475,6 +8475,8 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && (v.side === 'left' || v.side === 'right') && v.y >= 0 && v.y <= 1) at = v; } catch (e) {}
   const style = document.createElement('style');
   style.textContent = HEAD + '{display:none !important}'
+    // Out of the way while the keyboard is open: it covered the end of the field being typed in.
+    + ':root:has(:is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea):focus) [data-chat-fab]{display:none !important}'
     + '[data-chat-fab]{position:fixed;z-index:29;width:' + SIZE + 'px;height:' + SIZE + 'px;border-radius:50%;border:1px solid var(--line-200);background:var(--surface-card);color:var(--accent-text);'
     + 'display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:none;-webkit-user-select:none;cursor:pointer;padding:0}';
   document.head.appendChild(style);

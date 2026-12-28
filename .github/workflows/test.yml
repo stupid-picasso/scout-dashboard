@@ -369,6 +369,8 @@ jobs:
         run: node scripts/test_best_only.js
       - name: iPhone app - the floating chat button
         run: node scripts/test_chat_fab.js
+      - name: The chat button leaves while typing
+        run: node scripts/test_app_fab_typing.js
       - name: Screen states - saved, exported, and empty Battle screens
         run: node scripts/test_states.js
       - name: iPhone app - bars on scroll, bottom search, hold a tab
