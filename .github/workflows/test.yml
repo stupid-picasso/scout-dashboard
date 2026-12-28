@@ -377,6 +377,10 @@ jobs:
         run: node scripts/test_app_drawer.js
       - name: iPhone app - details page layout and multi-level power up
         run: node scripts/test_app_detail.js
+      - name: iPhone app - three team ideas on the Battle screen
+        run: node scripts/test_app_team_ideas.js
+      - name: iPhone app - Settings sections fold
+        run: node scripts/test_app_fold.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency

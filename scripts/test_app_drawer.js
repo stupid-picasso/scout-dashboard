@@ -31,8 +31,17 @@ const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugin
     }, [x1, y1, x2, y2]);
     await p.waitForTimeout(800);
   };
+  const under = await p.evaluate(() => {
+    const out = [];
+    for (let n = document.elementFromPoint(320, 400); n && n !== document.body; n = n.parentElement) {
+      const scrolls = n.scrollWidth > n.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(n).overflowX);
+      out.push(n.tagName + [...n.attributes].filter(a => /^(data-|role|class)/.test(a.name)).map(a => '[' + a.name + '=' + a.value.slice(0, 30) + ']').join('') + (scrolls ? '(scrolls sideways)' : ''));
+    }
+    return out.join(' < ');
+  });
   await swipe(320, 400, 100, 410);
-  t.eq('swipe left goes to the next tab', await tab(), 'roster');
+  const landed = await tab();
+  t.ok('swipe left goes to the next tab', landed === 'roster', { landed, under });
   const row = await p.locator('[data-swipe-row]').first().boundingBox();
   await swipe(row.x + row.width - 5, row.y + 20, row.x - 100, row.y + 22);
   t.eq('a swipe on a Pokemon row stays on the tab', await tab(), 'roster');

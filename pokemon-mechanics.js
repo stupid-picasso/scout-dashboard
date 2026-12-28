@@ -9035,6 +9035,119 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (iPhone app: three team ideas on the Battle screen; teams 2 and 3 may share Pokemon with the best one.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutIdeas = (function () {
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const card = el('div', 'margin-top:20px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:16px');
+  card.setAttribute('data-team-ideas', '');
+  let drawn = '', last = [];
+
+  // The same league, cup and table the squad card above uses.
+  function choice(c) {
+    const league = c.state.league, season = league === 'season' ? c.seasonLeague() : null;
+    if (league === 'season' && !season) return null;
+    return { key: season ? season.league : league, cup: season ? season.cup : null, table: season ? season.tableKey : null };
+  }
+
+  // Team 1 is the app's own best. Teams 2 and 3 are the next strongest by the app's team score, and may share Pokemon with it:
+  // each try swaps one member out, keeps only one, or uses none of them.
+  function teams(c, pick) {
+    const name = m => String(m.p.name).toLowerCase(), sig = t => t.members.map(name).sort().join();
+    const build = (without, locked) => {
+      let eligible = null;
+      if (pick.cup || without.length) { eligible = p => (!pick.cup || c.cupAllows(pick.cup, p)) && !without.includes(String(p.name).toLowerCase()); eligible.cup = pick.cup; }
+      const t = c.pvpTeamFor(pick.key, eligible, pick.table, locked && locked.length ? { locked } : undefined);
+      return t && t.members && t.members.length === 3 && !t.members.some(m => without.includes(name(m))) ? t : null;
+    };
+    const best = build([], []);
+    if (!best) return [];
+    const tries = [build(best.members.map(name), [])];
+    best.members.forEach(out => {
+      const others = best.members.filter(m => m !== out);
+      tries.push(build([name(out)], others.map(m => m.p.idx)), build(others.map(name), [out.p.idx]), build([name(out)], []));
+    });
+    const seen = new Set([sig(best)]);
+    const next = tries.filter(t => t && !seen.has(sig(t)) && seen.add(sig(t))).sort((a, b) => b.score - a.score);
+    return [best, ...next.slice(0, 2)];
+  }
+
+  function draw(c) {
+    card.textContent = '';
+    card.appendChild(el('div', 'font:600 17px var(--font-display);color:var(--ink-900)', 'TEAM IDEAS'));
+    card.appendChild(el('div', 'font:13px var(--font-body);color:var(--ink-500);margin:4px 0 8px', last.length ? 'The three strongest the app found. They can share Pokemon. Tap one to open it.' : 'Not enough ready Pokemon for a team in this league.'));
+    last.forEach((t, i) => {
+      const box = el('div', 'padding:12px 0;border-top:1px solid var(--line-200)');
+      box.setAttribute('data-team-idea', String(i + 1));
+      box.appendChild(el('div', 'font:600 13px var(--font-display);letter-spacing:.06em;color:var(--ink-500);margin-bottom:4px', i === 0 ? 'TEAM 1 \u00b7 BEST' : 'TEAM ' + (i + 1)));
+      t.members.forEach(m => {
+        const row = el('button', 'display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:transparent;text-align:left;font:600 15px var(--font-body);color:var(--ink-900)');
+        row.type = 'button';
+        row.appendChild(el('span', '', m.p.name + (m.p.form ? ' (' + m.p.form + ')' : '')));
+        row.appendChild(el('span', 'font:13px var(--font-body);color:var(--ink-500);white-space:nowrap', 'CP ' + m.p.cp + ' \u00b7 ' + (m.a.tier ? m.a.tier + ' \u00b7 ' : '') + m.a.rank.toFixed(0) + '%' + (m.a.movesOk === false ? ' \u00b7 needs moves' : '')));
+        row.onclick = () => c.openDetail(m.p);
+        box.appendChild(row);
+      });
+      const shared = i ? t.members.filter(m => last[0].members.some(x => x.p.idx === m.p.idx)).map(m => m.p.name) : [];
+      if (i) box.appendChild(el('div', 'font:13px var(--font-body);color:var(--ink-500);margin-top:4px', shared.length ? 'Shares with team 1: ' + shared.join(', ') : 'All different from team 1.'));
+      if (t.typeLine) box.appendChild(el('div', 'font:13px var(--font-body);color:var(--ink-700);margin-top:4px', t.typeLine));
+      card.appendChild(box);
+    });
+  }
+
+  function run() {
+    const c = window.ScoutApp, squad = document.querySelector('[data-squad-card]');
+    if (!c || !squad || typeof c.pvpTeamFor !== 'function') { card.remove(); return; }
+    const pick = choice(c);
+    if (!pick) { card.remove(); return; }
+    // Building three teams is slow with a large box, so only when the league or the Pokemon change.
+    const s = c.state, parts = [c.effectiveRosterForMatch(), s.ivOverrides, s.candyInventory];
+    const key = [pick.key, pick.table, JSON.stringify(pick.cup)].join();
+    if (key !== drawn || parts.some((v, i) => v !== seen[i])) { drawn = key; seen = parts; last = teams(c, pick); draw(c); }
+    if (card.previousElementSibling !== squad) squad.after(card);
+  }
+  let seen = [];
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 200); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  run();
+  return { run };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iPhone app: the Settings card's long sections fold shut.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutFold = (function () {
+  const TITLE = /^(resources \(|evolution items$|mega energy \(|elite charged tm candidates)/i;
+  const style = document.createElement('style');
+  style.textContent = '[data-fold-head]{display:flex !important;justify-content:space-between;align-items:center;gap:8px;min-height:44px;cursor:pointer}'
+    + '[data-fold-head]::after{content:"\\203a"}[data-fold-head][aria-expanded="true"]::after{content:"\\2304"}[data-folded]{display:none !important}';
+  document.head.appendChild(style);
+  const open = new Set();
+  const set = (n, k, v) => { if (n.getAttribute(k) !== v) n.setAttribute(k, v); };
+  const isHead = n => n.childElementCount === 0 && TITLE.test(n.textContent.trim());
+  const holdsHead = n => isHead(n) || [...n.querySelectorAll('div')].some(isHead);
+
+  function run() {
+    const c = window.ScoutApp;
+    if (!c || c.state.tab !== 'home') return;
+    [...document.querySelectorAll('.app-root div')].filter(isHead).forEach(head => {
+      const title = head.textContent.trim().toLowerCase(), shown = open.has(title);
+      // Everything after the title, up to the next titled section, belongs to it.
+      for (let n = head.nextElementSibling; n && !holdsHead(n); n = n.nextElementSibling) {
+        if (shown) n.removeAttribute('data-folded'); else set(n, 'data-folded', '1');
+      }
+      set(head, 'data-fold-head', ''); 
+      set(head, 'role', 'button'); set(head, 'tabindex', '0'); set(head, 'aria-expanded', String(shown));
+      head.onclick = () => { if (open.has(title)) open.delete(title); else open.add(title); run(); };
+    });
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 80); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  run();
+  return { run };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
 if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
   const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';
