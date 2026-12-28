@@ -8469,8 +8469,9 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   function strip() {
     const head = document.querySelector('.app-header'), nav = document.querySelector('nav[aria-label=Main]');
     const top = (head ? Math.max(0, head.getBoundingClientRect().bottom) : 0) + GAP;
-    const n = nav && nav.getBoundingClientRect();
-    const bottom = (n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight) - SIZE - GAP;
+    const n = nav && nav.getBoundingClientRect(), field = document.querySelector('[data-bottom-search]');
+    const floor = field ? field.getBoundingClientRect().top : n && n.height && n.top > window.innerHeight / 2 ? n.top : window.innerHeight;
+    const bottom = floor - SIZE - GAP;
     return { top, bottom: Math.max(top, bottom) };
   }
   function place() {
@@ -8584,6 +8585,115 @@ if (typeof window !== 'undefined' && window.document) window.ScoutStates = (func
     .observe(document.documentElement, { childList: true, subtree: true });
   run();
   return { run, say };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iPhone app navigation: smaller bars on scroll, animated tab icon, search at the bottom, hold a tab for shortcuts.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutNav = (function () {
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const NAV = 'nav[aria-label=Main]', TOP_SEARCH = 'input[aria-label="Search by name, move or type"]';
+  const style = document.createElement('style');
+  style.textContent = [
+    // Scrolling down: the tab labels and the header's second line fold away; scrolling up brings them back.
+    NAV + ' button>span:last-child{max-height:20px;overflow:hidden;transition:max-height .16s ease,opacity .16s ease}',
+    'html.nav-small ' + NAV + ' button>span:last-child{max-height:0;opacity:0}',
+    '.app-header .app-title+div{max-height:20px;transition:max-height .16s ease,opacity .16s ease}',
+    'html.nav-small .app-header .app-title+div{max-height:0;opacity:0}',
+    'html.nav-small .app-header>div{padding-bottom:4px !important}',
+    '@keyframes tabPop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}',
+    NAV + ' button[aria-current]:not([aria-current="false"]) svg{animation:tabPop .36s ease}',
+    NAV + ' button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+    TOP_SEARCH + '{display:none !important}',
+    '@keyframes menuGrow{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}',
+    '@media (prefers-reduced-motion:reduce){' + NAV + ' svg,[data-tab-menu]{animation:none !important}' + NAV + ' button>span,.app-header .app-title+div{transition:none !important}}'
+  ].join('');
+  document.head.appendChild(style);
+
+  // Smaller bars. The gap between the two limits keeps the fold itself (which moves the page a little) from flipping it back.
+  let last = 0;
+  document.addEventListener('scroll', e => {
+    const box = e.target === document ? document.scrollingElement : e.target;
+    if (!box || !(box === document.scrollingElement || box.hasAttribute('data-app-scroll'))) return;
+    const y = box.scrollTop, root = document.documentElement;
+    if (y < 40) root.classList.remove('nav-small');
+    else if (y - last > 12 && y > 120) root.classList.add('nav-small');
+    else if (last - y > 40) root.classList.remove('nav-small');
+    if (Math.abs(y - last) > 12) last = y;
+  }, true);
+
+  // Search at the bottom: it types into the page's own search field, so the list filters exactly as before.
+  const search = el('input', 'position:fixed;left:12px;right:12px;width:calc(100% - 24px);max-width:520px;margin:0 auto;z-index:28;min-height:44px;padding:0 16px;border-radius:999px;box-sizing:border-box;'
+    + 'background:linear-gradient(var(--surface-card),var(--surface-card)),var(--surface-page);border:1px solid var(--line-200);color:var(--ink-900);font:16px var(--font-body);box-shadow:0 6px 20px rgba(0,0,0,.3)');
+  // The app styles text inputs see-through; this one floats over the list, so it must not be.
+  search.style.setProperty('background-color', 'var(--surface-page)', 'important');
+  search.type = 'search'; search.placeholder = 'Search roster'; search.setAttribute('aria-label', 'Search roster'); search.setAttribute('data-bottom-search', '');
+  search.addEventListener('input', () => {
+    const own = document.querySelector(TOP_SEARCH);
+    if (!own) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(own, search.value);
+    own.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // Hold a tab: a menu grows out of it.
+  const go = (tab, state) => c => { if (state) c.setState(state); c.goToTab(tab); };
+  const SHORTCUTS = {
+    Today: [['Settings', go('home')], ['Progress log', go('log')]],
+    Box: [['Transfer', go('recommend')], ['Review', go('keepreview')], ['Tags', go('tools', { toolsMode: 'tags' })]],
+    Import: [['Scan screen', go('scan')], ['Photos and video', go('media')]],
+    Battle: [['PvP', go('pvp')], ['Raids and Max', go('raid')], ['Attackers', go('attackers')]],
+    More: [['Rename and search', go('tools')], ['Collection intel', go('intel')], ['Settings', go('home')]]
+  };
+  let veil = null, hold = null, held = false;
+  function shut() { if (veil) { veil.remove(); veil = null; } }
+  function open(btn, name) {
+    shut();
+    veil = el('div', 'position:fixed;inset:0;z-index:72;background:rgba(0,0,0,.25)');
+    const r = btn.getBoundingClientRect(), w = 220, left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    const menu = el('div', 'position:fixed;width:' + w + 'px;left:' + left + 'px;bottom:' + (window.innerHeight - r.top + 8) + 'px;background:var(--surface-card);border:1px solid var(--line-200);border-radius:14px;padding:4px;'
+      + 'box-shadow:0 10px 30px rgba(0,0,0,.4);transform-origin:' + Math.round(r.left + r.width / 2 - left) + 'px 100%;animation:menuGrow .16s ease');
+    menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', name + ' shortcuts'); menu.setAttribute('data-tab-menu', '');
+    SHORTCUTS[name].forEach(([label, act]) => {
+      const item = el('button', 'display:block;width:100%;min-height:44px;text-align:left;padding:0 12px;border:0;background:transparent;color:var(--ink-900);font:15px var(--font-body)', label);
+      item.type = 'button'; item.setAttribute('role', 'menuitem');
+      item.onclick = () => { shut(); act(window.ScoutApp); };
+      menu.appendChild(item);
+    });
+    veil.appendChild(menu);
+    veil.addEventListener('click', e => { if (e.target === veil) shut(); });
+    (document.querySelector('.app-root') || document.body).appendChild(veil);
+  }
+  document.addEventListener('pointerdown', e => {
+    const btn = e.target.closest && e.target.closest(NAV + ' button');
+    if (!btn) return;
+    const name = Object.keys(SHORTCUTS).find(k => btn.textContent.trim().indexOf(k) === 0);
+    if (!name) return;
+    held = false;
+    const from = { x: e.clientX, y: e.clientY };
+    const stop = () => { clearTimeout(hold); ['pointerup', 'pointercancel'].forEach(n => document.removeEventListener(n, stop, true)); document.removeEventListener('pointermove', move, true); };
+    const move = m => { if (Math.hypot(m.clientX - from.x, m.clientY - from.y) > 10) stop(); };
+    hold = setTimeout(() => { held = true; open(btn, name); }, 450);
+    ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, stop, true));
+    document.addEventListener('pointermove', move, true);
+  }, true);
+  // The click that ends a hold must not also switch tabs, or land on the veil and close the menu at once.
+  document.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+
+  function run() {
+    const c = window.ScoutApp, own = document.querySelector(TOP_SEARCH), nav = document.querySelector(NAV);
+    if (!c || !own || !nav || c.state.selectMode || c.state.detailPoke || c.state.chatOpen) { search.remove(); }
+    else {
+      if (!search.isConnected) { search.value = own.value; (document.querySelector('.app-root') || document.body).appendChild(search); }
+      search.style.bottom = Math.round(window.innerHeight - nav.getBoundingClientRect().top + 8) + 'px';
+      if (document.activeElement !== search && search.value !== own.value) search.value = own.value;
+    }
+    if (window.ScoutFab) window.ScoutFab.place();
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 120); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  run();
+  return { run };
 })();
 // LAZY-CODE-END
 
