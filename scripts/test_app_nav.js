@@ -31,10 +31,14 @@ const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugin
   const clear = await p.evaluate(() => document.querySelector('[data-chat-fab]').getBoundingClientRect().bottom <= document.querySelector('[data-bottom-search]').getBoundingClientRect().top);
   t.ok('the chat button stays above it', clear);
   const small = () => p.evaluate(() => document.documentElement.classList.contains('nav-small'));
-  await p.mouse.move(200, 400); await p.mouse.wheel(0, 700); await p.waitForTimeout(600);
-  t.ok('scrolling down folds the bars', await small());
-  await p.mouse.wheel(0, -300); await p.waitForTimeout(600);
-  t.ok('scrolling up brings them back', !(await small()));
+  // A slow machine may still be drawing the list: wait for something to scroll, then for the fold itself.
+  const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
+  const nums = () => p.evaluate(() => ({ y: Math.round(scrollY), height: document.documentElement.scrollHeight, classes: document.documentElement.className }));
+  await until(() => document.documentElement.scrollHeight > innerHeight + 1500);
+  await p.mouse.move(200, 400); await p.mouse.wheel(0, 700);
+  t.ok('scrolling down folds the bars', await until(() => document.documentElement.classList.contains('nav-small')), await nums());
+  await p.mouse.wheel(0, -300);
+  t.ok('scrolling up brings them back', await until(() => !document.documentElement.classList.contains('nav-small')), await nums());
   const tab = async name => { const b = await p.locator('nav[aria-label=Main] button').filter({ hasText: name }).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   let [x, y] = await tab('Battle');
   await p.mouse.click(x, y); await p.waitForTimeout(700);
