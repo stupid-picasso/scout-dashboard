@@ -8524,6 +8524,69 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
 })();
 // LAZY-CODE-END
 
+// LAZY-CODE-BEGIN (Screen states: say that a save or export worked, and say what to do on an empty Battle screen.)
+if (typeof window !== 'undefined' && window.document) window.ScoutStates = (function () {
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const note = el('div', 'position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;z-index:71;padding:12px 16px;border-radius:14px;'
+    + 'background:var(--surface-card);border:1px solid var(--line-200);color:var(--ink-900);font:15px/1.35 var(--font-body);box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none');
+  note.setAttribute('data-scout-said', ''); note.setAttribute('role', 'status');
+  let timer = null;
+  function say(text) {
+    note.textContent = text;
+    (document.querySelector('.app-root') || document.body).appendChild(note);
+    clearTimeout(timer); timer = setTimeout(() => note.remove(), 3500);
+  }
+
+  // Each wrapper runs the app's own save first and reports only what the app then holds.
+  function hook(c) {
+    if (c._statesHooked) return;
+    c._statesHooked = true;
+    const after = (name, text) => {
+      const own = c[name];
+      if (typeof own !== 'function') return;
+      c[name] = function () {
+        const out = own.apply(this, arguments);
+        setTimeout(() => { const t = !this.state.limitMsg && text(this.state); if (t) say(t); }, 60);   // a refused value shows the app's own message instead
+        return out;
+      };
+    };
+    after('saveCutTarget', st => Number.isFinite(st.cutTarget) && 'Saved. Keep best is ' + st.cutTarget + '.');
+    after('saveBagCapacity', st => st.bagCapacity ? 'Saved. Bag size is ' + st.bagCapacity + '.' : 'Saved. Bag size cleared.');
+    const file = c.saveTextFile;
+    if (typeof file === 'function') c.saveTextFile = function (name) {
+      return file.apply(this, arguments).then(how => {
+        if (how === 'cancelled') say('Export cancelled. Nothing was saved.');
+        else if (how !== 'panel') say('Exported ' + name + '.');   // the panel (copy by hand) says for itself what to do
+        return how;
+      });
+    };
+  }
+
+  const empty = el('div', 'max-width:560px;width:100%;margin:0 auto 16px;font:15px/1.4 var(--font-body);color:var(--ink-700)');
+  empty.setAttribute('data-empty-battle', '');
+  const go = el('button', 'min-height:44px;margin-top:8px', 'Import roster');
+  go.type = 'button'; go.className = 'om-press ui-btn-tint';
+  go.onclick = () => window.ScoutApp.goToTab('scan');
+  empty.append(el('div', '', 'No Pokemon yet. Import your roster to see which of yours to use here.'), go);
+
+  function run() {
+    const c = window.ScoutApp;
+    if (!c || !c.state) return;
+    hook(c);
+    const main = document.querySelector('[role=main]');
+    const bare = main && c.state.loaded && (c.state.tab === 'raid' || c.state.tab === 'attackers') && !c.effectiveRosterForMatch().length;
+    if (!bare) { empty.remove(); return; }
+    const seg = main.querySelector(':scope > .seg'), at = seg ? seg.nextSibling : main.firstChild;
+    if (empty.parentNode !== main) main.insertBefore(empty, at);
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 120); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  run();
+  return { run, say };
+})();
+// LAZY-CODE-END
+
 // LAZY-CODE-BEGIN (comfort: why a button is off, unsaved text, alerts list, arrange Today)
 if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (function () {
   const PASTE = 'scout.paste.v1', INBOX = 'scout.inbox.v1', ORDER = 'scout.todayorder.v1';

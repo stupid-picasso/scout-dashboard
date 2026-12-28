@@ -369,6 +369,8 @@ jobs:
         run: node scripts/test_best_only.js
       - name: iPhone app - the floating chat button
         run: node scripts/test_chat_fab.js
+      - name: Screen states - saved, exported, and empty Battle screens
+        run: node scripts/test_states.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
