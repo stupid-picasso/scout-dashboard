@@ -63,6 +63,16 @@ const card = async (s, idx) => {
   t.ok('and it says the XL candy that is missing', /You should save candy/.test(c.text) && /XL candy needed: 5 more/.test(c.text), c.text);
   c = await card(s, 90012);
   t.ok('the second best is left alone', /Do not power up/.test(c.text) && /Chansey CP 43/.test(c.text), c.text);
+  // Transfer lists: a low-IV copy with no other reason stays while the card or the best-two rule wants it.
+  const THIRD = mon(90005, 'Goomy', 300, 60, [1, 2, 3], 10);
+  await add(s, [BEST, OTHER, THIRD]);
+  const kept = await s.logic((l, ids) => {
+    const r = l.effectiveRosterForMatch(), w = window.ScoutAdvice.work(l), own = r.filter(p => ids.includes(p.idx));
+    l.state.cutTarget = 1;
+    const ctx = l.keepContext(r), cut = l.floatCut(ctx).set;
+    return { reasons: own.filter(p => w.safe.has(p.idx)).every(p => l.keepReasons(p, ctx).length > 0), cut: [...w.safe.keys()].filter(i => cut.has(i)), safe: w.safe.has(90001) };
+  }, [90001, 90002, 90005]);
+  t.eq('Clean up drops nothing the card wants, even far over the target', kept, { reasons: true, cut: [], safe: true });
   t.eq('no page errors', s.errors, []);
   await s.close();
   s = await open(false);

@@ -7622,7 +7622,14 @@ if (typeof window !== 'undefined') (function () {
     const instead = new Map(), family = new Map();
     holder.forEach((x, r) => { r.copies.forEach(y => { if (y.p !== x.p && !instead.has(y.p.idx)) instead.set(y.p.idx, { p: x.p, lk: r.lk, name: r.name }); }); });
     Array.from(of.values()).sort((a, b) => (a.lk === 'raid') - (b.lk === 'raid') || b.evolve - a.evolve).forEach(a => { const k = m.candyFamilyKey(a.p.name); if (!family.has(k)) family.set(k, a); });
-    return memo = { roster, evo: st.evoTable, of, instead, family };
+    // Never offered for transfer: a copy the card says to build or use, and your best two of a species in Great and Ultra.
+    const safe = new Map();
+    roles.forEach(r => {
+      if (r.lk !== 'great' && r.lk !== 'ultra') return;
+      r.copies.slice().sort((a, b) => b.score - a.score || b.level - a.level).slice(0, 2).forEach(x => safe.set(x.p.idx, 'Best two of its species for PvP'));
+    });
+    of.forEach((a, idx) => safe.set(idx, 'Professor says build it'));
+    return memo = { roster, evo: st.evoTable, of, instead, family, safe };
   };
 
   // Stardust and candy from this copy to the finished role.
@@ -7680,6 +7687,20 @@ if (typeof window !== 'undefined') (function () {
         try { return list.apply(c, args); } finally { c.evoInfoFor = info; }
       };
     });
+    // Every transfer list goes through these two, so Clean up can never disagree with the card.
+    const why = c.keepReasons, cut = c.floatCut;
+    c.keepReasons = (p, ctx) => {
+      const out = why.call(c, p, ctx);
+      if (out.length) return out;
+      const safe = work(c).safe.get(p.idx);
+      return safe ? [safe] : out;
+    };
+    c.floatCut = ctx => {
+      const fl = cut.call(c, ctx);
+      work(c).safe.forEach((v, idx) => fl.set.delete(idx));
+      fl.taken = fl.set.size;
+      return fl;
+    };
     c._memoStore = {};
     c.setState({});
   };
