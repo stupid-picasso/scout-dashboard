@@ -8637,7 +8637,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   // Hold a tab: a menu grows out of it.
   const go = (tab, state) => c => { if (state) c.setState(state); c.goToTab(tab); };
   const SHORTCUTS = {
-    Today: [['Settings', go('home')], ['Progress log', go('log')]],
+    Today: [['Settings', go('home')], ['Progress log', go('progress')]],
     Box: [['Transfer', go('recommend')], ['Review', go('keepreview')], ['Tags', go('tools', { toolsMode: 'tags' })]],
     Import: [['Scan screen', go('scan')], ['Photos and video', go('media')]],
     Battle: [['PvP', go('pvp')], ['Raids and Max', go('raid')], ['Attackers', go('attackers')]],
@@ -8694,6 +8694,159 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     .observe(document.documentElement, { childList: true, subtree: true });
   run();
   return { run };
+})();
+// LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iPhone app: pill tab bar, side drawer, swipe between tabs, swipe back from the left edge.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutDrawer = (function () {
+  const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+  const NAV = 'nav[aria-label=Main]', TABS = ['Today', 'Box', 'Import', 'Battle', 'More'], EDGE = 24;
+  const style = document.createElement('style');
+  style.textContent = [
+    // The tab bar floats as a pill.
+    'html:not(.shell) .ios-nav,html.shell .ios-nav{left:12px !important;right:12px !important;bottom:calc(8px + env(safe-area-inset-bottom)) !important;margin:0 !important;max-width:536px;margin-left:auto !important;margin-right:auto !important}',
+    NAV + '{border-radius:999px !important;padding:6px 12px !important;border:1px solid var(--line-200) !important}',
+    'html.shell .ios-nav{bottom:8px !important}',
+    '[data-drawer-open]{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ink-700);padding:0;margin-left:-8px;flex:0 0 44px;display:flex;align-items:center;justify-content:center}',
+    '.app-header>div>div:first-child{flex:1 1 88px}',
+    // While the menu is open the screen is one card above it; its floating parts stay out of the way.
+    'html.drawer-open,html.drawer-open body{overflow:hidden !important}',
+    'html.drawer-open .app-root{position:relative;z-index:1;background-color:var(--bg)}',
+    'html.drawer-open .app-root nav,html.drawer-open .app-root [data-chat-fab],html.drawer-open .app-root [data-bottom-search]{visibility:hidden}'
+  ].join('');
+  document.head.appendChild(style);
+
+  const go = (tab, state) => c => { if (state) c.setState(state); c.goToTab(tab); };
+  // [label, where it goes, the screens it stands for, icon path]
+  const ITEMS = [
+    ['Today', go('today'), ['today'], 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'],
+    ['Box', go('roster'), ['roster'], 'M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z'],
+    ['Transfer', go('recommend'), ['recommend', 'keepreview'], 'M4 8h13l-3-3M20 16H7l3 3'],
+    ['Tags', go('tools', { toolsMode: 'tags' }), [], 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01'],
+    ['Scan screen', go('scan'), ['scan', 'media'], 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8'],
+    ['Battle', go('pvp'), ['pvp', 'raid', 'attackers'], 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
+    ['Collection intel', go('intel'), ['intel'], 'M4 20V11M10 20V4M16 20v-7M22 20H2'],
+    ['Progress log', go('progress'), ['progress'], 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2'],
+    ['Settings', go('home'), ['home'], 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4']
+  ];
+  const svg = d => '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+
+  // Push-over: the whole screen slides right and tilts back as a card, and the menu is what lies behind it.
+  let veil = null, rootStyle = '';
+  function shut() {
+    if (!veil) return;
+    const gone = veil; veil = null;
+    const root = document.querySelector('.app-root'), done = () => {
+      if (veil) return;   // opened again meanwhile
+      gone.remove();
+      if (root) root.style.cssText = rootStyle;
+      document.documentElement.classList.remove('drawer-open');
+    };
+    if (root) { root.style.transform = 'none'; root.style.clipPath = clip(0); }
+    gone.querySelector('[data-drawer-card]').remove();
+    setTimeout(done, still() ? 0 : 280);
+  }
+  const still = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The part of the page on screen now, with rounded corners.
+  let view = { top: 0, height: 0, total: 0 };
+  const clip = round => 'inset(' + view.top + 'px 0 ' + Math.max(0, view.total - view.top - view.height) + 'px 0 round ' + round + 'px)';
+  function open() {
+    const c = window.ScoutApp, root = document.querySelector('.app-root');
+    if (veil || !c || !root) return;
+    veil = el('div');
+    const panel = el('div', 'position:fixed;inset:0;z-index:0;overflow-y:auto;box-sizing:border-box;color:#fff;background:linear-gradient(165deg,#1c2a4a,#17142a);'
+      + 'padding:calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px)');
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Menu'); panel.setAttribute('data-drawer', '');
+    const col = el('div', 'width:62%;max-width:280px');
+    const badge = el('div', 'width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ffd479,#ff8a65);color:#17142a;font:600 28px var(--font-display);margin-bottom:12px', 'P');
+    badge.setAttribute('aria-hidden', 'true');
+    col.append(badge, el('div', 'font:600 28px/1.1 var(--font-display)', 'Professor'),
+      el('div', 'font:600 13px var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:#ffd479;margin:4px 0 24px', c.effectiveRosterForMatch().length + ' Pokemon'));
+    ITEMS.forEach(([label, act, screens, path]) => {
+      const tags = c.state.tab === 'tools' && c.state.toolsMode === 'tags';
+      const here = label === 'Tags' ? tags : screens.indexOf(c.state.tab) >= 0;
+      const b = el('button', 'display:flex;align-items:center;gap:16px;width:100%;min-height:48px;text-align:left;padding:0;border:0;background:transparent;font:' + (here ? '600 ' : '') + '17px var(--font-body);color:' + (here ? '#ffd479' : '#fff'));
+      b.type = 'button'; b.innerHTML = svg(path); b.appendChild(el('span', '', label));
+      if (here) b.setAttribute('aria-current', 'page');
+      b.onclick = () => { shut(); act(window.ScoutApp); };
+      col.appendChild(b);
+    });
+    panel.appendChild(col);
+    // Over the card: a tap (or a swipe left) puts the screen back.
+    const card = el('button', 'position:fixed;top:8%;bottom:8%;left:66%;right:0;z-index:2;border:0;padding:0;background:transparent');
+    card.type = 'button'; card.setAttribute('data-drawer-card', ''); card.setAttribute('aria-label', 'Close menu'); card.onclick = shut;
+    veil.append(panel, card);
+    view = { top: window.scrollY, height: window.innerHeight, total: root.offsetHeight };
+    rootStyle = root.style.cssText;
+    document.documentElement.classList.add('drawer-open');
+    document.body.appendChild(veil);
+    root.style.clipPath = clip(0);
+    root.style.transformOrigin = '0 ' + (view.top + view.height / 2) + 'px';
+    if (!still()) root.style.transition = 'transform .28s cubic-bezier(.32,.72,0,1),clip-path .28s';
+    void root.offsetWidth;   // start the slide from where the screen is now
+    root.style.transform = 'translateX(68%) perspective(1100px) rotateY(-12deg) scale(.86)';
+    root.style.clipPath = clip(32);
+  }
+  const burger = el('button'); burger.type = 'button'; burger.setAttribute('data-drawer-open', ''); burger.setAttribute('aria-label', 'Open menu');
+  burger.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  burger.onclick = open;
+
+  // Back: the screens visited, newest last.
+  const trail = [];
+  let now = null, goingBack = false;
+  function back() {
+    const c = window.ScoutApp;
+    if (veil) return shut();
+    if (c.state.detailPoke) return c.closeDetail();
+    if (c.state.chatOpen) return c.toggleChatBubble();
+    const to = trail.pop();
+    if (to) { goingBack = true; c.goToTab(to); }
+  }
+  // The next or previous of the five main tabs.
+  function step(dir) {
+    const buttons = [...document.querySelectorAll(NAV + ' button')];
+    const at = buttons.findIndex(b => { const v = b.getAttribute('aria-current'); return v && v !== 'false'; });
+    const next = buttons[at + dir];
+    if (at >= 0 && next && TABS.some(t => next.textContent.trim().indexOf(t) === 0)) next.click();
+  }
+  // A swipe that starts on something that itself moves sideways, or takes typing, is left to that thing.
+  const busy = node => {
+    if (node.closest('input,textarea,select,[data-swipe-row],canvas,video,nav,[role=dialog],[role=menu],[data-chat-fab]')) return true;
+    for (let n = node; n && n !== document.body; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    return false;
+  };
+  let from = null;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0], edge = t.clientX <= EDGE;
+    from = e.touches.length === 1 && (edge || !busy(e.target)) ? { x: t.clientX, y: t.clientY, at: Date.now(), edge } : null;
+  }, { passive: true, capture: true });
+  document.addEventListener('touchend', e => {
+    const f = from, t = e.changedTouches[0];
+    from = null;
+    if (!f || !window.ScoutApp || Date.now() - f.at > 600) return;
+    const dx = t.clientX - f.x, dy = t.clientY - f.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const c = window.ScoutApp.state;
+    if (veil) { if (dx < 0 || f.edge) shut(); return; }
+    if (f.edge) { if (dx > 0) back(); return; }
+    if (!c.detailPoke && !c.chatOpen && !c.selectMode && !c.pendingConfirm) step(dx < 0 ? 1 : -1);
+  }, { passive: true, capture: true });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+
+  function run() {
+    const c = window.ScoutApp, title = document.querySelector('.app-header .app-title');
+    if (title && !burger.isConnected) { const head = title.parentNode.parentNode; head.insertBefore(burger, title.parentNode); }
+    if (!c || !c.state) return;
+    if (c.state.tab !== now) {
+      if (now && !goingBack) { trail.push(now); if (trail.length > 30) trail.shift(); }
+      goingBack = false; now = c.state.tab;
+    }
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 60); } })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+  run();
+  return { run, open, back };
 })();
 // LAZY-CODE-END
 

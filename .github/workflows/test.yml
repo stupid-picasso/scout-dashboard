@@ -373,6 +373,8 @@ jobs:
         run: node scripts/test_states.js
       - name: iPhone app - bars on scroll, bottom search, hold a tab
         run: node scripts/test_app_nav.js
+      - name: iPhone app - pill tab bar, drawer, swipes
+        run: node scripts/test_app_drawer.js
 
       # The detail sheet, Keeper review, lucky-trade list and storage copy agree with the Sort queue, and each queue row says why.
       - name: Verdict consistency
