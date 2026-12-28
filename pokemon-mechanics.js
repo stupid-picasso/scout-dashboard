@@ -8684,7 +8684,8 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     if (!c || !own || !nav || c.state.selectMode || c.state.detailPoke || c.state.chatOpen) { search.remove(); }
     else {
       if (!search.isConnected) { search.value = own.value; (document.querySelector('.app-root') || document.body).appendChild(search); }
-      search.style.bottom = Math.round(window.innerHeight - nav.getBoundingClientRect().top + 8) + 'px';
+      // From the tab bar's own offset and height, not where it is on screen: around the keyboard that position is wrong and the field was left mid-screen.
+      search.style.bottom = Math.round((parseFloat(getComputedStyle(nav).bottom) || 0) + nav.offsetHeight + 8) + 'px';
       if (document.activeElement !== search && search.value !== own.value) search.value = own.value;
     }
     if (window.ScoutFab) window.ScoutFab.place();

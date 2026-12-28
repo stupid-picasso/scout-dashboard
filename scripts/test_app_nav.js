@@ -28,6 +28,13 @@ const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugin
   t.ok('typing there filters the list (' + all + ' to ' + few + ')', few > 0 && few < all);
   await field.fill(''); await p.waitForTimeout(900);
   t.eq('clearing it shows the list again', await rows(), all);
+  // Around the keyboard the tab bar can be measured high on the screen; the field must not follow it there.
+  const at = () => p.evaluate(() => Math.round(document.querySelector('[data-bottom-search]').getBoundingClientRect().bottom));
+  const home = await at();
+  await p.evaluate(() => { document.querySelector('nav[aria-label=Main]').style.transform = 'translateY(-300px)'; document.querySelector('.app-root').appendChild(document.createElement('i')); });
+  await p.waitForTimeout(400);
+  t.eq('a tab bar measured high up does not drag the search field with it', await at(), home);
+  await p.evaluate(() => { document.querySelector('nav[aria-label=Main]').style.transform = ''; });
   const clear = await p.evaluate(() => document.querySelector('[data-chat-fab]').getBoundingClientRect().bottom <= document.querySelector('[data-bottom-search]').getBoundingClientRect().top);
   t.ok('the chat button stays above it', clear);
   const small = () => p.evaluate(() => document.documentElement.classList.contains('nav-small'));
