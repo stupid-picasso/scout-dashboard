@@ -35,9 +35,10 @@ const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugin
   const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
   const nums = () => p.evaluate(() => ({ y: Math.round(scrollY), height: document.documentElement.scrollHeight, classes: document.documentElement.className }));
   await until(() => document.documentElement.scrollHeight > innerHeight + 1500);
-  await p.mouse.move(200, 400); await p.mouse.wheel(0, 700);
+  // Scroll the page itself: the cloud browser dropped a simulated mouse wheel, and the module reacts to any scroll.
+  await p.evaluate(() => window.scrollTo(0, 700));
   t.ok('scrolling down folds the bars', await until(() => document.documentElement.classList.contains('nav-small')), await nums());
-  await p.mouse.wheel(0, -300);
+  await p.evaluate(() => window.scrollTo(0, 400));
   t.ok('scrolling up brings them back', await until(() => !document.documentElement.classList.contains('nav-small')), await nums());
   const tab = async name => { const b = await p.locator('nav[aria-label=Main] button').filter({ hasText: name }).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   let [x, y] = await tab('Battle');
