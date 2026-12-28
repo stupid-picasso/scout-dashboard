@@ -8388,7 +8388,7 @@ if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (fun
   // ---- arrange Today: CSS order only, so the page's own elements are never moved
   const CARDS = [['do', /^Do now/], ['alerts', /^Alerts/], ['events', /^Events/], ['gbl', /^GO Battle League/], ['scan', /^Scan these next/], ['planner', /^Event planner/]];
   const keyOf = n => { const t = (n.textContent || '').trim(), hit = CARDS.find(x => x[1].test(t)); return hit ? hit[0] : ''; };
-  const panel = el('div', CARD + ';display:flex;flex-direction:column;gap:8px');
+  const panel = el('div', 'display:flex;flex-direction:column;gap:8px');   // no card look: its first button is not a heading
   panel.setAttribute('data-arrange', '');
   let open = false, drawnPanel = '';
   // The cards as elements; a wrapper with no box of its own (display: contents) is looked through.
