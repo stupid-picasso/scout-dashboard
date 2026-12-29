@@ -8235,7 +8235,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
         (of_[key] = of_[key] || []).push([p.cp, iv.join('/'), p.name, cpm]);
       });
     });
-    return { mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    const cps = {};
+    roster.forEach(p => { if (p.cp) (cps[p.name] = cps[p.name] || []).push(p.cp); });
+    return { final: true, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -8263,7 +8265,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
   speak.onchange = () => plugin.setSpeak({ on: speak.checked }).then(refresh, fail);
   speakLabel.append(speak, 'Say “keep”, “transfer” or “check” out loud');
   if (plugin.setSpeak) row.appendChild(speakLabel);
-  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: open a catch, scroll down its page, then Appraise. A shadow is not kept just for being one. Without its page it never says TRANSFER. It cannot see costumes, and may miss a shiny or a special background: look before you transfer. CHECK means look yourself.'));
+  row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'Keep or transfer: Appraise each catch, nothing else needed. A better catch later can turn an earlier KEEP into TRANSFER, so transfer at the end, with the searches below the list. The bars do not show shiny, size or background: the searches skip shiny, lucky, shadow, XXL, XXS and costume, and you favourite any special background first. CHECK means look yourself.'));
   row.appendChild(el('div', 'flex-basis:100%;color:var(--ink-500);font-size:13px', 'You can flick the floating window off the side edge: reading goes on. A rising sound means read; a falling one means you left a Pokemon with something missing.'));
   // The new keep rules: off until the owner has seen what they change on this roster and applies them. There is a way back.
   const rules = el('div', 'flex-basis:100%');
@@ -8434,6 +8436,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     item.appendChild(more);
     return item;
   };
+  // One button for each game search. The count is the most the game may show: more means something else matched.
+  const searchItems = finds => finds.list.map((f, i) => {
+    const item = el('li', 'list-style:none;margin-bottom:8px'), b = el('button', 'min-height:44px', 'Copy transfer search ' + (i + 1) + ' of ' + finds.list.length + ' (' + f.n + ')');
+    b.type = 'button'; b.className = 'om-press ui-btn-tint';
+    b.onclick = () => Promise.resolve(navigator.clipboard.writeText(f.text)).then(() => { b.textContent = 'Copied ' + (i + 1) + ': the game may show up to ' + f.n + '. If it shows more, do not transfer.'; }, () => { b.textContent = f.text; });
+    item.appendChild(b);
+    return item;
+  }).concat(finds.hand.length ? [el('li', 'list-style:none;margin-bottom:8px', 'By hand (a search would catch others): ' + finds.hand.join(', '))] : []);
   const showRead = s => {
     const r = s.read || {}, mark = (label, v, done = v) => (done ? '✔ ' : '☐ ') + label + (v ? ' ' + v : '');
     now.textContent = s.state === 'capturing' && s.mode === 'grid' ? 'Tiles read: ' + (r.count || 0) : s.state === 'capturing' && (s.mode === 'ivs' || s.mode === 'keep') ? (r.done ? 'Done - swipe to next' : 'Reading the bars…') + '\nAppraisals read: ' + (r.count || 0) : s.state === 'capturing' ? [mark('Name', r.name), mark('CP', r.cp), mark('HP', r.hp), mark('Moves', r.moves, r.movesDone), mark('Caught', r.date || r.place || r.caught, r.caughtDone), ...(r.dmax ? [mark(r.dmax === 'gigantamax' ? 'Gigantamax' : 'Dynamax', r.maxMoves, r.maxDone)] : []),
@@ -8442,12 +8452,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     const partial = new Set(r.partial || []);
     const reads = s.state === 'capturing' ? [] : (r.reads || []).map(x => (partial.has(x.id) ? { ...x, partial: true } : x));
     const keeps = s.state !== 'capturing' && s.mode === 'keep' ? r.keeps || [] : [];
-    const ivs = s.state === 'capturing' || s.mode === 'keep' ? [] : r.ivs || [], key = JSON.stringify([reads, ivs, keeps]);
+    const ivs = s.state === 'capturing' || s.mode === 'keep' ? [] : r.ivs || [], finds = keeps.length && r.strings || { list: [], hand: [] }, key = JSON.stringify([reads, ivs, keeps, finds]);
     list.style.display = reads.length || ivs.length || keeps.length ? 'block' : 'none';
     if (s.state === 'capturing') pictures.clear();
     last = { reads, mode: s.mode || '', ivs };
     drawSave();
-    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...searchItems(finds), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
   };
   let busy = false;
   function refresh() {

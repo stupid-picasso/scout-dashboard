@@ -771,7 +771,7 @@ function createReader() {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
     return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
-      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine) };
+      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine), final: !!k.final, cps: keyed(k.cps) };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
   // another weight under the same three is another Pokemon.
@@ -804,7 +804,15 @@ function createReader() {
   function cpWith(f, iv, m) { return Math.max(10, Math.floor((f[0] + iv[0]) * Math.sqrt(f[1] + iv[1]) * Math.sqrt(f[2] + iv[2]) * m * m / 10)); }
   // The keep tests the app uses too (pokemon-mechanics.js, ScoutKeep), with what this reader knows about the species.
   // How many of the owner's copies, saved or appraised earlier today, rank as well as this one as that species in that league.
-  function asGood(o, lk, name, base, rank, shadow) {
+  // Ranks already worked out: one Community Day species is ranked hundreds of times over.
+  var ranks = {};
+  function rankIn(base, iv, lk, shadow) {
+    var key = base.join('/') + '|' + iv.join('/') + '|' + lk + (shadow ? '|s' : '');
+    if (ranks[key] === undefined) { var st = lk === 'master' ? null : mechanics.spreadStanding(base, iv, lk, shadow); ranks[key] = lk === 'master' ? iv[0] + iv[1] + iv[2] : st ? st.rank : -1; }
+    return ranks[key];
+  }
+  // later: copies appraised after this one count too, and only when strictly better, so two equal catches do not both go.
+  function asGood(o, lk, name, base, rank, shadow, later) {
     var rows = ((data.keep.mine || {})[speciesKey(name)] || {})[base.join('/') + '|' + (shadow ? 1 : 0)] || [];
     var M = mechanics, own = speciesKey(o.name), ivs = o.iv.join('/'), same = function (r, cp, iv) { return r[0] === cp && r[1] === iv && speciesKey(r[2]) === own; };
     var rates = function (iv) {
@@ -819,8 +827,10 @@ function createReader() {
       if (!rates(iv)) return;
       if (!saved && same(r, o.cp, ivs)) saved = true; else n++;   // it is saved already: not its own rival
     });
-    keeps.slice(0, keeps.indexOf(o)).forEach(function (e) {
-      if (speciesKey(e.name) === own && e.sure && !rows.some(function (r) { return same(r, e.cp, e.iv.join('/')); }) && rates(e.iv)) n++;
+    var at = keeps.indexOf(o);
+    (later ? keeps : keeps.slice(0, at)).forEach(function (e, i) {
+      if (i === at || speciesKey(e.name) !== own || !e.sure || rows.some(function (r) { return same(r, e.cp, e.iv.join('/')); })) return;
+      if (i > at ? rankIn(base, e.iv, lk, shadow) > rank + 0.001 : rates(e.iv)) n++;
     });
     return n;
   }
@@ -846,6 +856,81 @@ function createReader() {
     });
     return found;
   }
+  // The owner's rules from the appraisal alone. One best copy per species per league; the last word can change when a
+  // better one is appraised. Whatever the page was seen to show still counts; a page never read is not asked for.
+  function finalVerdict(o, s, shadow, fit) {
+    var k = data.keep, M = mechanics, own = speciesKey(o.name), sum = o.iv[0] + o.iv[1] + o.iv[2], at = keeps.indexOf(o);
+    var pct = Math.round(sum * 100 / 45) + '% IV';
+    if (sum >= 43 || !sum) return ['KEEP', sum ? pct : 'all IVs zero'];
+    var moves = s ? [s.fast].concat(s.charged || []).filter(Boolean) : [], elite = k.elite[own] || [];
+    var old = moves.filter(function (m) { return !/^frustration$/i.test(m) && elite.indexOf(String(m).toLowerCase()) >= 0; })[0];
+    if (old) return ['KEEP', 'Elite TM move: ' + old];
+    if (s && s.charged && s.charged.length > 1) return ['KEEP', 'second charged move'];
+    var size = s ? sizeClass(o.name, s) : '';
+    if (k.sizes !== 'off' && (k.sizes === 'all' ? /^X/ : /^XX/).test(size)) return ['KEEP', size + ' size'];
+    var beaten = null, found = '';
+    [o.name].concat(k.evolves[own] || []).forEach(function (name, to) {
+      fit.forEach(function (x) {
+        (to ? data.species[speciesKey(name)] || [] : [x.base]).forEach(function (base) {
+          (!to && k.little[own] ? ['great', 'ultra', 'master', 'little'] : ['great', 'ultra', 'master']).forEach(function (lk) {
+            var tier = !found && M.pvpTierFor(name, shadow, lk);
+            var plays = tier && M.TIER_RANK[tier.tier] <= 2 || lk === 'master' && !!(shadow ? k.masterShadow : k.master)[speciesKey(name)];
+            if (!plays || lk !== 'master' && cpWith(base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return;
+            var rank = rankIn(base, o.iv, lk, shadow), n = asGood(o, lk, name, base, rank, shadow, true);
+            if (!n) found = M.leagueOf(lk).label + ' ' + name;
+            else if (!beaten || n < beaten.n) beaten = { n: n, name: name };
+          });
+        });
+      });
+    });
+    if (found) return ['KEEP', 'your best ' + found];
+    // Better than every other copy by IVs, saved or appraised today.
+    var top = k.best[own] === undefined || sum > k.best[own];
+    keeps.forEach(function (e, i) {
+      var other = i !== at && speciesKey(e.name) === own && e.sure ? e.iv[0] + e.iv[1] + e.iv[2] : -1;
+      if (other > sum || other === sum && i < at) top = false;
+    });
+    var hold = k.holds[own];
+    if (top && hold === 'event evolve coming') return ['KEEP', 'your best for the event move'];
+    if (top && hold === 'could be a raid attacker for you' && o.iv[0] >= 14) return ['KEEP', 'your best raid attacker'];
+    if (top && k.mega[own] && sum >= 36) return ['KEEP', 'your best for Mega Evolution'];
+    if (top && k.best[own] === undefined && !k.unrated[own]) return ['KEEP', 'only copy of its species'];
+    if (shadow) {
+      var pure = keepTests(o, fit, shadow, function () { return true; });
+      if (pure.pure) return ['CHECK', 'purified it would be ' + pure.pure + '% IV'];
+      if (pure.purePvp) return ['CHECK', 'purified: PvP ' + pure.purePvp];
+    }
+    if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
+    if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
+    if (s && s.dmax) return ['CHECK', 'Dynamax or Gigantamax'];
+    if (hold === 'form collector species') return ['CHECK', hold];
+    if (sum >= 41) return ['CHECK', pct + ': your call'];
+    return ['TRANSFER', beaten ? beaten.n + ' as good or better ' + beaten.name : pct];
+  }
+  // Game search text for the TRANSFER ones: one species a string, so a CP cannot select another. A CP that something kept
+  // also has (saved, or appraised today) is left out, and the game itself is told to skip what the appraisal cannot see.
+  var SKIP = '&!shiny&!lucky&!shadow&!xxl&!xxs&!costume';
+  function transferStrings() {
+    var out = [], hand = [], groups = {}, low = function (n) { return String(n).toLowerCase(); };
+    var clash = function (name, cp) {
+      return Object.keys(data.keep.cps || {}).some(function (k) { return k.indexOf(speciesKey(name)) === 0 && data.keep.cps[k].indexOf(cp) >= 0; })
+        || keeps.some(function (e) { return e.word !== 'TRANSFER' && speciesKey(e.name).indexOf(speciesKey(name)) === 0 && e.cp === cp; });
+    };
+    keeps.filter(function (e) { return e.word === 'TRANSFER'; }).forEach(function (e) {
+      if (!/^[a-z]+$/.test(low(e.name)) || !e.cp || clash(e.name, e.cp)) return hand.push(e.name + ' CP ' + (e.cp || '?'));
+      (groups[low(e.name)] = groups[low(e.name)] || []).push(e.cp);
+    });
+    Object.keys(groups).forEach(function (name) {
+      var cps = [], count = 0, textOf = function (list) { return name + '&' + list.map(function (c) { return 'cp' + c; }).join(',') + SKIP; };
+      var push = function () { if (cps.length) out.push({ text: textOf(cps), n: count }); cps = []; count = 0; };
+      groups[name].sort(function (a, b) { return a - b; }).forEach(function (cp) {
+        if (cps.indexOf(cp) < 0) { if (cps.length && textOf(cps.concat(cp)).length > 90) push(); cps.push(cp); }
+        count++;
+      });
+      push();
+    });
+    return { list: out, hand: hand };
+  }
   // -> [word, why]. KEEP on any reason to keep; CHECK on any doubt, and wherever the app's own keep check could hold it for
   // something not seen; TRANSFER only when every test was made and failed.
   function verdictOf(o) {
@@ -862,6 +947,7 @@ function createReader() {
     var fit = levelsFor(o);
     if (!fit.length) return ['CHECK', 'name, CP, HP and IVs do not match'];
     if (!shared || !mechanics || !mechanics.spreadStanding) return ['CHECK', 'PvP ranks are not available'];
+    if (k.final) return finalVerdict(o, s, shadow, fit);
     if (sum >= k.line) return ['KEEP', Math.round(sum * 100 / 45) + '% IV'];
     if (!sum) return ['KEEP', 'all IVs zero'];
     var moves = s ? [s.fast].concat(s.charged || []).filter(Boolean) : [], elite = k.elite[own] || [];
@@ -908,6 +994,10 @@ function createReader() {
   function judge(o) {
     var v = verdictOf(o);
     o.word = v[0]; o.why = v[1];
+    // A better catch can take another's place. Only a KEEP can change that way, and it changes without a sound.
+    if (data.keep.final) keeps.forEach(function (e) {
+      if (e !== o && e.word === 'KEEP' && speciesKey(e.name) === speciesKey(o.name)) { var now = verdictOf(e); e.word = now[0]; e.why = now[1]; }
+    });
     if (told[o.id] !== o.word) {
       told[o.id] = say = o.word;
       debug.push('verdict: ' + [o.word, o.name, o.cp, o.iv.join('/'), o.why].join(','));
@@ -1135,7 +1225,7 @@ function createReader() {
       caught: shown.caught || '', place: shown.place || '', date: shown.date || '', caughtDone: caughtDone(shown),
       dmax: shown.dmax || '', maxMoves: maxText(shown), maxDone: maxDone(shown),
       candy: shown.candy || '', candyXL: shown.candyXL || '', mega: megaText(shown.mega), megaLevel: shown.megaLevel || '', tags: tags(shown),
-      done: ivMode ? ivDone() : complete(), count: keepMode ? keeps.length : ivMode ? ivs.length : reads.length, reads: reads, ivs: ivs, keeps: keeps,
+      done: ivMode ? ivDone() : complete(), count: keepMode ? keeps.length : ivMode ? ivs.length : reads.length, reads: reads, ivs: ivs, keeps: keeps, strings: keepMode && data.keep && data.keep.final ? transferStrings() : null,
       // Listed but never complete (swiped or stopped early): the app saves these as "maybe".
       partial: reads.filter(function (o) { return !dinged[o.id]; }).map(function (o) { return o.id; })
     };
