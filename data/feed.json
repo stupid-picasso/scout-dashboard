@@ -1,6 +1,6 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-28T22:33:40Z",
+ "fetchedAt": "2026-12-29T20:01:47Z",
  "events": [
   {
    "id": "season-25-daydream-destinations",
@@ -69,11 +69,7 @@
    "start": "2026-12-30T06:00:00.000",
    "end": "2027-01-05T22:00:00.000",
    "link": "https://leekduck.com/events/tornadus-thundurus-landorus-therian-formes-in-5-star-raid-battles-december-2026/",
-   "bosses": [
-    "Tornadus (Therian)",
-    "Thundurus (Therian)",
-    "Landorus (Therian)"
-   ]
+   "bosses": []
   },
   {
    "id": "raidhour20261230",
@@ -278,11 +274,7 @@
    "start": "2027-01-20T06:00:00.000",
    "end": "2027-01-26T22:00:00.000",
    "link": "https://leekduck.com/events/raikou-entei-suicune-in-5-star-raid-battles-january-2027/",
-   "bosses": [
-    "Raikou",
-    "Entei",
-    "Suicune"
-   ]
+   "bosses": []
   },
   {
    "id": "raidhour20270120",
@@ -338,9 +330,7 @@
    "start": "2027-01-27T06:00:00.000",
    "end": "2027-02-02T22:00:00.000",
    "link": "https://leekduck.com/events/reshiram-in-5-star-raid-battles-january-2027/",
-   "bosses": [
-    "Reshiram"
-   ]
+   "bosses": []
   },
   {
    "id": "raidhour20270127",
@@ -479,8 +469,7 @@
      "cp": 1500,
      "mega": false,
      "rules": [
-      "Pokemon must be at or below 1,500 CP to enter.",
-      "Only Normal-, Grass-, Electric-, Flying-, Ice-, and Ghost-type Pokémon are eligible."
+      "Pokemon must be at or below 1,500 CP."
      ],
      "cup": {
       "types": [
@@ -605,7 +594,9 @@
      "cp": 1500,
      "mega": false,
      "rules": [
-      "Pokemon must be at or below 1,500 CP."
+      "Pokemon must be at or below 1,500 CP to enter.",
+      "Only Fighting-type Pokémon are eligible.",
+      "Flying-, Psychic-, and Ghost-type Pokémon are not eligible."
      ],
      "cup": {
       "types": [
