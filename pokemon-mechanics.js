@@ -7622,14 +7622,32 @@ if (typeof window !== 'undefined') (function () {
     const instead = new Map(), family = new Map();
     holder.forEach((x, r) => { r.copies.forEach(y => { if (y.p !== x.p && !instead.has(y.p.idx)) instead.set(y.p.idx, { p: x.p, lk: r.lk, name: r.name }); }); });
     Array.from(of.values()).sort((a, b) => (a.lk === 'raid') - (b.lk === 'raid') || b.evolve - a.evolve).forEach(a => { const k = m.candyFamilyKey(a.p.name); if (!family.has(k)) family.set(k, a); });
-    // Never offered for transfer: a copy the card says to build or use, and your best two of a species in Great and Ultra.
-    const safe = new Map();
-    roles.forEach(r => {
-      if (r.lk !== 'great' && r.lk !== 'ultra') return;
-      r.copies.slice().sort((a, b) => b.score - a.score || b.level - a.level).slice(0, 2).forEach(x => safe.set(x.p.idx, 'Best two of its species for PvP'));
+    // One best copy per species per league (shadow and regional forms apart), for species worth battling with.
+    const top = new Map();
+    roster.forEach(p => {
+      if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV)) return;
+      const dex = p.dex != null ? p.dex : m.resolveDexByName(p.name), iv = [p.atkIV, p.defIV, p.staIV];
+      const own = dex != null && statsOf(dex, p.form);
+      if (!own) return;
+      const shadow = c.isShadow(p), level = levelOf(p, own, iv), form = (m.formBaseKey && m.formBaseKey(p.form)) || lower(p.form);
+      const to = evolvesTo[dex] || (evolvesTo[dex] = window.ScoutKeep.evolutions(c, dex));
+      [dex].concat(c.evolveBlocked(p) ? [] : to).forEach(d => {
+        const b = d === dex ? own : statsOf(d, p.form), name = d === dex ? p.name : dexName[d] && dexName[d].replace(/(^|[ -])[a-z]/g, x => x.toUpperCase());
+        if (!b || !name) return;
+        const regional = m.BASE_STATS_BY_FORM[d + '_' + form] ? form : '';
+        ['little', 'great', 'ultra', 'master'].forEach(lk => {
+          if (lk === 'little' && (d !== dex || !to.length || !c.littleCupEligible(p))) return;
+          if (!tierOf(name, shadow, lk, p.form) || (lk !== 'master' && cpAt(b, iv, level) > m.LEAGUE_CAPS[lk])) return;
+          const score = lk === 'master' ? iv[0] + iv[1] + iv[2] : m.rankPctForLeague(b, iv, lk, shadow);
+          // A tie goes to the copy already evolved, then to the one the card builds.
+          const key = lower(name) + '|' + regional + '|' + (shadow ? 1 : 0) + '|' + lk, v = score + (d === dex ? 0.002 : 0) + (of.has(p.idx) ? 0.001 : 0);
+          if (!top.has(key) || v > top.get(key).v) top.set(key, { v, idx: p.idx, text: 'Your best ' + (lk === 'little' ? 'Little Cup' : NAMES[lk]) + ' ' + name });
+        });
+      });
     });
-    of.forEach((a, idx) => safe.set(idx, 'Professor says build it'));
-    return memo = { roster, evo: st.evoTable, of, instead, family, safe };
+    const winners = new Map();
+    top.forEach(x => { if (!winners.has(x.idx)) winners.set(x.idx, x.text); });
+    return memo = { roster, evo: st.evoTable, of, instead, family, winners };
   };
 
   // Stardust and candy from this copy to the finished role.
@@ -7687,22 +7705,46 @@ if (typeof window !== 'undefined') (function () {
         try { return list.apply(c, args); } finally { c.evoInfoFor = info; }
       };
     });
-    // Every transfer list goes through these two, so Clean up can never disagree with the card.
-    const why = c.keepReasons, cut = c.floatCut;
-    c.keepReasons = (p, ctx) => {
-      const out = why.call(c, p, ctx);
-      if (out.length) return out;
-      const safe = work(c).safe.get(p.idx);
-      return safe ? [safe] : out;
+    // Every list and verdict asks keepFull what keeps a copy, so the owner's rules are applied there, once.
+    const full = c.keepFull, done = new WeakMap();
+    const WEAK = /^(Good IV with known moves|PvP rank 96|PvP top|Rising: |Best (Great|Ultra) League copy|Best Little Cup copy|Master League tier|Good league copy, moves not on file)/;
+    const ruled = (p, res) => {
+      let out = done.get(res);
+      if (out) return out;
+      const keep = x => !WEAK.test(x), mine = [], w = work(c);
+      if (!res.released) {
+        if (w.winners.has(p.idx)) mine.push(w.winners.get(p.idx));
+        if (w.of.has(p.idx)) mine.push('Professor says build it');
+      }
+      out = { ...res, all: res.all.filter(keep).concat(mine), soft: res.soft.filter(keep), hard: res.hard.filter(keep).concat(mine), prot: (res.prot || []).filter(keep) };
+      done.set(res, out);
+      done.set(out, out);
+      return out;
     };
-    c.floatCut = ctx => {
-      const fl = cut.call(c, ctx);
-      work(c).safe.forEach((v, idx) => fl.set.delete(idx));
-      fl.taken = fl.set.size;
-      return fl;
+    const same = q => lower(q.name) + '|' + lower(q.form), iv = q => (q.atkIV + q.defIV + q.staIV) || 0;
+    c.keepFull = (p, ctx) => {
+      const out = ruled(p, full.call(c, p, ctx));
+      if (out.hard.length || out.released) return out;
+      // Never the last copy of a species: if no copy of it is locked, the best one is.
+      if (!ctx.kin || ctx.kinOf !== ctx.roster) {
+        ctx.kinOf = ctx.roster; ctx.kin = new Map();
+        ctx.roster.forEach(q => { const k = same(q); if (!ctx.kin.has(k)) ctx.kin.set(k, []); ctx.kin.get(k).push(q); });
+      }
+      const kin = ctx.kin.get(same(p)) || [p];
+      if (kin.some(q => q.idx !== p.idx && ruled(q, full.call(c, q, ctx)).hard.length) || kin.slice().sort((a, b) => iv(b) - iv(a))[0].idx !== p.idx) return out;
+      return { ...out, all: out.all.concat('Only copy of its species'), hard: ['Only copy of its species'] };
     };
+    // The older "never let the better copy go" hold kept a second copy per species: the best copies are chosen above now.
+    c.keepBattleCopy = (roster, list) => { const out = list.slice(); out.battle = new Set(); return out; };
+    // High IVs and Dynamax are not a keep reason: they are held out of the transfer strings for the owner to look at first.
+    const offered = c.transferCandidates;
+    const second = q => q.atkIV + q.defIV + q.staIV >= 41 || !!(q.dynamax || q.gigantamax);
+    c.transferCandidates = () => offered.call(c).filter(x => x.chosen || !second(x.p));
+    c.heldForCheck = () => offered.call(c).filter(x => !x.chosen && second(x.p)).map(x => x.p);
+    c._cutSum = null;
+    c._sqc = null;
     c._memoStore = {};
-    c.setState({});
+    c.setState({ adviceRules: 1 });
   };
   window.ScoutAdvice = { work, say, costs, worth, install };
 
@@ -7734,8 +7776,31 @@ if (typeof window !== 'undefined') (function () {
     said.steps.forEach(s => { const row = el('div', 'border-top:1px solid var(--line-200);padding-top:8px'); row.appendChild(el('div', 'font:600 17px var(--font-body)', s[0])); row.appendChild(el('div', '', s[1])); card.appendChild(row); });
     tags.parentElement.insertBefore(card, tags);
   };
+  // Copies held only because of a high IV or Dynamax are listed above the batches, so they are seen and not just left out.
+  let held = null, shown = false;
+  const review = () => {
+    const c = window.ScoutApp;
+    const head = Array.from(document.querySelectorAll('[role=main] *')).find(d => !d.children.length && /^Batch 1 of \d+/i.test(d.textContent.trim()));
+    if (!c || !head) return;
+    // The whole first batch: the smallest box holding its title and its buttons.
+    let block = head.parentElement;
+    while (block.parentElement && !Array.from(block.querySelectorAll('button,[role=button]')).some(b => /transferred this batch/i.test(b.textContent))) block = block.parentElement;
+    const roster = c.effectiveRosterForMatch();
+    if (!held || held.roster !== roster) held = { roster, list: c.heldForCheck() };
+    let box = block.parentElement.querySelector('[data-check-first]');
+    const sign = held.list.map(q => q.idx).join() + '|' + shown;
+    if (box && box.dataset.sign === sign && box.nextSibling === block) return;
+    if (box) box.remove();
+    if (!held.list.length) return;
+    box = el('div', 'border:1px solid var(--line-200);border-radius:12px;padding:8px 16px;margin:8px 0;font:400 15px/1.45 var(--font-body)');
+    box.setAttribute('data-check-first', String(held.list.length)); box.dataset.sign = sign;
+    const button = (text, on, css) => { const b = el('button', 'display:block;width:100%;min-height:44px;border:0;background:none;padding:0;text-align:left;color:var(--ink-900);' + css, text); b.type = 'button'; b.onclick = on; box.appendChild(b); };
+    button('Check first: ' + held.list.length + ' with high IVs or Dynamax ' + (shown ? '\u25be' : '\u203a'), () => { shown = !shown; review(); }, 'font:600 17px var(--font-body)');
+    if (shown) held.list.forEach(q => button(q.name + ' CP ' + q.cp + ' \u00b7 ' + q.atkIV + '/' + q.defIV + '/' + q.staIV + (q.dynamax || q.gigantamax ? ' \u00b7 Dynamax' : ''), () => c.openDetail(q), 'font:400 15px var(--font-body)'));
+    block.parentElement.insertBefore(box, block);
+  };
   let queued = false;
-  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
+  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); review(); }); };
   const start = () => {
     const c = window.ScoutApp;
     if (!c || !c._derivedCacheOn || !c.mechanics || !window.ScoutKeep) return setTimeout(start, 500);

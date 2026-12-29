@@ -8,7 +8,7 @@ const { session, close } = require('./qa/qa_lib');
 const { checker } = require('./lib/testkit');
 const CSV = path.join(__dirname, 'fixtures', 'qa_roster.csv');
 const t = checker();
-const mon = (idx, name, cp, hp, iv, level) => ({ idx, name, cp, hp, dex: name === 'Goomy' ? 704 : 705, type: 'Dragon', lvlMin: level, lvlMax: level, ivs: iv, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivMeasured: true });
+const mon = (idx, name, cp, hp, iv, level) => ({ idx, name, cp, hp, dex: name === 'Goomy' ? 704 : 705, type: 'Dragon', lvlMin: level, lvlMax: level, ivs: iv, atkIV: iv[0], defIV: iv[1], staIV: iv[2], ivAvg: (iv[0] + iv[1] + iv[2]) * 100 / 45, ivMeasured: true });
 const BEST = mon(90001, 'Goomy', 401, 72, [12, 13, 13], 15), OTHER = mon(90002, 'Goomy', 537, 84, [13, 12, 13], 20);
 // Ranks higher as a Great League Sliggoo (98%, a strong species) than as an Ultra League Goodra.
 const STRONG = mon(90004, 'Goomy', 349, 71, [0, 8, 11], 15);
@@ -63,16 +63,23 @@ const card = async (s, idx) => {
   t.ok('and it says the XL candy that is missing', /You should save candy/.test(c.text) && /XL candy needed: 5 more/.test(c.text), c.text);
   c = await card(s, 90012);
   t.ok('the second best is left alone', /Do not power up/.test(c.text) && /Chansey CP 43/.test(c.text), c.text);
-  // Transfer lists: a low-IV copy with no other reason stays while the card or the best-two rule wants it.
-  const THIRD = mon(90005, 'Goomy', 300, 60, [1, 2, 3], 10);
-  await add(s, [BEST, OTHER, THIRD]);
-  const kept = await s.logic((l, ids) => {
-    const r = l.effectiveRosterForMatch(), w = window.ScoutAdvice.work(l), own = r.filter(p => ids.includes(p.idx));
+  // Transfer lists: one best copy per species per league; a second best, a high IV or a lone "rising" or "96%" no longer works alone.
+  const SPARE = mon(90005, 'Goomy', 300, 60, [14, 3, 4], 10), HIGH = { ...mon(90006, 'Goomy', 290, 58, [14, 2, 3], 9), dynamax: true };
+  await add(s, [BEST, OTHER, SPARE, HIGH]);
+  const rules = await s.logic(l => {
+    const r = l.effectiveRosterForMatch();
     l.state.cutTarget = 1;
-    const ctx = l.keepContext(r), cut = l.floatCut(ctx).set;
-    return { reasons: own.filter(p => w.safe.has(p.idx)).every(p => l.keepReasons(p, ctx).length > 0), cut: [...w.safe.keys()].filter(i => cut.has(i)), safe: w.safe.has(90001) };
-  }, [90001, 90002, 90005]);
-  t.eq('Clean up drops nothing the card wants, even far over the target', kept, { reasons: true, cut: [], safe: true });
+    const ctx = l.keepContext(r), why = id => l.keepReasons(r.find(p => p.idx === id), ctx);
+    const all = r.flatMap(p => l.keepFull(p, ctx).all);
+    const species = [...new Set(r.map(p => p.name + '|' + (p.form || '')))];
+    return { best: why(90001).length > 0, spare: why(90005), strings: l.transferCandidates().map(c => c.p.idx), held: l.heldForCheck().map(p => p.idx),
+      weak: all.filter(x => /^(Good IV with known moves|PvP rank 96|Rising: |Best (Great|Ultra) League copy)/.test(x)),
+      lost: species.filter(k => !r.some(p => p.name + '|' + (p.form || '') === k && l.keepReasons(p, ctx).length)) };
+  });
+  t.eq('the copy the card wants is kept, a spare is not', [rules.best, rules.spare], [true, []]);
+  t.eq('a Dynamax spare is held out of the transfer strings for a second look', [rules.strings.includes(90005), rules.strings.includes(90006), rules.held.includes(90006)], [true, false, true]);
+  t.eq('the three weak reasons keep nothing', rules.weak, []);
+  t.eq('no species loses its last copy', rules.lost, []);
   t.eq('no page errors', s.errors, []);
   await s.close();
   s = await open(false);
