@@ -7534,7 +7534,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined' && document
 // otherwise to the best copy that can evolve into it, and a copy that must evolve gets one role only.
 if (typeof window !== 'undefined') (function () {
   const M = () => window.PokemonMechanics;
-  const NAMES = { great: 'Great League', ultra: 'Ultra League', master: 'Master League', raid: 'Raids' };
+  const NAMES = { little: 'Little Cup', great: 'Great League', ultra: 'Ultra League', master: 'Master League', raid: 'Raids' };
   const lower = s => String(s || '').toLowerCase();
   const statsOf = (dex, form) => { const m = M(), f = (m.formBaseKey && m.formBaseKey(form)) || lower(form); return (f && m.BASE_STATS_BY_FORM[dex + '_' + f]) || m.BASE_STATS[dex]; };
   const levelsUpTo = max => Object.keys(M().CPM).map(Number).filter(l => l <= max).sort((a, b) => a - b);
@@ -7624,6 +7624,21 @@ if (typeof window !== 'undefined') (function () {
       const mine = of.get(has.p.idx);
       if (mine && mine.lk === r.lk && mine.name === r.name) of.set(has.p.idx, { ...mine, better: x });
     });
+    const small = new Map();
+    roster.forEach(p => {
+      if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV) || of.has(p.idx) || !c.littleCupEligible || !c.littleCupEligible(p)) return;
+      const dex = p.dex != null ? p.dex : m.resolveDexByName(p.name), iv = [p.atkIV, p.defIV, p.staIV], b = dex != null && statsOf(dex, p.form), shadow = c.isShadow(p);
+      if (!b || !(evolvesTo[dex] || (evolvesTo[dex] = window.ScoutKeep.evolutions(c, dex))).length) return;
+      const tier = tierOf(p.name, shadow, 'little', p.form), level = levelOf(p, b, iv), cap = m.LEAGUE_CAPS.little;
+      if (!tier || cpAt(b, iv, level) > cap || cpAt(b, iv, 50) < cap * 0.95) return;
+      const score = m.rankPctForLeague(b, iv, 'little', shadow);
+      if (score < 96) return;
+      const key = lower(p.name) + '|' + (shadow ? 1 : 0), x = { p, score, level, evolve: false, to: targetLevel(b, iv, 'little', level), base: b };
+      x.built = x.to <= level + 0.5;
+      if (!small.has(key)) small.set(key, { lk: 'little', name: p.name, tier: tier.tier, copies: [] });
+      small.get(key).copies.push(x);
+    });
+    small.forEach(r => { const x = best(r.copies.filter(y => y.built)) || worthMore(r.copies); if (x && !of.has(x.p.idx)) { taken.add(x.p.idx); put(r, x); } });
     // Raid team: the six strongest attackers of each type, each copy once.
     raiders.forEach(list => {
       const seen = new Set();
@@ -7693,16 +7708,27 @@ if (typeof window !== 'undefined') (function () {
       const after = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.to), before = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.level);
       steps.push(['Power up to level ' + a.to, 'CP ' + before + ' \u2192 ' + after + ' \u00b7 ' + k.up.dust.toLocaleString('en-US') + ' dust \u00b7 ' + k.up.candy + ' candy' + (k.up.xlCandy ? ' \u00b7 ' + k.up.xlCandy + ' XL candy' : '')]);
     }
+    let tag_;
+    if (a.lk !== 'raid') {
+      const ms = m.pvpMovesetFor ? m.pvpMovesetFor(a.name, c.isShadow(p), a.lk, p.form) : null, key = n => String(n || '').trim().toLowerCase().replace(/\+$/, '');
+      const have = new Set([p.quickMove, p.chargeMove, p.chargeMove2].filter(Boolean).map(key)), title = n => n.replace(/(^|[ -])[a-z]/g, x => x.toUpperCase());
+      const missing = ms ? [ms.fast, ...ms.charged].filter(n => !/ plus$/.test(n) && !have.has(key(n))) : [];
+      if (ms && a.evolve) steps.push(['Moves after evolving', 'Recommended: ' + [ms.fast, ...ms.charged].map(title).join(', ')]);
+      else if (ms && !p.quickMove) steps.push(['Read its moves', 'Its detail page has not shown them yet']);
+      else if (missing.length) steps.push(['Get the recommended move' + (missing.length > 1 ? 's' : ''), missing.map(title).join(', ')]);
+      tag_ = { little: 'Little', great: 'Great', ultra: 'Ultra', master: 'Master' }[a.lk] + ' \u00b7 ' + (steps.length ? 'build' : 'done')
+        + (a.better && !steps.length ? ', until ' + a.better.p.name + ' CP ' + a.better.p.cp + ' is built' : '');
+    }
     const sub = label(a) + ' \u00b7 ' + (a.lk === 'raid' ? 'strong attacker' : 'IV ' + (a.lk === 'master' ? '' : 'rank ') + Math.floor(a.score) + '%' ) + ' \u00b7 ' + a.tier + ' tier'
       + (a.standIn ? '. Until it is ready, use your ' + tag(a.standIn.p) + ' (rank ' + Math.floor(a.standIn.score) + '%)' : '')
       + (a.better ? '. Your ' + tag(a.better.p) + ' ranks higher (' + Math.floor(a.better.score) + '%): build that one' : '');
-    if (!steps.length) return { tone: 'yes', title: 'It is ready: use it', sub, steps };
+    if (!steps.length) return { tone: 'yes', title: 'It is ready: use it', sub, steps, tag: tag_ };
     const short = [];
     if (k.have != null && k.candy > k.have) short.push(['Candy needed: ' + (k.candy - k.have) + ' more', 'You have ' + k.have + ' of ' + k.candy]);
     if (k.xlHave != null && k.up.xlCandy > k.xlHave) short.push(['XL candy needed: ' + (k.up.xlCandy - k.xlHave) + ' more', 'You have ' + k.xlHave + ' of ' + k.up.xlCandy]);
-    if (short.length) return { tone: 'wait', title: 'You should save candy', sub, steps: steps.concat(short) };
-    if (k.have != null) steps.push(['Candy', k.have + ' \u2212 ' + k.candy + ' = ' + (k.have - k.candy) + ' left']);
-    return { tone: 'yes', title: 'You should build this', sub, steps };
+    if (short.length) return { tone: 'wait', title: 'You should save candy', sub, steps: steps.concat(short), tag: tag_ };
+    if (k.have != null && k.candy > 0) steps.push(['Candy', k.have + ' \u2212 ' + k.candy + ' = ' + (k.have - k.candy) + ' left']);
+    return { tone: 'yes', title: 'You should build this', sub, steps, tag: tag_ };
   };
 
   // Evolve lists ask for candy only for the copy that holds a role it must evolve for.
@@ -7910,7 +7936,8 @@ if (typeof window !== 'undefined') (function () {
     if (card) card.remove();
     card = el('div', 'background:var(--surface-card);border:2px solid ' + (said.tone === 'wait' ? 'var(--line-200)' : COLOR[said.tone]) + ';border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--ink-900);font:400 15px/1.45 var(--font-body)');
     card.setAttribute('data-professor-says', said.tone); card.dataset.sign = sign;
-    card.appendChild(el('div', 'font:600 13px var(--font-display);color:var(--ink-500)', 'Professor says'));
+    card.setAttribute('data-tag', said.tag || '');
+    card.appendChild(el('div', 'font:600 13px var(--font-display);color:var(--ink-500)', 'Professor says' + (said.tag ? ' \u00b7 ' + said.tag : '')));
     card.appendChild(el('div', 'font:600 28px/1.2 var(--font-display);color:' + COLOR[said.tone], said.title));
     if (said.sub) card.appendChild(el('div', '', said.sub));
     said.steps.forEach(s => { const row = el('div', 'border-top:1px solid var(--line-200);padding-top:8px'); row.appendChild(el('div', 'font:600 17px var(--font-body)', s[0])); row.appendChild(el('div', '', s[1])); card.appendChild(row); });
@@ -9362,7 +9389,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     B + ':not([data-dt-open])>[data-dt-card]{display:none !important}',
     D + '[data-dt-hide]{display:none !important}',
     D + '[data-dt-size]::after{content:" \\00b7  " attr(data-dt-size)}',
-    D + '[data-dt-build]:not([data-open])>*:not(:first-child){display:none !important}',
+    D + '[data-dt-build]>*:not(:first-child){display:none !important}',
     D + '[data-dt-head]{display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}',
     D + '[data-dt-head]::after{content:attr(data-now) "  \\203a"}',
     '[data-dt-edit]{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--surface-card);color:var(--ink-900);font:600 15px var(--font-body);text-align:left;flex-shrink:0;margin-bottom:8px}',
@@ -9496,8 +9523,8 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     const tags = kids.find(n => n.firstElementChild && n.firstElementChild.textContent.trim() === 'BUILD / DONE');
     if (tags) {
       set(tags, 'data-dt-build', '1');
-      const head = tags.firstElementChild, on = tags.querySelector('button[aria-pressed="true"]');
-      set(head, 'data-dt-head', '1'); set(head, 'data-now', on ? on.textContent.trim() : 'None');
+      const head = tags.firstElementChild, says = sheet.querySelector('[data-professor-says]');
+      set(head, 'data-dt-head', '1'); set(head, 'data-now', (says && says.getAttribute('data-tag')) || 'None');
       set(head, 'role', 'button'); set(head, 'tabindex', '0'); set(head, 'aria-expanded', String(tags.hasAttribute('data-open')));
       if (!head.onclick) head.onclick = () => { tags.toggleAttribute('data-open'); head.setAttribute('aria-expanded', String(tags.hasAttribute('data-open'))); };
     }

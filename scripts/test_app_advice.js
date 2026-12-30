@@ -29,7 +29,7 @@ const card = async (s, idx) => {
   await s.page.waitForTimeout(1200);
   return s.page.evaluate(() => {
     const sheet = document.querySelector('[aria-label="Pokemon details"]'), c = sheet.querySelector('[data-professor-says]');
-    const button = [...sheet.querySelectorAll('button')].find(b => /^L-build$/i.test(b.textContent.trim())), mark = sheet.querySelector('[data-dt-mark]');
+    const button = [...sheet.querySelectorAll('button')].find(b => /^[LGUM]-(build|done)$/i.test(b.textContent.trim())), mark = sheet.querySelector('[data-dt-mark]');
     return { text: c ? c.innerText : '', tags: !!button && button.offsetHeight > 0, mark: !!mark && mark.offsetHeight > 0 };
   });
 };
@@ -42,7 +42,7 @@ const card = async (s, idx) => {
   t.ok('the best copy: built for the league where it ranks higher, and told what is missing', /You should save candy/.test(c.text) && /Ultra League as Goodra/.test(c.text) && /Candy needed: 89 more/.test(c.text), c.text);
   t.eq('the tags and the can\u2019t-evolve box are folded away', [c.tags, c.mark], [false, false]);
   await s.page.locator('[data-dt-head]').click(); await s.page.waitForTimeout(300);
-  t.eq('and open together from the tag row', await s.page.evaluate(() => ['[data-dt-build] button', '[data-dt-mark]'].map(x => document.querySelector(x).offsetHeight > 0)), [true, true]);
+  t.eq('no tag buttons any more; the row still opens the can\u2019t-evolve box', await s.page.evaluate(() => ['[data-dt-build] button', '[data-dt-mark]'].map(x => document.querySelector(x).offsetHeight > 0)), [false, true]);
   c = await card(s, 90002);
   t.ok('the other copy: do not power up, and which one to use', /Do not power up/.test(c.text) && /CP 401/.test(c.text), c.text);
   await add(s, [STRONG, OTHER]);
@@ -70,7 +70,16 @@ const card = async (s, idx) => {
   c = await card(s, 90021);
   t.ok('the higher ranked one is built for Great, with the built one as stand-in', /Great League as Clefable/.test(c.text) && /use your Clefable CP 1497/.test(c.text) && !/Do not power up/.test(c.text), c.text);
   c = await card(s, 90022);
-  t.ok('the built one: use it, and it says which ranks higher', /ready/i.test(c.text) && /Clefairy CP 170 ranks higher/.test(c.text), c.text);
+  t.ok('the built one, its moves not read yet: build, and it says which ranks higher', /Read its moves/.test(c.text) && /Clefairy CP 170 ranks higher/.test(c.text), c.text);
+  // The tag is the app's own, and a copy is done only with its recommended moves.
+  const moves = await s.logic(l => { const x = l.mechanics.pvpMovesetFor('Clefable', false, 'great'); return [x.fast, ...x.charged]; });
+  const known = mon => ({ ...mon, quickMove: moves[0], chargeMove: moves[1], chargeMove2: moves[2] });
+  await add(s, [known(fairy(90031, 'Clefable', 1497, 143, [15, 15, 15], 21.5))]);
+  c = await card(s, 90031);
+  t.ok('built and with its moves: done', /It is ready/.test(c.text) && /Great \u00b7 done/.test(c.text), c.text);
+  await add(s, [{ ...fairy(90032, 'Clefable', 1497, 143, [15, 15, 15], 21.5), quickMove: 'pound' }]);
+  c = await card(s, 90032);
+  t.ok('a wrong move keeps it at build', /Great \u00b7 build/.test(c.text) && /Get the recommended move/.test(c.text) && !/It is ready/.test(c.text), c.text);
   // Transfer lists: one best copy per species per league; a second best, a high IV or a lone "rising" or "96%" no longer works alone.
   const SPARE = mon(90005, 'Goomy', 300, 60, [14, 3, 4], 10), HIGH = { ...mon(90006, 'Goomy', 290, 58, [14, 2, 3], 9), dynamax: true };
   await add(s, [BEST, OTHER, SPARE, HIGH]);

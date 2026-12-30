@@ -40,7 +40,7 @@ async function openFirst(s) {
   t.eq('the edit row shows them', await seen('[data-dt-card]'), true);
   t.eq('the tag buttons are put away', await seen('[data-dt-build] button'), false);
   await p.locator('[data-dt-head]').click(); await p.waitForTimeout(300);
-  t.eq('the tag row shows them', await seen('[data-dt-build] button'), true);
+  t.eq('and stay away when the row is opened: the app sets the tag itself', await seen('[data-dt-build] button'), false);
 
   const sum = () => p.evaluate(() => {
     const c = window.ScoutApp, m = c.mechanics, mon = c.liveDetail();
