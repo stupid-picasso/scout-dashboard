@@ -453,6 +453,10 @@ jobs:
         run: python3 scripts/test_feed_blocked.py
       - name: Switched-off species stay out of the app's teams
         run: node scripts/test_app_blocked.js
+      - name: iPhone app as the phone words it (sentence case on)
+        run: node scripts/test_app_device_words.js
+      - name: iPhone reader, lucky name, trade, candy XL and swipe mix
+        run: node scripts/test_ios_reader_trade.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard

@@ -7752,6 +7752,11 @@ if (typeof window !== 'undefined') (function () {
     };
     const meta = c.pvpMetaRows;
     c.pvpMetaRows = (...a) => meta.apply(c, a).filter(r => !isBlocked(c, r.name) && !isBlocked(c, r.id));
+    const top = c.leagueTopSpecies;
+    if (top) c.leagueTopSpecies = (cp, n, cup, mega, key) => {
+      const rows = top.call(c, cp, (n || 6) + 10, cup, mega, key);
+      return rows && rows.filter(r => !isBlocked(c, r.name) && !isBlocked(c, r.id)).slice(0, n || 6);
+    };
     // One line above the squad says who is missing and why.
     let sig = '', queued = false;
     const say = () => {
@@ -7765,9 +7770,8 @@ if (typeof window !== 'undefined') (function () {
         if (n.textContent !== text) n.textContent = text;
         if (n.nextSibling !== card) card.parentNode.insertBefore(n, card);
       };
-      const card = document.querySelector('[data-squad-card]'), aim = document.querySelector('[data-meta-team]');
+      const card = document.querySelector('[data-squad-card]');
       note(card, 'data-team-is', 'What you can play: your best three for this format, by 1v1 simulation against its usual opponents (no Mega forms).');
-      note(aim, 'data-aim-is', 'What to aim for: the strongest species you own, even if moves or power are still missing. Same simulation.');
       let line = document.querySelector('[data-gbl-blocked]');
       const off = list.length ? 'Switched off by the game for now, so left out of every team: ' + list.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(', ') + '.' : '';
       const text = list.length ? 'Switched off by the game for now, so left out of every team: ' + list.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(', ') + '.' : '';
@@ -7834,18 +7838,10 @@ if (typeof window !== 'undefined') (function () {
         if (lost >= 2) shared.push(id);
         if (t.rows.some(r => r[i] > 500)) covered.push(id);
       });
-      const out = { ...t, one: 1, members, simulated: 3, threats: worst, shared, covered, poolSize: mask.filter(Boolean).length };
-      if (meta) {
-        const zero = members.map(x => c.pvpSimRowsAt(x, league, 0));
-        if (zero.every(Boolean)) c.pvpSimRoles(out.rows, zero).forEach(r => { members[r.i].roleText = r.role.charAt(0) + r.role.slice(1).toLowerCase() + ': ' + r.reason; });
-      }
-      return out;
+      return { ...t, one: 1, members, simulated: 3, threats: worst, shared, covered, poolSize: mask.filter(Boolean).length };
     };
     const ideal = c.pvpIdealSquad;
     if (ideal) c.pvpIdealSquad = (league, cup, tableKey, cp) => masked(maskFor(league, cup), () => ideal.call(c, league, cup, tableKey, cp));
-    // The Meta picks card has no role field: the role goes with the member's first line.
-    const status = window.ScoutSquad.status;
-    window.ScoutSquad.status = (page, x, league) => (status ? status(page, x, league) || '' : '') + (x.roleText ? ' \u00b7 ' + x.roleText : '');
     // A saved cup team of the cup that is live now is tested like any other, against that cup's opponents.
     const test = c.teamTestView;
     c.teamTestView = (t, found) => {
@@ -7854,6 +7850,29 @@ if (typeof window !== 'undefined') (function () {
       const mask = maskFor(t.league, cup);
       if (!cup || !mask) return masked(t.cup ? null : mask, () => test.call(c, t, found));
       return masked(mask, () => test.call(c, { ...t, cup: null }, found));
+    };
+  }
+  // What the screen shows, put right for the app: the Meta picks become the list of what to build next (a Pokemon that
+  // cannot play yet is not a team member), and an evolution the candy covers never reads "candy unknown".
+  function ownScreen(c) {
+    const vals = c.renderVals;
+    if (!vals) return;
+    if (typeof document !== 'undefined') {   // a to-do list is not a team to save
+      const style = document.createElement('style');
+      style.textContent = '[data-meta-team]>.ui-btn-tint{display:none !important}';
+      document.head.appendChild(style);
+    }
+    c.renderVals = (...a) => {
+      const v = vals.apply(c, a), m = v && v.metaTeam, evo = v && v.detail && v.detail.evo;
+      if (m) {
+        const todo = m.members.filter(x => !x.clean);
+        v.metaTeam = todo.length ? { ...m, title: 'POWER UP / EVOLVE NEXT', sub: 'Not ready to play yet: what each needs, and the cost.', members: todo, summary: '', typeLine: '', moveLine: '' } : null;
+      }
+      if (evo && evo.statusLabel === 'CANDY UNKNOWN') {
+        const p = c.liveDetail && c.liveDetail(), e = p && c.evoInfoFor(p);
+        if (e && e.need != null && e.have != null && e.have >= e.need) evo.statusLabel = e.req ? 'ALSO NEEDS ' + String(e.req).toUpperCase() : e.itemReady === false ? evo.statusLabel : 'CHECK THE ITEM IT NEEDS';
+      }
+      return v;
     };
   }
   const install = c => {
@@ -7908,6 +7927,7 @@ if (typeof window !== 'undefined') (function () {
     c._sqc = null;
     holdBlocked(c);
     oneMethod(c);
+    ownScreen(c);
     c.sizeProtected = () => false;   // the owner does not keep a Pokemon for its size
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
@@ -9495,7 +9515,8 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     if (q('[data-max]')) q('[data-max]').onclick = () => turn(best);
     q('[data-done]').onclick = () => { const n = steps; steps = 1; shut(); c.applyPowerUp(p, cost, n); };
     q('[data-cancel]').onclick = shut;
-    box.onclick = e => { if (e.target === box) shut(); };
+    box.onpointerdown = e => { box._from = e.target; };
+    box.onclick = e => { if (e.target === box && box._from === box) shut(); };
     if (!live) (document.querySelector('.app-root') || document.body).appendChild(box);
   }
 
@@ -9520,7 +9541,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     const scan = kids.find(n => /^(Scanned|Caught)\b|\u00b7 caught /i.test(n.textContent.trim())), chip = info.querySelector(':scope>.su27');
     set(scan, 'data-dt-pos', 'scan');
     if (scan && chip && chip.textContent.trim()) { set(scan, 'data-dt-size', chip.textContent.trim()); set(chip, 'data-dt-hide', '1'); }
-    const tags = kids.find(n => n.firstElementChild && n.firstElementChild.textContent.trim() === 'BUILD / DONE');
+    const tags = kids.find(n => n.firstElementChild && /^build \/ done$/i.test(n.firstElementChild.textContent.trim()));
     if (tags) {
       set(tags, 'data-dt-build', '1');
       const head = tags.firstElementChild, says = sheet.querySelector('[data-professor-says]');

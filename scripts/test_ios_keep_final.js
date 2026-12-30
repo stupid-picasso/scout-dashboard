@@ -110,4 +110,12 @@ const tkey = [M.BASE_STATS[DEX('Tornadus')].join('/') + '|0'];
 const rowsOf = list => ({ Tornadus: { [tkey[0]]: list.map((iv, i) => [900 + i, iv, 'Tornadus', M.CPM[20]]) } });
 t.eq('a third legendary goes', look(run({ special: { Tornadus: 'legendary' }, mine: rowsOf(['15/15/15', '15/15/14']) }), 'Tornadus', [1, 2, 3], 20).slice(0, 2), ['TRANSFER', '2 as good or better Tornadus']);
 t.eq('a second stays', look(run({ special: { Tornadus: 'legendary' }, mine: rowsOf(['15/15/15']) }), 'Tornadus', [1, 2, 3], 20)[0], 'KEEP');
+// Scrolled down to the moves: no name, CP or HP on screen. It stays on step one and takes the moves.
+let w = createReader(); w.useMechanics(M, bare.ScoutKeep);
+w.setData({ species, cpm: Object.values(M.CPM), fast: ['Ember', 'Quick Attack'], charged: ['Body Slam', 'Overheat'], keep: { line: 43, maxLevel: M.getPvpMaxLevel(), evolves, best, special: {}, twoStep: true } }); w.setMode('keep');
+w.feed(pageOf('Vulpix', [8, 11, 6], 20), W, H, {});
+w.feed([line('GYMS & RAIDS', 0.3, 0.2), line('Ember', 0.25, 0.3), line('Body Slam', 0.27, 0.37), line('Overheat', 0.27, 0.44), line('NEW ATTACK', 0.3, 0.52)], W, H, {});
+t.eq('scrolled to the moves: still step one, with both', [w.panel('keep')[0], w.panel('keep')[3]], ['1/2 \u2713 DETAILS', 'Ember / Body Slam / Overheat']);
+w.feed([line('POWER UP', 0.25, 0.5)], W, H, {});
+t.eq('a frame with nothing to read keeps it', w.panel('keep')[0], '1/2 \u2713 DETAILS');
 t.exit();

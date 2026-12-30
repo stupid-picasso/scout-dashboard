@@ -184,7 +184,7 @@ function createReader() {
   // Four-digit years only: "12/21/20" is a date with its end covered.
   var DATE = new RegExp('(\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2} ' + MONTH + ' \\d{4}|' + MONTH + ' \\d{1,2},? \\d{4})', 'i');
   var upper = function (t) { return /[A-Z]{3}/.test(t) && t === t.toUpperCase(); };
-  var HEAD = /\b(CAUGHT|HATCHED|TRADED|RECEIVED|RAID|RESEARCH|EGG)\b/;
+  var HEAD = /\b(CAUGHT|HATCHED|TRADED|TRADE|RECEIVED|RAID|RESEARCH|EGG)\b/;
 
   // Headings seen with letters covered or misread on the owner's phone. Only ones that can mean a single thing: "IN THE" or
   // "AT A M" alone could be two, and stay as read.
@@ -280,11 +280,11 @@ function createReader() {
       out.place = out.place.replace(/(, [A-Z]{2})\. /, '$1, ').replace(/(, [A-Z]{2}, United)( St[a-z]{0,4})?$/, '$1 States');
       return out;
     });
-    var traded = function (b) { return /\b(RECEIVED|TRADED)\b/.test(b.caught); };
+    var traded = function (b) { return /\b(RECEIVED|TRADED|TRADE)\b/.test(b.caught); };
     var box = boxes.filter(function (b) { return !traded(b); })[0] || boxes[0];
     box.rank = traded(box) ? 1 : 2;
     // Traded takes both boxes: RECEIVED and where it first came from. RECEIVED alone may be an egg with HATCHED not seen yet.
-    if (boxes.some(function (b) { return /\bRECEIVED\b/.test(b.caught); })) box.got = 'yes';
+    if (boxes.some(function (b) { return /\bRECEIVED\b|\bIN A TRADE\b/.test(b.caught); })) box.got = 'yes';
     if (box.got && box.rank === 2 && !hatched(box.caught)) box.traded = 'yes';
     return box;
   }
@@ -505,7 +505,7 @@ function createReader() {
     var mega = [];
     seen.forEach(function (l) {
       var t = l.t.trim(), field = '';
-      if (/\bcandy\b/i.test(t) && !/\bbonus\b|boosted/i.test(t)) field = /\bXL\b/i.test(t) || below(l, /^XL$/i) ? 'candyXL' : 'candy';
+      if (/\bcandy\b/i.test(t) && !/\bbonus\b|boosted/i.test(t)) field = /(^|\s)[X\u0425]L(\s|$)/i.test(t) || below(l, /^[X\u0425]L$/i) ? 'candyXL' : 'candy';
       else if (/mega\s*energy|^energy$/i.test(t)) field = 'mega';
       if (!field) return;
       var n = number(l);
@@ -572,7 +572,7 @@ function createReader() {
       var best = null;
       seen.forEach(function (l) {
         var gap = mid(hpLine) - mid(l);
-        if (gap < 0.012 || gap > 0.1 || Math.abs(l.x + l.w / 2 - 0.5) > 0.2 || !cleanName(l.t)) return;
+        if (gap < 0.012 || gap > 0.1 || Math.abs(l.x + l.w / 2 - 0.5) > 0.2 || /^\W*lucky\s+pok[eé]mon\W*$/i.test(l.t) || !cleanName(l.t)) return;
         if (!best || gap < best.gap) best = { gap: gap, name: cleanName(l.t) };
       });
       if (best) out.name = best.name;
@@ -701,7 +701,7 @@ function createReader() {
   function feedIv(lines, width, height, screen) {
     var r = parse(lines, width, height, screen), rects = masked;
     var isPage = keepMode && !lines.some(function (l) { return /^\W*(attack|defense)\W*$/i.test(l.t); });
-    if (keepMode) { onPage = null; if (isPage) ownPage(r, screen, rects); }
+    if (keepMode) { var was = onPage; onPage = null; if (isPage) { ownPage(r, screen, rects); if (!onPage && was) scrolled(was, r); } }
     var regions = screen && screen.bars && barRegions(lines);
     var bars = regions && regions.map(function (g, i) {
       // Only what covers the bar itself: the region reaches below it, and the mask around our window is generous (the
@@ -786,6 +786,15 @@ function createReader() {
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
   // another weight under the same three is another Pokemon.
   function pageKey(name, cp, hp) { return [name, cp, hp].join('|'); }
+  // The same page scrolled down to its moves: the name, CP and HP are off the screen, so what shows belongs to it.
+  function scrolled(k, r) {
+    if (r.name && r.name !== k.split('|')[0]) return;
+    var s = signs[k] = signs[k] || {};
+    onPage = k;
+    if (r.fast) s.fast = r.fast;
+    if (r.attackEnd) s.attackEnd = r.attackEnd;
+    (r.charged || []).forEach(function (m) { s.charged = s.charged || []; if (s.charged.indexOf(m) < 0 && s.charged.length < 2) s.charged.push(m); });
+  }
   function ownPage(r, screen, rects) {
     if (!r.name || !(r.cp || r.cpSeen) || !r.hp || (screen && screen.bars)) return;
     var k = pageKey(r.name, r.cp || 0, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
@@ -1247,6 +1256,13 @@ function createReader() {
   // ticked keeps its tick, so nothing more is needed for it (the next page has another HP, weight or name).
   function wantsSky(lines) { return (!ivMode || keepMode) && !gridMode && !tagPass && atTop(lines); }
 
+  // The count read most often on this page, the latest one on a tie. A count that is part of a longer one was cut off.
+  function voted(x, f, v) {
+    var tally = (x.tally = x.tally || {})[f] = x.tally[f] || {};
+    tally[v] = (tally[v] || 0) + 1;
+    var all = Object.keys(tally), whole = all.filter(function (k) { return !all.some(function (o) { return o !== k && o.indexOf(k) >= 0; }); });
+    return whole.reduce(function (best, k) { return tally[k] > tally[best] || (tally[k] === tally[best] && k === v) ? k : best; }, whole[0]);
+  }
   // Copies what `from` knows and `to` does not.
   function fill(to, from) {
     ['cpSeen', 'weight', 'height', 'candyName', 'fast', 'attackEnd', 'event', 'megaLevel', 'dmax', 'maxAttack', 'maxAttackLevel', 'guardLevel', 'spiritLevel', 'maxLevelText', 'lucky', 'sparkle', 'sureSparkle', 'noDmax', 'shadow', 'powerUp', 'purified', 'types', 'form', 'size', 'record', 'favorite', 'locationCard'].forEach(function (f) { if (!to[f] && from[f]) to[f] = from[f]; });
@@ -1335,7 +1351,7 @@ function createReader() {
     // "8.32kg" beside the same Pokemon's "28.32kg": its first digit was covered.
     if (o.cp && o.weight && any(function (p) { return p.name === o.name && p.cp === o.cp && p.hp === o.hp && p.height === o.height && p.weight && cutDate(o.weight, p.weight) && (p.fast || p.caught); })) return true;
     if (o.cp) return !!o.weight && any(function (p) { return p.name === o.name && p.cp === o.cp && p.hp === o.hp && p.height === o.height && p.weight && p.weight !== o.weight && (p.fast || p.caught); }) &&
-      any(function (p) { return p.name !== o.name && p.weight === o.weight; });
+      any(function (p) { return (p.name !== o.name || p.hp !== o.hp) && p.weight === o.weight; });
     return !o.cpSeen && !!o.weight && !!o.height && any(function (p) { return p.name === o.name && p.weight === o.weight && p.hp !== o.hp; }) &&
       any(function (p) { return p.name !== o.name && p.hp === o.hp && p.height === o.height; });
   }
@@ -1384,6 +1400,7 @@ function createReader() {
     if (shown.topName) visit.name = shown.name;
     if (confirmed()) delete visit.cpDoubt;
     fill(visit, shown);
+    ['candy', 'candyXL'].forEach(function (f) { if (shown.tally && shown.tally[f] && shown.tally[f][shown[f]] > 1) visit[f] = shown[f]; });
     mendPlaces();
     mendMaxNames();
     if (!visit.cp && shown.badCp) visit.badCp = shown.badCp;
@@ -1470,6 +1487,7 @@ function createReader() {
     // Counted by frame: one frame may simply have missed the place line.
     if (r.placeless) { shown.placeless = (shown.placeless || 0) + 1; delete r.placeless; }
     fill(shown, r);
+    ['candy', 'candyXL'].forEach(function (f) { if (r[f]) shown[f] = voted(shown, f, r[f]); });
     if (screen && screen.sky && r.name && r.cp && r.hp && !shown.sureSparkle && atTop(lines)) twinkle(shown, sparkles(screen.sky, masked), r.name + ' ' + r.cp);
     // A topless view under a name that is no species: the candy label says which it is.
     if (!shown.topName && !known(shown.name) && known(shown.candyName)) shown.name = shown.candyName.charAt(0) + shown.candyName.slice(1).toLowerCase();
