@@ -1,6 +1,6 @@
 {
  "source": "ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official",
- "fetchedAt": "2026-12-29T20:01:47Z",
+ "fetchedAt": "2026-12-30T06:38:25Z",
  "events": [
   {
    "id": "season-25-daydream-destinations",
@@ -19,28 +19,6 @@
    "link": "https://leekduck.com/events/shadow-dialga-in-shadow-raids-december-2026/",
    "bosses": [
     "Dialga"
-   ]
-  },
-  {
-   "id": "lugia-in-5-star-raid-battles-december-2026",
-   "name": "Lugia in 5-star Raid Battles",
-   "type": "raid-battles",
-   "start": "2026-12-23T06:00:00.000",
-   "end": "2026-12-29T22:00:00.000",
-   "link": "https://leekduck.com/events/lugia-in-5-star-raid-battles-december-2026/",
-   "bosses": [
-    "Lugia"
-   ]
-  },
-  {
-   "id": "mega-glalie-in-mega-raids-december-2026",
-   "name": "Mega Glalie in Mega Raids",
-   "type": "raid-battles",
-   "start": "2026-12-23T06:00:00.000",
-   "end": "2026-12-29T22:00:00.000",
-   "link": "https://leekduck.com/events/mega-glalie-in-mega-raids-december-2026/",
-   "bosses": [
-    "Mega Glalie"
    ]
   },
   {
@@ -442,72 +420,6 @@
   }
  ],
  "gbl": [
-  {
-   "start": "2026-12-22T21:00:00.000Z",
-   "end": "2026-12-29T21:00:00.000Z",
-   "season": "Daydream Destinations",
-   "leagues": [
-    {
-     "name": "Master League: Mega Edition",
-     "cp": 10000,
-     "mega": true,
-     "rules": [
-      "No CP limit.",
-      "Mega Evolutions are eligible."
-     ],
-     "cup": {
-      "ban": [
-       "ditto",
-       "shedinja"
-      ],
-      "src": "game master COMBAT_LEAGUE_MASTER_MEGAS"
-     },
-     "pvpoke": "mega@10000"
-    },
-    {
-     "name": "Holiday Cup: Great League Edition",
-     "cp": 1500,
-     "mega": false,
-     "rules": [
-      "Pokemon must be at or below 1,500 CP."
-     ],
-     "cup": {
-      "types": [
-       "electric",
-       "flying",
-       "ghost",
-       "grass",
-       "ice",
-       "normal"
-      ],
-      "ban": [
-       "cobalion",
-       "ditto",
-       "enamorus",
-       "kyurem",
-       "lunala",
-       "mimikyu",
-       "shedinja",
-       "smeargle",
-       "solgaleo",
-       "tapubulu",
-       "tapukoko",
-       "tapulele",
-       "terrakion",
-       "virizion",
-       "xerneas",
-       "yveltal",
-       "zacian",
-       "zamazenta",
-       "zekrom"
-      ],
-      "src": "game master COMBAT_LEAGUE_GREAT_HOLIDAY"
-     },
-     "pvpoke": "holiday@1500"
-    }
-   ],
-   "link": "https://leekduck.com/events/gbl-daydream-destinations_master-league-mega-edition_holiday-cup-great-league-edition/"
-  },
   {
    "start": "2026-12-29T21:00:00.000Z",
    "end": "2027-01-05T21:00:00.000Z",
