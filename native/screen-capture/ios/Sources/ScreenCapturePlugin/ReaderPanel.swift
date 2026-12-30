@@ -146,6 +146,15 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             write("✓ NEXT", CGRect(x: inner.minX, y: inner.minY + 4, width: inner.width, height: 130), 100, .black)
             return write(lines[1], CGRect(x: inner.minX, y: inner.maxY - 46, width: inner.width, height: 40), 32, .black)
         }
+        // Step 1 of Keep or transfer: what the Pokemon's page showed, one line each.
+        if lines.first?.hasPrefix("1/2") == true {
+            let rowHeight = inner.height / CGFloat(lines.count)
+            for (i, row) in lines.enumerated() {
+                write(row, CGRect(x: inner.minX, y: inner.minY + CGFloat(i) * rowHeight + 2, width: inner.width, height: rowHeight - 2),
+                      i == 0 ? 36 : 30, i == 0 ? .systemGreen : .white)
+            }
+            return
+        }
         let verdicts: [String: UIColor] = ["KEEP": .systemGreen, "TRANSFER": .systemRed, "CHECK": .systemYellow]
         if let word = lines.first, let colour = verdicts[word] {
             // With league ranks: "KEEP: your best Great Raichu" and the ranks under it, on black. The dot has the colour.

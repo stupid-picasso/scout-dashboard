@@ -63,6 +63,14 @@ const card = async (s, idx) => {
   t.ok('and it says the XL candy that is missing', /You should save candy/.test(c.text) && /XL candy needed: 5 more/.test(c.text), c.text);
   c = await card(s, 90012);
   t.ok('the second best is left alone', /Do not power up/.test(c.text) && /Chansey CP 43/.test(c.text), c.text);
+  // A built copy is a stand-in when another ranks a point or more higher, even if that one's other league rank is higher still.
+  const fairy = (idx, name, cp, hp, iv, level) => ({ ...mon(idx, name, cp, hp, iv, level), dex: name === 'Clefairy' ? 35 : 36, type: 'Fairy' });
+  await add(s, [fairy(90021, 'Clefairy', 170, 60, [2, 15, 15], 6), fairy(90022, 'Clefable', 1497, 143, [15, 15, 15], 21.5), fairy(90023, 'Clefable', 1091, 127, [0, 15, 15], 17)]);
+  await s.logic(l => l.setState({ candyInventory: { clefairy: { candy: 418, xlCandy: 0 }, clefable: { candy: 418, xlCandy: 0 } } })); await s.page.waitForTimeout(600);
+  c = await card(s, 90021);
+  t.ok('the higher ranked one is built for Great, with the built one as stand-in', /Great League as Clefable/.test(c.text) && /use your Clefable CP 1497/.test(c.text) && !/Do not power up/.test(c.text), c.text);
+  c = await card(s, 90022);
+  t.ok('the built one: use it, and it says which ranks higher', /ready/i.test(c.text) && /Clefairy CP 170 ranks higher/.test(c.text), c.text);
   // Transfer lists: one best copy per species per league; a second best, a high IV or a lone "rising" or "96%" no longer works alone.
   const SPARE = mon(90005, 'Goomy', 300, 60, [14, 3, 4], 10), HIGH = { ...mon(90006, 'Goomy', 290, 58, [14, 2, 3], 9), dynamax: true };
   await add(s, [BEST, OTHER, SPARE, HIGH]);

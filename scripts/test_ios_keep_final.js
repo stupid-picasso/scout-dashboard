@@ -74,7 +74,7 @@ const found = (keep, list) => { const r = run(keep); let v; list.forEach((x, i) 
 const low = [[8, 11, 6], [15, 14, 14], [1, 1, 1]], cp = iv => at('Vulpix', iv, 20).cp;
 let s = found({}, low);
 t.eq('one search for the two to go', [s.list.map(x => x.n), s.hand], [[2], []]);
-t.eq('and its text', s.list[0].text, 'vulpix&' + [cp(low[2]), cp(low[0])].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + '&!shiny&!lucky&!shadow&!xxl&!xxs&!costume');
+t.eq('and its text', s.list[0].text, 'vulpix&' + [cp(low[2]), cp(low[0])].sort((a, b) => a - b).map(c => 'cp' + c).join(',') + '&!shiny&!lucky&!shadow&!costume');
 s = found({ cps: { Vulpix: [cp(low[0])] } }, low);
 t.eq('a CP the bag also has is left to the owner', [s.list.map(x => x.n), s.hand], [[1], ['Vulpix CP ' + cp(low[0])]]);
 const many = []; for (let a = 0; a < 14; a++) many.push([a, 2, 3]);
@@ -95,4 +95,19 @@ t.ok('its place is a number of the 4096', k.leagues[1].place >= 1 && k.leagues[1
 p = run(line2); k = look(p, 'Pichu', [0, 14, 13], 43)[2].keeps[0];
 t.eq('too big for Great once evolved: a dash, and Alola marked event only', [k.leagues[1].pct, k.leagues[2].name], [null, 'Raichu (Alola, event only)']);
 t.ok('the list carries the places', p.text().split('\n')[0].endsWith(',ll,gl,ul') && p.text().includes('Raichu (Alola, event only)'), p.text());
+// Two steps: no verdict before the Pokemon's own page, then the window shows what the page had.
+let q = run({ twoStep: true, best: { Vulpix: 45 } }), step = look(q, 'Vulpix', [8, 11, 6], 20);
+t.eq('appraisal first: no verdict, open the page', [step[0], q.panel('keep')], [undefined, ['Open details first']]);
+const pageOf = (name, iv, level) => { const x = at(name, iv, level); return top(appraisal(name, x.cp, x.hp, '5.7kg')); };
+q.feed(pageOf('Vulpix', [8, 11, 6], 20), W, H, {});
+const first1 = q.panel('keep');
+t.eq('on the page: step one and what was read', [first1[0], first1[1].startsWith('Vulpix'), first1[2].includes('5.7kg'), first1[4]], ['1/2 \u2713 DETAILS', true, true, 'Now open Appraise']);
+t.eq('then the appraisal gives the verdict', look(q, 'Vulpix', [8, 11, 6], 20)[0], 'TRANSFER');
+// A Pokemon the list has: Clean up's answer. A legendary: the best two.
+const have = at('Vulpix', [8, 11, 6], 20);
+t.eq('what Clean up says', look(run({ best: { Vulpix: 45 }, verdicts: { ['Vulpix|' + have.cp + '|' + have.hp + '|8/11/6']: ['KEEP', 'Raid attacker role'] } }), 'Vulpix', [8, 11, 6], 20).slice(0, 2), ['KEEP', 'Raid attacker role']);
+const tkey = [M.BASE_STATS[DEX('Tornadus')].join('/') + '|0'];
+const rowsOf = list => ({ Tornadus: { [tkey[0]]: list.map((iv, i) => [900 + i, iv, 'Tornadus', M.CPM[20]]) } });
+t.eq('a third legendary goes', look(run({ special: { Tornadus: 'legendary' }, mine: rowsOf(['15/15/15', '15/15/14']) }), 'Tornadus', [1, 2, 3], 20).slice(0, 2), ['TRANSFER', '2 as good or better Tornadus']);
+t.eq('a second stays', look(run({ special: { Tornadus: 'legendary' }, mine: rowsOf(['15/15/15']) }), 'Tornadus', [1, 2, 3], 20)[0], 'KEEP');
 t.exit();

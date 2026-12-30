@@ -14,7 +14,7 @@ function createReader() {
   // "Read IVs": the appraisals read so far, the one on screen, and whether that mode is on.
   var ivs = [], seenIv = {}, ivMode = false, missed = false;
   // "Keep or transfer": a verdict for each appraisal, and what the Pokemon's own page showed before it.
-  var keeps = [], signs = {}, keepMode = false, told = {}, say = '';
+  var keeps = [], signs = {}, onPage = null, keepMode = false, told = {}, say = '';
   var mechanics = typeof PokemonMechanics !== 'undefined' ? PokemonMechanics : null;
   var shared = typeof ScoutKeep !== 'undefined' ? ScoutKeep : null;   // the keep tests, from the same file
   // Flags the owner confirms or sets by hand after reading. "no" and "yes" are answers; blank is unknown.
@@ -700,7 +700,8 @@ function createReader() {
   // the formulas allow it.
   function feedIv(lines, width, height, screen) {
     var r = parse(lines, width, height, screen), rects = masked;
-    if (keepMode) ownPage(r, screen, rects);
+    var isPage = keepMode && !lines.some(function (l) { return /^\W*(attack|defense)\W*$/i.test(l.t); });
+    if (keepMode) { onPage = null; if (isPage) ownPage(r, screen, rects); }
     var regions = screen && screen.bars && barRegions(lines);
     var bars = regions && regions.map(function (g, i) {
       // Only what covers the bar itself: the region reaches below it, and the mask around our window is generous (the
@@ -752,6 +753,9 @@ function createReader() {
     })[0];
     if (had) { had.weight = had.weight || seenIv.weight || ''; had.date = had.date || seenIv.date || ''; had.place = had.place || seenIv.place || ''; seenIv.id = had.id; }
     if (seenIv.count < 2) return;
+    // Two steps: no verdict until the Pokemon's own page has been read.
+    seenIv.noPage = keepMode && data.keep.twoStep && !signs[pageKey(now.name, now.cp, now.hp)] && !signs[pageKey(now.name, 0, now.hp)];
+    if (seenIv.noPage) return;
     // Impossible IVs are never applied; bars in doubt go to the app's pick list.
     if (seenIv.fits === false && sure && !keepMode) { debug.push('appraisal does not fit: ' + now.name + ' CP ' + now.cp + ' HP ' + now.hp + ' ' + iv.join('/')); return; }
     if (had && had.sure && (!sure || had.iv.join() === iv.join())) { if (keepMode) judge(had); return; }
@@ -767,10 +771,16 @@ function createReader() {
   // ---- Keep or transfer ----
   // The verdict is made here, while the app is in the background. The IV bar, the species that can be reached and the
   // roster's best copies come from the web app (setData); the ranks come from the app's own pokemon-mechanics.js.
+  // The app's own Clean up answers, "name|cp|hp|a/d/s" -> [word, why], under the reader's spelling of the name.
+  function bySpecies(o) {
+    var out = {};
+    Object.keys(o || {}).forEach(function (n) { var at = n.indexOf('|'); out[speciesKey(n.slice(0, at)) + n.slice(at)] = o[n]; });
+    return out;
+  }
   function keepData(k) {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
-    return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
+    return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', twoStep: !!k.twoStep, verdicts: bySpecies(k.verdicts), evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
       little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine), final: !!k.final, cps: keyed(k.cps), formOf: k.formOf || {} };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
@@ -781,6 +791,7 @@ function createReader() {
     var k = pageKey(r.name, r.cp || 0, Number(String(r.hp).split('/').pop())), s = signs[k] || {};
     if (r.weight && s.weight && r.weight !== s.weight) s = {};
     signs[k] = s;
+    onPage = k;
     ['lucky', 'shadow', 'locationCard', 'event', 'favorite', 'purified', 'dmax', 'weight', 'height', 'size', 'form', 'fast', 'attackEnd', 'dust'].forEach(function (f) { if (r[f]) s[f] = r[f]; });
     (r.charged || []).forEach(function (m) { s.charged = s.charged || []; if (s.charged.indexOf(m) < 0 && s.charged.length < 2) s.charged.push(m); });
     if (screen && screen.sky) twinkle(s, sparkles(screen.sky, rects), r.name + ' ' + r.cp);
@@ -948,7 +959,7 @@ function createReader() {
   }
   // Game search text for the TRANSFER ones: one species a string, so a CP cannot select another. A CP that something kept
   // also has (saved, or appraised today) is left out, and the game itself is told to skip what the appraisal cannot see.
-  var SKIP = '&!shiny&!lucky&!shadow&!xxl&!xxs&!costume';
+  var SKIP = '&!shiny&!lucky&!shadow&!costume';
   function transferStrings() {
     var out = [], hand = [], groups = {}, low = function (n) { return String(n).toLowerCase(); };
     var clash = function (name, cp) {
@@ -979,6 +990,14 @@ function createReader() {
     var shadow = !!(s && s.shadow);   // not kept for being a shadow: it has to pass a test below
     var flag = s && (s.lucky === 'yes' ? 'lucky' : s.purified === 'yes' ? 'purified' : s.favorite === 'yes' ? 'favourite' : '');
     if (flag) return ['KEEP', flag];
+    // A Pokemon the list already has gets exactly what Clean up says about it.
+    var app = o.sure && o.cp && k.verdicts[own + '|' + o.cp + '|' + o.hp + '|' + o.iv.join('/')];
+    if (app) return app.slice();
+    // Legendary, Mythical: the best two of each, as Clean up keeps them.
+    if (k.special[own] && k.final && /legendary|mythical|ultra beast/i.test(k.special[own]) && !(s && s.sparkle)) {
+      var better = copiesAsGood(o, shadow);
+      return better >= 2 ? ['TRANSFER', better + ' as good or better ' + o.name] : ['KEEP', k.special[own] + ', one of your best two'];
+    }
     if (k.special[own]) return ['KEEP', k.special[own]];
     if (shadow && k.raid[own]) return ['KEEP', 'shadow raid attacker'];
     if (!o.sure) return ['CHECK', 'the bars were not clear'];
@@ -1029,6 +1048,20 @@ function createReader() {
     // Two better ones for PvP and a saved copy with at least this IV total: that other copy does its job.
     if (sum * 100 / 45 >= 80 && !(had && best >= sum)) return ['CHECK', 'good IVs: the app keeps one unless a better copy does its job'];
     return ['TRANSFER', had || Math.round(sum * 100 / 45) + '% IV'];
+  }
+  // Other copies, saved or appraised earlier, with at least this IV total.
+  function copiesAsGood(o, shadow) {
+    var own = speciesKey(o.name), sum = o.iv[0] + o.iv[1] + o.iv[2], ivs = o.iv.join('/'), found = {}, saved = false;
+    var total = function (iv) { return iv[0] + iv[1] + iv[2]; };
+    var rows = (data.keep.mine || {})[own] || {};
+    Object.keys(rows).forEach(function (key) {
+      if (key.slice(-2) !== '|' + (shadow ? 1 : 0)) return;
+      rows[key].forEach(function (r) { if (speciesKey(r[2]) === own) found[r[0] + '|' + r[1]] = total(r[1].split('/').map(Number)); });
+    });
+    if (found[o.cp + '|' + ivs] !== undefined) { delete found[o.cp + '|' + ivs]; saved = true; }
+    keeps.slice(0, keeps.indexOf(o)).forEach(function (e) { if (speciesKey(e.name) === own && e.sure) found[e.cp + '|' + e.iv.join('/')] = total(e.iv); });
+    if (saved) delete found[o.cp + '|' + ivs];
+    return Object.keys(found).filter(function (x) { return found[x] >= sum; }).length;
   }
   function judge(o) {
     var v = verdictOf(o);
@@ -1566,12 +1599,24 @@ function createReader() {
     return (mode === 'ivs' ? ivs : mode === 'keep' ? keeps : reads).filter(function (x) { return x.name && (x.cp || x.cpChoices) && x.hp; }).length;
   }
 
+  // What the Pokemon's page showed, while its appraisal is still to come.
+  function stepOne(k) {
+    var at = k.split('|'), s = signs[k] || {};
+    var flags = [s.favorite === 'yes' && 'favourite', s.lucky === 'yes' && 'lucky', s.shadow && 'shadow', s.purified === 'yes' && 'purified', s.dmax && 'Dynamax',
+      s.sparkle && 'shiny maybe', (s.locationCard || s.event) && 'special'].filter(Boolean);
+    var moves = [s.fast].concat(s.charged || []).filter(Boolean);
+    return ['1/2 \u2713 DETAILS', at[0] + ' \u00b7 CP ' + (+at[1] || '?') + ' \u00b7 HP ' + at[2], [s.weight, s.height].filter(Boolean).concat(flags).join(' \u00b7 ') || 'weight not read',
+      moves.length ? moves.join(' / ') : 'scroll down for moves', 'Now open Appraise'];
+  }
   function panel(mode) {
     if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
     if (mode === 'keep') {
       var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
-      if (!ivDone() || !had) return [ivCells().join('\t')];
+      if (!ivDone() || !had) {
+        if (data.keep.twoStep && onPage) return stepOne(onPage);
+        return seenIv.noPage ? ['Open details first'] : [ivCells().join('\t')];
+      }
       // With league ranks the window reads "KEEP: why", then Little and Great, then Ultra.
       if (!had.leagues) return [had.word, had.name + ' \u00b7 ' + had.why];
       var ranks = had.leagues.map(function (l) { return LEAGUE[l.lk] + ' ' + (l.pct === null ? '\u2013' : l.name.replace('event only', 'event') + ' ' + leagueText(l)); });

@@ -7612,6 +7612,18 @@ if (typeof window !== 'undefined') (function () {
       const x = worthMore(r.copies.filter(y => !taken.has(y.p.idx) && !of.has(y.p.idx) && (r.lk === 'master' || league.get(y.p).role === r)));
       if (x) { taken.add(x.p.idx); put(r, x); }
     });
+    // A built copy costs nothing, but it is only a stand-in when another copy ranks a point or more higher for the league:
+    // that one is built too, even if its other league rank is higher and somebody else holds that league.
+    order.forEach(r => {
+      const has = holder.get(r);
+      if (r.lk === 'master' || !has || !has.built) return;
+      const x = worthMore(r.copies.filter(y => !y.built && !taken.has(y.p.idx) && !of.has(y.p.idx) && y.score >= has.score + 1));
+      if (!x) return;
+      taken.add(x.p.idx); put(r, x);
+      of.set(x.p.idx, { ...of.get(x.p.idx), standIn: has });
+      const mine = of.get(has.p.idx);
+      if (mine && mine.lk === r.lk && mine.name === r.name) of.set(has.p.idx, { ...mine, better: x });
+    });
     // Raid team: the six strongest attackers of each type, each copy once.
     raiders.forEach(list => {
       const seen = new Set();
@@ -7681,7 +7693,9 @@ if (typeof window !== 'undefined') (function () {
       const after = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.to), before = cpAt(a.base, [p.atkIV, p.defIV, p.staIV], a.level);
       steps.push(['Power up to level ' + a.to, 'CP ' + before + ' \u2192 ' + after + ' \u00b7 ' + k.up.dust.toLocaleString('en-US') + ' dust \u00b7 ' + k.up.candy + ' candy' + (k.up.xlCandy ? ' \u00b7 ' + k.up.xlCandy + ' XL candy' : '')]);
     }
-    const sub = label(a) + ' \u00b7 ' + (a.lk === 'raid' ? 'strong attacker' : 'IV ' + (a.lk === 'master' ? '' : 'rank ') + Math.floor(a.score) + '%' ) + ' \u00b7 ' + a.tier + ' tier';
+    const sub = label(a) + ' \u00b7 ' + (a.lk === 'raid' ? 'strong attacker' : 'IV ' + (a.lk === 'master' ? '' : 'rank ') + Math.floor(a.score) + '%' ) + ' \u00b7 ' + a.tier + ' tier'
+      + (a.standIn ? '. Until it is ready, use your ' + tag(a.standIn.p) + ' (rank ' + Math.floor(a.standIn.score) + '%)' : '')
+      + (a.better ? '. Your ' + tag(a.better.p) + ' ranks higher (' + Math.floor(a.better.score) + '%): build that one' : '');
     if (!steps.length) return { tone: 'yes', title: 'It is ready: use it', sub, steps };
     const short = [];
     if (k.have != null && k.candy > k.have) short.push(['Candy needed: ' + (k.candy - k.have) + ' more', 'You have ' + k.have + ' of ' + k.candy]);
@@ -7868,6 +7882,7 @@ if (typeof window !== 'undefined') (function () {
     c._sqc = null;
     holdBlocked(c);
     oneMethod(c);
+    c.sizeProtected = () => false;   // the owner does not keep a Pokemon for its size
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
   };
@@ -8290,6 +8305,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     return { species, cpm: Object.values(m.CPM || {}), fast: [...fast], charged: [...charged], gmax, forms, types, alt };
   };
   // Keep or transfer: what the reader cannot work out in the background, from the app's own rules and roster.
+  // What Clean up says about every Pokemon of the list, so the floating window can say the same: "name|cp|hp|a/d/s" -> [word, why].
+  const cleanUpSays = c => {
+    const out = {};
+    if (!c.keepContext || !c.transferCandidates) return out;
+    const r = c.effectiveRosterForMatch(), ctx = c.keepContext(r), cut = new Set(c.transferCandidates().map(x => x.p.idx)), held = new Set(c.heldForCheck ? c.heldForCheck().map(p => p.idx) : []);
+    r.forEach(p => {
+      if (c.needsAppraisal(p) || !Number.isFinite(p.atkIV) || !p.cp || !p.hp) return;
+      const why = (c.keepFull(p, ctx).all || [])[0];
+      const key = [p.name, p.cp, p.hp, p.atkIV + '/' + p.defIV + '/' + p.staIV].join('|');
+      if (out[key] && out[key][0] === 'KEEP') return;   // two identical entries: the one that is kept wins
+      out[key] = cut.has(p.idx) ? ['TRANSFER', 'Clean up lists it'] : held.has(p.idx) ? ['CHECK', 'Clean up: check first'] : ['KEEP', why || 'Clean up keeps it'];
+    });
+    return out;
+  };
   const keepData = names => {
     const c = window.ScoutApp, m = window.PokemonMechanics, evolves = {}, best = {}, unrated = {}, special = {};
     const named = {}, little = {}, master = {}, masterShadow = {};
@@ -8365,7 +8394,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     // Which stats are a regional form's, so the check can name it and not count one it cannot evolve into.
     const formOf = {};
     Object.entries(m.BASE_STATS_BY_FORM || {}).forEach(([k, v]) => { const f = k.slice(k.indexOf('_') + 1); if (/^(alola|galarian|hisuian|paldea)$/.test(f)) formOf[v.join('/')] = f; });
-    return { final: true, formOf, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    return { final: true, formOf, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: 'off', twoStep: true, verdicts: typeof cleanUpSays === 'function' ? cleanUpSays(c) : {}, evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;

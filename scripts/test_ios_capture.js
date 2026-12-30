@@ -77,7 +77,7 @@ t.ok('the card ships in pokemon-lazy.js', read('pokemon-lazy.js').includes('data
   await card.getByRole('button', { name: 'Keep or transfer', exact: true }).click();
   const keep = JSON.parse(await app.page.evaluate(() => window.__data)).keep;
   t.eq('app: the keep data', [keep.line, keep.sizes, keep.maxLevel > 39, (keep.evolves.Snorunt || []).sort(), keep.special.Tornadus, keep.special.Mew, keep.special.Snorunt],
-    [41, 'extreme', true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
+    [41, 'off', true, ['Froslass', 'Glalie'], 'legendary', 'mythical', undefined]);
   t.ok('app: what the keep check holds, from the app\'s own rules', (keep.elite.Zubat || []).includes('sludge bomb'), keep.elite.Zubat);
   t.ok('app: form collectors and raid attackers are held', keep.holds.Unown === 'form collector species' && Object.values(keep.holds).includes('could be a raid attacker for you') && Object.keys(keep.elite).length > 100, [keep.holds.Unown, Object.keys(keep.holds).length, Object.keys(keep.elite).length]);
   // Every row of the game's evolution tables: the target, and what it goes on to, is checked for the source.
