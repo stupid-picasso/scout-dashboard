@@ -3560,7 +3560,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.702 &middot; built 2026-12-30{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.703 &middot; built 2026-12-30{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -12292,7 +12292,7 @@ class Component extends DCLogic {
     const coverOf = ms => typeof this.squadMoveCoverage === 'function' && m.pvpMoveTypeFor ? this.squadMoveCoverage(ms.map(c => ({ name: c.p.name, fast: mvTypes(c).fast, charged: mvTypes(c).charged })), tableKey || leagueKey) : { groups: [], penalty: 0, line: '' };
     const typeShareOf = ms => typeof this.squadTypeShare === 'function' ? this.squadTypeShare(ms.map(c => ({ name: c.p.name, types: c.tys }))) : { groups: [], penalty: 0, line: '' };
     // The matchup term needs every candidate simulated against the open league's pool; if one is missing it is left out for all teams.
-    const simRows = !meta && !eligible && (!tableKey || tableKey === leagueKey) && typeof this.pvpSimRows === 'function' ? cands.map(c => this.pvpSimRows(c, leagueKey)) : [];
+    const simRows = (this._m || !meta && !eligible && (!tableKey || tableKey === leagueKey)) && typeof this.pvpSimRows === 'function' ? cands.map(c => this.pvpSimRows(c, leagueKey)) : [];
     const useSim = simRows.length > 0 && simRows.every(Boolean);
     const mult = useSim && typeof this.logTune === 'function' ? this.logTune(leagueKey)?.mult : null;
     for (let i = 0; i < cands.length; i++) for (let j = i + 1; j < cands.length; j++) for (let k = j + 1; k < cands.length; k++) {
@@ -24437,7 +24437,7 @@ class Component extends DCLogic {
     globalThis.ScoutSquad?.legal(this, cup, tableKey, league, cands);
     // Same matchup term as pvpTeamFor, each species as the simulator pool's own fighter.
     let simRows = null;
-    if (!cup && (!tableKey || tableKey === league) && m.pvpSimPool && typeof this.pvpSimCover === 'function') {
+    if ((this._m || !cup && (!tableKey || tableKey === league)) && m.pvpSimPool && typeof this.pvpSimCover === 'function') {
       const pool = m.pvpSimPool(league).slice(0, 60), memo = this._idealRows || (this._idealRows = new Map());
       const rowsOf = id => {
         const k = league + '|' + id;

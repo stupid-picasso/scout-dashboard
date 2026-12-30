@@ -56,6 +56,18 @@ const t = checker();
   t.ok('the roster makes a cup team', !!cup, cup);
   t.eq('with its three roles', cup && cup.roles, ['LEAD', 'SAFE SWAP', 'CLOSER']);
   t.ok('counted against the legal opponents only', !!cup && cup.legal > 10 && cup.reasons.every(x => !/ of 60/.test(x) || cup.legal === 60) && cup.fire < cup.legal, cup);
+  // The same answer everywhere: a cup that bans nothing the roster has gives the open league's team, an alternative team is
+  // simulated too, and a saved team of the live cup can be tested.
+  const same = await s.logic(l => {
+    const ids = t => t && t.members.map(m => m.p.name).sort();
+    const rules = { ban: ['ditto'] }, cup = p => l.cupAllows(rules, p); cup.cup = rules;
+    const open = l.pvpTeamFor('great'), other = l.pvpTeamFor('great', p => p.name !== 'Registeel');
+    l.seasonLeague = () => ({ name: 'Test Cup', league: 'great', cup: rules, tableKey: null });
+    const found = open.members.map(m => m.p);
+    return { open: ids(open), cup: ids(l.pvpTeamFor('great', cup, null)), alt: !!(other && other.rows), saved: !!l.teamTestView({ league: 'great', cup: 'Test Cup', members: found.map(p => ({ name: p.name })) }, found).grid };
+  });
+  t.eq('the same rules give the same team', same.cup, same.open);
+  t.eq('alternative teams are simulated, and a saved cup team is tested', [same.alt, same.saved], [true, true]);
   t.eq('no page errors', s.errors, []);
   await s.close(); await close();
   t.exit();

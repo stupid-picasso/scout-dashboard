@@ -7718,11 +7718,19 @@ if (typeof window !== 'undefined') (function () {
       queued = false;
       const list = blockedNow(c), now = list.join();
       if (now !== sig) { sig = now; c._idealCache = c._metaRowsCache = null; c._memoStore = {}; c._picksMemo = {}; }
-      const card = document.querySelector('[data-squad-card]');
+      const note = (card, attr, text) => {
+        let n = document.querySelector('[' + attr + ']');
+        if (!card || !text) { if (n) n.remove(); return; }
+        if (!n) { n = document.createElement('div'); n.setAttribute(attr, ''); n.style.cssText = 'margin:8px 0;font:13px var(--font-body);color:var(--ink-700)'; }
+        if (n.textContent !== text) n.textContent = text;
+        if (n.nextSibling !== card) card.parentNode.insertBefore(n, card);
+      };
+      const card = document.querySelector('[data-squad-card]'), aim = document.querySelector('[data-meta-team]');
+      note(card, 'data-team-is', 'What you can play: your best three for this format, by 1v1 simulation against its usual opponents (no Mega forms).');
+      note(aim, 'data-aim-is', 'What to aim for: the strongest species you own, even if moves or power are still missing. Same simulation.');
       let line = document.querySelector('[data-gbl-blocked]');
       const off = list.length ? 'Switched off by the game for now, so left out of every team: ' + list.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(', ') + '.' : '';
-      const est = c.state.league === 'season' && c._rolesEstimated ? 'Lead, safe swap and closer are an estimate: the three are simulated against the usual opponents allowed here, without Mega forms.' : '';
-      const text = [est, off].filter(Boolean).join(' ');
+      const text = list.length ? 'Switched off by the game for now, so left out of every team: ' + list.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(', ') + '.' : '';
       if (!card || !text) { if (line) line.remove(); return; }
       if (!line) { line = document.createElement('div'); line.setAttribute('data-gbl-blocked', ''); line.style.cssText = 'margin:8px 0;font:13px var(--font-body);color:var(--ink-700)'; }
       if (line.textContent !== text) line.textContent = text;
@@ -7731,9 +7739,11 @@ if (typeof window !== 'undefined') (function () {
     new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(say); } }).observe(document.body, { childList: true, subtree: true });
     say();
   }
-  // Cup teams are picked from PvPoke's counter lists, so nothing named a lead, a safe swap or a closer. The three picked
-  // are simulated against the open league's opponents that this cup lets in; which three are picked does not change.
-  function cupRoles(c) {
+  // One team method on every screen. Open leagues were picked by battle simulation and cups by PvPoke's counter lists, so
+  // the two could answer differently and only one had a lead, safe swap and closer. Now every team (open, cup, Meta picks,
+  // Team ideas, the ideal team) is picked from the same 1v1 simulation, against the usual opponents that league or cup lets in.
+  // this._m is that list, a yes/no per simulator opponent, while a team is being picked.
+  function oneMethod(c) {
     const allowed = (cup, id) => {
       const parts = String(id).replace(/_shadow$/, '').split('_');
       if (isBlocked(c, parts.join(''))) return false;
@@ -7745,25 +7755,66 @@ if (typeof window !== 'undefined') (function () {
       }
       return false;
     };
-    // A member of such a team carries the mask of legal opponents, and so does each row of its ratings.
-    const marked = (row, mask) => { if (!row || !mask) return row; const out = row.slice(); out.mask = mask; return out; };
-    const team = c.pvpTeamFor, at = c.pvpSimRowsAt, roles = c.pvpSimRoles, grid = c.pvpSimGrid;
-    c.pvpTeamFor = (league, eligible, tableKey, opts) => {
-      const t = team.call(c, league, eligible, tableKey, opts);
-      const cup = eligible && eligible.cup, shown = !(opts && (opts.meta || opts.ready));
-      if (shown) c._rolesEstimated = false;
-      if (!t || t.rows || t.short || !(cup || (tableKey && tableKey !== league)) || (opts && opts.meta)) return t;
-      const rows = t.members.map(x => c.pvpSimRows(x, league));
-      if (!rows.every(Boolean)) return t;
-      const mask = c.mechanics.pvpSimPool(league).slice(0, 60).map(o => allowed(cup, o.id));
-      if (mask.filter(Boolean).length < 10) return t;   // too few opponents to say anything
-      if (shown) c._rolesEstimated = true;
-      return { ...t, members: t.members.map(x => ({ ...x, mask })), rows: rows.map(r => marked(r, mask)) };
+    const maskFor = (league, cup) => {
+      const sim = c.mechanics.pvpSimPool ? c.mechanics.pvpSimPool(league).slice(0, 60) : [];
+      const mask = sim.map(o => allowed(cup, o.id));
+      return mask.filter(Boolean).length < 10 ? null : mask;   // too few opponents to say anything
     };
-    c.pvpSimRowsAt = (x, league, shields) => marked(at.call(c, x, league, shields), x.mask);
+    const marked = (row, mask) => { if (!row || !mask) return row; const out = row.slice(); out.mask = mask; return out; };
     const legal = (row, mask) => row.filter((v, i) => mask[i]);
-    c.pvpSimRoles = (one, zero) => { const mask = one[0] && one[0].mask; return mask ? roles.call(c, one.map(r => legal(r, mask)), zero.map(r => legal(r, mask))) : roles.call(c, one, zero); };
-    c.pvpSimGrid = (rows, ids, mult) => { const mask = rows[0] && rows[0].mask; return mask ? grid.call(c, rows.map(r => legal(r, mask)), legal(ids, mask), mult) : grid.call(c, rows, ids, mult); };
+    const masked = (mask, fn) => { const before = c._m; c._m = mask; try { return fn(); } finally { c._m = before; } };
+
+    const cover = c.pvpSimCover, roles = c.pvpSimRoles, grid = c.pvpSimGrid, threats = c.pvpSimThreats;
+    c.pvpSimCover = (rows, mult) => { const m = rows[0] && rows[0].mask; return m ? cover.call(c, rows.map(r => legal(r, m)), mult && legal(mult, m)) : cover.call(c, rows, mult); };
+    c.pvpSimThreats = (rows, ids, mult) => { const m = rows[0] && rows[0].mask; return m ? threats.call(c, rows.map(r => legal(r, m)), legal(ids, m), mult && legal(mult, m)) : threats.call(c, rows, ids, mult); };
+    c.pvpSimGrid = (rows, ids, mult) => { const m = rows[0] && rows[0].mask; return m ? grid.call(c, rows.map(r => legal(r, m)), legal(ids, m), mult && legal(mult, m)) : grid.call(c, rows, ids, mult); };
+    c.pvpSimRoles = (one, zero) => { const m = one[0] && one[0].mask; return m ? roles.call(c, one.map(r => legal(r, m)), zero.map(r => legal(r, m))) : roles.call(c, one, zero); };
+
+    // Meta picks are what to aim for, so they are simulated with the recommended moves ("rec"), not the ones the copy has now.
+    const rows = c.pvpSimRows, at = c.pvpSimRowsAt;
+    c.pvpSimRows = (x, league) => marked(rows.call(c, c._rec ? { ...x, evolves: true } : x, league), c._m);
+    c.pvpSimRowsAt = (x, league, shields) => marked(at.call(c, x.rec ? { ...x, evolves: true } : x, league, shields), x.mask || c._m);
+
+    const team = c.pvpTeamFor;
+    c.pvpTeamFor = (league, eligible, tableKey, opts) => {
+      const mask = maskFor(league, eligible && eligible.cup), meta = !!(opts && opts.meta);
+      if (!mask) return team.call(c, league, eligible, tableKey, opts);
+      const before = c._rec; c._rec = meta;
+      let t;
+      try { t = masked(mask, () => team.call(c, league, eligible, tableKey, { ...opts, one: 1 })); } finally { c._rec = before; }
+      if (!t || t.short || !t.rows || t.one) return t;
+      const members = t.members.map(x => ({ ...x, mask, rec: meta }));
+      // The opponents the card names come from the same simulation as the pick.
+      const ids = c.mechanics.pvpSimPool(league).slice(0, 60).map(o => o.id), worst = [], shared = [], covered = [];
+      ids.forEach((id, i) => {
+        if (!mask[i]) return;
+        const lost = t.rows.filter(r => r[i] < 500).length;
+        if (!lost) return;
+        worst.push(id);
+        if (lost >= 2) shared.push(id);
+        if (t.rows.some(r => r[i] > 500)) covered.push(id);
+      });
+      const out = { ...t, one: 1, members, simulated: 3, threats: worst, shared, covered, poolSize: mask.filter(Boolean).length };
+      if (meta) {
+        const zero = members.map(x => c.pvpSimRowsAt(x, league, 0));
+        if (zero.every(Boolean)) c.pvpSimRoles(out.rows, zero).forEach(r => { members[r.i].roleText = r.role.charAt(0) + r.role.slice(1).toLowerCase() + ': ' + r.reason; });
+      }
+      return out;
+    };
+    const ideal = c.pvpIdealSquad;
+    if (ideal) c.pvpIdealSquad = (league, cup, tableKey, cp) => masked(maskFor(league, cup), () => ideal.call(c, league, cup, tableKey, cp));
+    // The Meta picks card has no role field: the role goes with the member's first line.
+    const status = window.ScoutSquad.status;
+    window.ScoutSquad.status = (page, x, league) => (status ? status(page, x, league) || '' : '') + (x.roleText ? ' \u00b7 ' + x.roleText : '');
+    // A saved cup team of the cup that is live now is tested like any other, against that cup's opponents.
+    const test = c.teamTestView;
+    c.teamTestView = (t, found) => {
+      const season = t.cup && c.seasonLeague ? c.seasonLeague() : null;
+      const cup = season && season.cup && String(season.name).toLowerCase() === String(t.cup).toLowerCase() ? season.cup : null;
+      const mask = maskFor(t.league, cup);
+      if (!cup || !mask) return masked(t.cup ? null : mask, () => test.call(c, t, found));
+      return masked(mask, () => test.call(c, { ...t, cup: null }, found));
+    };
   }
   const install = c => {
     if (c._advice) return;
@@ -7816,7 +7867,7 @@ if (typeof window !== 'undefined') (function () {
     c._cutSum = null;
     c._sqc = null;
     holdBlocked(c);
-    cupRoles(c);
+    oneMethod(c);
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
   };
