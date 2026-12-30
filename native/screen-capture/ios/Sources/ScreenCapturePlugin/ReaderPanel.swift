@@ -148,6 +148,17 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
         }
         let verdicts: [String: UIColor] = ["KEEP": .systemGreen, "TRANSFER": .systemRed, "CHECK": .systemYellow]
         if let word = lines.first, let colour = verdicts[word] {
+            // With league ranks: "KEEP: your best Great Raichu" and the ranks under it, on black. The dot has the colour.
+            if lines.count > 2 {
+                let dots = ["KEEP": "\u{1F7E2}", "TRANSFER": "\u{1F534}", "CHECK": "\u{1F7E1}"]
+                let rows = ["\(dots[word] ?? "") \(word): \(lines[1])"] + Array(lines.dropFirst(2))
+                let rowHeight = inner.height / CGFloat(rows.count)
+                for (i, row) in rows.enumerated() {
+                    write(row, CGRect(x: inner.minX, y: inner.minY + CGFloat(i) * rowHeight + 4, width: inner.width, height: rowHeight - 4),
+                          i == 0 ? 46 : 38, .white)
+                }
+                return
+            }
             context.setFillColor(colour.cgColor)
             context.fill(inner)
             write(word, CGRect(x: inner.minX, y: inner.minY + 4, width: inner.width, height: 130), 104, .black)

@@ -80,4 +80,19 @@ t.eq('a CP the bag also has is left to the owner', [s.list.map(x => x.n), s.hand
 const many = []; for (let a = 0; a < 14; a++) many.push([a, 2, 3]);
 s = found({ cps: {} }, many);
 t.ok('long lists are split under 90 characters', s.list.length > 1 && s.list.every(x => x.text.length <= 90), s.list.map(x => x.text.length));
+
+// The layout: the verdict, why, and a box a league. An event-only form is named, and never decides the verdict.
+const pichu = ['Pichu', 'Pikachu', 'Raichu'];
+pichu.forEach(n => { species[n] = [M.BASE_STATS[DEX(n)]]; });
+const alola = M.BASE_STATS_BY_FORM['26_alola'];
+species.Raichu.push(alola);
+const line2 = { evolves: { Pichu: ['Pikachu', 'Raichu'] }, little: { Pichu: true }, best: { Pichu: 45 }, formOf: { [alola.join('/')]: 'alola' } };
+let p = run(line2), seen = look(p, 'Pichu', [0, 14, 15], 20), k = seen[2].keeps[0];
+t.eq('a Pichu kept for what Raichu ranks', [k.word, k.why, k.leagues.map(l => l.name)], ['KEEP', 'your best Great Raichu', ['', 'Raichu', k.leagues[2].name]]);
+const shown = p.panel('keep');
+t.eq('the window: the verdict and why, then the ranks', [shown.slice(0, 2), shown[2], shown[3].startsWith('UL '), shown.length], [['KEEP', 'your best Great Raichu'], 'LL \u2013 \u00b7 GL Raichu ' + k.leagues[1].pct.toFixed(1) + '% #' + k.leagues[1].place, true, 4]);
+t.ok('its place is a number of the 4096', k.leagues[1].place >= 1 && k.leagues[1].place <= 10 && k.leagues[1].pct > 99, k.leagues[1]);
+p = run(line2); k = look(p, 'Pichu', [0, 14, 13], 43)[2].keeps[0];
+t.eq('too big for Great once evolved: a dash, and Alola marked event only', [k.leagues[1].pct, k.leagues[2].name], [null, 'Raichu (Alola, event only)']);
+t.ok('the list carries the places', p.text().split('\n')[0].endsWith(',ll,gl,ul') && p.text().includes('Raichu (Alola, event only)'), p.text());
 t.exit();

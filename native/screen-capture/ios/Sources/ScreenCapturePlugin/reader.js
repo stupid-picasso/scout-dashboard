@@ -771,7 +771,7 @@ function createReader() {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
     return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
-      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine), final: !!k.final, cps: keyed(k.cps) };
+      little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine), final: !!k.final, cps: keyed(k.cps), formOf: k.formOf || {} };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
   // another weight under the same three is another Pokemon.
@@ -856,6 +856,45 @@ function createReader() {
     });
     return found;
   }
+  // The stats a copy at these stats can evolve into under a name, with the region they are of. A regional form its own
+  // species does not have (Alolan Raichu from Pikachu) is reachable only in events; a region it does have, but not this
+  // copy's, is not reachable at all.
+  function evolvedBases(o, name, from) {
+    var of = data.keep.formOf || {}, region = function (b) { return of[b.join('/')] || ''; };
+    var mine = region(from), bases = data.species[speciesKey(name)] || [];
+    var has = function (n, r) { return (data.species[speciesKey(n)] || []).some(function (b) { return region(b) === r; }); };
+    return bases.filter(function (b) {
+      var r = region(b);
+      if (mine && r !== mine) return !has(name, mine);
+      return !r || r === mine || !has(o.name, r);
+    }).map(function (b) { var r = region(b); return { base: b, region: r, event: !!r && r !== mine }; });
+  }
+  // Little for the Pokemon itself, Great and Ultra the best of it and everything it evolves into: only species worth
+  // battling with, and only where the CP at this level fits. -> [{ lk, name, pct, place }], pct null when nothing fits.
+  function leaguesFor(o) {
+    var fit = levelsFor(o), k = data.keep, M = mechanics, own = speciesKey(o.name), s = signs[pageKey(o.name, o.cp, o.hp)], shadow = !!(s && s.shadow);
+    if (!fit.length || !M || !M.spreadStanding) return null;
+    return ['little', 'great', 'ultra'].map(function (lk) {
+      var best = { lk: lk, name: '', pct: null, place: null };
+      (lk === 'little' ? (k.little[own] ? [o.name] : []) : [o.name].concat(k.evolves[own] || [])).forEach(function (name, at) {
+        var tier = M.pvpTierFor(name, shadow, lk);
+        if (!tier || M.TIER_RANK[tier.tier] > 2) return;
+        fit.forEach(function (x) {
+          (at ? evolvedBases(o, name, x.base) : [{ base: x.base, region: (k.formOf || {})[x.base.join('/')] || '' }]).forEach(function (f) {
+            if (cpWith(f.base, o.iv, x.cpm) > M.LEAGUE_CAPS[lk]) return;
+            var st = M.spreadStanding(f.base, o.iv, lk, shadow);
+            if (st && (best.pct === null || st.rank > best.pct)) {
+              best.pct = st.rank; best.place = Math.round(st.topPct * 40.96);
+              best.name = name + (f.region ? ' (' + f.region.charAt(0).toUpperCase() + f.region.slice(1) + (f.event ? ', event only' : '') + ')' : '');
+            }
+          });
+        });
+      });
+      return best;
+    });
+  }
+  var LEAGUE = { little: 'LL', great: 'GL', ultra: 'UL' };
+  function leagueText(l) { return l.pct === null ? '\u2013' : l.pct.toFixed(1) + '% #' + l.place; }
   // The owner's rules from the appraisal alone. One best copy per species per league; the last word can change when a
   // better one is appraised. Whatever the page was seen to show still counts; a page never read is not asked for.
   function finalVerdict(o, s, shadow, fit) {
@@ -871,7 +910,7 @@ function createReader() {
     var beaten = null, found = '';
     [o.name].concat(k.evolves[own] || []).forEach(function (name, to) {
       fit.forEach(function (x) {
-        (to ? data.species[speciesKey(name)] || [] : [x.base]).forEach(function (base) {
+        (to ? evolvedBases(o, name, x.base).filter(function (f) { return !f.event; }).map(function (f) { return f.base; }) : [x.base]).forEach(function (base) {
           (!to && k.little[own] ? ['great', 'ultra', 'master', 'little'] : ['great', 'ultra', 'master']).forEach(function (lk) {
             var tier = !found && M.pvpTierFor(name, shadow, lk);
             var plays = tier && M.TIER_RANK[tier.tier] <= 2 || lk === 'master' && !!(shadow ? k.masterShadow : k.master)[speciesKey(name)];
@@ -994,6 +1033,7 @@ function createReader() {
   function judge(o) {
     var v = verdictOf(o);
     o.word = v[0]; o.why = v[1];
+    if (data.keep.final) o.leagues = leaguesFor(o);
     // A better catch can take another's place. Only a KEEP can change that way, and it changes without a sound.
     if (data.keep.final) keeps.forEach(function (e) {
       if (e !== o && e.word === 'KEEP' && speciesKey(e.name) === speciesKey(o.name)) { var now = verdictOf(e); e.word = now[0]; e.why = now[1]; }
@@ -1531,15 +1571,22 @@ function createReader() {
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
     if (mode === 'keep') {
       var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
-      return ivDone() && had ? [had.word, had.name + ' \u00b7 ' + had.why] : [ivCells().join('\t')];
+      if (!ivDone() || !had) return [ivCells().join('\t')];
+      // With league ranks the window reads "KEEP: why", then Little and Great, then Ultra.
+      if (!had.leagues) return [had.word, had.name + ' \u00b7 ' + had.why];
+      var ranks = had.leagues.map(function (l) { return LEAGUE[l.lk] + ' ' + (l.pct === null ? '\u2013' : l.name.replace('event only', 'event') + ' ' + leagueText(l)); });
+      var lines = [had.word, had.why, ranks[0] + ' \u00b7 ' + ranks[1], ranks[2]];
+      return lines;
     }
     if (!complete()) return cells(visit || shown).map(function (row) { return row.join('\t'); });
     return visit.cpFrom ? ['✓ NEXT', 'CP was hidden: worked out'] : visit.cpChoices ? ['✓ NEXT', 'CP was hidden: pick it in the app'] : ['✓ NEXT'];
   }
 
   function text() {
-    if (keepMode) return ['verdict,why,name,cp,hp,atk,def,sta,sure'].concat(keeps.map(function (x) {
-      return [x.word, x.why, x.name, x.cp || '', x.hp, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');
+    var ranked = !!(data.keep && data.keep.final);
+    if (keepMode) return ['verdict,why,name,cp,hp,atk,def,sta,sure' + (ranked ? ',ll,gl,ul' : '')].concat(keeps.map(function (x) {
+      var places = ranked ? [0, 1, 2].map(function (i) { var l = (x.leagues || [])[i]; return l && l.pct !== null ? l.name + ' ' + leagueText(l) : ''; }) : [];
+      return [x.word, x.why, x.name, x.cp || '', x.hp, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].concat(places).map(csvCell).join(',');
     })).join('\n');
     return ['name,cp,hp,weight,height,move1,move2,move3,caught,place,date,candy,candyXL,megaEnergy,dmax,maxAttack,maxAttackLevel,guardLevel,spiritLevel,maxLevelText,canEvolve,lucky,shadow,purified,shiny,background,costume,types,form,size,record,favorite,traded,megaLevel,event'].concat(reads.map(csvRow)).concat(ivs.length ? ['', 'name,cp,hp,weight,date,place,atk,def,sta,sure'].concat(ivs.map(function (x) {
       return [x.name, x.cp || '', x.hp, x.weight, x.date, x.place, x.iv[0], x.iv[1], x.iv[2], x.sure ? 'yes' : 'no'].map(csvCell).join(',');

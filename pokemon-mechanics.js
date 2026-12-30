@@ -8237,7 +8237,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     });
     const cps = {};
     roster.forEach(p => { if (p.cp) (cps[p.name] = cps[p.name] || []).push(p.cp); });
-    return { final: true, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    // Which stats are a regional form's, so the check can name it and not count one it cannot evolve into.
+    const formOf = {};
+    Object.entries(m.BASE_STATS_BY_FORM || {}).forEach(([k, v]) => { const f = k.slice(k.indexOf('_') + 1); if (/^(alola|galarian|hisuian|paldea)$/.test(f)) formOf[v.join('/')] = f; });
+    return { final: true, formOf, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: c.state.protectSizes || 'extreme', evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -8436,6 +8439,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     item.appendChild(more);
     return item;
   };
+  // One catch: the verdict in its colour, why, then its place in each league.
+  const INK = { KEEP: 'var(--good)', TRANSFER: 'var(--bad)', CHECK: 'var(--warn)' };
+  const verdictItem = x => {
+    const item = el('li', 'margin-bottom:12px'), top = el('div', ''), word = el('span', 'font-weight:600;color:' + (INK[x.word] || 'inherit'), x.word);
+    word.setAttribute('data-verdict', x.word);
+    top.append(word, ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')');
+    item.appendChild(top);
+    if (x.leagues) item.appendChild(el('div', 'color:var(--ink-700);font-size:13px', x.leagues.map(l => ({ little: 'LL', great: 'GL', ultra: 'UL' })[l.lk] + ' ' + (l.pct === null ? '\u2013' : l.name + ' ' + l.pct.toFixed(1) + '% #' + l.place)).join(' \u00b7 ')));
+    return item;
+  };
   // One button for each game search. The count is the most the game may show: more means something else matched.
   const searchItems = finds => finds.list.map((f, i) => {
     const item = el('li', 'list-style:none;margin-bottom:8px'), b = el('button', 'min-height:44px', 'Copy transfer search ' + (i + 1) + ' of ' + finds.list.length + ' (' + f.n + ')');
@@ -8457,7 +8470,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     if (s.state === 'capturing') pictures.clear();
     last = { reads, mode: s.mode || '', ivs };
     drawSave();
-    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(x => el('li', 'margin-bottom:8px', x.word + ': ' + x.name + ' CP ' + (x.cp || '?') + ' ' + x.iv.join('/') + ' (' + x.why + ')')), ...searchItems(finds), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
+    if (key !== listed) { listed = key; list.replaceChildren(...keeps.map(verdictItem), ...searchItems(finds), ...(s.mode === 'keep' ? [] : reads.map(readItem)), ...ivs.map(x => el('li', 'margin-bottom:8px', 'IVs: ' + ivText(x)))); }
   };
   let busy = false;
   function refresh() {
