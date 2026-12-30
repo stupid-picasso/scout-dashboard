@@ -449,6 +449,10 @@ jobs:
         run: node scripts/test_ios_keep.js
       - name: Keep or transfer, final verdict from the appraisal alone
         run: node scripts/test_ios_keep_final.js
+      - name: Species the game has switched off, read from its known-issues page
+        run: python3 scripts/test_feed_blocked.py
+      - name: Switched-off species stay out of the app's teams
+        run: node scripts/test_app_blocked.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard

@@ -12,7 +12,7 @@ form and the app must not depend on it):
 
 Never overwrites a good file with a bad parse: exits non-zero instead.
 """
-import json, os, re, sys, datetime
+import html, json, os, re, sys, datetime, urllib.request
 
 import gm_lib
 
@@ -25,6 +25,11 @@ KEEP_TYPES = {'event', 'community-day', 'raid-battles', 'raid-hour', 'raid-day',
 
 def get(url):
     return gm_lib.fetch_json(url, timeout=30)
+
+
+def get_text(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'feed-update'}), timeout=30) as r:
+        return r.read().decode('utf-8', 'replace')
 
 
 def carry_running(old, new, key, now):
@@ -99,6 +104,40 @@ OWNER_HIDDEN = {'GREAT_HOLIDAY': ['mimikyu']}
 def owner_bans(key, rules):
     extra = OWNER_HIDDEN.get(key)
     return dict(rules, ban=sorted(set(rules.get('ban') or []) | set(extra))) if extra else rules
+
+
+# Species the game has switched off in GO Battle League for now (a bug), from the game's own known-issues page.
+BLOCKED_URL = 'https://scopelyexplore.helpshift.com/hc/en/5-pokemon-go/faq/866-go-battle-league-known-issues-1793149376/'
+NAME = r"[A-Z][\w'\u2019.-]*(?: [A-Z][\w'\u2019.-]*)?"
+
+
+def blocked_from_page(page):
+    """-> the sorted species the page says are unavailable, [] when it names none, None when this is not that page."""
+    text = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', page)).replace('\xa0', ' '))
+    if 'Issue Status' not in text or 'Battle League' not in text:
+        return None
+    found = set()
+    for m in re.finditer(r'(?:addressed,|[.:])\s*((?:%s(?:,\s*(?:and )?| and ))*%s) (?:is|are) (?:temporarily )?unavailable for selection' % (NAME, NAME), text):
+        status = re.search(r'Issue Status\s*:\s*(\w+)', text[m.end():])
+        if status and status.group(1) == 'Resolved':
+            continue
+        found.update(sp_key(n) for n in re.split(r',\s*(?:and )?| and ', m.group(1)) if n)
+    # Words about unavailable Pokemon that the pattern above could not read are not "none".
+    if not found and re.search(r'unavailable for selection', text) and 'Resolved' not in text:
+        return None
+    return sorted(found)
+
+
+def blocked(prev):
+    """The list for the feed. A page that cannot be read keeps the last list, so nothing comes back by mistake."""
+    try:
+        names = blocked_from_page(get_text(BLOCKED_URL))
+    except Exception as e:
+        print('known-issues page not read:', e)
+        names = None
+    if names is None:
+        return prev
+    return {'species': names, 'source': BLOCKED_URL}
 
 
 def load_cups(gm):
@@ -306,6 +345,9 @@ def main():
     out = {'source': 'ScrapedDuck (LeekDuck mirror) + PvPoke formats; community data, not official',
            'fetchedAt': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'events': events, 'gbl': gbl}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    held = blocked(prev.get('gblBlocked'))
+    if held is not None:
+        out['gblBlocked'] = held
     new = json.dumps(out, indent=1, ensure_ascii=False)
     try:
         old = json.load(open(OUT))

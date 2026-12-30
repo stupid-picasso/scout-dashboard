@@ -7693,6 +7693,38 @@ if (typeof window !== 'undefined') (function () {
 
   // Evolve lists ask for candy only for the copy that holds a role it must evolve for.
   const worth = (c, p) => { const a = work(c).of.get(p.idx); return !!(a && a.evolve && a.strong); };
+  // Species the game has switched off in GO Battle League for now. The feed carries the list from the game's known-issues
+  // page; the list here is used only by a feed that has none yet. Teams and the Meta list leave them out; keeping is untouched.
+  const FIRST = ['cramorant', 'mimikyu', 'minior', 'morpeko'];
+  const plain = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const blockedNow = c => { const b = c.state && c.state.feed && c.state.feed.gblBlocked; return b && Array.isArray(b.species) ? b.species.map(plain).filter(Boolean) : FIRST; };
+  const isBlocked = (c, name) => blockedNow(c).some(b => plain(name).indexOf(b) === 0);
+  function holdBlocked(c) {
+    const squad = window.ScoutSquad, legal = squad.legal;
+    // Every team, the owner's and the ideal one, hands its candidates through here.
+    squad.legal = (page, cup, tableKey, league, rows) => {
+      for (let i = rows.length - 1; i >= 0; i--) { const r = rows[i]; if (isBlocked(page, r.p ? r.p.name : r.id) || isBlocked(page, r.sp || r.id)) rows.splice(i, 1); }
+      return legal(page, cup, tableKey, league, rows);
+    };
+    const meta = c.pvpMetaRows;
+    c.pvpMetaRows = (...a) => meta.apply(c, a).filter(r => !isBlocked(c, r.name) && !isBlocked(c, r.id));
+    // One line above the squad says who is missing and why.
+    let sig = '', queued = false;
+    const say = () => {
+      queued = false;
+      const list = blockedNow(c), now = list.join();
+      if (now !== sig) { sig = now; c._idealCache = c._metaRowsCache = null; c._memoStore = {}; c._picksMemo = {}; }
+      const card = document.querySelector('[data-squad-card]');
+      let line = document.querySelector('[data-gbl-blocked]');
+      const text = list.length ? 'Switched off by the game for now, so left out of every team: ' + list.map(n => n.charAt(0).toUpperCase() + n.slice(1)).join(', ') + '.' : '';
+      if (!card || !text) { if (line) line.remove(); return; }
+      if (!line) { line = document.createElement('div'); line.setAttribute('data-gbl-blocked', ''); line.style.cssText = 'margin:8px 0;font:13px var(--font-body);color:var(--ink-700)'; }
+      if (line.textContent !== text) line.textContent = text;
+      if (line.nextSibling !== card) card.parentNode.insertBefore(line, card);
+    };
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(say); } }).observe(document.body, { childList: true, subtree: true });
+    say();
+  }
   const install = c => {
     if (c._advice) return;
     c._advice = true;
@@ -7743,6 +7775,7 @@ if (typeof window !== 'undefined') (function () {
     c.heldForCheck = () => offered.call(c).filter(x => !x.chosen && second(x.p)).map(x => x.p);
     c._cutSum = null;
     c._sqc = null;
+    holdBlocked(c);
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
   };
