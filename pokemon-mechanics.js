@@ -7221,7 +7221,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.Sco
     return reads.map(r => {
       if (!r.name || !(r.cp || r.cpChoices) || !r.hp) return { read: r, status: 'skip', why: 'name, CP or HP missing', maybe: [] };
       const it = item(c, r), found = rowsFor(it, rows).filter(p => !claimed.has(p.idx)), e = { read: r, item: it, rows: found, maybe: [] };
-      if (!found.length && dead.some(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp))) return { ...e, status: 'skip', why: 'you deleted or transferred it' };
+      const gone = !found.length && dead.find(p => low(p.name) === low(it.name) && p.cp === it.cp && (p.hp == null || +p.hp === it.hp));
+      if (gone) return { ...e, status: 'skip', why: 'you deleted or transferred it', back: gone };
       // A Pokemon new to the roster that was never read completely is a "maybe" too.
       if (c.importCheck(it).length || (r.partial && !found.length)) e.maybe.push('read');
       if (r.locationCard === 'yes' && !r.background) e.maybe.push('background');
@@ -8531,6 +8532,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       : n.new + ' new · ' + n.updated + ' updated · ' + n.unsure + ' unsure · ' + n.skipped + ' skipped'));
     entries.forEach((e, i) => {
       if (e.status === 'none' || e.status === 'skip') saving.appendChild(el('div', 'margin-bottom:4px', who(e.read) + ': ' + (e.why || 'not in your roster')));
+      // Deleted by mistake: the old entry is only hidden, so it comes back as it was and this read updates it.
+      if (e.back) saving.appendChild(act('Add it back', () => {
+        c.setState({ removedIds: c.removedIdsWithout(e.back) }, () => {
+          c.clearDerivedCaches && c.clearDerivedCaches(1); c.pushNow();
+          asked.entries = live.plan(c, last.reads); drawn = ''; drawSave();
+        });
+      }));
       if (e.status !== 'ask') return;
       const line = el('label', 'display:block;margin-bottom:8px', 'Which one is ' + who(e.read) + '? ');
       const pick = el('select', 'min-height:44px;max-width:100%');
