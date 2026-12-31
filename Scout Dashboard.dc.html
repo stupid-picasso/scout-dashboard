@@ -2534,7 +2534,7 @@
       </div>
     </details>
 
-    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.712 &middot; built 2026-12-30{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
+    <div data-about="1" style="padding:4px 4px 0;font:13px/1.4 var(--font-body);color:var(--ink-500)"><div style="font:600 13px var(--font-body);color:var(--ink-600);margin-bottom:2px">About</div>Professor v53.714 &middot; built 2026-12-31{{ aboutBuild }}. An unofficial fan-made tool: not affiliated with, endorsed or sponsored by Niantic, Scopely, Nintendo, Game Freak or The Pokemon Company. Pokemon and Pokemon GO are trademarks of their owners. The privacy and security notes are in the project repository.</div>
 </sc-if>
   </div>
   </sc-if>
@@ -12520,7 +12520,7 @@ class Component extends DCLogic {
         if (!n) { step(k, 'skip', 'Nothing missing'); return; }
         if (!this.state.geminiKey) { step(k, 'skip', n + ' missing: add an AI key to fill them'); return; }
         step(k, 'run', n + ' missing');
-        try { await fetchFn.call(this); const left = missingFn.call(this).length; step(k, left ? 'skip' : 'done', left ? left + ' still missing (AI limit): run again later' : 'Filled in'); }
+        try { await fetchFn.call(this); const left = missingFn.call(this).length; step(k, left ? 'skip' : 'done', left ? left + ' still missing' + (this.aiWhy?.(k) || '') : 'Filled in'); }
         catch (e) { step(k, 'skip', 'AI unavailable right now'); }
       };
       await gap('evo', this.missingEvoNames, this.fetchEvoData);

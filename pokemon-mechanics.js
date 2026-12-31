@@ -7876,6 +7876,31 @@ if (typeof window !== 'undefined') (function () {
       return v;
     };
   }
+  // Newest and strongest first, with no model names to keep up to date: Google moves this alias to each new release.
+  const BEST_AI = 'gemini-flash-latest';
+  function aiModels(c) {
+    const rotation = c.geminiRotation, forget = c.geminiForget, ladder = c.thinkingLadder;
+    if (!rotation) return;
+    const gone = new Set();
+    c.geminiForget = (key, model) => { if (model === BEST_AI) gone.add(key); forget.call(c, key, model); };
+    c.geminiRotation = async (key, hasImage) => {
+      const list = (await rotation.call(c, key, hasImage)).filter(m => m !== BEST_AI);
+      const lite = m => /-flash-lite/.test(m), full = list.filter(m => !lite(m));
+      // Text lookups and chat start at the best one every time; a model out of quota is parked and the next one answers.
+      if (!hasImage) c._geminiModelIdxText = 0;
+      return (gone.has(key) ? [] : [BEST_AI]).concat(full, list.filter(lite));
+    };
+    c.thinkingLadder = (model, hasImage) => ladder.call(c, model === BEST_AI ? 'gemini-3-flash' : model, hasImage);
+    // What is still missing after a lookup, and why: a limit is only named when Google said so.
+    c.aiWhy = k => {
+      const s = c.state, evo = k === 'evo';
+      const names = evo ? c.missingEvoDisplayNames() : c.missingMoveNames();
+      const err = evo ? [s.evoFetchError, s.evoFetchStatus].join(' ') : s.moveFetchError || '';
+      const why = /quota|429|rate.?limit|limit reached/i.test(err) ? 'Google\u2019s limit is used up, run again later'
+        : (evo ? s.evoFetchError : err) || 'the AI gave no usable answer';
+      return ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '') + ' (' + String(why).slice(0, 90) + ')';
+    };
+  }
   const install = c => {
     if (c._advice) return;
     c._advice = true;
@@ -7929,6 +7954,7 @@ if (typeof window !== 'undefined') (function () {
     holdBlocked(c);
     oneMethod(c);
     ownScreen(c);
+    aiModels(c);
     c.sizeProtected = () => false;   // the owner does not keep a Pokemon for its size
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
