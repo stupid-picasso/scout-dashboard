@@ -959,7 +959,6 @@ function createReader() {
       if (pure.pure) return ['CHECK', 'purified it would be ' + pure.pure + '% IV'];
       if (pure.purePvp) return ['CHECK', 'purified: PvP ' + pure.purePvp];
     }
-    if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (s && s.dmax) return ['CHECK', 'Dynamax or Gigantamax'];
     if (hold === 'form collector species') return ['CHECK', hold];
@@ -1003,7 +1002,7 @@ function createReader() {
     var app = o.sure && o.cp && k.verdicts[own + '|' + o.cp + '|' + o.hp + '|' + o.iv.join('/')];
     if (app) return app.slice();
     // Legendary, Mythical: the best two of each, as Clean up keeps them.
-    if (k.special[own] && k.final && /legendary|mythical|ultra beast/i.test(k.special[own]) && !(s && s.sparkle)) {
+    if (k.special[own] && k.final && /legendary|mythical|ultra beast/i.test(k.special[own])) {
       var better = copiesAsGood(o, shadow);
       return better >= 2 ? ['TRANSFER', better + ' as good or better ' + o.name] : ['KEEP', k.special[own] + ', one of your best two'];
     }
@@ -1043,7 +1042,6 @@ function createReader() {
     if (near) return ['KEEP', 'PvP rank 96%+ ' + near];
     if (found.pure) return ['CHECK', 'purified it would be ' + found.pure + '% IV'];
     if (found.purePvp) return ['CHECK', 'purified: PvP ' + found.purePvp];
-    if (s && s.sparkle) return ['CHECK', 'maybe shiny'];
     if (s && (s.locationCard || s.event)) return ['CHECK', s.event ? 'event Pokemon' : 'maybe special background'];
     if (k.unrated[own]) return ['CHECK', 'a copy in your roster has no IVs'];
     if (!s) return ['CHECK', (had ? had + ': ' : '') + 'open its page first: shiny, size, moves'];
@@ -1254,7 +1252,7 @@ function createReader() {
   function atTop(lines) { return lines.some(function (l) { return /\d\s*\/\s*\d+\s*HP\b/i.test(latin(l.t)) && mid(l) > 0.43 && mid(l) < 0.54; }); }
   // Whether TextReader.swift should send the sky grid: it is large, so only for the top of a page. A Pokemon already
   // ticked keeps its tick, so nothing more is needed for it (the next page has another HP, weight or name).
-  function wantsSky(lines) { return (!ivMode || keepMode) && !gridMode && !tagPass && atTop(lines); }
+  function wantsSky(lines) { return !ivMode && !keepMode && !gridMode && !tagPass && atTop(lines); }
 
   // The count read most often on this page, the latest one on a tie. A count that is part of a longer one was cut off.
   function voted(x, f, v) {
@@ -1621,7 +1619,7 @@ function createReader() {
   function stepOne(k) {
     var at = k.split('|'), s = signs[k] || {};
     var flags = [s.favorite === 'yes' && 'favourite', s.lucky === 'yes' && 'lucky', s.shadow && 'shadow', s.purified === 'yes' && 'purified', s.dmax && 'Dynamax',
-      s.sparkle && 'shiny maybe', (s.locationCard || s.event) && 'special'].filter(Boolean);
+      (s.locationCard || s.event) && 'special'].filter(Boolean);
     var moves = [s.fast].concat(s.charged || []).filter(Boolean);
     return ['1/2 \u2713 DETAILS', at[0] + ' \u00b7 CP ' + (+at[1] || '?') + ' \u00b7 HP ' + at[2], [s.weight, s.height].filter(Boolean).concat(flags).join(' \u00b7 ') || 'weight not read',
       moves.length ? moves.join(' / ') : 'scroll down for moves', 'Now open Appraise'];
