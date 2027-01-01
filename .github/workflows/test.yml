@@ -463,6 +463,8 @@ jobs:
         run: node scripts/test_app_ai_models.js
       - name: iPhone reader, keep or transfer does not look for shiny
         run: node scripts/test_ios_keep_no_shiny.js
+      - name: iPhone app, Box and Battle controls in one row
+        run: node scripts/test_app_one_row.js
 
       # Depth and motion polish: CSS/style-only animation (never setState), Reduce Motion, capped stagger, elevation tokens in both themes, no placeholder <img src>.
       - name: Polish motion guard

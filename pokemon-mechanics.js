@@ -9885,3 +9885,157 @@ if (typeof window !== 'undefined') {
     speciesInfo, formForTypes, completeTypes, hasRegionalForms, sizeInfoFor, lookalikeFor, LOOKALIKE_NAMES: Object.keys(NAME_LOOKALIKES), EVOLUTION_BRANCHES, TIER_TRENDS, tierDataStatus, metaFreshness, metaSignalsValid, metaSignalInfo, metaSignalsApply, metaSignalsFreshness, dataFreshness, META_DISAGREE, parseCreatorList, compareCreatorList, PVP_TIER_ASOF, TIER_CHECKED_ON, EVOLUTION_NEEDS, tierTrendsFor, speciesClassFor, pvpFastMoveFor, pvpMetaFor, pvpDamage, ivBreakpoints };
   window.dispatchEvent(new Event('scout-mechanics-ready'));
 }
+
+// LAZY-CODE-BEGIN (iPhone app: the controls above the Box and Battle lists folded into one row)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutOneRow = (function () {
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const style = document.createElement('style');
+  style.textContent = [
+    '.app-root [data-one-off]{display:none !important}',
+    '[data-one-row]{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;order:-1}',
+    '[data-one-row]>*{box-sizing:border-box;min-height:44px;border-radius:12px;border:1px solid var(--line-200);background-color:var(--surface-card);color:var(--ink-900);font:600 13px var(--font-body);padding:0 8px;min-width:44px;max-width:100%}',
+    '[data-one-row]>select{-webkit-appearance:menulist;appearance:auto}',
+    '[data-one-row]>.grow{flex:1 1 0;min-width:80px}',
+    '[data-one-row]>[aria-pressed=true]{background-color:var(--ink-900);color:var(--surface-page)}',
+    '.app-root [data-one-pill]{min-height:0 !important;padding:8px 14px !important;margin-bottom:10px !important}',
+    '[data-one-pill] .su65+div{display:none}',
+    // Scrolled down: the header names the screen, and Battle keeps its league button there.
+    'html.nav-small .app-root.tab-roster .app-title,html.nav-small .app-root.tab-pvp .app-title{font-size:0 !important}',
+    'html.nav-small .app-root.tab-roster .app-title::after{content:"Box";font-size:17px}',
+    'html.nav-small .app-root.tab-pvp .app-title::after{content:"Battle";font-size:17px}',
+    '[data-one-head]{display:none !important;max-width:130px;min-height:36px;border-radius:999px;border:0;background:var(--ink-900);color:var(--surface-page);font:600 13px var(--font-body);padding:0 10px}',
+    'html.nav-small .app-root.tab-pvp [data-one-head]{display:block !important}',
+    'html.nav-small .app-root.tab-pvp .app-header .app-actions>:not([data-one-head]){display:none !important}',
+    // The cup's long name gets a row of its own, with what explains it beside it.
+    '[data-one-row]>[data-toggle=log]{order:1}',
+    '[data-one-row]>[data-pick=cup]{order:2;flex:1 1 calc(100% - 56px)}',
+    '[data-one-row]>[data-toggle=about]{order:3}'
+  ].join('');
+  document.head.appendChild(style);
+
+  const open = { search: false, filter: false, about: false, log: false };
+  const fold = (node, on) => { if (node && node.hasAttribute('data-one-off') !== !!on) node.toggleAttribute('data-one-off', !!on); };
+  // A chip that is not chosen is drawn on the card colour; the chosen one has a colour of its own.
+  const chosen = chip => !/background:\s*var\(--surface-card\)/.test(chip.getAttribute('style') || '');
+  const short = t => t.replace('Great League', 'GL').replace('Ultra League', 'UL').replace('Master League', 'ML').replace(' Edition', '');
+  // A native picker that stands for a set of the page's own buttons: choosing one presses it.
+  const picker = (row, key, label, buttons, isOn) => {
+    let s = row.querySelector('[data-pick="' + key + '"]');
+    if (!s) {
+      s = el('select', 'grow'); s.setAttribute('data-pick', key); s.setAttribute('aria-label', label);
+      s.addEventListener('change', () => { const b = s._buttons[s.selectedIndex]; if (b) b.click(); });
+      row.appendChild(s);
+    }
+    s._buttons = buttons;
+    const names = buttons.map(b => short(b.textContent.trim()));
+    if (s._names !== names.join('|')) { s._names = names.join('|'); s.replaceChildren(...names.map(n => el('option', '', n))); }
+    const at = buttons.findIndex(isOn);
+    if (at >= 0 && s.selectedIndex !== at) s.selectedIndex = at;
+    return s;
+  };
+  const toggle = (row, key, text, label) => {
+    let b = row.querySelector('[data-toggle="' + key + '"]');
+    if (!b) {
+      b = el('button', '', text); b.type = 'button'; b.setAttribute('data-toggle', key); if (label) b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => { open[key] = !open[key]; run(); });
+      row.appendChild(b);
+    }
+    if (b.getAttribute('aria-pressed') !== String(open[key])) b.setAttribute('aria-pressed', String(open[key]));
+    return b;
+  };
+  const rowIn = (main, key) => {
+    let row = main.querySelector(':scope > [data-one-row="' + key + '"]');
+    main.querySelectorAll(':scope > [data-one-row]').forEach(o => { if (o !== row) o.remove(); });
+    if (!row) { row = el('div'); row.setAttribute('data-one-row', key); main.insertBefore(row, main.firstChild); }
+    return row;
+  };
+  const drop = () => { document.querySelectorAll('[data-one-row],[data-one-head]').forEach(n => n.remove()); document.querySelectorAll('[data-one-off]').forEach(n => fold(n, false)); };
+
+  function box(c, main) {
+    const grid = main.querySelector(':scope > .rg-grid'), search = main.querySelector(':scope > details[data-tool=search]');
+    const chips = main.querySelector(':scope > [data-scroller]'), all = Array.from(main.children);
+    const sortBox = all.find(n => n.querySelector(':scope > select[aria-label="Sort roster"]'));
+    if (!grid || !search || !chips || !sortBox) return false;
+    const row = rowIn(main, 'box'), sort = sortBox.querySelector('select');
+    const find = toggle(row, 'search', '\u2315 Search', 'Search in plain words');
+    find.className = 'grow';
+    let mine = row.querySelector('[data-pick=sort]');
+    if (!mine) {
+      mine = el('select', 'grow'); mine.setAttribute('data-pick', 'sort'); mine.setAttribute('aria-label', 'Sort');
+      mine.addEventListener('change', () => {
+        const own = document.querySelector('select[aria-label="Sort roster"]');
+        if (!own) return;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(own, mine.value);
+        own.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      row.appendChild(mine);
+    }
+    if (mine.options.length !== sort.options.length) mine.replaceChildren(...Array.from(sort.options, o => { const x = el('option', '', o.textContent); x.value = o.value; return x; }));
+    if (mine.value !== sort.value) mine.value = sort.value;
+    const filter = toggle(row, 'filter', 'Filter', 'Filter'), on = Array.from(chips.querySelectorAll('[role=button]')).find(chosen);
+    const name = on && on.textContent.trim() !== 'All' ? on.textContent.trim() : '';
+    if (filter.textContent !== (name || 'Filter')) filter.textContent = name || 'Filter';
+    if (name) filter.setAttribute('aria-pressed', 'true');
+    if (open.search && !search.open && !search._shown) { search.open = true; search._shown = true; }
+    if (!open.search) search._shown = false;
+    fold(search, !open.search);
+    fold(sortBox, true);
+    // Filter holds the chips, the saved views, the count and Select. Selecting keeps its own row on screen.
+    const head = all.find(n => /\bof \d+ shown/.test(n.textContent) && n.querySelector('button'));
+    fold(head, !open.filter && !c.state.selectMode);
+    for (let n = chips; n && n !== grid; n = n.nextElementSibling) fold(n, !open.filter);
+    const last = main.querySelector(':scope > [aria-label="Review what the last import changed"]');
+    if (last && !last.hasAttribute('data-one-pill')) last.setAttribute('data-one-pill', '');
+    return true;
+  }
+
+  function battle(main) {
+    const view = main.querySelector(':scope > [data-pvp-view]'), league = main.querySelector(':scope > .sub-sticky');
+    if (!view || !league) return false;
+    const row = rowIn(main, 'battle'), views = Array.from(view.querySelectorAll('button'));
+    picker(row, 'view', 'Teams or meta', views, b => /selected/.test(b.getAttribute('aria-label') || ''));
+    const leagues = Array.from(league.querySelectorAll('[role=button]'));
+    picker(row, 'league', 'League', leagues, chosen);
+    const cups = league.nextElementSibling && league.nextElementSibling.matches('[data-scroller]') ? league.nextElementSibling : null;
+    const about = cups && cups.nextElementSibling;
+    if (cups) { picker(row, 'cup', 'Cup', Array.from(cups.querySelectorAll('[role=button]')), chosen); toggle(row, 'about', '\u24D8', 'About this cup'); }
+    else row.querySelectorAll('[data-pick=cup],[data-toggle=about]').forEach(n => n.remove());
+    const log = main.querySelector(':scope > details[data-tool=team]');
+    if (log) {
+      const b = toggle(row, 'log', 'Log', 'Battle log and team check');
+      if (open.log && !log._shown) { log.open = true; log._shown = true; }
+      if (!open.log) log._shown = false;
+      fold(log, !open.log);
+      row.appendChild(b);
+    }
+    fold(view, true); fold(league, true); fold(cups, true); fold(about, !open.about);
+    const actions = document.querySelector('.app-header .app-actions');
+    if (actions) {
+      let head = actions.querySelector('[data-one-head]');
+      if (!head) {
+        head = el('select'); head.setAttribute('data-one-head', ''); head.setAttribute('aria-label', 'League');
+        head.addEventListener('change', () => { const b = head._buttons[head.selectedIndex]; if (b) b.click(); window.scrollTo(0, 0); const r = document.querySelector('[data-app-scroll]'); if (r) r.scrollTop = 0; });
+        actions.insertBefore(head, actions.firstChild);
+      }
+      head._buttons = cups ? Array.from(cups.querySelectorAll('[role=button]')) : leagues;
+      const names = head._buttons.map(b => short(b.textContent.trim())), at = head._buttons.findIndex(chosen);
+      if (head._names !== names.join('|')) { head._names = names.join('|'); head.replaceChildren(...names.map(n => el('option', '', n))); }
+      if (at >= 0 && head.selectedIndex !== at) head.selectedIndex = at;
+    }
+    return true;
+  }
+
+  function run() {
+    const c = window.ScoutApp, main = document.querySelector('.app-root [role=main]');
+    if (!c || !c.state || !main) return;
+    const done = c.state.tab === 'roster' ? box(c, main) : c.state.tab === 'pvp' && battle(main);
+    if (!done) drop();
+    else if (c.state.tab === 'roster') document.querySelectorAll('[data-one-head]').forEach(n => n.remove());
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; run(); }); } })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'aria-label', 'aria-current'] });
+  run();
+  return { run, open };
+})();
+// LAZY-CODE-END
