@@ -467,6 +467,8 @@ jobs:
         run: node scripts/test_app_one_row.js
       - name: The floating window's card says what the verdict says
         run: node scripts/test_ios_card.js
+      - name: iPhone app chat thinks freely, streams, draws lists and links
+        run: node scripts/test_app_chat.js
       - name: iPhone app page look on Box, Clean up, Battle and a Pokemon page
         run: node scripts/test_app_look.js
       - name: The Why button on a Pokemon page is not rebuilt over and over

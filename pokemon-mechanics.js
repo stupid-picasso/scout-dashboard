@@ -7885,12 +7885,22 @@ if (typeof window !== 'undefined') (function () {
     c.geminiForget = (key, model) => { if (model === BEST_AI) gone.add(key); forget.call(c, key, model); };
     c.geminiRotation = async (key, hasImage) => {
       const list = (await rotation.call(c, key, hasImage)).filter(m => m !== BEST_AI);
-      const lite = m => /-flash-lite/.test(m), full = list.filter(m => !lite(m));
+      const lite = m => /-flash-lite/.test(m), full = list.filter(m => !lite(m)), lites = list.filter(lite);
       // Text lookups and chat start at the best one every time; a model out of quota is parked and the next one answers.
       if (!hasImage) c._geminiModelIdxText = 0;
-      return (gone.has(key) ? [] : [BEST_AI]).concat(full, list.filter(lite));
+      const best = gone.has(key) ? [] : [BEST_AI];
+      // Text: only two unanswered tries are made, so the second is a Lite model, which answers fast. Pictures keep the stronger ones first.
+      return hasImage ? best.concat(full, lites) : best.concat(lites.slice(0, 1), full, lites.slice(1));
     };
-    c.thinkingLadder = (model, hasImage) => ladder.call(c, model === BEST_AI ? 'gemini-3-flash' : model, hasImage);
+    // A new model thinks long unless told not to, longer than a text request may take: low for text. null is the second try
+    // for a model that refuses the setting.
+    c.thinkingLadder = (model, hasImage) => {
+      const name = model === BEST_AI ? 'gemini-3-flash' : model;
+      if (hasImage) return ladder.call(c, name, hasImage);
+      const version = /gemini-(\d+)/.exec(String(name));
+      return version && +version[1] >= 3 ? [{ thinkingLevel: 'low' }, null] : [null];
+    };
+    if (c.GEMINI) c.GEMINI = { ...c.GEMINI, TEXT_MS: 75e3 };
     // What is still missing after a lookup, and why: a limit is only named when Google said so.
     c.aiWhy = k => {
       const s = c.state, evo = k === 'evo';
@@ -7899,6 +7909,137 @@ if (typeof window !== 'undefined') (function () {
       const why = /quota|429|rate.?limit|limit reached/i.test(err) ? 'Google\u2019s limit is used up, run again later'
         : (evo ? s.evoFetchError : err) || 'the AI gave no usable answer';
       return ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' and more' : '') + ' (' + String(why).slice(0, 90) + ')';
+    };
+  }
+  // The Professor chat: it thinks as long as the model likes, the answer shows as it is written, headings and lists are
+  // drawn, the names of Pokemon owned open their page, and the only web links are the ones Google Search returned.
+  const CHAT_IS = 'You are Professor, a sharp';
+  const CHAT_FORMAT = '\n\nFormat: short Markdown. A "### " heading for each part when there is more than one, "- " lists, **bold** for a verdict or a name. Never write a link or a web address: the app adds the sources itself. Think it through before answering.';
+  const CHAT_IDLE_MS = 75e3, CHAT_ALL_MS = 240e3;
+  const ADVISES_TRANSFER = /\b(transfer|transferring|release|releasing|trade away|trade it away|get rid|cut|dump|dispose)\b/i;
+  const plainText = t => String(t).replace(/!?\[([^\]]*)\]\((?:[^()\s]|\([^()]*\))*\)/g, '$1').replace(/<?\b(?:https?:\/\/|www\.)[^\s)>\]]+>?/gi, '');
+  const sourceList = found => {
+    const seen = new Set(), rows = [];
+    found.forEach(w => {
+      if (!w || !/^https:\/\//i.test(w.uri || '') || seen.has(w.uri) || rows.length >= 5) return;
+      seen.add(w.uri);
+      rows.push('- [' + String(w.title || 'source').replace(/[\[\]\n]/g, ' ') + '](' + w.uri.replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s/g, '%20') + ')');
+    });
+    return rows.length ? '\n\n### Sources\n' + rows.join('\n') : '';
+  };
+  async function chatStream(c, key, model, parts, req, show) {
+    const g = c.GEMINI, began = Date.now(), abort = new AbortController();
+    let idle = null, late = false;
+    const wait = () => { clearTimeout(idle); idle = setTimeout(() => { late = true; abort.abort(); }, CHAT_IDLE_MS); };
+    const all = setTimeout(() => { late = true; abort.abort(); }, CHAT_ALL_MS);
+    // Thoughts are asked for only so that something arrives while the model thinks; they are not shown.
+    let think = { includeThoughts: true }, search = !(c._searchOffUntil > Date.now());
+    const send = () => fetch(g.API + 'models/' + model + ':streamGenerateContent?alt=sse', { method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: req.max_tokens, temperature: 0, ...(think ? { thinkingConfig: think } : {}) }, ...(search ? { tools: [{ google_search: {} }] } : {}) }) });
+    let text = '', finish = '', status = 0;
+    const found = [];
+    try {
+      wait();
+      let res = await send();
+      if (res.status === 429 && search) { search = false; c._searchOffUntil = Date.now() + g.SEARCH_OFF_MS; res = await send(); }
+      if (res.status === 400 && search) { search = false; res = await send(); }
+      if (res.status === 400 && think) { think = null; res = await send(); }
+      status = res.status;
+      if (!res.ok) { c.noteAiCall(model, false, status, Date.now() - began, null); return c.geminiOutcomeOf(status, await res.text().catch(() => ''), model); }
+      const reader = res.body.getReader(), utf = new TextDecoder();
+      let held = '';
+      for (;;) {
+        const part = await reader.read();
+        wait();
+        held += part.done ? '\n' : utf.decode(part.value, { stream: true });
+        const lines = held.split('\n');
+        held = lines.pop();
+        lines.forEach(line => {
+          if (line.indexOf('data:') !== 0) return;
+          let data; try { data = JSON.parse(line.slice(5)); } catch (e) { return; }
+          const cand = data.candidates && data.candidates[0];
+          if (!cand) return;
+          ((cand.content && cand.content.parts) || []).forEach(x => { if (!x.thought && x.text) text += x.text; });
+          ((cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || []).forEach(x => found.push(x.web));
+          if (cand.finishReason) finish = cand.finishReason;
+        });
+        if (text) show(plainText(text));
+        if (part.done) break;
+      }
+    } catch (e) {
+      c.noteAiCall(model, false, late ? g.LOG_STATUS_HUNG : status, Date.now() - began, null);
+      if (late) return { kind: 'hung', deadlineMs: CHAT_IDLE_MS };
+      if (e && !e.kind) e.kind = 'network';
+      throw e;
+    } finally { clearTimeout(idle); clearTimeout(all); }
+    c.noteAiCall(model, false, status, Date.now() - began, null);
+    if (!text) return { kind: finish === 'MAX_TOKENS' ? 'truncated' : 'other', err: c.geminiErr(finish === 'MAX_TOKENS' ? 'truncated' : 'other', 'Gemini returned no text' + (finish ? ' (' + finish + ')' : '')) };
+    const whole = finish === 'STOP' ? '' : '\n\n(The answer stopped early. Ask me to continue.)';
+    return { kind: 'ok', text: plainText(text).trim() + whole + sourceList(found) };
+  }
+  // Markdown, only as far as the chat uses it, drawn as elements (never as HTML).
+  function richText(React, value, names, open) {
+    const h = React.createElement;
+    let n = 0;
+    const inline = s => s.split(/(\*\*[^*]+\*\*|\[[^\]]*\]\(https:\/\/[^\s)]+\))/).filter(Boolean).map(bit => {
+      const link = /^\[([^\]]*)\]\((https:\/\/[^\s)]+)\)$/.exec(bit);
+      if (link) return h('a', { key: n++, href: link[2], target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--accent-text)', textDecoration: 'underline' } }, link[1]);
+      if (/^\*\*[^*]+\*\*$/.test(bit)) return h('strong', { key: n++ }, owned(bit.slice(2, -2)));
+      return owned(bit);
+    });
+    const owned = s => (!names ? s : s.split(names.re).map((bit, i) => (i % 2 ? h('button', { key: n++, type: 'button', 'data-chat-mon': bit, onClick: () => open(bit),
+      style: { border: 0, background: 'none', padding: 0, font: 'inherit', color: 'var(--accent-text)', textDecoration: 'underline', cursor: 'pointer' } }, bit) : bit)));
+    const out = [];
+    let list = null;
+    const flush = () => { if (list) out.push(h(list.tag, { key: n++, style: { margin: '2px 0', paddingLeft: 18 } }, list.items)); list = null; };
+    String(value).split('\n').forEach(line => {
+      const item = /^\s*(?:([-*\u2022])|(\d+)[.)])\s+(.*)$/.exec(line), head = /^\s*#{1,4}\s+(.*)$/.exec(line);
+      if (item) {
+        const tag = item[2] ? 'ol' : 'ul';
+        if (!list || list.tag !== tag) { flush(); list = { tag, items: [] }; }
+        list.items.push(h('li', { key: n++, style: { margin: '2px 0' } }, inline(item[3])));
+        return;
+      }
+      flush();
+      if (head) out.push(h('div', { key: n++, style: { font: '700 14px var(--font-display)', marginTop: out.length ? 8 : 0 } }, inline(head[1])));
+      else if (line.trim()) out.push(h('div', { key: n++, style: { margin: '2px 0' } }, inline(line)));
+    });
+    flush();
+    return h('div', { 'data-chat-md': '' }, out);
+  }
+  function chat(c) {
+    const ask = c.completeWithRetry, one = c.geminiTryModel, vals = c.renderVals;
+    if (!ask || !one || !vals) return;
+    c.completeWithRetry = req => ask.call(c, req && String(req.system || '').indexOf(CHAT_IS) === 0 ? { ...req, chat: true, system: req.system + CHAT_FORMAT, max_tokens: 16384 } : req);
+    let shownAt = 0;
+    const show = text => {
+      // Advice to transfer is checked against the keep rules once it is whole (guardChatReply), so it waits until then.
+      if (!c.state.chatBusy || ADVISES_TRANSFER.test(text) || Date.now() - shownAt < 300) return;
+      shownAt = Date.now();
+      c.setState({ chatMessages: c.state.chatMessages.filter(m => !m.partial).concat({ role: 'assistant', content: text, partial: true }) });
+    };
+    c.geminiTryModel = (key, model, parts, req, hasImage) => (req && req.chat && !hasImage ? chatStream(c, key, model, parts, req, show) : one.call(c, key, model, parts, req, hasImage));
+    let seen = null, names = null;
+    const namesNow = () => {
+      const roster = c.effectiveRosterForMatch ? c.effectiveRosterForMatch() : [];
+      if (roster !== seen) {
+        seen = roster;
+        const best = new Map();
+        roster.forEach(p => { const k = String(p.name || ''); if (k.length > 2 && (!best.has(k) || (p.cp || 0) > (best.get(k).cp || 0))) best.set(k, p); });
+        const alternatives = [...best.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        names = alternatives.length ? { best, re: new RegExp('(?<![\\p{L}\\p{N}])(' + alternatives.join('|') + ')(?![\\p{L}\\p{N}])', 'u') } : null;
+        if (names) names.re = new RegExp(names.re.source, 'gu');
+      }
+      return names;
+    };
+    const open = name => { const p = names && names.best.get(name); if (p) { c.setState({ chatOpen: false }); c.openDetail(p); } };
+    c.renderVals = (...a) => {
+      const v = vals.apply(c, a), React = window.React;
+      if (v && React && v.chatMessagesDisplay && v.chatMessagesDisplay.length) {
+        const msgs = c.state.chatMessages;
+        v.chatMessagesDisplay = v.chatMessagesDisplay.map((m, i) => (msgs[i] && msgs[i].role === 'assistant' ? { ...m, content: richText(React, m.content, namesNow(), open) } : m));
+      }
+      return v;
     };
   }
   const install = c => {
@@ -7955,6 +8096,7 @@ if (typeof window !== 'undefined') (function () {
     oneMethod(c);
     ownScreen(c);
     aiModels(c);
+    chat(c);
     c.sizeProtected = () => false;   // the owner does not keep a Pokemon for its size
     c._memoStore = {};
     c.setState({ adviceRules: 1 });
