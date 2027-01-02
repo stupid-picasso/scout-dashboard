@@ -10236,3 +10236,107 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   return { run };
 })();
 // LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iPhone app: the best team drawn as three columns - moves, role, how much of the top 20 it covers. The picks are the app's own.)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutTeamLook = (function () {
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const style = document.createElement('style');
+  style.textContent = [
+    '[data-team-look] .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}',
+    '[data-team-look] .col{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:6px 3px;border-radius:14px;border:2px solid var(--line-200);background:var(--surface-sunken);color:var(--ink-900);font:700 12px var(--font-body);overflow-wrap:anywhere;cursor:pointer}',
+    '[data-team-look] .col.todo{border:2px dashed var(--accent-text)}',
+    '[data-team-look] img{width:64px;height:64px;object-fit:contain}',
+    '[data-team-look] .pct{color:var(--accent-text);font:800 13px var(--font-display)}',
+    '[data-team-look] .mv{display:flex;justify-content:space-between;gap:3px;width:100%;padding:3px 4px;border-radius:7px;background:var(--surface-card);font:600 10px var(--font-body);text-align:left}',
+    '[data-team-look] .mv i{font-style:normal;color:var(--state-good,#14803c)}[data-team-look] .mv i.get{color:var(--type-electric,#b26a00)}',
+    '[data-team-look] .role{margin-top:auto;padding-top:4px;font:800 10px var(--font-body);letter-spacing:.04em}[data-team-look] .role b{display:block;color:var(--accent-text);font:800 13px var(--font-display)}',
+    '[data-team-look] .cover{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;background:var(--surface-sunken);font:600 11px var(--font-body);margin-bottom:8px}[data-team-look] .cover>b{font:800 22px var(--font-display);color:var(--accent-text);white-space:nowrap}',
+    '[data-team-look] .seg{display:flex;gap:2px;margin-top:5px}[data-team-look] .seg i{flex:1;height:5px;border-radius:3px;background:var(--line-200)}[data-team-look] .seg i.on{background:var(--accent-text)}[data-team-look] .cover div{flex:1}',
+    '[data-team-look] .more{min-height:44px;border:0;background:transparent;color:var(--accent-text);font:600 13px var(--font-body);padding:0;cursor:pointer}',
+    '[data-squad-card][data-columns]:not([data-tiles])>[data-tiles-of]{display:none !important}'
+  ].join('');
+  document.head.appendChild(style);
+
+  // The same league, cup and table the card above was built for.
+  function choice(c) {
+    const league = c.state.league, season = league === 'season' ? c.seasonLeague() : null;
+    if (league === 'season' && !season) return null;
+    return { key: season ? season.league : league, cup: season ? season.cup : null, table: season ? season.tableKey : null };
+  }
+  const display = m => m.p.name + (m.p.form ? ' (' + m.p.form + ')' : '');
+  const title = s => String(s).replace(/\b\w/g, ch => ch.toUpperCase());
+
+  let seen = '', team = null;
+  function find(c, names) {
+    const pick = choice(c);
+    if (!pick) return null;
+    let eligible = null;
+    if (pick.cup) { eligible = p => c.cupAllows(pick.cup, p); eligible.cup = pick.cup; eligible.memoTag = JSON.stringify(pick.cup); }
+    const t = c.pvpTeamFor(pick.key, eligible, pick.table);
+    // Only when it is the very team on screen (a team built by hand, or a Mega one, keeps the tiles it has).
+    const own = t && t.members.map(display).sort().join('|');
+    return t && own === names.slice().sort().join('|') ? { t, key: pick.key } : null;
+  }
+
+  function draw(box, found, tiles, card) {
+    const m = window.PokemonMechanics, t = found.t;
+    const cols = el('div', 'cols');
+    tiles.forEach(tile => {
+      const at = t.members.findIndex(x => display(x) === tile.name), member = t.members[at], a = member.a;
+      const col = el('button', 'col' + (a.movesOk === false || member.evolves ? ' todo' : ''));
+      col.type = 'button';
+      if (tile.img) { const i = el('img'); i.src = tile.img; i.alt = ''; col.appendChild(i); }
+      col.append(el('span', '', tile.name), el('span', 'pct', a.rank.toFixed(0) + '%'));
+      (a.wanted || []).forEach(move => {
+        const row = el('span', 'mv'), missing = (a.missing || []).includes(move);
+        row.appendChild(el('span', '', title(move)));
+        if (a.movesOk != null) row.appendChild(el('i', missing ? 'get' : '', missing ? 'get' : '\u2713'));
+        col.appendChild(row);
+      });
+      const score = /(\d+) of (\d+)/.exec(tile.why || '');
+      if (tile.role) { const r = el('span', 'role', tile.role); if (score) r.appendChild(el('b', '', score[1] + '/' + score[2])); col.appendChild(r); }
+      col.addEventListener('click', () => tile.node.click());
+      cols.appendChild(col);
+    });
+    box.replaceChildren(cols);
+    const ids = t.rows && m.pvpSimPool ? m.pvpSimPool(found.key).slice(0, 20) : [];
+    if (ids.length && t.rows.length === 3) {
+      const won = ids.map((_, i) => t.rows.some(r => r[i] > 500)), n = won.filter(Boolean).length;
+      const cover = el('div', 'cover'), text = el('div', '', 'of the top ' + ids.length + ' beaten by one of the three'), seg = el('div', 'seg');
+      won.slice().sort((a, b) => b - a).forEach(w => seg.appendChild(el('i', w ? 'on' : '')));
+      text.appendChild(seg); cover.append(el('b', '', n + '/' + ids.length), text); box.appendChild(cover);
+    }
+    const more = el('button', 'more', card.hasAttribute('data-tiles') ? 'Hide details' : 'Details: why each one, spread and cost');
+    more.type = 'button';
+    more.addEventListener('click', () => { card.toggleAttribute('data-tiles'); more.textContent = card.hasAttribute('data-tiles') ? 'Hide details' : 'Details: why each one, spread and cost'; });
+    box.appendChild(more);
+  }
+
+  function run() {
+    const c = window.ScoutApp, card = document.querySelector('[data-squad-card]');
+    if (!c || !card || typeof c.pvpTeamFor !== 'function') return;
+    const grid = Array.from(card.children).find(n => n.querySelector(':scope>.om-tap img'));
+    const tiles = grid ? Array.from(grid.querySelectorAll(':scope>.om-tap')).map(node => {
+      const texts = Array.from(node.children).slice(1).map(n => n.textContent.trim()).filter(Boolean);
+      const role = texts.find(x => /^(LEAD|SAFE SWAP|CLOSER)$/i.test(x)) || '', img = node.querySelector('img');
+      return { node, role: role.toUpperCase(), name: texts[role ? 1 : 0] || '', why: texts.find(x => /\d+ of \d+/.test(x)) || '', img: img && img.getAttribute('src') };
+    }) : [];
+    let box = card.querySelector(':scope>[data-team-look]');
+    const off = () => { if (box) box.remove(); card.removeAttribute('data-columns'); seen = ''; };
+    if (tiles.length !== 3) return off();
+    const sign = JSON.stringify([c.state.league, c.state.tableKey, tiles.map(t => [t.name, t.role, t.why, t.img])]);
+    if (box && sign === seen) return;
+    try { team = find(c, tiles.map(t => t.name)); } catch (e) { console.error(e); team = null; }
+    if (!team) return off();
+    if (!box) { box = el('div'); box.setAttribute('data-team-look', ''); card.insertBefore(box, grid); }
+    seen = sign;
+    grid.setAttribute('data-tiles-of', ''); card.setAttribute('data-columns', '');
+    draw(box, team, tiles, card);
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 150); } })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  run();
+  return { run };
+})();
+// LAZY-CODE-END

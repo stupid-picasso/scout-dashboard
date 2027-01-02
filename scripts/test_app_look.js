@@ -63,6 +63,20 @@ async function open(init) {
   await tab('Battle'); await p.waitForTimeout(1500);
   const battle = await look('battle');
   ok('Battle has the headline', battle && /Built from your box/.test(battle.text), battle);
+  // The best team as three columns: the very Pokemon, moves and roles of the card's own tiles.
+  await p.waitForTimeout(1500);
+  const team = await p.evaluate(() => {
+    const card = document.querySelector('[data-squad-card]'), tiles = Array.from(card.querySelectorAll('[data-tiles-of]>.om-tap'));
+    const cols = Array.from(card.querySelectorAll('[data-team-look] .col'));
+    return { cols: cols.map(n => n.children[1].textContent), tiles: tiles.map(n => n.innerText), moves: cols.map(n => n.querySelectorAll('.mv').length), hidden: tiles.length > 0 && tiles[0].offsetHeight === 0 };
+  });
+  ok('the team is three columns with the names on its tiles', team.cols.length === 3 && team.cols.every((n, i) => team.tiles[i].includes(n)), team);
+  ok('each column lists its moves, and the long tiles are folded', team.moves.every(n => n >= 2) && team.hidden, team);
+  await p.locator('[data-team-look] .more').click();
+  ok('Details brings the tiles back', await p.locator('[data-tiles-of]>.om-tap').first().isVisible(), null);
+  await p.locator('[data-team-look] .col').first().click(); await p.waitForTimeout(1500);
+  ok('a tap on a column opens that Pokemon', await h.evaluate((c, n) => !!c.state.detailPoke && c.effectiveRosterForMatch().find(q => q.idx === c.state.detailPoke.idx).name === n.split(' (')[0], team.cols[0]), team.cols[0]);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(800);
   await tab('Today');
   ok('other pages do not carry these headlines', await p.evaluate(() => document.querySelectorAll('[role=main] [data-look]').length === 0), null);
   ok('no page errors', s.errors.length === 0, s.errors.slice(0, 3));
