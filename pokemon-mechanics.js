@@ -9738,12 +9738,12 @@ if (typeof window !== 'undefined' && window.document) window.ScoutComfort = (fun
   // ---- why a button is off
   const WHY = [[/^Save key$/, 'Tick the age box above first.'], [/^Mark 0 for trade$/, 'Tick a Pokemon first.']];
   function why() {
-    document.querySelectorAll('[data-why]').forEach(n => { if (!n._for || !n._for.isConnected || !n._for.disabled) n.remove(); });
+    document.querySelectorAll('[data-why-off]').forEach(n => { if (!n._for || !n._for.isConnected || !n._for.disabled) n.remove(); });
     document.querySelectorAll('button:disabled').forEach(b => {
       const hit = WHY.find(w => w[0].test(b.textContent.trim()));
       if (!hit || (b.nextSibling && b.nextSibling._for === b)) return;
       const n = el('div', 'font:13px var(--font-body);color:var(--ink-500);margin-top:4px', hit[1]);
-      n.setAttribute('data-why', ''); n._for = b; b.parentNode.insertBefore(n, b.nextSibling);
+      n.setAttribute('data-why-off', ''); n._for = b; b.parentNode.insertBefore(n, b.nextSibling);
     });
   }
 
