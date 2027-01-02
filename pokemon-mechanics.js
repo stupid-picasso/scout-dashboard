@@ -10059,7 +10059,13 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     '.look-stats b.bad{color:var(--state-bad,#c0392b)}.look-stats b.good{color:var(--state-good,#14803c)}',
     '.look-note{font:400 11px var(--font-body);color:var(--ink-500);margin-top:8px}',
     '.look-mon{display:flex;gap:12px;align-items:center}.look-mon img{width:96px;height:96px;object-fit:contain;flex-shrink:0}.look-mon .iv{font:800 28px var(--font-display)}.look-mon small{display:block;font:500 13px var(--font-body);color:var(--ink-500)}.look-mon strong{font:700 13px var(--font-body)}',
-    '.look-rank{margin-bottom:9px;font:600 13px var(--font-body)}.look-rank p{display:flex;justify-content:space-between;gap:8px;margin:0}.look-rank p b{color:var(--accent-text);white-space:nowrap}.look-rank i{display:block;height:7px;border-radius:9px;background:var(--line-200);margin-top:5px}.look-rank i i{height:100%;margin:0;background:var(--accent-text)}',
+    '.look-cap{font:700 11px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-500);margin-bottom:6px}',
+    '.look-ivs table{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed}.look-ivs th{font:800 11px var(--font-body);text-transform:uppercase;color:var(--accent-text);padding:4px}',
+    '.look-ivs td{padding:3px 1px;border-top:1px solid var(--line-200)}.look-ivs td:first-child{text-align:left;font:700 12px var(--font-body);overflow-wrap:anywhere}',
+    '.look-ivs button{display:block;width:100%;min-height:44px;background:none;border:2px solid transparent;border-radius:10px;padding:2px;color:inherit;cursor:pointer}',
+    '.look-ivs button.best{background:color-mix(in oklab, var(--accent-text) 12%, transparent)}.look-ivs button.picked{border-color:var(--accent-text)}',
+    '.look-ivs b.low{color:var(--ink-900) !important}',
+    '.look-ivs b{display:block;font:800 15px var(--font-display);color:var(--state-good,#14803c)}.look-ivs small{font:600 11px var(--font-body);color:var(--ink-500)}',
     // The lists and cards already there get the same edge.
     '.app-root [role=main] details[data-tool],.app-root [role=main] .go-list,.app-root [role=main] [data-squad-card],.app-root [role=main] [data-team-ideas],.app-root [role=main] [data-meta-team],.app-root [role=main] .rg-grid [data-swipe-row]{border:1px solid ' + edge + ' !important;border-radius:18px !important}',
     // Above a long list the header stays small, so the list starts high up.
@@ -10133,6 +10139,58 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   };
   const battleHead = main => draw(main, 'battle', '1', () => { const f = document.createDocumentFragment(); f.appendChild(head('Battle team', 'Built from', 'your box.')); return f; });
 
+  // PvP IVs: where this spread places among the 4,096 of its species, and of every species it evolves into, league by league.
+  const LEAGUE_COLS = [['great', 'Great'], ['ultra', 'Ultra'], ['master', 'Master']];
+  const pvpIvs = (c, p, shadow, purified) => {
+    const m = window.PokemonMechanics, dex = p.dex != null ? p.dex : m.resolveDexByName(p.name), iv = [p.atkIV, p.defIV, p.staIV];
+    const form = (m.formBaseKey && m.formBaseKey(p.form)) || String(p.form || '').toLowerCase();
+    const stats = d => (form && m.BASE_STATS_BY_FORM && m.BASE_STATS_BY_FORM[d + '_' + form]) || m.BASE_STATS[d];
+    if (!stats(dex)) return null;
+    const level = Number(p.lvlMin) || null;
+    const stages = [{ dex, name: p.name }].concat(window.ScoutKeep.evolutions(c, dex).map(d => ({ dex: d, name: (m.DEX_NAMES || {})[d] })))
+      .filter(x => x.name && stats(x.dex));
+    const card = el('div', 'look-card look-ivs'), table = el('table'), cost = el('div', 'look-note'), headRow = el('tr');
+    card.appendChild(el('div', 'look-cap', 'PvP IVs \u00b7 ' + iv.join(' / ')));
+    headRow.appendChild(el('th'));
+    LEAGUE_COLS.forEach(([, label]) => headRow.appendChild(el('th', '', label)));
+    table.appendChild(headRow);
+    let best = null;
+    stages.forEach((stage, at) => {
+      const tr = el('tr'), base = stats(stage.dex);
+      tr.appendChild(el('td', '', (at ? '\u2192 ' : '') + stage.name));
+      LEAGUE_COLS.forEach(([key, label]) => {
+        const td = el('td'), spot = m.dittoRankOf(base, iv, key, shadow);
+        tr.appendChild(td);
+        const cpNow = level && m.CPM[level] ? m.cpAt(base[0] + iv[0], base[1] + iv[1], base[2] + iv[2], m.CPM[level]) : null;
+        const over = cpNow != null && cpNow > m.LEAGUE_CAPS[key];
+        if (!spot || spot.level == null || over) { td.appendChild(el('small', '', over ? 'over the CP' : '\u2013')); return; }
+        const b = el('button');
+        b.type = 'button';
+        b.append(el('b', spot.pct >= 95 ? '' : 'low', spot.pct.toFixed(1) + '%'), el('small', '', '#' + spot.rank));
+        b.addEventListener('click', () => {
+          card.querySelectorAll('button.picked').forEach(x => x.classList.remove('picked'));
+          b.classList.add('picked');
+          const lines = [label + ', as ' + stage.name + ': CP ' + spot.cp + ' at level ' + spot.level];
+          if (at) lines.push('Evolve first.');
+          if (level) {
+            const up = m.powerUpCostBetween(level, spot.level, { lucky: !!p.lucky, shadow, purified });
+            if (spot.level <= level) lines.push('No power up needed.');
+            else if (up.reachable) lines.push('Power up from level ' + level + ': ' + up.dust.toLocaleString('en-US') + ' dust, ' + up.candy + ' candy' + (up.xlCandy ? ', ' + up.xlCandy + ' XL candy' : ''));
+          }
+          cost.textContent = lines.join(' \u00b7 ');
+        });
+        td.appendChild(b);
+        const tier = m.pvpTierFor(stage.name, shadow, key, p.form), tr2 = tier ? m.TIER_RANK[tier.tier] : null;
+        if (tr2 != null && (!best || tr2 < best.tier || (tr2 === best.tier && spot.pct > best.pct))) best = { tier: tr2, pct: spot.pct, b };
+      });
+      table.appendChild(tr);
+    });
+    if (best) best.b.classList.add('best');
+    cost.textContent = 'Tap a number to see what it costs.';
+    card.append(table, el('div', 'look-note', 'These IVs against all 4,096 spreads of the species.' + (best ? ' Shaded: its best league on the app\u2019s tier list.' : '')), cost);
+    return card;
+  };
+
   const HEADLINE = { keep: ['Worth', 'keeping.'], transfer: ['Safe to', 'transfer.'], build: ['Worth', 'building.'], check: ['Check this', 'first.'] };
   const detail = c => {
     const sheet = document.querySelector('[role=dialog][aria-label="Pokemon details"]'), body = sheet && sheet.querySelector('.go-body');
@@ -10141,13 +10199,9 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
     if (!p) return;
     const badge = sheet.querySelector('.fx-verdict span') || sheet.querySelector('.fx-verdict'), word = badge ? badge.textContent.trim() : '';
     const art = Array.from(sheet.querySelectorAll('[data-dt-art] img')).sort((a, b) => b.naturalWidth - a.naturalWidth)[0], measured = Number.isFinite(p.atkIV);
-    const leagues = [['great', 'Great League'], ['ultra', 'Ultra League']].map(([k, label]) => {
-      const a = c.pvpAssess(p, k), to = p[k] && p[k].evolvesTo;
-      return a && Number.isFinite(a.rank) ? [label + (to && to !== p.name ? ' as ' + to : ''), a.rank] : null;
-    }).filter(Boolean);
-    if (measured) leagues.push(['Master League (IV)', (p.atkIV + p.defIV + p.staIV) / 45 * 100]);
     const title = HEADLINE[word.toLowerCase()] || ['This', (p.name || 'Pokemon') + '.'];
-    const sign = JSON.stringify([idx, word, p.cp, p.hp, p.atkIV, p.defIV, p.staIV, leagues, art && art.getAttribute('src')]);
+    const shadow = c.isShadow(p), purified = !!(c.isPurified && c.isPurified(p));
+    const sign = JSON.stringify([idx, p.name, word, p.cp, p.hp, p.atkIV, p.defIV, p.staIV, p.lvlMin, p.lucky, shadow, purified, art && art.getAttribute('src')]);
     draw(body, 'mon', sign, () => {
       const f = document.createDocumentFragment(), mon = el('div', 'look-card look-mon'), text = el('div');
       if (art) { const i = el('img'); i.src = art.getAttribute('src'); i.alt = ''; mon.appendChild(i); }
@@ -10155,16 +10209,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
       if (word) text.appendChild(el('strong', /keep|build/i.test(word) ? 'good' : /transfer/i.test(word) ? 'bad' : '', word.toUpperCase()));
       mon.appendChild(text);
       f.append(head(p.name, title[0], title[1]), mon);
-      if (leagues.length) {
-        const card = el('div', 'look-card');
-        leagues.forEach(([label, rank]) => {
-          const r = el('div', 'look-rank'), line = el('p'), bar = el('i'), fill = el('i');
-          line.append(el('span', '', label), el('b', '', rank.toFixed(1) + '%'));
-          fill.style.width = Math.max(0, Math.min(100, rank)) + '%';
-          bar.appendChild(fill); r.append(line, bar); card.appendChild(r);
-        });
-        f.appendChild(card);
-      }
+      if (measured) { const table = pvpIvs(c, p, shadow, purified); if (table) f.appendChild(table); }
       return f;
     });
     const cp = sheet.querySelector('[data-dt-art]');

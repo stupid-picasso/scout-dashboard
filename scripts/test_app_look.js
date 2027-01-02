@@ -40,6 +40,19 @@ async function open(init) {
   ok('the old large picture is not drawn twice', await p.evaluate(() => document.querySelector('[role=dialog] [data-dt-art]').offsetHeight === 0), null);
   const churn = await p.evaluate(() => new Promise(done => { let n = 0; const o = new MutationObserver(l => { n += l.length; }); o.observe(document.querySelector('[role=dialog]'), { childList: true, subtree: true }); setTimeout(() => { o.disconnect(); done(n); }, 2000); }));
   ok('the page is not redrawn over and over', churn < 5, churn);
+  // PvP IVs: every number is the app's own rank of that spread, for the species and what it evolves into.
+  await h.evaluate(c => { const q = c.effectiveRosterForMatch().find(x => x.name === 'Pikachu'); c.setState({ detailPoke: Object.assign({}, c.state.detailPoke, { idx: q.idx }) }); });
+  await p.waitForTimeout(1500);
+  const table = () => p.evaluate(() => Array.from(document.querySelectorAll('.look-ivs tr')).slice(1).map(r => Array.from(r.children).map(td => td.textContent)));
+  const rows = await table();
+  const pika = await h.evaluate(c => { const m = window.PokemonMechanics, q = c.effectiveRosterForMatch().find(x => x.name === 'Pikachu'); return ['great', 'ultra', 'master'].map(k => { const r = m.dittoRankOf(m.BASE_STATS[25], [q.atkIV, q.defIV, q.staIV], k, false); return r.pct.toFixed(1) + '%#' + r.rank; }); });
+  ok('PvP IVs lists Pikachu and Raichu', rows.length === 2 && rows[0][0] === 'Pikachu' && /Raichu/.test(rows[1][0]), rows);
+  ok('its numbers are the app’s own ranks', rows[0] && rows[0].slice(1).join() === pika.join(), { rows: rows[0], pika });
+  ok('a stage already over a league’s CP says so', rows[1] && rows[1][1] === 'over the CP', rows[1]);
+  ok('one cell at most is shaded', await p.locator('.look-ivs button.best').count() <= 1, null);
+  await p.locator('.look-ivs button').first().click();
+  const cost = await p.locator('.look-ivs').innerText();
+  ok('a tap says what that number costs', /Great, as Pikachu: CP \d+ at level [\d.]+/.test(cost), cost.slice(-160));
   await h.evaluate(c => { const r = c.effectiveRosterForMatch(); c.setState({ detailPoke: Object.assign({}, c.state.detailPoke, { idx: r[r.length - 1].idx }) }); });
   await p.waitForTimeout(1500);
   const last = await h.evaluate(c => { const r = c.effectiveRosterForMatch(); return r[r.length - 1].name; });
