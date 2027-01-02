@@ -10039,3 +10039,155 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
   return { run, open };
 })();
 // LAZY-CODE-END
+
+// LAZY-CODE-BEGIN (iPhone app: the page look - a small label, one headline, the key numbers, bordered cards)
+if (typeof window !== 'undefined' && window.document && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) window.ScoutLook = (function () {
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const style = document.createElement('style');
+  const edge = 'color-mix(in oklab, var(--accent-text) 24%, var(--line-200))';
+  style.textContent = [
+    '.app-root.tab-roster,.app-root.tab-keepreview,.app-root.tab-pvp{background-image:linear-gradient(color-mix(in oklab, var(--accent-text) 7%, transparent),transparent 260px)}',
+    '[role=dialog] .go-body>[data-look]{order:-99 !important;margin:0 0 4px}',
+    '[role=dialog][data-looked] .go-body{margin-top:0 !important;padding-top:12px !important}',
+    '.look-mon strong.good{color:var(--state-good,#14803c)}.look-mon strong.bad{color:var(--state-bad,#c0392b)}',
+    '[data-look]{order:-3;font-family:var(--font-body);color:var(--ink-900);flex-shrink:0;text-align:left}',
+    '.look-pill{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);background:var(--surface-card);border:1px solid ' + edge + ';border-radius:999px;padding:5px 11px}',
+    '.look-pill::before{content:"";width:6px;height:6px;border-radius:9px;background:var(--accent-text)}',
+    '.look-title{font:700 22px var(--font-display);margin:8px 0 10px;letter-spacing:-.01em}.look-title em{font-style:normal;color:var(--accent-text)}',
+    '.look-card{background:var(--surface-card);border:1px solid ' + edge + ';border-radius:18px;padding:12px;margin-bottom:10px}',
+    '.look-stats{display:flex;text-align:center}.look-stats div{flex:1}.look-stats b{display:block;font:800 24px var(--font-display)}.look-stats span{font:600 10px var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-500)}',
+    '.look-stats b.bad{color:var(--state-bad,#c0392b)}.look-stats b.good{color:var(--state-good,#14803c)}',
+    '.look-note{font:400 11px var(--font-body);color:var(--ink-500);margin-top:8px}',
+    '.look-mon{display:flex;gap:12px;align-items:center}.look-mon img{width:96px;height:96px;object-fit:contain;flex-shrink:0}.look-mon .iv{font:800 28px var(--font-display)}.look-mon small{display:block;font:500 13px var(--font-body);color:var(--ink-500)}.look-mon strong{font:700 13px var(--font-body)}',
+    '.look-rank{margin-bottom:9px;font:600 13px var(--font-body)}.look-rank p{display:flex;justify-content:space-between;gap:8px;margin:0}.look-rank p b{color:var(--accent-text);white-space:nowrap}.look-rank i{display:block;height:7px;border-radius:9px;background:var(--line-200);margin-top:5px}.look-rank i i{height:100%;margin:0;background:var(--accent-text)}',
+    // The lists and cards already there get the same edge.
+    '.app-root [role=main] details[data-tool],.app-root [role=main] .go-list,.app-root [role=main] [data-squad-card],.app-root [role=main] [data-team-ideas],.app-root [role=main] [data-meta-team],.app-root [role=main] .rg-grid [data-swipe-row]{border:1px solid ' + edge + ' !important;border-radius:18px !important}',
+    // Above a long list the header stays small, so the list starts high up.
+    '[data-look=box] .look-pill,[data-look=battle] .look-pill{display:none}',
+    '[data-look=box] .look-title,[data-look=battle] .look-title{font-size:17px;margin:0 0 6px}',
+    '[data-look=box] .look-card{padding:5px 12px;margin-bottom:6px;border-radius:14px}[data-look=box] .look-stats div{display:flex;gap:5px;align-items:baseline;justify-content:center}[data-look=box] .look-stats b{font-size:16px}',
+    // A Pokemon's page: the summary stands in for the large picture and the name line.
+    '[role=dialog][data-looked] [data-dt-art],[role=dialog][data-looked] [data-dt-pos=name],[role=dialog][data-looked] [data-look-cp]{display:none !important}'
+  ].join('');
+  document.head.appendChild(style);
+
+  const head = (pill, a, b) => {
+    const box = document.createDocumentFragment(), h = el('div', 'look-title', a + ' ');
+    h.appendChild(el('em', '', b));
+    box.append(el('span', 'look-pill', pill), h);
+    return box;
+  };
+  const stats = list => {
+    const row = el('div', 'look-stats');
+    list.forEach(([n, label, tone]) => { const d = el('div'); d.append(el('b', tone || '', n), el('span', '', label)); row.appendChild(d); });
+    return row;
+  };
+  // Draws a block again only when what it says has changed, so drawing it never asks for another drawing.
+  const draw = (host, key, sign, build) => {
+    let n = host.querySelector(':scope > [data-look="' + key + '"]');
+    host.querySelectorAll(':scope > [data-look]').forEach(o => { if (o !== n) o.remove(); });
+    if (!n) { n = el('div'); n.setAttribute('data-look', key); }
+    if (host.firstChild !== n) host.insertBefore(n, host.firstChild);
+    if (n._sign !== sign) { n._sign = sign; n.replaceChildren(build()); }
+    return n;
+  };
+
+  // What Clean up offers and holds: worked out after the screen is drawn, and again only when the box changes.
+  let counts = null, countedFor = [], counting = false;
+  const inputs = c => [c.state.roster, c.state.addedPokemon, c.state.ivOverrides, c.state.removedIds, c.state.cutTarget, c.state.bagCapacity];
+  const tally = c => {
+    const now = inputs(c);
+    if (!counting && (!counts || now.some((v, i) => v !== countedFor[i]))) {
+      counting = true;
+      setTimeout(() => {
+        try {
+          const all = c.effectiveRosterForMatch().length, cut = c.transferCandidates().length, held = c.heldForCheck ? c.heldForCheck().length : 0;
+          counts = { all, cut, held, kept: all - cut - held }; countedFor = now;
+        } catch (e) { console.error(e); }
+        counting = false; run();
+      }, 250);
+    }
+    return counts;
+  };
+  const num = v => (v == null ? '\u2026' : Number(v).toLocaleString('en-US'));
+
+  const boxHead = (c, main) => {
+    const n = tally(c), fresh = ((c.state.lastImport || {}).rows || []).filter(r => r.kind === 'new').length;
+    const all = c.effectiveRosterForMatch().length;
+    draw(main, 'box', [all, n && n.cut, fresh].join(), () => {
+      const f = document.createDocumentFragment(), card = el('div', 'look-card');
+      card.appendChild(stats([[num(all), 'Pokemon'], [num(n && n.cut), 'To clear', 'bad'], [num(fresh), 'New']]));
+      f.append(head('Your box', 'Everything,', 'at a glance.'), card);
+      return f;
+    });
+  };
+  const cleanHead = (c, main) => {
+    const n = tally(c);
+    draw(main, 'clean', n ? [n.cut, n.held, n.kept].join() : '', () => {
+      const f = document.createDocumentFragment(), card = el('div', 'look-card');
+      card.append(stats([[num(n && n.cut), 'To transfer', 'bad'], [num(n && n.held), 'Check first'], [num(n && n.kept), 'Kept', 'good']]),
+        el('div', 'look-note', 'Never offered: shiny, lucky, favourite, legendary or unmeasured IVs.'));
+      f.append(head('Box clean up', 'Your box,', 'tidied.'), card);
+      return f;
+    });
+  };
+  const battleHead = main => draw(main, 'battle', '1', () => { const f = document.createDocumentFragment(); f.appendChild(head('Battle team', 'Built from', 'your box.')); return f; });
+
+  const HEADLINE = { keep: ['Worth', 'keeping.'], transfer: ['Safe to', 'transfer.'], build: ['Worth', 'building.'], check: ['Check this', 'first.'] };
+  const detail = c => {
+    const sheet = document.querySelector('[role=dialog][aria-label="Pokemon details"]'), body = sheet && sheet.querySelector('.go-body');
+    if (!body || !c.state.detailPoke) return;
+    const idx = c.state.detailPoke.idx, p = c.effectiveRosterForMatch().find(q => q.idx === idx);
+    if (!p) return;
+    const badge = sheet.querySelector('.fx-verdict span') || sheet.querySelector('.fx-verdict'), word = badge ? badge.textContent.trim() : '';
+    const art = Array.from(sheet.querySelectorAll('[data-dt-art] img')).sort((a, b) => b.naturalWidth - a.naturalWidth)[0], measured = Number.isFinite(p.atkIV);
+    const leagues = [['great', 'Great League'], ['ultra', 'Ultra League']].map(([k, label]) => {
+      const a = c.pvpAssess(p, k), to = p[k] && p[k].evolvesTo;
+      return a && Number.isFinite(a.rank) ? [label + (to && to !== p.name ? ' as ' + to : ''), a.rank] : null;
+    }).filter(Boolean);
+    if (measured) leagues.push(['Master League (IV)', (p.atkIV + p.defIV + p.staIV) / 45 * 100]);
+    const title = HEADLINE[word.toLowerCase()] || ['This', (p.name || 'Pokemon') + '.'];
+    const sign = JSON.stringify([idx, word, p.cp, p.hp, p.atkIV, p.defIV, p.staIV, leagues, art && art.getAttribute('src')]);
+    draw(body, 'mon', sign, () => {
+      const f = document.createDocumentFragment(), mon = el('div', 'look-card look-mon'), text = el('div');
+      if (art) { const i = el('img'); i.src = art.getAttribute('src'); i.alt = ''; mon.appendChild(i); }
+      text.append(el('small', '', 'CP ' + (p.cp || '?') + ' \u00b7 ' + (p.hp || '?') + ' HP'), el('div', 'iv', measured ? p.atkIV + ' / ' + p.defIV + ' / ' + p.staIV : 'IVs not read'));
+      if (word) text.appendChild(el('strong', /keep|build/i.test(word) ? 'good' : /transfer/i.test(word) ? 'bad' : '', word.toUpperCase()));
+      mon.appendChild(text);
+      f.append(head(p.name, title[0], title[1]), mon);
+      if (leagues.length) {
+        const card = el('div', 'look-card');
+        leagues.forEach(([label, rank]) => {
+          const r = el('div', 'look-rank'), line = el('p'), bar = el('i'), fill = el('i');
+          line.append(el('span', '', label), el('b', '', rank.toFixed(1) + '%'));
+          fill.style.width = Math.max(0, Math.min(100, rank)) + '%';
+          bar.appendChild(fill); r.append(line, bar); card.appendChild(r);
+        });
+        f.appendChild(card);
+      }
+      return f;
+    });
+    const cp = sheet.querySelector('[data-dt-art]');
+    if (cp && cp.previousElementSibling && !cp.previousElementSibling.hasAttribute('data-look-cp')) cp.previousElementSibling.setAttribute('data-look-cp', '');
+    if (!sheet.hasAttribute('data-looked')) sheet.setAttribute('data-looked', '');
+  };
+
+  function run() {
+    const c = window.ScoutApp, main = document.querySelector('.app-root [role=main]');
+    if (!c || !c.state) return;
+    try {
+      detail(c);
+      if (!main) return;
+      if (c.state.tab === 'roster' && main.querySelector(':scope > .rg-grid')) boxHead(c, main);
+      else if (c.state.tab === 'keepreview') cleanHead(c, main);
+      else if (c.state.tab === 'pvp' && main.querySelector(':scope > [data-pvp-view]')) battleHead(main);
+      else main.querySelectorAll(':scope > [data-look]').forEach(n => n.remove());
+    } catch (e) { console.error(e); }
+  }
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; run(); }, 80); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  run();
+  return { run };
+})();
+// LAZY-CODE-END

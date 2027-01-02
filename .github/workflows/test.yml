@@ -465,6 +465,8 @@ jobs:
         run: node scripts/test_ios_keep_no_shiny.js
       - name: iPhone app, Box and Battle controls in one row
         run: node scripts/test_app_one_row.js
+      - name: iPhone app page look on Box, Clean up, Battle and a Pokemon page
+        run: node scripts/test_app_look.js
       - name: The Why button on a Pokemon page is not rebuilt over and over
         run: node scripts/test_why_button_stays.js
       - name: Data survives a restart and a backup restore

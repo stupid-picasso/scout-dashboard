@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// iPhone app: Box, Clean up, Battle and a Pokemon's page share one page look; the website is unchanged.
+const path = require('path');
+const { session, close } = require('./qa/qa_lib');
+let bad = 0;
+const ok = (name, cond, got) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' -> ' + JSON.stringify(got))); if (!cond) bad++; };
+const native = () => { window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; };
+
+async function open(init) {
+  const s = await session({ feed: false, width: 393, height: 852, init, sentenceCase: true }), p = s.page;
+  await s.load(path.join(__dirname, 'fixtures/qa_roster.csv')); await p.waitForTimeout(3000);
+  const tab = async n => { await p.locator('nav[aria-label=Main] button').filter({ hasText: new RegExp(n, 'i') }).first().click(); await p.waitForTimeout(1500); };
+  const section = async n => { await p.getByRole('group', { name: 'Section' }).getByRole('button', { name: n }).click(); await p.waitForTimeout(2000); };
+  return { s, p, tab, section };
+}
+
+(async () => {
+  const { s, p, tab, section } = await open(native);
+  const h = await p.evaluateHandle(() => window.__qaFindLogic());
+  const look = key => p.evaluate(k => { const n = document.querySelector('[data-look="' + k + '"]'); return n ? { text: n.textContent, top: Math.round(n.getBoundingClientRect().top) } : null; }, key);
+  const top = sel => p.evaluate(q => Math.round(document.querySelector(q).getBoundingClientRect().top), sel);
+
+  await tab('Box');
+  const box = await look('box');
+  ok('the Box has the headline and the number of Pokemon', box && /at a glance/.test(box.text) && box.text.includes('64'), box);
+  const search = await p.evaluate(() => Math.round(Array.from(document.querySelectorAll('[role=main] input, [role=main] button')).find(e => /search/i.test(e.getAttribute('aria-label') || e.textContent || e.placeholder)).getBoundingClientRect().top));
+  ok('the headline is above the search and sort row', box && box.top < search, { head: box && box.top, search });
+
+  await section(/clean up/i);
+  const clean = await look('clean');
+  const want = await h.evaluate(c => ({ all: c.effectiveRosterForMatch().length, cut: c.transferCandidates().length, held: c.heldForCheck().length }));
+  ok('Clean up shows the app’s own counts', clean && clean.text.includes(want.cut + 'To transfer') && clean.text.includes(want.held + 'Check first') && clean.text.includes((want.all - want.cut - want.held) + 'Kept'), { clean: clean && clean.text, want });
+
+  await section(/^pokemon/i);
+  await p.locator('.rg-grid > *').first().click(); await p.waitForTimeout(2500);
+  const mon = await look('mon');
+  const first = await h.evaluate(c => { const q = c.effectiveRosterForMatch().find(x => x.idx === c.state.detailPoke.idx); return { name: q.name, cp: q.cp, iv: q.atkIV + ' / ' + q.defIV + ' / ' + q.staIV }; });
+  ok('a Pokemon’s page starts with its name, CP and IVs', mon && mon.text.startsWith(first.name) && mon.text.includes('CP ' + first.cp) && mon.text.includes(first.iv), { mon, first });
+  ok('that summary is on screen without scrolling', mon && mon.top > 0 && mon.top < 300, mon && mon.top);
+  ok('the old large picture is not drawn twice', await p.evaluate(() => document.querySelector('[role=dialog] [data-dt-art]').offsetHeight === 0), null);
+  const churn = await p.evaluate(() => new Promise(done => { let n = 0; const o = new MutationObserver(l => { n += l.length; }); o.observe(document.querySelector('[role=dialog]'), { childList: true, subtree: true }); setTimeout(() => { o.disconnect(); done(n); }, 2000); }));
+  ok('the page is not redrawn over and over', churn < 5, churn);
+  await h.evaluate(c => { const r = c.effectiveRosterForMatch(); c.setState({ detailPoke: Object.assign({}, c.state.detailPoke, { idx: r[r.length - 1].idx }) }); });
+  await p.waitForTimeout(1500);
+  const last = await h.evaluate(c => { const r = c.effectiveRosterForMatch(); return r[r.length - 1].name; });
+  const next = await look('mon');
+  ok('the summary follows to another Pokemon', next && next.text.startsWith(last), { next: next && next.text.slice(0, 60), last });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(800);
+
+  await tab('Battle'); await p.waitForTimeout(1500);
+  const battle = await look('battle');
+  ok('Battle has the headline', battle && /Built from your box/.test(battle.text), battle);
+  await tab('Today');
+  ok('other pages do not carry these headlines', await p.evaluate(() => document.querySelectorAll('[role=main] [data-look]').length === 0), null);
+  ok('no page errors', s.errors.length === 0, s.errors.slice(0, 3));
+  await s.ctx.close();
+
+  const web = await open(undefined);
+  await web.tab('Box');
+  ok('the website is unchanged', await web.p.evaluate(() => !document.querySelector('[data-look]') && !window.ScoutLook), null);
+  await web.s.ctx.close(); await close();
+  console.log(bad ? bad + ' FAILED' : 'all passed');
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
