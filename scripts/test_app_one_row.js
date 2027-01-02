@@ -65,6 +65,7 @@ const t = checker();
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 150); await page.waitForTimeout(150); }
   await settle();
   t.eq('scrolled: the header keeps the league button', await seen('[data-one-head]'), true);
+  t.eq('the header button shows the league name alone, so it is not cut off', await page.locator('[data-one-head]').evaluate(s => Array.from(s.options).filter(o => /\u2264|\d{3}/.test(o.textContent)).map(o => o.textContent)), []);
   await page.evaluate(() => window.ScoutApp.goToTab('home')); await settle(); await settle();
   t.eq('Settings keeps its own folding headers', [await page.locator('[data-fold-head]').count() > 0, await page.locator('[data-one-row],[data-one-head]').count()], [true, 0]);
   t.eq('no page errors', errs, []);

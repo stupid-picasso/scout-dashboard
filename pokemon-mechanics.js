@@ -8468,7 +8468,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     // Which stats are a regional form's, so the check can name it and not count one it cannot evolve into.
     const formOf = {};
     Object.entries(m.BASE_STATS_BY_FORM || {}).forEach(([k, v]) => { const f = k.slice(k.indexOf('_') + 1); if (/^(alola|galarian|hisuian|paldea)$/.test(f)) formOf[v.join('/')] = f; });
-    return { final: true, formOf, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: 'off', twoStep: true, verdicts: typeof cleanUpSays === 'function' ? cleanUpSays(c) : {}, evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
+    // Which saved copies are shiny (read at import, never from the screen here), for the floating card's gold.
+    const shiny = roster.filter(p => p.shiny && p.shinyState !== 'suspected' && Number.isFinite(p.atkIV)).map(p => [p.name, p.cp, p.hp, p.atkIV + '/' + p.defIV + '/' + p.staIV].join('|'));
+    return { final: true, shiny, formOf, cps, mine, line: window.ScoutKeep.line(c), maxLevel: m.getPvpMaxLevel(), sizes: 'off', twoStep: true, verdicts: typeof cleanUpSays === 'function' ? cleanUpSays(c) : {}, evolves, best, unrated, special, little, master, masterShadow, elite, holds, mega, raid };
   };
   const start = mode => {
     result = null; said = ''; asked = null;
@@ -10018,7 +10020,7 @@ if (typeof window !== 'undefined' && window.document && window.Capacitor && type
         actions.insertBefore(head, actions.firstChild);
       }
       head._buttons = cups ? Array.from(cups.querySelectorAll('[role=button]')) : leagues;
-      const names = head._buttons.map(b => short(b.textContent.trim())), at = head._buttons.findIndex(chosen);
+      const names = head._buttons.map(b => short(b.textContent.trim()).replace(/\s*\u2264.*$/, '')), at = head._buttons.findIndex(chosen);
       if (head._names !== names.join('|')) { head._names = names.join('|'); head.replaceChildren(...names.map(n => el('option', '', n))); }
       if (at >= 0 && head.selectedIndex !== at) head.selectedIndex = at;
     }

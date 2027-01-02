@@ -94,8 +94,10 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
         guard holder != nil else { return }
         drawnAt = ProcessInfo.processInfo.systemUptime
         // As flat as two lines of marks; how flat iOS really lets the window be is not yet checked on a phone.
-        let width = 900
-        let height = 220
+        // A verdict comes with a card: the window turns tall for it, and is a flat strip again for the next reading.
+        let card = lines.first(where: { $0.hasPrefix("@") }).flatMap { try? JSONSerialization.jsonObject(with: Data($0.dropFirst().utf8)) as? [String: Any] }
+        let width = card == nil ? 900 : 540
+        let height = card == nil ? 220 : 800
         var pixels: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
         guard CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes, &pixels) == kCVReturnSuccess, let pixels else { return }
@@ -111,7 +113,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             // The border: TextReader.swift finds the window in the captured frame by this colour, so that it is not read.
             context.setStrokeColor(UIColor(red: 1, green: 0, blue: 1, alpha: 1).cgColor)
             context.stroke(CGRect(x: 0, y: 0, width: width, height: height), width: 40)
-            strip(context, width: width, height: height)
+            if let card { draw(card, context, width: width, height: height) } else { strip(context, width: width, height: height) }
             UIGraphicsPopContext()
         }
         CVPixelBufferUnlockBaseAddress(pixels, [])
@@ -122,7 +124,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
     /// whole strip green when nothing is missing.
     private func strip(_ context: CGContext, width: Int, height: Int) {
         var inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
-        var lines = self.lines
+        var lines = self.lines.filter { !$0.hasPrefix("@") }
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
         centred.lineBreakMode = .byTruncatingTail
@@ -199,6 +201,67 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
                 write(label, CGRect(x: box.minX, y: box.minY + 4, width: box.width, height: 30), 24, mark == "☐" ? .white : .lightGray)
                 write(value, CGRect(x: box.minX, y: box.minY + 32, width: box.width, height: rowHeight - 34), 44, color)
             }
+        }
+    }
+
+    /// The tall card of a verdict: green keep, red transfer, yellow check, gold for a shiny one. The picture is the
+    /// app's own sprite, from the web files inside the app.
+    private func draw(_ card: [String: Any], _ context: CGContext, width: Int, height: Int) {
+        let text = { (key: String) -> String in card[key] as? String ?? "" }
+        let number = { (key: String) -> Int in (card[key] as? NSNumber)?.intValue ?? 0 }
+        let word = text("word"), shiny = (card["shiny"] as? NSNumber)?.boolValue ?? false
+        func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }
+        let (back, ink, accent): (UIColor, UIColor, UIColor) = shiny ? (rgb(255, 232, 150), rgb(74, 51, 0), rgb(160, 110, 0))
+            : word == "KEEP" ? (rgb(228, 246, 234), rgb(15, 61, 34), rgb(30, 138, 71))
+            : word == "TRANSFER" ? (rgb(253, 234, 234), rgb(74, 21, 17), rgb(192, 57, 43))
+            : (rgb(255, 244, 214), rgb(74, 51, 0), rgb(176, 120, 0))
+        let inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
+        context.setFillColor(back.cgColor)
+        context.fill(inner)
+        let left = inner.minX + 14, room = inner.width - 28
+        var y = inner.minY + 14
+        func write(_ value: String, _ size: CGFloat, _ color: UIColor, _ align: NSTextAlignment = .left, weight: UIFont.Weight = .bold) {
+            if value.isEmpty { return }
+            let style = NSMutableParagraphStyle()
+            style.alignment = align
+            style.lineBreakMode = .byTruncatingTail
+            let natural = (value as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: weight)]).width
+            let fitted = max(20, min(size, size * (room - 6) / max(natural, 1)))
+            let line = ceil(size * 1.22)
+            (value as NSString).draw(in: CGRect(x: left, y: y, width: room, height: line),
+                                     withAttributes: [.font: UIFont.systemFont(ofSize: fitted, weight: weight), .foregroundColor: color, .paragraphStyle: style])
+            y += line
+        }
+        write((shiny ? "\u{2728} " : "") + text("name"), 52, ink)
+        write(number("cp") > 0 ? "CP \(number("cp"))" : "CP hidden", 30, ink)
+        write("\(text("iv"))  \u{00B7}  \(number("pct"))%", 46, ink, weight: .heavy)
+        write((card["moves"] as? [String] ?? []).joined(separator: "  \u{00B7}  "), 26, ink, weight: .semibold)
+        y += 8
+        let pill = CGRect(x: left, y: y, width: room, height: 62)
+        accent.setFill()
+        UIBezierPath(roundedRect: pill, cornerRadius: 31).fill()
+        y += 9
+        write(shiny ? "\(word) \u{00B7} SHINY" : word, 36, .white, .center, weight: .heavy)
+        y += 10
+        write(text("why"), 26, ink, .center, weight: .semibold)
+        if let best = card["best"] as? [String: Any] {
+            y += 4
+            write("BEST \((best["league"] as? String ?? "").uppercased()) \u{00B7} \(best["name"] as? String ?? "")", 24, accent, .center)
+            write("\(best["text"] as? String ?? "")  \(best["place"] as? String ?? "")", 56, ink, .center, weight: .heavy)
+        }
+        for rank in card["ranks"] as? [String] ?? [] { write(rank, 24, ink, .center, weight: .regular) }
+        // The picture takes the room that is left.
+        let space = inner.maxY - y - 44
+        if number("dex") > 0, space > 80, let url = Bundle.main.url(forResource: "\(number("dex"))", withExtension: "webp", subdirectory: "public/sprites"),
+           let picture = UIImage(contentsOfFile: url.path) {
+            let side = min(space, 260)
+            picture.draw(in: CGRect(x: inner.midX - side / 2, y: y + (space - side) / 2, width: side, height: side))
+        }
+        y = inner.maxY - 40
+        write("PROFESSOR", 22, accent)
+        if let count = lines.last, count.hasPrefix("#") {
+            y = inner.maxY - 40
+            write(String(count.dropFirst()) + " read", 22, accent, .right)
         }
     }
 

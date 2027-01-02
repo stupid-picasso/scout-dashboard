@@ -780,7 +780,7 @@ function createReader() {
   function keepData(k) {
     k = k || {};
     var keyed = function (o) { var out = {}; Object.keys(o || {}).forEach(function (n) { out[speciesKey(n)] = o[n]; }); return out; };
-    return { line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', twoStep: !!k.twoStep, verdicts: bySpecies(k.verdicts), evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
+    return { shiny: k.shiny || [], line: k.line || 43, raid: keyed(k.raid), masterShadow: keyed(k.masterShadow), sizes: k.sizes || 'extreme', twoStep: !!k.twoStep, verdicts: bySpecies(k.verdicts), evolves: keyed(k.evolves), best: keyed(k.best), unrated: keyed(k.unrated), special: keyed(k.special),
       little: keyed(k.little), master: keyed(k.master), elite: keyed(k.elite), holds: keyed(k.holds), mega: keyed(k.mega), mine: keyed(k.mine), final: !!k.final, cps: keyed(k.cps), formOf: k.formOf || {} };
   }
   // What the Pokemon's own page shows that its appraisal does not: flags, sparkles, size, moves. Kept by name, CP and HP;
@@ -1624,6 +1624,24 @@ function createReader() {
     return ['1/2 \u2713 DETAILS', at[0] + ' \u00b7 CP ' + (+at[1] || '?') + ' \u00b7 HP ' + at[2], [s.weight, s.height].filter(Boolean).concat(flags).join(' \u00b7 ') || 'weight not read',
       moves.length ? moves.join(' / ') : 'scroll down for moves', 'Now open Appraise'];
   }
+  // The tall card of the floating window: only while a verdict is what the window has to say. '' otherwise, and the
+  // window keeps its small strip, which leaves the screen free to be read.
+  function card(mode) {
+    if (mode !== 'keep' || !ivDone()) return '';
+    var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
+    if (!had || !had.word) return '';
+    // Another Pokemon's page is open: the last verdict must not cover it.
+    if (onPage) { var at = onPage.split('|'); if (speciesKey(at[0]) !== speciesKey(had.name) || (+at[1] && had.cp && +at[1] !== +had.cp)) return ''; }
+    var s = signs[pageKey(had.name, had.cp, had.hp)] || {}, sum = had.iv[0] + had.iv[1] + had.iv[2];
+    var shiny = ((data.keep && data.keep.shiny) || []).some(function (k) { var x = k.split('|'); return speciesKey(x[0]) === speciesKey(had.name) && +x[1] === +had.cp && +x[2] === +had.hp && x[3] === had.iv.join('/'); });
+    var ranks = (had.leagues || []).filter(function (l) { return l.pct !== null; });
+    var best = ranks.slice().sort(function (a, b) { return b.pct - a.pct; })[0];
+    return JSON.stringify({ word: had.word, why: had.why || '', name: had.name, dex: (mechanics && mechanics.resolveDexByName && mechanics.resolveDexByName(had.name)) || 0,
+      cp: had.cp || 0, iv: had.iv.join(' / '), pct: Math.round(sum * 100 / 45), shiny: shiny,
+      moves: [s.fast].concat(s.charged || []).filter(Boolean).slice(0, 3),
+      best: best ? { league: LEAGUE[best.lk], name: best.name, text: best.pct.toFixed(1) + '%', place: '#' + best.place } : null,
+      ranks: ranks.map(function (l) { return LEAGUE[l.lk] + '  ' + l.name.replace('event only', 'event') + '  ' + leagueText(l); }) });
+  }
   function panel(mode) {
     if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];
     if (mode === 'ivs') return ivDone() ? ['✓ NEXT'] : [ivCells().join('\t')];
@@ -1654,6 +1672,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, count: count, text: text };
+  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, card: card, count: count, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;
