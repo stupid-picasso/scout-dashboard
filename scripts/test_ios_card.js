@@ -60,7 +60,9 @@ const ranked = fresh({ best: { Sableye: 45 } });
 judge(ranked, 'Sableye', [1, 14, 14], 20, { page: false });
 const b = card(ranked);
 t.ok('a ranked species names its best league', !!(b && b.best && /%$/.test(b.best.text) && /^#\d+$/.test(b.best.place)), b && b.best);
-t.eq('other modes have none', [r.card('read'), r.card('ivs'), r.card('grid')], ['', '', '']);
+t.eq('the list pass has none', [r.card('read'), r.card('grid')], ['', '']);
+const iv = JSON.parse(r.card('ivs'));
+t.eq('IV read has a card with the IVs and the sign to swipe', [iv.title, iv.name, iv.iv, iv.pct, iv.pill, iv.missing], ['IVs read', 'Vulpix', '8 / 11 / 6', 56, '✓ NEXT', []]);
 t.eq('the text of the window is as it was', r.panel('keep')[0], 'TRANSFER');
 
 const s = at('Zubat', [2, 3, 4], 20);
@@ -83,4 +85,12 @@ judge(r, 'Vulpix', [8, 11, 6], 20);
 t.eq('then the verdict card, not saved yet', card(r) && [card(r).word, card(r).saved, card(r).art], ['TRANSFER', false, 37]);
 r.feed(top(appraisal('Zubat', other.cp, other.hp, '7.1kg')), W, H, {});
 t.eq('the next page shows that Pokemon’s details', card(r) && [card(r).word, card(r).name], ['', 'Zubat']);
+// No coloured edge: the footer says where the window is, and what is inside it is not read as the game.
+const foot = [{ t: 'PROFESSOR', x: 0.107, y: 0.93, w: 0.2, h: 0.02 }, { t: '1 read', x: 0.78, y: 0.931, w: 0.108, h: 0.02 }];
+const box = createReader().ownWindow(foot, W, H);
+t.ok('the footer gives the window', !!box && Math.abs(box[0] - 0.051) < 0.01 && Math.abs(box[2] - 0.94) < 0.01 && box[1] < 0.3 && box[3] > 0.94, box);
+t.eq('no footer, no window', createReader().ownWindow([foot[0]], W, H), null);
+r = fresh({ twoStep: true });
+r.feed(top(appraisal('Vulpix', other.cp, other.hp, '5.7kg')).concat(foot), W, H, {});
+t.eq('a page wholly under the window is not read', r.card('keep'), '');
 t.exit();

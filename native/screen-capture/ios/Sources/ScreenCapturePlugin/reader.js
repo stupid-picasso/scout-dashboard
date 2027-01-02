@@ -86,8 +86,24 @@ function createReader() {
   var LABEL = /^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$/i;
   var OWN = /^\s*[✔☐✓✗]|^\s*(KEEP|TRANSFER|CHECK)\s*$|^\s*(NEXT|NAME|SHINY|SHADOW|ATK|DEF|STA|M[123]|CATCH)\s*\??\s*$|^\s*scroll to top\s*$|^\s*(DONE - swipe|Reading\.\.\.|Pokemon read|Shiny: check|Tags:|Candy \d|Mega: )/i;
 
-  // Our own floating window is in the captured frames: TextReader.swift finds its coloured border (screen.panel = [x0, y0, x1, y1]).
-  // A line inside it is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
+  // Our own floating window is in the captured frames. It has no coloured edge: its footer, "PROFESSOR" at the left and
+  // "3 read" at the right, says where it is. The numbers are where ReaderPanel.swift drawTall() writes them in its 540 x 954
+  // picture. The last place found is kept for a few reads, in case the footer is not read in one of them.
+  var lastOwn = null, ownAge = 0;
+  function ownWindow(lines, width, height) {
+    var found = null;
+    lines.forEach(function (a) {
+      if (!/^\s*PROFESSOR\b/.test(a.t)) return;
+      lines.forEach(function (b) {
+        if (!/\d\s*read\s*$/i.test(b.t) || Math.abs(b.y - a.y) > 0.012 || b.x + b.w <= a.x) return;
+        var sx = (b.x + b.w - a.x) / 472, sy = sx * (width || 1) / (height || 1);
+        found = [a.x - 34 * sx, a.y - 900 * sy, a.x + 506 * sx, a.y + 56 * sy];
+      });
+    });
+    if (found) { lastOwn = found; ownAge = 0; return found; }
+    return lastOwn && ++ownAge <= 3 ? lastOwn : null;
+  }
+  // A line inside the window is ours, and a line that runs into it is cut off ("West Haven, States"): both are dropped.
   function mask(lines, panel, rects) {
     if (panel && panel.length === 4) rects.push({ x0: panel[0] - 0.012, x1: panel[2] + 0.012, y0: panel[1] - 0.004, y1: panel[3] + 0.004 });
     // The border may be missed (a small window). Two or more of the strip's labels close together show where it is, so that
@@ -1433,6 +1449,10 @@ function createReader() {
 
   var lastLines = [];
   function feed(lines, width, height, screen) {
+    if (!(screen && screen.panel && screen.panel.length === 4)) {
+      var own = ownWindow(lines, width, height);
+      if (own) { var seenScreen = {}; Object.keys(screen || {}).forEach(function (f) { seenScreen[f] = screen[f]; }); seenScreen.panel = own; screen = seenScreen; }
+    }
     if (gridMode) { debug = []; cropFor = null; feedGrid(lines, screen); return result(); }
     if (ivMode) { debug = []; cropFor = null; feedIv(lines, width, height, screen); return result(); }
     megaSeen = '';
@@ -1631,10 +1651,30 @@ function createReader() {
     if (!data.keep.twoStep || !onPage) return '';
     var at = onPage.split('|'), s = signs[onPage] || {};
     var flags = [s.favorite === 'yes' && 'favourite', s.lucky === 'yes' && 'lucky', s.shadow && 'shadow', s.purified === 'yes' && 'purified', s.dmax && 'Dynamax', (s.locationCard || s.event) && 'special'].filter(Boolean);
-    return JSON.stringify({ word: '', name: at[0], dex: dexOf(at[0]), cp: +at[1] || 0, hp: +at[2] || 0, weight: s.weight || '', height: s.height || '',
+    return JSON.stringify({ word: '', title: 'Details read', pill: 'Now open Appraise', name: at[0], dex: dexOf(at[0]), cp: +at[1] || 0, hp: +at[2] || 0, weight: s.weight || '', height: s.height || '',
       flags: flags, moves: [s.fast].concat(s.charged || []).filter(Boolean).slice(0, 3) });
   }
+  // Screen details and IV read have cards too: what is read so far, what is still missing, and the sign to swipe.
+  function readingCard(title, x, missing, pill, more) {
+    var out = { word: '', title: title, name: x.name, dex: dexOf(x.name), cp: x.cp || 0, hp: Number(String(x.hp || '').split('/').pop()) || 0, missing: missing, pill: pill };
+    Object.keys(more).forEach(function (f) { out[f] = more[f]; });
+    return JSON.stringify(out);
+  }
   function card(mode) {
+    if (mode === 'ivs') {
+      if (!seenIv.name) return '';
+      var done = ivDone(), iv = seenIv.iv;
+      return readingCard(done ? 'IVs read' : 'Reading IVs', seenIv, done ? [] : ivCells().filter(function (c) { return c.indexOf('\u2610') === 0; }).map(function (c) { return c.slice(2).split('|')[0]; }),
+        done ? '\u2713 NEXT' : '', iv ? { iv: iv.join(' / '), pct: Math.round((iv[0] + iv[1] + iv[2]) * 100 / 45) } : {});
+    }
+    if (mode === 'details') {
+      var x = visit || shown;
+      if (!x.name) return '';
+      var whole = complete(), rows = whole ? [] : cells(x);
+      var missing = [].concat.apply([], rows).filter(function (c) { return c.indexOf('\u2610') === 0; }).map(function (c) { return c.slice(2).split('|')[0]; });
+      return readingCard(whole ? 'Details read' : 'Reading', x, missing, whole ? '\u2713 NEXT' : '',
+        { weight: x.weight || '', height: x.height || '', moves: [x.fast].concat(x.charged || []).filter(Boolean).slice(0, 3), flags: [x.cpChoices && !x.cp ? 'CP hidden: pick it in the app' : ''].filter(Boolean) });
+    }
     if (mode !== 'keep') return '';
     var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
     if (!ivDone() || !had || !had.word) return detailsCard();
@@ -1680,6 +1720,6 @@ function createReader() {
     })) : []).join('\n');
   }
 
-  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, card: card, count: count, text: text };
+  return { useMechanics: function (m, k) { mechanics = m; shared = k; }, sparkles: sparkles, wantsSky: wantsSky, onScreen: onScreen, barRegions: barRegions, measureBar: measureBar, megaRegion: megaRegion, flush: flush, setData: setData, setFlag: setFlag, setMode: setMode, save: save, load: load, possibleCp: possibleCp, parse: parse, feed: feed, view: view, panel: panel, card: card, ownWindow: ownWindow, count: count, text: text };
 }
 if (typeof module !== 'undefined') module.exports = createReader;

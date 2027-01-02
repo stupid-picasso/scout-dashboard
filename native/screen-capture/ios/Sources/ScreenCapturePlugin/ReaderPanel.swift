@@ -6,7 +6,7 @@ import UIKit
 
 /// The floating window over the game: a Picture in Picture window fed with pictures we draw ourselves
 /// (AVSampleBufferDisplayLayer content source). Needs the `audio` background mode, no entitlement. Main thread only.
-/// The magenta border must stay: TextReader.swift finds the window in the captured frames by it, so that our own text is not read.
+/// No coloured edge: reader.js finds a tall window in the captured frames by its footer text, so that its own text is not read.
 @available(iOS 27.0, *)
 final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
     private let log = CaptureLog.shared
@@ -120,9 +120,6 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             context.setFillColor(UIColor.black.cgColor)
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             UIGraphicsPushContext(context)
-            // The border: TextReader.swift finds the window in the captured frame by this colour, so that it is not read.
-            context.setStrokeColor(UIColor(red: 1, green: 0, blue: 1, alpha: 1).cgColor)
-            context.stroke(CGRect(x: 0, y: 0, width: width, height: height), width: tall ? 28 : 40)
             if tall { drawTall(card, context, width: width, height: height) } else { strip(context, width: width, height: height) }
             UIGraphicsPopContext()
         }
@@ -133,7 +130,7 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
     /// The marks of reader.js panel(): one line of the strip each, cells apart by tabs, "mark label|value"; or the
     /// whole strip green when nothing is missing.
     private func strip(_ context: CGContext, width: Int, height: Int) {
-        var inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // inside the border
+        var inner = CGRect(x: 20, y: 20, width: width - 40, height: height - 40)   // the margin
         var lines = self.lines.filter { !$0.hasPrefix("@") }
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
@@ -227,9 +224,9 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             : word == "TRANSFER" ? (rgb(253, 234, 234), rgb(74, 21, 17), rgb(192, 57, 43))
             : word == "CHECK" ? (rgb(255, 244, 214), rgb(74, 51, 0), rgb(176, 120, 0))
             : (rgb(232, 240, 253), rgb(16, 48, 94), rgb(26, 102, 210))
-        let inner = CGRect(x: 14, y: 14, width: width - 28, height: height - 28)   // inside the border
+        let inner = CGRect(x: 14, y: 14, width: width - 28, height: height - 28)   // the margin
         context.setFillColor(back.cgColor)
-        context.fill(inner)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         let left = inner.minX + 20, room = inner.width - 40
         var y = inner.minY + 22
         func write(_ value: String, _ size: CGFloat, _ color: UIColor, _ align: NSTextAlignment = .left, weight: UIFont.Weight = .bold) {
@@ -261,12 +258,13 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             let side = min(space, 330)
             image.draw(in: CGRect(x: inner.midX - side / 2, y: y + (space - side) / 2, width: side, height: side))
         }
+        // reader.js ownWindow() finds the window by these two texts at these places: change them together.
         func footer() {
-            y = inner.maxY - 44
-            write("PROFESSOR", 22, accent)
+            y = inner.maxY - 48
+            write("PROFESSOR", 28, accent)
             if let count = lines.last, count.hasPrefix("#") {
-                y = inner.maxY - 44
-                write(String(count.dropFirst()) + " read", 22, accent, .right)
+                y = inner.maxY - 48
+                write(String(count.dropFirst()) + " read", 28, accent, .right)
             }
         }
         let moves = (card?["moves"] as? [String] ?? []).joined(separator: "  \u{00B7}  ")
@@ -287,25 +285,35 @@ final class ReaderPanel: NSObject, AVPictureInPictureControllerDelegate, AVPictu
             return footer()
         }
         if word.isEmpty {
-            write("Details read", 28, accent)
+            write(text("title"), 28, accent)
             y += 6
             write(text("name"), 54, ink, weight: .heavy)
-            write("CP \(number("cp") > 0 ? String(number("cp")) : "hidden")  \u{00B7}  HP \(number("hp"))", 34, ink)
+            write([number("cp") > 0 ? "CP \(number("cp"))" : "", number("hp") > 0 ? "HP \(number("hp"))" : ""].filter { !$0.isEmpty }.joined(separator: "  \u{00B7}  "), 34, ink)
+            if !text("iv").isEmpty { write("\(text("iv"))  \u{00B7}  \(number("pct"))%", 50, ink, weight: .heavy) }
             y += 6
-            write(moves.isEmpty ? "Scroll down for moves" : moves, 28, ink, weight: .semibold)
+            write(moves, 28, ink, weight: .semibold)
             write((card?["flags"] as? [String] ?? []).joined(separator: "  \u{00B7}  "), 26, accent)
             y += 14
-            let half = (room - 12) / 2
-            for (i, (label, value)) in [("WEIGHT", text("weight")), ("HEIGHT", text("height"))].enumerated() {
-                let x = left + CGFloat(i) * (half + 12)
-                box(CGRect(x: x, y: y, width: half, height: 92), .white, 18)
-                (label as NSString).draw(at: CGPoint(x: x + 16, y: y + 12), withAttributes: [.font: UIFont.systemFont(ofSize: 20, weight: .bold), .foregroundColor: accent])
-                ((value.isEmpty ? "not read" : value) as NSString).draw(at: CGPoint(x: x + 16, y: y + 42), withAttributes: [.font: UIFont.systemFont(ofSize: 32, weight: .heavy), .foregroundColor: ink])
+            if card?["weight"] != nil {
+                let half = (room - 12) / 2
+                for (i, (label, value)) in [("WEIGHT", text("weight")), ("HEIGHT", text("height"))].enumerated() {
+                    let x = left + CGFloat(i) * (half + 12)
+                    box(CGRect(x: x, y: y, width: half, height: 92), .white, 18)
+                    (label as NSString).draw(at: CGPoint(x: x + 16, y: y + 12), withAttributes: [.font: UIFont.systemFont(ofSize: 20, weight: .bold), .foregroundColor: accent])
+                    ((value.isEmpty ? "not read" : value) as NSString).draw(at: CGPoint(x: x + 16, y: y + 42), withAttributes: [.font: UIFont.systemFont(ofSize: 32, weight: .heavy), .foregroundColor: ink])
+                }
+                y += 104
             }
-            y += 104
+            let missing = card?["missing"] as? [String] ?? []
+            if !missing.isEmpty {
+                box(CGRect(x: left - 8, y: y, width: room + 16, height: 50), rgb(192, 57, 43), 12)
+                y += 6
+                write("Missing: " + missing.joined(separator: ", "), 30, .white, .center)
+                y += 14
+            }
             picture(number("dex"), bottom: inner.maxY - 150)
             y = inner.maxY - 132
-            pill("Now open Appraise")
+            if !text("pill").isEmpty { pill(text("pill")) }
             return footer()
         }
         write((card?["saved"] as? NSNumber)?.boolValue == true ? "In your box" : "Not saved yet", 28, accent)

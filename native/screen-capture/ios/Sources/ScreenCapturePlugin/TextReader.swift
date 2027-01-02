@@ -82,7 +82,6 @@ final class TextReader {
         }
         let size = [CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels)]
         var screen: [String: Any] = Self.star(pixels)
-        screen["panel"] = Self.panelRect(pixels)
         // The mega level circles: reader.js says where to look (from the text beside them) and counts them.
         if let region = reader?.invokeMethod("megaRegion", withArguments: [lines])?.toArray() as? [Double], region.count == 4 {
             screen["circles"] = Self.grid(pixels, region)
@@ -93,7 +92,7 @@ final class TextReader {
         }
         // The sky above the white card, for a shiny Pokemon's sparkles: only while the reader can still use it.
         if reader?.invokeMethod("wantsSky", withArguments: [lines])?.toBool() == true { screen["sky"] = Self.sky(pixels) }
-        if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0), window at \(screen["panel"] ?? [])") }
+        if runs <= 3 || runs % 50 == 0 { log.add("star area: gold=\(screen["gold"] ?? 0) around=\(screen["around"] ?? 0)") }
         var out: [String: Any]?
         var crop: Any?
         var debug: [String] = []
@@ -105,32 +104,6 @@ final class TextReader {
         out?["cropFor"] = crop
         out?["debug"] = debug
         return out
-    }
-
-    /// Where our floating window is in the frame: the box around the pixels of its magenta border, as fractions. Empty when
-    /// there is none. A box counts only when most of its four sides have the colour, so a magenta picture in the game does not.
-    private static func panelRect(_ pixels: CVPixelBuffer) -> [Double] {
-        guard let sampler = PixelSampler(pixels) else { return [] }
-        let (columns, rows) = (200, 430)
-        var hit = [Bool](repeating: false, count: columns * rows)
-        var (left, right, top, bottom) = (columns, -1, rows, -1)
-        for y in 0..<rows {
-            for x in 0..<columns {
-                let c = sampler.rgb(x: x * sampler.width / columns, y: y * sampler.height / rows)
-                guard c.r > 200, c.b > 200, c.g < 70 else { continue }
-                hit[y * columns + x] = true
-                (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
-            }
-        }
-        guard right - left > columns / 8, bottom - top > rows / 50 else { return [] }
-        let side = { (count: Int, at: (Int) -> Bool) in Double((0..<count).filter(at).count) / Double(count) }
-        let across = right - left + 1
-        let down = bottom - top + 1
-        let sides = [side(across) { hit[top * columns + left + $0] }, side(across) { hit[bottom * columns + left + $0] },
-                     side(down) { hit[(top + $0) * columns + left] }, side(down) { hit[(top + $0) * columns + right] }]
-        // The thin strip's short sides are mostly rounded corners, so its two long sides are enough.
-        guard sides.filter({ $0 > 0.5 }).count >= 3 || (sides[0] > 0.6 && sides[1] > 0.6) else { return [] }
-        return [Double(left) / Double(columns), Double(top) / Double(rows), Double(right + 1) / Double(columns), Double(bottom + 1) / Double(rows)]
     }
 
     /// RGB of a 200 x 24 grid over a part of the frame, row by row.
