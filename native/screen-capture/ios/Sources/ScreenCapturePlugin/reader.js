@@ -1624,23 +1624,31 @@ function createReader() {
     return ['1/2 \u2713 DETAILS', at[0] + ' \u00b7 CP ' + (+at[1] || '?') + ' \u00b7 HP ' + at[2], [s.weight, s.height].filter(Boolean).concat(flags).join(' \u00b7 ') || 'weight not read',
       moves.length ? moves.join(' / ') : 'scroll down for moves', 'Now open Appraise'];
   }
-  // The tall card of the floating window: only while a verdict is what the window has to say. '' otherwise, and the
-  // window keeps its small strip, which leaves the screen free to be read.
+  // The card of the floating window in Keep or transfer: the Pokemon's page once read (no IVs), then the verdict.
+  // '' when neither is what the window has to say.
+  function dexOf(name) { return (mechanics && mechanics.resolveDexByName && mechanics.resolveDexByName(String(name).replace(/ \(.*$/, ''))) || 0; }
+  function detailsCard() {
+    if (!data.keep.twoStep || !onPage) return '';
+    var at = onPage.split('|'), s = signs[onPage] || {};
+    var flags = [s.favorite === 'yes' && 'favourite', s.lucky === 'yes' && 'lucky', s.shadow && 'shadow', s.purified === 'yes' && 'purified', s.dmax && 'Dynamax', (s.locationCard || s.event) && 'special'].filter(Boolean);
+    return JSON.stringify({ word: '', name: at[0], dex: dexOf(at[0]), cp: +at[1] || 0, hp: +at[2] || 0, weight: s.weight || '', height: s.height || '',
+      flags: flags, moves: [s.fast].concat(s.charged || []).filter(Boolean).slice(0, 3) });
+  }
   function card(mode) {
-    if (mode !== 'keep' || !ivDone()) return '';
+    if (mode !== 'keep') return '';
     var had = keeps.filter(function (o) { return o.id === seenIv.id; })[0];
-    if (!had || !had.word) return '';
-    // Another Pokemon's page is open: the last verdict must not cover it.
-    if (onPage) { var at = onPage.split('|'); if (speciesKey(at[0]) !== speciesKey(had.name) || (+at[1] && had.cp && +at[1] !== +had.cp)) return ''; }
-    var s = signs[pageKey(had.name, had.cp, had.hp)] || {}, sum = had.iv[0] + had.iv[1] + had.iv[2];
-    var shiny = ((data.keep && data.keep.shiny) || []).some(function (k) { var x = k.split('|'); return speciesKey(x[0]) === speciesKey(had.name) && +x[1] === +had.cp && +x[2] === +had.hp && x[3] === had.iv.join('/'); });
-    var ranks = (had.leagues || []).filter(function (l) { return l.pct !== null; });
-    var best = ranks.slice().sort(function (a, b) { return b.pct - a.pct; })[0];
-    return JSON.stringify({ word: had.word, why: had.why || '', name: had.name, dex: (mechanics && mechanics.resolveDexByName && mechanics.resolveDexByName(had.name)) || 0,
-      cp: had.cp || 0, iv: had.iv.join(' / '), pct: Math.round(sum * 100 / 45), shiny: shiny,
+    if (!ivDone() || !had || !had.word) return detailsCard();
+    // Another Pokemon's page is open: the last verdict must not stand for it.
+    if (onPage) { var at = onPage.split('|'); if (speciesKey(at[0]) !== speciesKey(had.name) || (+at[1] && had.cp && +at[1] !== +had.cp)) return detailsCard(); }
+    var s = signs[pageKey(had.name, had.cp, had.hp)] || {}, sum = had.iv[0] + had.iv[1] + had.iv[2], ivs = had.iv.join('/');
+    var shiny = ((data.keep && data.keep.shiny) || []).some(function (k) { var x = k.split('|'); return speciesKey(x[0]) === speciesKey(had.name) && +x[1] === +had.cp && +x[2] === +had.hp && x[3] === ivs; });
+    var saved = !!(data.keep.verdicts && data.keep.verdicts[speciesKey(had.name) + '|' + had.cp + '|' + had.hp + '|' + ivs]);
+    var best = (had.leagues || []).filter(function (l) { return l.pct !== null; }).sort(function (a, b) { return b.pct - a.pct; })[0];
+    var as = best && speciesKey(best.name.replace(/ \(.*$/, '')) !== speciesKey(had.name) ? best.name : '';
+    return JSON.stringify({ word: had.word, why: had.why || '', name: had.name, dex: dexOf(had.name), art: dexOf(as || had.name), as: as,
+      cp: had.cp || 0, iv: had.iv.join(' / '), pct: Math.round(sum * 100 / 45), shiny: shiny, saved: saved,
       moves: [s.fast].concat(s.charged || []).filter(Boolean).slice(0, 3),
-      best: best ? { league: LEAGUE[best.lk], name: best.name, text: best.pct.toFixed(1) + '%', place: '#' + best.place } : null,
-      ranks: ranks.map(function (l) { return LEAGUE[l.lk] + '  ' + l.name.replace('event only', 'event') + '  ' + leagueText(l); }) });
+      best: best ? { league: LEAGUE[best.lk], text: best.pct.toFixed(1) + '%', place: '#' + best.place } : null });
   }
   function panel(mode) {
     if (mode === 'grid') return ['\u2714 ' + gridRead().length + ' tiles read'];

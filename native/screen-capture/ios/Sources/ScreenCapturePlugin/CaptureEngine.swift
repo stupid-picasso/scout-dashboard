@@ -152,6 +152,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
             if fresh && self.store == "tag" { try? FileManager.default.removeItem(at: TextReader.file("tag")) }
             self.open(mode: newMode)
         }
+        panel.shape(tall: locked { self.mode } == "keep")
         panel.start(in: hostView)
         log.add("picker presented, mode=\(newMode) available=\(picker.isAvailable)")
         picker.present()
@@ -160,6 +161,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, SCContent
     /// Main thread. The floating window, for when it did not open by itself or was closed.
     func showWindow() {
         if stream != nil {
+            panel.shape(tall: locked { self.mode } == "keep")
             panel.start(in: hostView)
             panel.open()
         }

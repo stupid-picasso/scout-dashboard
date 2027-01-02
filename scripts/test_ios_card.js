@@ -74,4 +74,13 @@ t.eq('with its page read there is still a card', card(r) && card(r).name, 'Vulpi
 const other = at('Zubat', [2, 3, 4], 20);
 r.feed(top(appraisal('Zubat', other.cp, other.hp, '7.1kg')), W, H, {});
 t.eq('the next Pokemon’s page takes the card away', r.card('keep'), '');
+// Two steps: the page as read has its own card, without IVs, and it comes back for the next Pokemon.
+r = fresh({ twoStep: true });
+r.feed(top(appraisal('Vulpix', at('Vulpix', [8, 11, 6], 20).cp, at('Vulpix', [8, 11, 6], 20).hp, '5.7kg')), W, H, {});
+c = card(r);
+t.eq('the page read: a card with no verdict and no IVs', c && [c.word, c.name, c.dex, c.weight, 'iv' in c], ['', 'Vulpix', 37, '5.7kg', false]);
+judge(r, 'Vulpix', [8, 11, 6], 20);
+t.eq('then the verdict card, not saved yet', card(r) && [card(r).word, card(r).saved, card(r).art], ['TRANSFER', false, 37]);
+r.feed(top(appraisal('Zubat', other.cp, other.hp, '7.1kg')), W, H, {});
+t.eq('the next page shows that Pokemon’s details', card(r) && [card(r).word, card(r).name], ['', 'Zubat']);
 t.exit();
